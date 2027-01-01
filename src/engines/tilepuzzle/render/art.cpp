@@ -235,7 +235,8 @@ Art::Art() {
     for (const auto &[first, half] : {std::pair(Tile::kPipeUp, pic::kPipeUpHalf),
                                       {Tile::kFlowUp, pic::kFlowUpHalf},
                                       {Tile::kLampUp, pic::kLampUpHalf},
-                                      {Tile::kBeamUp, pic::kBeamUpHalf}}) {
+                                      {Tile::kBeamUp, pic::kBeamUpHalf},
+                                      {Tile::kMakerUp, pic::kMakerUpHalf}}) {
         TilePixels turning = readHalf(half);
         for (int d = 0; d < 4; ++d) {
             set(Tile(int(first) + d), turning);
@@ -561,6 +562,10 @@ Tile Art::groundTile(Ground ground) {
         Tile::kTrapOpen,
         Tile::kLever,
         Tile::kCrystal,
+        Tile::kMakerUp,
+        Tile::kMakerRight,
+        Tile::kMakerDown,
+        Tile::kMakerLeft,
         Tile::kPipeUp,
         Tile::kPipeRight,
         Tile::kPipeDown,

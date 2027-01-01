@@ -93,8 +93,8 @@ screen.a piece about to be put down: 640x480 55a0c9fdf8b623d9
 screen.deleted?: 640x480 dbfc01c9e60b919d
 screen.no pieces any more: 640x480 0846e3fcee303525
 pieces.ended: well
-screen.the engine's wall: 640x480 c81db45ea383a80b
-screen.a wall of the game's own: 640x480 19d81d86999f7d73
+screen.the engine's wall: 640x480 92823905c08eb2f7
+screen.a wall of the game's own: 640x480 258187d3cc6f1777
 screen.pictures not saved: 640x480 d267610fb7af268b
 screen.a level drawn with it: 640x480 ff7dba2abae015fe
 screen.played with it: 320x200 c8112d6f15277994

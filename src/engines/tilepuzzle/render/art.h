@@ -200,6 +200,10 @@ enum class Tile : uint8_t {
     kBeamLeft,
     kMirrorRising,
     kMirrorFalling,
+    kMakerUp,
+    kMakerRight,
+    kMakerDown,
+    kMakerLeft,
     kCount
 };
 

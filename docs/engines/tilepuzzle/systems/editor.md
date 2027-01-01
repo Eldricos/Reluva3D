@@ -260,7 +260,7 @@ After each change the level is looked over, and its solution is played again:
 - no player, or several, or no exit;
 - a solution that [doesn't work any more](#watching-the-solution);
 - the exit, or gems it needs, walled off from the player;
-- more goal squares than boulders, or one walled off from the player;
+- more goal squares than boulders, with no boulder maker, or one walled off from the player;
 - treasures walled off from the player, and a lantern where it isn't dark;
 - a gem gate that takes more gems than can be found before it;
 - doors without a key, keys without a door;
@@ -269,6 +269,7 @@ After each change the level is looked over, and its solution is played again:
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
 - a thief in a level with nothing to wear;
+- a boulder maker with a wall in front of it;
 - a crystal without a lamp, a lamp without a crystal, and a lever that the
   player can't get to;
 - a cracked wall in a level without a powder keg;

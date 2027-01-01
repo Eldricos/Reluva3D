@@ -273,6 +273,9 @@ private:
         uint8_t wait = 0; // ticks until the next one
     };
 
+    // Puts what comes out of the wall in a cell into the game, going the way it faces.
+    Mover &letOut(const Mover &made, int ticks);
+
     // A statue, or a golem at rest: it harms nobody who walks into it, and stops them.
     bool isAtRest(const Mover &m) const {
         return m.kind == ThingKind::kStatue || (m.kind == ThingKind::kGolem && m.left == 0 && !worked(m.linkColor));
@@ -316,7 +319,10 @@ private:
     void watch(Mover &shooter);
     void moveShots();
     // Something has stepped on a switch.
-    void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
+    void toggle(size_t cell) {
+        _toggled ^= uint8_t(1 << _colors[cell]);
+        _prompted |= uint8_t(1 << _colors[cell]);
+    }
     void pull(size_t cell);
     void breakPipe(size_t cell);
     void updateBeams();
@@ -326,6 +332,7 @@ private:
     // What running water does to whatever rests in it.
     void washAway();
     void updateBurrows();
+    void updateMakers();
     // What fire does to whatever rests in it.
     void burn();
     void die(Death death);
@@ -350,6 +357,7 @@ private:
     std::vector<std::pair<size_t, Ground>> _disguises;     // of each hidden ground, by cell
     std::vector<bool> _seen;                               // of each cell, in a dark level
     std::vector<Burrow> _burrows;
+    std::vector<size_t> _makers;
     std::vector<Mover> _movers;
     std::vector<Mover> _shots;
     std::vector<Blast> _blasts;
@@ -364,10 +372,13 @@ private:
     int _limit = 0;
     int _ticks = 0;
     int _moves = 0;
-    uint8_t _toggled = 0; // by the switches, a bit for each link colour
-    uint8_t _levered = 0; // whose levers are all pulled
-    uint8_t _opened = 0;  // from outside
-    uint8_t _swapped = 0; // by all of them together
+    uint8_t _toggled = 0;  // by the switches, a bit for each link colour
+    uint8_t _levered = 0;  // whose levers are all pulled
+    uint8_t _opened = 0;   // from outside
+    uint8_t _swapped = 0;  // by all of them together
+    uint8_t _held = 0;     // by plates and crystals
+    uint8_t _prompted = 0; // whose makers are to give a boulder, in this tick
+    uint8_t _prompts = 0;  // whose makers wait for it: those with something that works them
     Status _status = Status::kPlaying;
     Death _death = Death::kNone;
     uint32_t _happened = 0;

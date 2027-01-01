@@ -23,7 +23,7 @@ The game plays from its title to its last level: walking, boulders, keys and
 doors, water, fire, ice and its corners, rollers, gates, gem gates, dark
 levels, treasures, fire jets, traps, goal squares for boulders, a thief,
 levers, water pipes, beams of light and mirrors, mines, teleporters, things to
-wear, crumbling floors, dirt, hidden walls, powder kegs, burrows, signs, time
+wear, crumbling floors, dirt, hidden walls, powder kegs, burrows, boulder makers, signs, time
 limits and seven creatures, with music and sound effects, chapters that open as
 one plays, stories, going back a move at a time or a number of lives, medals
 for few moves, and replays and a ghost of the best run, a map of the whole

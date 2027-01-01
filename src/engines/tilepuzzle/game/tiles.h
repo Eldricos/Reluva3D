@@ -86,6 +86,10 @@ enum class Ground : uint8_t {
     kTrapOpen,
     kLever,
     kCrystal,
+    kMakerUp, // named for where its boulders go
+    kMakerRight,
+    kMakerDown,
+    kMakerLeft,
     kPipeUp, // named for where its water goes
     kPipeRight,
     kPipeDown,
@@ -205,7 +209,8 @@ constexpr bool isPushed(ThingKind kind) {
     return kind >= ThingKind::kBoulder && kind <= ThingKind::kMirrorFalling;
 }
 /**
- * The walls, whatever they look like, and what's built into them: levers, crystals, pipes and lamps. A secret door
+ * The walls, whatever they look like, and what's built into them: levers, crystals, boulder makers, pipes and
+ * lamps. A secret door
  * is one until it's opened, a fake wall isn't.
  */
 constexpr bool isWall(Ground ground) {
@@ -265,6 +270,11 @@ constexpr Direction lampDirection(Ground ground) {
     return ground >= Ground::kLampUp && ground <= Ground::kLampLeft ? Direction(int(ground) - int(Ground::kLampUp))
                                                                     : Direction::kNone;
 }
+/** The way a boulder maker's boulders go; kNone for other ground. */
+constexpr Direction makerDirection(Ground ground) {
+    return ground >= Ground::kMakerUp && ground <= Ground::kMakerLeft ? Direction(int(ground) - int(Ground::kMakerUp))
+                                                                      : Direction::kNone;
+}
 /** Whether it's a hole in the wall for creatures. */
 constexpr bool isBurrow(Ground ground) {
     return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
@@ -292,12 +302,17 @@ constexpr bool hasText(Ground ground) {
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kCrystal;
+    return ground >= Ground::kGateShut && ground <= Ground::kMakerLeft;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;
 }
 ///@}
+/** Whether it works its link colour: a switch, a plate, a lever or a crystal. */
+constexpr bool isControl(Ground ground) {
+    return ground == Ground::kSwitch || ground == Ground::kPlate || ground == Ground::kLever ||
+           ground == Ground::kCrystal;
+}
 /** The colour (0 to kKeyColors - 1) of a door or a key; -1 for anything else. */
 ///@{
 constexpr int doorColor(Ground ground) {

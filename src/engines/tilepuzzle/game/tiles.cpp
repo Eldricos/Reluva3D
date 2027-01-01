@@ -7,6 +7,9 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
+constexpr const char *kMakerHelp =
+    "Puts a boulder in front: again once that's gone or, with a switch of its colour, each time it's worked.";
+
 // In Ground's order.
 constexpr TileInfo kGrounds[] = {
     {'.', nullptr, "Floor", "Plain floor."},
@@ -60,6 +63,10 @@ constexpr TileInfo kGrounds[] = {
     {'l', nullptr, "Trap, Open", "Plain floor, until the switches and plates of its colour set it."},
     {'e', nullptr, "Lever", "Pull those of a colour in order to work it. Click it to say when its turn is."},
     {'c', nullptr, "Crystal", "While a beam of light is on it, works its colour, as a plate does."},
+    {'A', nullptr, "Boulder Maker Up", kMakerHelp},
+    {'}', nullptr, "Boulder Maker Right", kMakerHelp},
+    {'V', nullptr, "Boulder Maker Down", kMakerHelp},
+    {'{', nullptr, "Boulder Maker Left", kMakerHelp},
     {'8', nullptr, "Pipe Up", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'6', nullptr, "Pipe Right", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'2', nullptr, "Pipe Down", "Water runs from it as far as it can. Walk into the pipe to break it."},

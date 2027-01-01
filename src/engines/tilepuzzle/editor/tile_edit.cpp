@@ -170,6 +170,10 @@ constexpr const char *kNames[] = {
     "Beam, from the middle left",
     "Mirror, like /",
     "Mirror, like \\",
+    "Boulder maker, up",
+    "Boulder maker, right",
+    "Boulder maker, down",
+    "Boulder maker, left",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -198,14 +202,15 @@ const char *tileName(Tile tile) {
 bool isLinked(Tile tile) {
     return isIn(tile, Tile::kGateShut, Tile::kPlateDown) || isIn(tile, Tile::kTeleporter1, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kGolemUp, Tile::kGolemRestLeft) || isIn(tile, Tile::kJetsOff, Tile::kJetsOn2) ||
-           isIn(tile, Tile::kTrapSet, Tile::kTrapOpen) || isIn(tile, Tile::kLever, Tile::kCrystalLit);
+           isIn(tile, Tile::kTrapSet, Tile::kTrapOpen) || isIn(tile, Tile::kLever, Tile::kCrystalLit) ||
+           isIn(tile, Tile::kMakerUp, Tile::kMakerLeft);
 }
 
 bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2) ||
            isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft) || isIn(tile, Tile::kGoal, Tile::kThief) ||
-           isIn(tile, Tile::kLever, Tile::kLampLeft);
+           isIn(tile, Tile::kLever, Tile::kLampLeft) || isIn(tile, Tile::kMakerUp, Tile::kMakerLeft);
 }
 
 Tile otherFrame(Tile tile) {
@@ -226,7 +231,7 @@ Tile otherFrame(Tile tile) {
 std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &picture) {
     // Those seen from above, or that lie on the floor: up, right, down and left.
     for (const Tile up : {Tile::kRollerUp, Tile::kScorpionUp, Tile::kBeetleUp, Tile::kOneWayUp, Tile::kDartUp,
-                          Tile::kPipeUp, Tile::kFlowUp, Tile::kLampUp, Tile::kBeamUp}) {
+                          Tile::kPipeUp, Tile::kFlowUp, Tile::kLampUp, Tile::kBeamUp, Tile::kMakerUp}) {
         const int way = int(tile) - int(up);
         if (way < 0 || way > 3)
             continue;

@@ -681,6 +681,61 @@ void testBurrows() {
     CHECK(front.death() == Death::kCaught);
 }
 
+void testMakers() {
+    // With nothing to work it, its boulders come one after the other, each once the last has gone.
+    World world(levelOf({"#########", "#.......#", "#}......#", "#.@.....#", "#########"}));
+    world.tick(kStill);
+    CHECK(world.movers().size() == 1 && world.movers()[0].x == 2 && world.happened() == happening::kPush);
+    hold(world, kStill, 5 * kSlideTicks);
+    CHECK(world.movers().size() == 1 && world.movers()[0].left == 0);
+    walk(world, kUp);
+    CHECK(playerAt(world, 2, 2) && world.movers().size() == 1);
+    walk(world, kRight);
+    hold(world, kStill, kSlideTicks);
+    CHECK(world.movers().size() == 2 && world.movers()[1].x == 2 && world.movers()[1].left == 0);
+
+    // It fills what's in front of it, one boulder in the place of the other.
+    Level water = levelOf({"######", "#....#", "#~.@.#", "#....#", "######"});
+    water.setGround(1, 1, Ground::kMakerDown);
+    World filling(water);
+    hold(filling, kStill, kSlideTicks + 2);
+    CHECK(filling.ground(1, 2) == Ground::kSteppingStone && filling.movers().size() == 1);
+    hold(filling, kStill, kSlideTicks);
+    CHECK(filling.movers().size() == 1 && !filling.movers()[0].gone);
+
+    // Worked, it gives one each time: not while there's one, a gem, or anyone in the way.
+    World worked(levelOf({"########", "#.@s}..#", "#......#", "########"}));
+    hold(worked, kStill, 20);
+    CHECK(worked.movers().empty());
+    walk(worked, kRight);
+    hold(worked, kStill, kSlideTicks);
+    CHECK(worked.movers().size() == 1 && worked.movers()[0].x == 5);
+    walk(worked, kLeft);
+    walk(worked, kRight);
+    CHECK(worked.movers().size() == 1);
+    CHECK(World(levelOf({"#####", "#}*@#", "#####"})).movers().empty());
+
+    // A plate gives one as it goes down, and none for being down from the start.
+    World plate(levelOf({"########", "#pO.@..#", "#......#", "#}.....#", "########"}));
+    hold(plate, kStill, 20);
+    CHECK(plate.movers().size() == 1);
+    walk(plate, kLeft, 2);
+    hold(plate, kStill, kSlideTicks);
+    CHECK(plate.movers().size() == 2 && plate.movers()[1].x == 2 && plate.movers()[1].y == 3);
+    hold(plate, kRight, kWalkTicks);
+    hold(plate, kStill, 20);
+    CHECK(plate.movers().size() == 2);
+    World held(levelOf({"#####", "#p..#", "#}.@#", "#####"}));
+    CHECK(held.movers().empty());
+
+    // Levers do once they're all pulled.
+    World lever(levelOf({"######", "#e...#", "#@}..#", "######"}));
+    hold(lever, kStill, 5);
+    CHECK(lever.movers().empty());
+    hold(lever, kUp, 5);
+    CHECK(lever.movers().size() == 1 && lever.movers()[0].x == 3);
+}
+
 void testGolem() {
     Level level = levelOf({"########", "#s@....#", "####M..#", "########"});
     World world(level);
@@ -1152,6 +1207,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"dirt", [](const auto &) { testDirt(); }},
                                             {"hidden walls", [](const auto &) { testHiddenWalls(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
+                                            {"boulder makers", [](const auto &) { testMakers(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},
                                             {"sign", [](const auto &) { testSign(); }},

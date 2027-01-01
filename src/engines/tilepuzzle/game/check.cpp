@@ -76,10 +76,6 @@ Reach reachable(const Level &level) {
     return {std::move(seen), std::move(gates)};
 }
 
-bool isControl(Ground g) {
-    return g == Ground::kSwitch || g == Ground::kPlate || g == Ground::kLever || g == Ground::kCrystal;
-}
-
 // What a hub belongs to.
 struct Hub {
     const std::vector<std::string> &levels; // their files
@@ -136,7 +132,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const size_t color = size_t(level.linkColor(x, y));
             ++grounds[size_t(g)];
             controls[color] |= isControl(g);
-            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g) || isTrap(g);
+            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g) ||
+                             isTrap(g) || makerDirection(g) != Direction::kNone;
             teleporters[color] += g == Ground::kTeleporter ? 1 : 0;
             if (const Thing t = level.thing(x, y); t.kind == ThingKind::kGolem)
                 worked[t.linkColor] = true;
@@ -183,8 +180,10 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             gemsOut, true);
     else if (players.size() == 1 && !gemsOut.empty())
         add("Some gems are walled off from the player.", gemsOut);
+    const std::vector<Cell> makers =
+        cellsWhere([&](int x, int y) { return makerDirection(level.ground(x, y)) != Direction::kNone; });
     if (const std::vector<Cell> goals = grounded(Ground::kGoal);
-        wanted && int(goals.size()) > level.count(ThingKind::kBoulder))
+        wanted && makers.empty() && int(goals.size()) > level.count(ThingKind::kBoulder))
         add("There are more goal squares than boulders.", goals, true);
     if (std::vector<Cell> out = cellsWhere([&](int x, int y) {
             return level.ground(x, y) == Ground::kGoal && level.thing(x, y).kind != ThingKind::kBoulder &&
@@ -258,6 +257,14 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("There's a crystal, but no lamp to light it.", grounded(Ground::kCrystal));
     else if (!has(Ground::kCrystal) && !lamps.empty())
         add("There's a lamp, but no crystal for its light.", lamps);
+    if (std::vector<Cell> blocked = cellsWhere([&](int x, int y) {
+            const Direction d = makerDirection(level.ground(x, y));
+            const int toX = x + stepX(d);
+            const int toY = y + stepY(d);
+            return d != Direction::kNone && (!level.inside(toX, toY) || isWall(level.ground(toX, toY)));
+        });
+        !blocked.empty())
+        add("A boulder maker has a wall in front of it.", std::move(blocked));
     if (std::vector<Cell> away = cellsWhere([&](int x, int y) {
             return level.ground(x, y) == Ground::kLever &&
                    std::none_of(kDirections.begin(), kDirections.end(), [&](Direction d) {

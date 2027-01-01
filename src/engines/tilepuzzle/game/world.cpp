@@ -67,6 +67,10 @@ World::World(const Level &level)
                 _lamps.push_back(i);
             if (pipeDirection(_ground[i]) != Direction::kNone)
                 _pipes.push_back(i);
+            if (makerDirection(_ground[i]) != Direction::kNone)
+                _makers.push_back(i);
+            if (isControl(_ground[i]))
+                _prompts |= uint8_t(1 << _colors[i]);
             int toX = 0;
             int toY = 0;
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
@@ -105,6 +109,7 @@ World::World(const Level &level)
     updateGoals();
     updateFlow();
     _happened = 0;
+    _prompted = 0; // a plate held down from the start
 }
 
 Mover *World::occupant(int x, int y) {
@@ -337,6 +342,7 @@ void World::tick(Direction held) {
         burn();
     if (_status == Status::kPlaying)
         updateBurrows();
+    updateMakers();
     if (_limit > 0 && _ticks >= _limit)
         die(Death::kTime);
 }
@@ -435,8 +441,10 @@ void World::pull(size_t cell) {
     if (isItsTurn) {
         at->isPulled = true;
         _happened |= happening::kLever;
-        if (isLast)
+        if (isLast) {
             _levered |= uint8_t(1 << color);
+            _prompted |= uint8_t(1 << color);
+        }
         return;
     }
     _happened |= happening::kSprungBack;
@@ -804,6 +812,8 @@ void World::updateGates() {
     for (const size_t i : _crystals)
         if (!_beams.empty() && _beams[i] != 0)
             held |= uint8_t(1 << _colors[i]);
+    _prompted |= uint8_t(held & ~_held);
+    _held = held;
     const uint8_t swapped = _toggled ^ held ^ _levered ^ _opened;
     if (_swapped == swapped)
         return;
@@ -836,6 +846,31 @@ void World::burn() {
     }
 }
 
+Mover &World::letOut(const Mover &made, int ticks) {
+    // In the place of one that's gone, or a long game would fill up with them.
+    auto m = std::find_if(_movers.begin(), _movers.end(), [](const Mover &other) { return other.gone; });
+    if (m == _movers.end())
+        m = _movers.insert(m, made);
+    else
+        *m = made;
+    _occupants[index(made.x, made.y)] = uint16_t(m - _movers.begin() + 1);
+    setOff(*m, made.facing, ticks);
+    return *m;
+}
+
+void World::updateMakers() {
+    const uint8_t prompted = std::exchange(_prompted, uint8_t(0));
+    for (const size_t cell : _makers) {
+        const uint8_t color = uint8_t(1 << _colors[cell]);
+        const Direction d = makerDirection(_ground[cell]);
+        const Mover made = placed({ThingKind::kBoulder, d}, int(cell % size_t(_width)), int(cell / size_t(_width)));
+        if (((_prompts & color) != 0 && (prompted & color) == 0) || !boulderCanGo(made, d))
+            continue;
+        letOut(made, kSlideTicks);
+        _happened |= happening::kPush;
+    }
+}
+
 void World::updateBurrows() {
     for (Burrow &b : _burrows) {
         const int x = int(b.cell % size_t(_width));
@@ -851,16 +886,9 @@ void World::updateBurrows() {
         const Mover made = placed(b.creature, x, y);
         if (occupant(x, y) || !creatureCanGo(made, made.facing))
             continue;
-        // In the place of one that's gone, or a long game would fill up with them.
-        auto m = std::find_if(_movers.begin(), _movers.end(), [](const Mover &other) { return other.gone; });
-        if (m == _movers.end())
-            m = _movers.insert(m, made);
-        else
-            *m = made;
-        _occupants[b.cell] = uint16_t(m - _movers.begin() + 1);
-        setOff(*m, made.facing, stepTicks(made.kind));
+        const Mover &out = letOut(made, stepTicks(made.kind));
         b.wait = kBurrowTicks;
-        if (playerAt(m->x, m->y))
+        if (playerAt(out.x, out.y))
             die(Death::kCaught);
     }
 }
@@ -890,7 +918,7 @@ size_t World::size() const {
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
            bytes(_goals) + bytes(_lamps) + bytes(_crystals) + bytes(_pipes) + bytes(_levers) + bytes(_beams) +
            bytes(_flow) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) +
-           bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
+           bytes(_burrows) + bytes(_makers) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

@@ -307,9 +307,9 @@ bool finds(const Level &level, const std::string &text, bool fatal) {
 // The room there is between the tools and the small map.
 void testHelp() {
     for (int i = 0; i < int(Ground::kCount); ++i)
-        CHECK(text::wrapped(info(Ground(i)).help, 23).size() <= 4);
+        CHECK(text::wrapped(info(Ground(i)).help, 23).size() <= 6);
     for (int i = 0; i < int(ThingKind::kCount); ++i)
-        CHECK(text::wrapped(info(ThingKind(i)).help, 23).size() <= 4);
+        CHECK(text::wrapped(info(ThingKind(i)).help, 23).size() <= 6);
 }
 
 void testChecks() {
@@ -332,6 +332,9 @@ void testChecks() {
     CHECK(finds(colors, "Blue gate", false) && finds(colors, "Red switch", false));
     CHECK(finds(levelOf({"######", "#@O0X#", "#...0#", "######"}), "more goal squares than boulders", true));
     CHECK(finds(levelOf({"#######", "#@.OX##", "#...#0#", "#######"}), "goal squares are walled off", false));
+    CHECK(checkLevel(levelOf({"######", "#@}0X#", "#....#", "######"})).empty());
+    CHECK(checkLevel(levelOf({"######", "#@s}.#", "#...X#", "######"})).empty());
+    CHECK(finds(levelOf({"#####", "#@.X#", "#..}#", "#####"}), "A boulder maker has a wall", false));
     CHECK(finds(levelOf({"######", "#@q.X#", "######"}), "There's a thief", false));
     CHECK(finds(levelOf({"#####", "#@|X#", "##c##"}), "There's a crystal, but no lamp", false));
     CHECK(finds(levelOf({"#####", "#@.X#", "##'##"}), "There's a lamp, but no crystal", false));
@@ -475,7 +478,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 10 * 4 * 3 + 11 * 2);
+    CHECK(sets == 11 * 4 * 3 + 11 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

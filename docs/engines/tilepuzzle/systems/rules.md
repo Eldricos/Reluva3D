@@ -33,8 +33,8 @@ the next, and is in the new cell from the moment it sets off.
 The player moves first in a tick, then boulders and creatures from the level's
 top left to its bottom right, then venom and darts, then light, then the gates,
 jets and traps, then running water, then what water washes away and fire burns,
-then what comes out of burrows. A creature out of a burrow moves in the place
-of one that's gone, or after all the others.
+then what comes out of burrows and boulder makers. What comes out moves in the
+place of something that's gone, or after all the others.
 
 A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
 nothing else.
@@ -70,7 +70,7 @@ nothing else.
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Lever | Pulls it | No | No | No |
 | Pipe | Breaks it, which leaves a broken pipe | No | No | No |
-| Broken pipe, lamp, crystal | No | No | No | No |
+| Broken pipe, lamp, crystal, boulder maker | No | No | No | No |
 | Sign | Yes, and reads it | No | No | No |
 | Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
@@ -155,8 +155,8 @@ and shut for ever.
 
 ### Link colours
 
-Gates, burrows, jets, traps, golems, switches, plates, levers, crystals and
-teleporters each have one of six colours: red, blue, green, yellow, purple or
+Gates, burrows, boulder makers, jets, traps, golems, switches, plates, levers,
+crystals and teleporters each have one of six colours: red, blue, green, yellow, purple or
 cyan. They work only with what has the same colour.
 
 - **A switch** swaps the gates and burrows of its colour, open ones shut and
@@ -175,6 +175,12 @@ cyan. They work only with what has the same colour.
   has in it comes out the way it faces, at once and then every 180 ticks, or
   as soon as its way is clear. Creatures that walk into an open burrow are
   gone. One with nothing in it only takes them in.
+- **A boulder maker** is built into the wall, and puts boulders into the cell it
+  points to, where they roll in as if pushed from there. Nothing comes while
+  something is in the way. In a level with no switch, plate, lever or crystal
+  of its colour, the next boulder comes as soon as the last is out of that
+  cell. With one, a boulder comes each time it's worked: a step on a switch,
+  a plate that goes down, a crystal that's lit, or the last of the levers.
 - **A teleporter** takes the player or a boulder to the next of its colour,
   counted line by line from the top left, and the last to the first: so two
   lead to each other. Whatever comes out stands there until it steps off or is
