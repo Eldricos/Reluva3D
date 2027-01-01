@@ -837,6 +837,49 @@ void testRaceMessages(const stdfs::path &tmp) {
     CHECK(readFile(tmp / "written-race2" / "gamedata" / "dashhud" / "pc" / "hud.fsh", bytes) && bytes == theirs);
 }
 
+// NFS II SE's front-end lines against the screen's edge from their place,
+// in their size's font, and its race messages against the screen's width.
+void testScreenEdges(const stdfs::path &tmp) {
+    const stdfs::path dir = tmp / "nfs2se-edges";
+    TextTable menus;
+    menus.strings = {"A", "A", "A", "A", "A", "A"};
+    menus.places = {
+        {18, 600, 50, 0, 0, 0}, // from the left: 40 to the edge
+        {18, 30, 50, 0, 0, 1},  // to the right: 30
+        {18, 620, 50, 0, 0, 5}, // centred, over a shadow: 20 each side
+        {18, 30, 50, 0, 0, 4},  // to the right, over a shadow: 30
+        {18, 0, 0, 0, 0, 0},    // placed by the code: not measured
+        {24, 600, 50, 0, 0, 0}, // no font of its size: not measured
+    };
+    CHECK(put(dir / "FeData" / "pc" / "text" / "TEXT.ENG", writeTextTable(menus)));
+    CHECK(put(dir / "FeData" / "pc" / "text" / "SWISS18.FFN", ffn({{'A', box(8, 7, 10)}, {' ', box(1, 1, 5, 0)}}, 9)));
+    TextTable race;
+    race.strings = {"POS", "LAP"};
+    const stdfs::path hud = dir / "GameData" / "DashHud" / "PC";
+    CHECK(put(hud / "TEXTSIM.ENG", writeTextTable(race)));
+    CHECK(put(hud / "HUD.FSH", raceHud()));
+    GameFolders folders{dir, {}, {}, {}, {}, {}};
+    const std::unique_ptr<Archive> files = textFiles(folders);
+    const auto key = [](const std::string &file, int i) { return TranslationKey{file, std::to_string(i), ""}; };
+    const std::string table = "fedata/pc/text/text.eng";
+    const std::string sim = "gamedata/dashhud/pc/textsim.eng";
+    // A Z has no picture, so moves the pen 10: 64 fill the screen's 640.
+    const std::map<TranslationKey, std::string> applied = {
+        {key(table, 0), "AAAAA"},
+        {key(table, 1), "AAA"},
+        {key(table, 2), "AAAA A"},
+        {key(table, 3), "AAAA"},
+        {key(table, 4), std::string(80, 'A')},
+        {key(table, 5), std::string(80, 'A')},
+        {key(sim, 0), std::string(65, 'Z')},
+        {key(sim, 1), std::string(64, 'Z')},
+    };
+    std::set<TranslationKey> over;
+    for (const TranslationOverflow &o : translationAdapter()->overlong(*files, {}, applied))
+        over.insert(o.key);
+    CHECK(over == (std::set<TranslationKey>{key(table, 0), key(table, 2), key(table, 3), key(sim, 0)}));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.translation",
@@ -853,4 +896,5 @@ static const reluva::test::Suite kSuite("nfs.unit.translation",
                                             {"cached font's room", testCachedFontRoom},
                                             {"race letters", [](const stdfs::path &) { testRaceLetters(); }},
                                             {"race messages", testRaceMessages},
+                                            {"screen edges", testScreenEdges},
                                         });

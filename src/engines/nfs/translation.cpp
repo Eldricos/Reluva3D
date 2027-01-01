@@ -11,6 +11,7 @@
 #include "graphics/made_letters.h"
 
 #include <algorithm>
+#include <charconv>
 #include <array>
 #include <fstream>
 #include <map>
@@ -561,6 +562,138 @@ std::string fullerFont(const Archive &game, const std::string &name, const std::
     return {};
 }
 
+constexpr int kScreenWidth = 640;
+constexpr const char *kPlacedTable = "fedata/pc/text/text.eng";
+
+// A front-end font as a pack's text is drawn in it: the pack's own, or the
+// game's written with the pack's letters, from the fuller one as writeFonts
+// writes it; as the game's where that can't be written.
+std::optional<Font> fontAsPlayed(const Archive &files, const TranslationAdapter &adapter,
+                                 const std::shared_ptr<ttf::Font> &made, const std::string &name) {
+    std::vector<uint8_t> bytes;
+    if (files.read(name, bytes))
+        return std::nullopt;
+    std::vector<uint8_t> forText = bytes;
+    if (!adapter.pack() || !adapter.pack()->has(name)) {
+        std::string from = fullerFont(files, name, bytes);
+        std::vector<uint8_t> fromBytes;
+        if (from.empty() || files.read(from, fromBytes)) {
+            from = name;
+            fromBytes = bytes;
+        }
+        if (fontForText(fromBytes, {adapter.codePage(), adapter.fontCodePage(from), made}, forText))
+            forText = bytes;
+    }
+    Font font;
+    if (parseFont(forText, font))
+        return std::nullopt;
+    return font;
+}
+
+// The room a line of NFS II SE's front end has to the screen's edge, by
+// how 0x405540 places it: from x for one drawn from its left, up to x for
+// one drawn to it, either side of x for a centred one.
+int screenRoom(const TextTable::Place &place) {
+    switch (place.style % 3) {
+    case 0:
+        return kScreenWidth - place.x;
+    case 1:
+        return place.x;
+    default:
+        return 2 * std::min(place.x, kScreenWidth - place.x);
+    }
+}
+
+// NFS II SE's front-end lines wider than the screen leaves them, in the
+// font of their size as played. A line the code places itself has x and
+// y of 0, and size 24 picks no font, so neither is measured. Every line
+// of the English fits its room so measured.
+void pastScreenEdge(const Archive &files, const TranslationAdapter &adapter,
+                    const std::map<TranslationKey, std::string> &applied, std::vector<TranslationOverflow> &out) {
+    std::vector<uint8_t> bytes;
+    TextTable table;
+    if (files.read(kPlacedTable, bytes) || parseTextTable(bytes, table))
+        return;
+    std::shared_ptr<ttf::Font> made;
+    (void)lettersFont(adapter, made); // unreadable: measured without its letters
+    std::map<std::string, std::optional<Font>> fonts;
+    for (const auto &[key, translation] : applied) {
+        if (key.file != kPlacedTable)
+            continue;
+        size_t i = 0;
+        const char *end = key.key.data() + key.key.size();
+        if (std::from_chars(key.key.data(), end, i).ptr != end || i >= table.places.size())
+            continue;
+        const TextTable::Place &place = table.places[i];
+        const std::string font = placedFont(place.fontSize);
+        if (font.empty() || (place.x == 0 && place.y == 0))
+            continue;
+        const std::string file = "fedata/pc/text/" + font + ".ffn";
+        auto [played, newFont] = fonts.try_emplace(file);
+        if (newFont)
+            played->second = fontAsPlayed(files, adapter, made, file);
+        if (!played->second)
+            continue;
+        const int width = played->second->measure(shown(translation, adapter.codePage()));
+        const int room = screenRoom(place);
+        if (width > room)
+            out.push_back({key, std::to_string(width) + " pixels wide in " + font + ", and " + std::to_string(room) +
+                                    " to the screen's edge from x " + std::to_string(place.x)});
+    }
+}
+
+// NFS II SE's race messages wider than the screen, in HUD.FSH's pictures
+// as played: each byte's picture moves the pen on by its centre's x and
+// its x, one with none by 10 (0x467370 to 0x467505). Where a message
+// starts isn't traced, so only the screen's width is its room.
+void raceMessagesPastScreen(const Archive &files, const TranslationAdapter &adapter,
+                            const std::map<TranslationKey, std::string> &applied,
+                            std::vector<TranslationOverflow> &out) {
+    std::vector<uint8_t> hud;
+    if (files.read(kRacePicturesFile, hud))
+        return;
+    std::vector<std::string> lines;
+    std::vector<TranslationKey> keys;
+    std::string drawn;
+    std::string used;
+    for (const auto &[key, translation] : applied) {
+        used += shown(translation, adapter.codePage());
+        if (key.file != kRaceText)
+            continue;
+        keys.push_back(key);
+        lines.push_back(shown(inCapitals(translation, adapter.codePage()), adapter.codePage()));
+        drawn += lines.back();
+    }
+    if (lines.empty())
+        return;
+    if (!adapter.pack() || !adapter.pack()->has(kRacePicturesFile)) {
+        std::shared_ptr<ttf::Font> made;
+        (void)lettersFont(adapter, made);
+        std::vector<uint8_t> written;
+        if (!raceLettersForText(hud, {adapter.codePage(), text::CodePage::kWindows1252, made}, drawn, used, written))
+            hud = std::move(written);
+    }
+    ShapeBank bank;
+    if (parseShapeBank(hud, bank))
+        return;
+    std::map<uint8_t, int> advances;
+    for (const Shape &shape : bank.shapes)
+        if (shape.name.size() == 4 && shape.name[0] == 'f' &&
+            std::all_of(shape.name.begin() + 1, shape.name.end(), [](char c) { return c >= '0' && c <= '9'; }))
+            if (const int code = std::stoi(shape.name.substr(1)); code >= 0x20 && code <= 0xff)
+                advances[uint8_t(code)] = shape.centerX + shape.x;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        int width = 0;
+        for (const char c : lines[i]) {
+            const auto found = advances.find(raceMessagePicture(uint8_t(c)));
+            width += found == advances.end() ? 10 : found->second;
+        }
+        if (width > kScreenWidth)
+            out.push_back({keys[i], std::to_string(width) + " pixels wide in HUD.FSH's pictures, wider than the " +
+                                        std::to_string(kScreenWidth) + " of the screen"});
+    }
+}
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<std::string> typing() const override {
@@ -731,6 +864,8 @@ public:
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
+        pastScreenEdge(files, *this, applied, out);
+        raceMessagesPastScreen(files, *this, applied, out);
         if (!files.has("fedata/text/text.eng"))
             return out;
         // The titles' alphabet the pack's text makes, of every line of
