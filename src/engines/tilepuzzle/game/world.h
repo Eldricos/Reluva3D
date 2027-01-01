@@ -42,6 +42,18 @@ constexpr int kChainTicks = 6;
 constexpr int kBlastTicks = 24;
 ///@}
 
+/**
+ * A spear comes out of the wall so many cells, taking so many ticks for each, for so many of every cycle's ticks
+ * in all; each link colour's so many after the one before.
+ */
+///@{
+constexpr int kSpearReach = 3;
+constexpr int kSpearTicks = 6;
+constexpr int kSpearOutTicks = 50;
+constexpr int kSpearCycleTicks = 120;
+constexpr int kSpearApartTicks = kSpearCycleTicks / kLinkColors;
+///@}
+
 /** How far the player sees in the dark, in half cells, without a lantern and with one. */
 ///@{
 constexpr int kSight = 5;
@@ -51,7 +63,7 @@ constexpr int kLanternSight = 9;
 /** How a game stands. */
 enum class Status { kPlaying, kWon, kDied };
 /** What the player died of. */
-enum class Death { kNone, kDrowned, kBurned, kFell, kCaught, kVenom, kDart, kBlast, kMine, kTime };
+enum class Death { kNone, kDrowned, kBurned, kFell, kCaught, kVenom, kDart, kBlast, kMine, kSpear, kTime };
 
 /** Bits of World::happened(): what the last tick did, for its sounds. */
 namespace happening {
@@ -70,7 +82,7 @@ constexpr uint32_t kCrumble = 1 << 11; // floor falling away, or something falli
 constexpr uint32_t kFuse = 1 << 12;
 constexpr uint32_t kBlast = 1 << 13;
 constexpr uint32_t kBurn = 1 << 14; // a fire put out by a boulder, or a creature burned
-constexpr uint32_t kSnap = 1 << 15; // a trap that has caught something
+constexpr uint32_t kSnap = 1 << 15; // a trap or a spear that has got something
 constexpr uint32_t kDig = 1 << 16;
 constexpr uint32_t kTreasure = 1 << 17;
 constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
@@ -88,6 +100,14 @@ struct Blast {
     int y = 0;
     int reach = 1; // how many cells on each side of it
     int left = 0;  // ticks it's still seen
+};
+
+/** A spear in its hole in the wall, at (x, y), or out of it: `out` of kSpearTicks for each cell it's in. */
+struct Spear {
+    int x = 0;
+    int y = 0;
+    Direction way = Direction::kNone;
+    int out = 0;
 };
 
 /** What a level door in the game's hub leads to, as far as its player has come: for the eye alone. */
@@ -254,6 +274,10 @@ public:
     /** Venom and darts, by the kind of what shot them. */
     const std::vector<Mover> &shots() const { return _shots; }
     ///@}
+    /** The spears, in or out. */
+    const std::vector<Spear> &spears() const { return _spears; }
+    /** Whether a spear is in that cell, out of its hole: it lets nothing in, but for the player, whom it kills. */
+    bool speared(int x, int y) const;
     /** The blasts still to be seen; they've done their harm. */
     const std::vector<Blast> &blasts() const { return _blasts; }
 
@@ -335,6 +359,9 @@ private:
     void washAway();
     void updateBurrows();
     void updateMakers();
+    void updateSpears();
+    // Whether the spear gets into (x, y), the next cell on its way.
+    bool spearPasses(const Spear &spear, int x, int y) const;
     // What fire does to whatever rests in it.
     void burn();
     void die(Death death);
@@ -361,6 +388,7 @@ private:
     std::vector<bool> _seen;                               // of each cell, in a dark level
     std::vector<Burrow> _burrows;
     std::vector<size_t> _makers;
+    std::vector<Spear> _spears;
     std::vector<Mover> _movers;
     std::vector<Mover> _shots;
     std::vector<Blast> _blasts;

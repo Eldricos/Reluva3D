@@ -105,6 +105,20 @@ void drawBeams(Surface &out, const Art &art, const World &world, int x, int y, i
             art.draw(out, Tile(int(Tile::kBeamUp) + int(side)), px, py);
 }
 
+// The hole goes over the spear, for what isn't out of it yet.
+void drawSpear(Surface &out, const Art &art, const World &world, const Spear &spear, const View &view, int clock) {
+    if (spear.out == 0)
+        return;
+    const int x = view.origin.x + spear.x * kTileSize;
+    const int y = view.origin.y + spear.y * kTileSize;
+    const int length = spear.out * kTileSize / kSpearTicks;
+    const Tile shaft = stepX(spear.way) == 0 ? Tile::kSpearUpright : Tile::kSpearLevel;
+    for (int at = length; at > 0; at -= kTileSize)
+        art.draw(out, at == length ? Tile(int(Tile::kSpearTipUp) + int(spear.way)) : shaft, x + at * stepX(spear.way),
+                 y + at * stepY(spear.way));
+    drawGround(out, art, world, spear.x, spear.y, x, y, clock);
+}
+
 Tile playerTile(const Mover &p) {
     // A foot forward for the first half of each step, the other every second cell.
     const bool stride = p.left > p.total / 2;
@@ -157,6 +171,8 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
     });
     eachCell(view, world.width(), world.height(),
              [&](int x, int y, int px, int py) { art.drawThinWalls(out, world.thinWalls(x, y), px, py); });
+    for (const Spear &s : world.spears())
+        drawSpear(out, art, world, s, view, clock);
     const auto drawMover = [&](const Mover &m, Tile tile) {
         const Point at = placeOf(m);
         art.draw(out, tile, view.origin.x + at.x, view.origin.y + at.y);

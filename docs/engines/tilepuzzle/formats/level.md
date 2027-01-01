@@ -90,11 +90,11 @@ solution: R50
 | `8` `6` `2` `4` | Pipes, by the way their water goes on a number pad: up, right, down, left | `5` | Broken pipe |
 | `'` `]` `;` `[` | Lamps: up, right, down, left | `c` | Crystal |
 | `A` `}` `V` `{` | Boulder makers: up, right, down, left | `$` | Gem gate |
-| `L` | Level door, in a hub | | |
+| `a` `k` `h` `"` | Spears: up, right, down, left | `L` | Level door, in a hub |
 
 ### The link colours
 
-Gates, burrows, boulder makers, jets, traps, switches, plates, levers, crystals
+Gates, burrows, boulder makers, spears, jets, traps, switches, plates, levers, crystals
 and teleporters have a [link colour](../systems/rules.md#link-colours). The `colors:` grid has
 its first letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p`
 purple or `c` cyan. Every other cell has a `.`; so may a linked one, which is

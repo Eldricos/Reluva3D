@@ -69,6 +69,8 @@ World::World(const Level &level)
                 _pipes.push_back(i);
             if (makerDirection(_ground[i]) != Direction::kNone)
                 _makers.push_back(i);
+            if (const Direction d = spearDirection(_ground[i]); d != Direction::kNone)
+                _spears.push_back({x, y, d, 0});
             if (isControl(_ground[i]))
                 _prompts |= uint8_t(1 << _colors[i]);
             int toX = 0;
@@ -203,7 +205,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
     const int x = boulder.x + stepX(d);
     const int y = boulder.y + stepY(d);
     if (!inside(x, y) || holds(boulder.x, boulder.y) || playerAt(x, y) || occupant(x, y) ||
-        item(x, y) != ThingKind::kNone || walledOff(x, y, d))
+        item(x, y) != ThingKind::kNone || walledOff(x, y, d) || speared(x, y))
         return false;
     const Ground g = ground(x, y);
     if (isGate(g))
@@ -239,7 +241,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     const int x = creature.x + stepX(d);
     const int y = creature.y + stepY(d);
     if (!inside(x, y) || holds(creature.x, creature.y) || occupant(x, y) || item(x, y) != ThingKind::kNone ||
-        walledOff(x, y, d) || flow(x, y) != Direction::kNone)
+        walledOff(x, y, d) || flow(x, y) != Direction::kNone || speared(x, y))
         return false;
     switch (ground(x, y)) {
     case Ground::kFloor:
@@ -345,6 +347,8 @@ void World::tick(Direction held) {
         washAway();
     if (_status == Status::kPlaying)
         burn();
+    if (_status == Status::kPlaying)
+        updateSpears();
     if (_status == Status::kPlaying)
         updateBurrows();
     updateMakers();
@@ -598,7 +602,8 @@ void World::boulderArrives(Mover &boulder) {
         toggle(i);
         break;
     case Ground::kTeleporter:
-        if (!leadsTo(boulder.x, boulder.y, x, y) || occupant(x, y) || playerAt(x, y) || item(x, y) != ThingKind::kNone)
+        if (!leadsTo(boulder.x, boulder.y, x, y) || occupant(x, y) || playerAt(x, y) ||
+            item(x, y) != ThingKind::kNone || speared(x, y))
             break;
         std::swap(_occupants[i], _occupants[index(x, y)]);
         boulder.x = boulder.fromX = int16_t(x);
@@ -878,6 +883,51 @@ void World::updateMakers() {
     }
 }
 
+bool World::speared(int x, int y) const {
+    return std::any_of(_spears.begin(), _spears.end(), [x, y](const Spear &s) {
+        const int far = (x - s.x) * stepX(s.way) + (y - s.y) * stepY(s.way);
+        return far > 0 && x == s.x + far * stepX(s.way) && y == s.y + far * stepY(s.way) &&
+               s.out > (far - 1) * kSpearTicks;
+    });
+}
+
+bool World::spearPasses(const Spear &spear, int x, int y) const {
+    if (!inside(x, y) || !isClear(x, y, spear.way))
+        return false;
+    const Mover *m = occupant(x, y);
+    return !m || (!isPushed(m->kind) && !isStone(m->kind));
+}
+
+void World::updateSpears() {
+    for (Spear &s : _spears) {
+        const int color = linkColor(s.x, s.y);
+        const int at = (_ticks + (kLinkColors - color) * kSpearApartTicks) % kSpearCycleTicks;
+        if (worked(color) || at < kSpearCycleTicks - kSpearOutTicks) {
+            s.out = std::max(0, s.out - 1);
+            continue;
+        }
+        if (s.out == kSpearReach * kSpearTicks)
+            continue;
+        const int far = s.out / kSpearTicks + 1;
+        const int x = s.x + far * stepX(s.way);
+        const int y = s.y + far * stepY(s.way);
+        if (s.out % kSpearTicks != 0 || spearPasses(s, x, y))
+            ++s.out;
+        else if (Mover *m = inside(x, y) && !walledOff(x, y, s.way) ? occupant(x, y) : nullptr;
+                 m && m->kind == ThingKind::kKeg)
+            light(*m);
+    }
+    if (_spears.empty())
+        return;
+    if (speared(_player.x, _player.y))
+        die(Death::kSpear);
+    for (Mover &m : _movers)
+        if (!m.gone && isCreature(m.kind) && !isStone(m.kind) && speared(m.x, m.y)) {
+            remove(m);
+            _happened |= happening::kSnap;
+        }
+}
+
 void World::updateBurrows() {
     for (Burrow &b : _burrows) {
         const int x = int(b.cell % size_t(_width));
@@ -925,8 +975,8 @@ size_t World::size() const {
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_thinWalls) + bytes(_occupants) +
            bytes(_plates) + bytes(_goals) + bytes(_lamps) + bytes(_crystals) + bytes(_pipes) + bytes(_levers) +
            bytes(_beams) + bytes(_flow) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) +
-           bytes(_disguises) + bytes(_burrows) + bytes(_makers) + bytes(_movers) + bytes(_shots) + bytes(_blasts) +
-           _seen.size() / 8;
+           bytes(_disguises) + bytes(_burrows) + bytes(_makers) + bytes(_spears) + bytes(_movers) + bytes(_shots) +
+           bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {
@@ -954,6 +1004,10 @@ uint64_t World::hash() const {
         h = mixed(h, b.wait);
     for (const Lever &l : _levers)
         h = mixed(h, l.isPulled ? 1 : 0);
+    for (const Spear &s : _spears)
+        h = mixed(h, uint64_t(s.out));
+    if (!_spears.empty())
+        h = mixed(h, uint64_t(_ticks % kSpearCycleTicks));
     return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled ^ _opened));
 }
 

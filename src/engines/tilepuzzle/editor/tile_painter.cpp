@@ -24,10 +24,10 @@ constexpr Rect kCanvas{44, 72, 44 + kTileSize *kZoom + 1, 72 + kTileSize *kZoom 
 constexpr int kRight = 324; // where all beside the canvas starts
 constexpr int kTiles = int(Tile::kCount);
 constexpr int kTileColumns = 16;
-constexpr int kTileRows = 10; // that there's room for
+constexpr int kTileRows = 11; // that there's room for
 static_assert(kTiles <= kTileRows * kTileColumns);
 constexpr int kTileCell = kTileSize + 1;
-constexpr int kTilesTop = kCanvas.top - 2 * kTileCell;
+constexpr int kTilesTop = kCanvas.top - 44;
 constexpr int kNameTop = kTilesTop + kTileRows * kTileCell + 5;
 
 constexpr int kColorsTop = kNameTop + 36;
@@ -35,7 +35,7 @@ constexpr int kColorSize = 18;
 constexpr Rect kNoColor{kRight + 8 * kColorSize + 4, kColorsTop, kRight + 9 * kColorSize + 4,
                         kColorsTop + 2 * kColorSize};
 
-constexpr int kButtonsTop = kNoColor.bottom + 4;
+constexpr int kButtonsTop = kNoColor.bottom + 2;
 constexpr int kButtonColumns = 3;
 constexpr int kButtonWidth = 55;
 
@@ -56,8 +56,8 @@ constexpr Button kButtons[] = {{"Draw", 'b'},           {"Line", 'l'},   {"Fill"
 
 Rect buttonArea(int i) {
     const int x = kRight + i % kButtonColumns * (kButtonWidth + 1);
-    const int y = kButtonsTop + i / kButtonColumns * 15;
-    return {x, y, x + kButtonWidth, y + 14};
+    const int y = kButtonsTop + i / kButtonColumns * 13;
+    return {x, y, x + kButtonWidth, y + 12};
 }
 
 Rect tileArea(int i) {
@@ -397,7 +397,7 @@ private:
             const Rect r = buttonArea(i);
             const bool chosen = _tool == Tool(i);
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kCyan);
-            text::draw(out, r.left + 4, r.top + 3, kButtons[i].label, chosen ? ega::kBlack : ega::kWhite);
+            text::draw(out, r.left + 4, r.top + 2, kButtons[i].label, chosen ? ega::kBlack : ega::kWhite);
         }
     }
 
@@ -434,7 +434,7 @@ private:
             {"Arrows", "another tile; a green frame marks those the game has its own of"},
             {"Ctrl+Z  Ctrl+Y  Ctrl+S", "undo, redo, save"},
         };
-        int y = kCanvas.bottom + 10;
+        int y = kCanvas.bottom + 16;
         text::draw(out, 44, y, text::fitted(_message, out.w - 88), ega::kWhite);
         y += 14;
         for (const auto &[keys, what] : kLines) {

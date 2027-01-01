@@ -799,6 +799,100 @@ void testThinWalls() {
     CHECK(blast.ground(2, 1) == Ground::kFloor && blast.status() == Status::kPlaying);
 }
 
+void testSpears() {
+    constexpr int kIn = kSpearCycleTicks - kSpearOutTicks; // ticks before a red one first comes out
+    const auto setRow = [](const std::string &row) {
+        return std::vector<std::string>{"########", row, "#.....@#", "########"};
+    };
+
+    // Out, a cell at a time, for as long as it stays, and back.
+    World world(levelOf(setRow("#k.....#")));
+    hold(world, kStill, kIn - 1);
+    CHECK(!world.speared(2, 1));
+    world.tick(kStill);
+    CHECK(world.speared(2, 1) && !world.speared(3, 1) && !world.speared(2, 2) && !world.speared(1, 1));
+    hold(world, kStill, 2 * kSpearTicks);
+    CHECK(world.speared(4, 1) && !world.speared(5, 1));
+    hold(world, kStill, kSpearOutTicks - 2 * kSpearTicks - 1);
+    CHECK(world.speared(4, 1) && !world.speared(5, 1));
+    hold(world, kStill, kSpearReach * kSpearTicks);
+    CHECK(!world.speared(2, 1) && world.spears()[0].out == 0);
+    hold(world, kStill, kSpearCycleTicks);
+    CHECK(world.spears()[0].out == 0 && world.status() == Status::kPlaying);
+
+    // It kills who stands there, and who walks into it.
+    World stood(levelOf({"######", "#k..@#", "######"}));
+    hold(stood, kStill, kIn + 2 * kSpearTicks - 1);
+    CHECK(stood.status() == Status::kPlaying);
+    stood.tick(kStill);
+    CHECK(stood.death() == Death::kSpear);
+    World walked(levelOf({"#####", "#k..#", "#.@.#", "#####"}));
+    hold(walked, kStill, kIn);
+    walked.tick(kUp);
+    CHECK(walked.death() == Death::kSpear);
+
+    // A boulder jams it, and can't be pushed into it; pushed out of its way, it lets the spear on.
+    World jammed(levelOf({"#######", "#.....#", "#k.O..#", "#..@..#", "#######"}));
+    hold(jammed, kStill, kIn + kSpearOutTicks - 20);
+    CHECK(jammed.speared(2, 2) && !jammed.speared(3, 2) && jammed.spears()[0].out == kSpearTicks);
+    jammed.tick(kUp);
+    CHECK(jammed.movers()[0].y == 1 && jammed.speared(3, 2) && jammed.death() == Death::kSpear);
+    World beside(levelOf({"######", "#k...#", "#.O..#", "#.@..#", "######"}));
+    hold(beside, kStill, kIn);
+    hold(beside, kUp, 5);
+    CHECK(playerAt(beside, 2, 3) && beside.movers()[0].y == 2);
+
+    // So do walls, shut gates, thin walls, statues and golems, but not gems, fire or a pit.
+    const auto reach = [](const Level &level) {
+        World w(level);
+        hold(w, kStill, kSpearCycleTicks - 1);
+        return w.spears()[0].out / kSpearTicks;
+    };
+    CHECK(reach(levelOf(setRow("#k.#...#"))) == 1 && reach(levelOf(setRow("#k.|...#"))) == 1 &&
+          reach(levelOf(setRow("#kr....#"))) == 0 && reach(levelOf(setRow("#k.Z...#"))) == 1 &&
+          reach(levelOf(setRow("#k*f_..#"))) == 3);
+    Level golem = levelOf(setRow("#k.....#"));
+    golem.setThing(3, 1, {ThingKind::kGolem, kUp, 1});
+    CHECK(reach(golem) == 1);
+    Level thin = levelOf(setRow("#k.....#"));
+    thin.setThinWall(3, 1, kRight, true);
+    CHECK(reach(thin) == 2);
+
+    // Creatures it gets are gone, and none walks into it.
+    Level beetles = levelOf({"#######", "#k....#", "#.....#", "#######"});
+    beetles.setThing(3, 1, {ThingKind::kSnake, kRight});
+    beetles.setThing(2, 2, {ThingKind::kBeetle, kUp});
+    beetles.setThing(5, 2, {ThingKind::kPlayer, kDown});
+    World creatures(beetles);
+    hold(creatures, kStill, kIn + 2 * kSpearTicks);
+    CHECK(creatures.movers()[0].gone);
+
+    // A keg it gets to is lit.
+    World keg(levelOf(setRow("#k.K...#")));
+    hold(keg, kStill, kIn + kSpearTicks + 2);
+    CHECK(keg.movers()[0].rest > 0);
+
+    // Worked, it stays in; and each colour's comes out after the one before.
+    World switched(levelOf({"#####", "#ks@#", "#...#", "#####"}));
+    walk(switched, kLeft);
+    hold(switched, kStill, 2 * kSpearCycleTicks);
+    CHECK(switched.status() == Status::kPlaying && switched.spears()[0].out == 0);
+    Level blue = levelOf(setRow("#k.....#"));
+    blue.setGround(1, 1, Ground::kSpearRight, 1);
+    World later(blue);
+    hold(later, kStill, kIn + kSpearApartTicks - 1 + 2 * kSpearCycleTicks);
+    CHECK(later.spears()[0].out == 0);
+    later.tick(kStill);
+    CHECK(later.spears()[0].out == 1);
+
+    // When it comes out next is part of where a game stands, and a copy goes on as the original.
+    World other = later;
+    other.tick(kStill);
+    CHECK(other.hash() != later.hash());
+    later.tick(kStill);
+    CHECK(other.hash() == later.hash());
+}
+
 void testGolem() {
     Level level = levelOf({"########", "#s@....#", "####M..#", "########"});
     World world(level);
@@ -1272,6 +1366,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"burrows", [](const auto &) { testBurrows(); }},
                                             {"thin walls", [](const auto &) { testThinWalls(); }},
                                             {"boulder makers", [](const auto &) { testMakers(); }},
+                                            {"spears", [](const auto &) { testSpears(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},
                                             {"sign", [](const auto &) { testSign(); }},

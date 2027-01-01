@@ -90,6 +90,10 @@ enum class Ground : uint8_t {
     kMakerRight,
     kMakerDown,
     kMakerLeft,
+    kSpearUp, // the hole, named for where its spear goes
+    kSpearRight,
+    kSpearDown,
+    kSpearLeft,
     kPipeUp, // named for where its water goes
     kPipeRight,
     kPipeDown,
@@ -211,9 +215,8 @@ constexpr bool isPushed(ThingKind kind) {
     return kind >= ThingKind::kBoulder && kind <= ThingKind::kMirrorFalling;
 }
 /**
- * The walls, whatever they look like, and what's built into them: levers, crystals, boulder makers, pipes and
- * lamps. A secret door
- * is one until it's opened, a fake wall isn't.
+ * The walls, whatever they look like, and what's built into them: levers, crystals, boulder makers, spears,
+ * pipes and lamps. A secret door is one until it's opened, a fake wall isn't.
  */
 constexpr bool isWall(Ground ground) {
     return (ground >= Ground::kWall && ground <= Ground::kInvisibleWall) ||
@@ -277,6 +280,11 @@ constexpr Direction makerDirection(Ground ground) {
     return ground >= Ground::kMakerUp && ground <= Ground::kMakerLeft ? Direction(int(ground) - int(Ground::kMakerUp))
                                                                       : Direction::kNone;
 }
+/** The way a spear comes out of its hole in the wall; kNone for other ground. */
+constexpr Direction spearDirection(Ground ground) {
+    return ground >= Ground::kSpearUp && ground <= Ground::kSpearLeft ? Direction(int(ground) - int(Ground::kSpearUp))
+                                                                      : Direction::kNone;
+}
 /** Whether it's a hole in the wall for creatures. */
 constexpr bool isBurrow(Ground ground) {
     return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
@@ -304,7 +312,7 @@ constexpr bool hasText(Ground ground) {
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kMakerLeft;
+    return ground >= Ground::kGateShut && ground <= Ground::kSpearLeft;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;

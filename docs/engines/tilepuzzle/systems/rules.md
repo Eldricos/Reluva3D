@@ -27,14 +27,16 @@ the next, and is in the new cell from the moment it sets off.
 | A snake, between one spit and the next | 90 |
 | A statue, between one dart and the next | 30 |
 | A burrow, between one creature and the next | 180 |
+| A spear, for each cell out or back | 6 |
+| A spear, from one thrust to the next | 120 |
 | A keg, from lighting to its blast | 90 |
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the level's
 top left to its bottom right, then venom and darts, then light, then the gates,
 jets and traps, then running water, then what water washes away and fire burns,
-then what comes out of burrows and boulder makers. What comes out moves in the
-place of something that's gone, or after all the others.
+then spears, then what comes out of burrows and boulder makers. What comes out
+moves in the place of something that's gone, or after all the others.
 
 A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
 nothing else.
@@ -70,7 +72,7 @@ nothing else.
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Lever | Pulls it | No | No | No |
 | Pipe | Breaks it, which leaves a broken pipe | No | No | No |
-| Broken pipe, lamp, crystal, boulder maker | No | No | No | No |
+| Broken pipe, lamp, crystal, boulder maker, a spear's hole | No | No | No | No |
 | Sign | Yes, and reads it | No | No | No |
 | Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
@@ -164,7 +166,7 @@ and shut for ever.
 
 ### Link colours
 
-Gates, burrows, boulder makers, jets, traps, golems, switches, plates, levers,
+Gates, burrows, boulder makers, spears, jets, traps, golems, switches, plates, levers,
 crystals and teleporters each have one of six colours: red, blue, green, yellow, purple or
 cyan. They work only with what has the same colour.
 
@@ -190,6 +192,16 @@ cyan. They work only with what has the same colour.
   of its colour, the next boulder comes as soon as the last is out of that
   cell. With one, a boulder comes each time it's worked: a step on a switch,
   a plate that goes down, a crystal that's lit, or the last of the levers.
+- **A spear** comes out of a hole in the wall, up to three cells the way it
+  points, a cell in 6 ticks, and goes back in: it's on its way out, or out, for
+  50 ticks of every 120. It kills the player and creatures in the cells it's in.
+  Creatures don't walk into it, and nothing can be pushed there. Whatever would
+  stop venom stops it short, and so do boulders, kegs, mirrors, statues and
+  golems, not other creatures: a boulder in front of the hole keeps it in. Once
+  that's gone, the spear goes on. A keg that stops one is lit. Spears of a colour
+  come out together, the red first after 70 ticks, and each colour 20 after the
+  one before it: blue, green, yellow, purple, cyan. While their colour is
+  worked, they stay in.
 - **A teleporter** takes the player or a boulder to the next of its colour,
   counted line by line from the top left, and the last to the first: so two
   lead to each other. Whatever comes out stands there until it steps off or is
@@ -224,7 +236,7 @@ top right corner of whatever goes by its colour, in the game and the editor.
   they swim, and with heavy boots rollers don't carry them. Fireproof boots
   keep fire and jets from burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
-  it, a keg is lit; so it is by venom, by a dart and by fire. Its blast takes
+  it, a keg is lit; so it is by venom, by a dart, by a spear and by fire. Its blast takes
   in the eight cells around it: cracked walls, dirt, fires and mines become
   floor, creatures are gone, other kegs go off, and the player dies. A lit keg
   can still be pushed, and water or a pit puts it out.
@@ -257,7 +269,7 @@ snake or a statue.
 ### The end
 
 The player wins on reaching the open exit, and loses by drowning, burning,
-falling into a pit, being caught, being hit by venom, a dart or a blast,
+falling into a pit, being caught, being hit by venom, a dart, a spear or a blast,
 stepping on a mine, or running out of time. A lost level starts afresh.
 
 ## In Reluva

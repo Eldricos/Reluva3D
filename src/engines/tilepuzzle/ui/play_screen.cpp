@@ -99,6 +99,8 @@ const char *deathText(Death death) {
         return "The venom got you.";
     case Death::kDart:
         return "The dart got you.";
+    case Death::kSpear:
+        return "The spear got you.";
     case Death::kTime:
         return "Out of time.";
     default:

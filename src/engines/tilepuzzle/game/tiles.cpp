@@ -9,6 +9,8 @@ namespace {
 
 constexpr const char *kMakerHelp =
     "Puts a boulder in front: again once that's gone or, with a switch of its colour, each time it's worked.";
+constexpr const char *kSpearHelp =
+    "Thrusts out three cells, again and again, and kills. Boulders stop it, and so do switches of its colour.";
 
 // In Ground's order.
 constexpr TileInfo kGrounds[] = {
@@ -67,6 +69,10 @@ constexpr TileInfo kGrounds[] = {
     {'}', nullptr, "Boulder Maker Right", kMakerHelp},
     {'V', nullptr, "Boulder Maker Down", kMakerHelp},
     {'{', nullptr, "Boulder Maker Left", kMakerHelp},
+    {'a', nullptr, "Spear Up", kSpearHelp},
+    {'k', nullptr, "Spear Right", kSpearHelp},
+    {'h', nullptr, "Spear Down", kSpearHelp},
+    {'"', nullptr, "Spear Left", kSpearHelp},
     {'8', nullptr, "Pipe Up", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'6', nullptr, "Pipe Right", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'2', nullptr, "Pipe Down", "Water runs from it as far as it can. Walk into the pipe to break it."},

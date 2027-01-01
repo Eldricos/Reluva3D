@@ -236,7 +236,9 @@ Art::Art() {
                                       {Tile::kFlowUp, pic::kFlowUpHalf},
                                       {Tile::kLampUp, pic::kLampUpHalf},
                                       {Tile::kBeamUp, pic::kBeamUpHalf},
-                                      {Tile::kMakerUp, pic::kMakerUpHalf}}) {
+                                      {Tile::kMakerUp, pic::kMakerUpHalf},
+                                      {Tile::kSpearHoleUp, pic::kSpearHoleUpHalf},
+                                      {Tile::kSpearTipUp, pic::kSpearTipUpHalf}}) {
         TilePixels turning = readHalf(half);
         for (int d = 0; d < 4; ++d) {
             set(Tile(int(first) + d), turning);
@@ -246,6 +248,9 @@ Art::Art() {
     const TilePixels thin = readHalf(pic::kThinUprightHalf);
     set(Tile::kThinUpright, thin);
     set(Tile::kThinLevel, rotated(thin));
+    const TilePixels shaft = readHalf(pic::kSpearUprightHalf);
+    set(Tile::kSpearUpright, shaft);
+    set(Tile::kSpearLevel, rotated(shaft));
     const TilePixels mirror = read(pic::kMirrorRising);
     set(Tile::kMirrorRising, mirror);
     set(Tile::kMirrorFalling, mirrored(mirror));
@@ -576,6 +581,10 @@ Tile Art::groundTile(Ground ground) {
         Tile::kMakerRight,
         Tile::kMakerDown,
         Tile::kMakerLeft,
+        Tile::kSpearHoleUp,
+        Tile::kSpearHoleRight,
+        Tile::kSpearHoleDown,
+        Tile::kSpearHoleLeft,
         Tile::kPipeUp,
         Tile::kPipeRight,
         Tile::kPipeDown,

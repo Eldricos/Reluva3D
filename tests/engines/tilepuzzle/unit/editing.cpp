@@ -384,6 +384,8 @@ void testChecks() {
     CHECK(checkLevel(levelOf({"######", "#@}0X#", "#....#", "######"})).empty());
     CHECK(checkLevel(levelOf({"######", "#@s}.#", "#...X#", "######"})).empty());
     CHECK(finds(levelOf({"#####", "#@.X#", "#..}#", "#####"}), "A boulder maker has a wall", false));
+    CHECK(checkLevel(levelOf({"######", "#@sk.#", "#...X#", "######"})).empty());
+    CHECK(finds(levelOf({"#####", "#@.X#", "#..k#", "#####"}), "A spear has a wall", false));
     CHECK(finds(levelOf({"######", "#@q.X#", "######"}), "There's a thief", false));
     CHECK(finds(levelOf({"#####", "#@|X#", "##c##"}), "There's a crystal, but no lamp", false));
     CHECK(finds(levelOf({"#####", "#@.X#", "##'##"}), "There's a lamp, but no crystal", false));
@@ -530,7 +532,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 11 * 4 * 3 + 12 * 2);
+    CHECK(sets == 13 * 4 * 3 + 13 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

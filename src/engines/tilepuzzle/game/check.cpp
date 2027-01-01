@@ -133,7 +133,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             ++grounds[size_t(g)];
             controls[color] |= isControl(g);
             worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g) ||
-                             isTrap(g) || makerDirection(g) != Direction::kNone;
+                             isTrap(g) || makerDirection(g) != Direction::kNone ||
+                             spearDirection(g) != Direction::kNone;
             teleporters[color] += g == Ground::kTeleporter ? 1 : 0;
             if (const Thing t = level.thing(x, y); t.kind == ThingKind::kGolem)
                 worked[t.linkColor] = true;
@@ -257,15 +258,19 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("There's a crystal, but no lamp to light it.", grounded(Ground::kCrystal));
     else if (!has(Ground::kCrystal) && !lamps.empty())
         add("There's a lamp, but no crystal for its light.", lamps);
-    if (std::vector<Cell> blocked = cellsWhere([&](int x, int y) {
-            const Direction d = makerDirection(level.ground(x, y));
+    const auto facingWalls = [&](Direction (*wayOf)(Ground)) {
+        return cellsWhere([&](int x, int y) {
+            const Direction d = wayOf(level.ground(x, y));
             const int toX = x + stepX(d);
             const int toY = y + stepY(d);
             return d != Direction::kNone &&
                    (!level.inside(toX, toY) || level.hasThinWall(x, y, d) || isWall(level.ground(toX, toY)));
         });
-        !blocked.empty())
+    };
+    if (std::vector<Cell> blocked = facingWalls(makerDirection); !blocked.empty())
         add("A boulder maker has a wall in front of it.", std::move(blocked));
+    if (std::vector<Cell> blocked = facingWalls(spearDirection); !blocked.empty())
+        add("A spear has a wall in front of it.", std::move(blocked));
     if (std::vector<Cell> away = cellsWhere([&](int x, int y) {
             return level.ground(x, y) == Ground::kLever &&
                    std::none_of(kDirections.begin(), kDirections.end(), [&](Direction d) {

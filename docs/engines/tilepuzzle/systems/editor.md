@@ -274,7 +274,7 @@ After each change the level is looked over, and its solution is played again:
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
 - a thief in a level with nothing to wear;
-- a boulder maker with a wall in front of it;
+- a boulder maker or a spear with a wall in front of it;
 - a crystal without a lamp, a lamp without a crystal, and a lever that the
   player can't get to;
 - a cracked wall in a level without a powder keg;

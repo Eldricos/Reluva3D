@@ -176,6 +176,16 @@ constexpr const char *kNames[] = {
     "Boulder maker, left",
     "Thin wall, upright",
     "Thin wall, level",
+    "Spear's hole, up",
+    "Spear's hole, right",
+    "Spear's hole, down",
+    "Spear's hole, left",
+    "Spear's tip, up",
+    "Spear's tip, right",
+    "Spear's tip, down",
+    "Spear's tip, left",
+    "Spear's shaft, upright",
+    "Spear's shaft, level",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -205,14 +215,15 @@ bool isLinked(Tile tile) {
     return isIn(tile, Tile::kGateShut, Tile::kPlateDown) || isIn(tile, Tile::kTeleporter1, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kGolemUp, Tile::kGolemRestLeft) || isIn(tile, Tile::kJetsOff, Tile::kJetsOn2) ||
            isIn(tile, Tile::kTrapSet, Tile::kTrapOpen) || isIn(tile, Tile::kLever, Tile::kCrystalLit) ||
-           isIn(tile, Tile::kMakerUp, Tile::kMakerLeft);
+           isIn(tile, Tile::kMakerUp, Tile::kMakerLeft) || isIn(tile, Tile::kSpearHoleUp, Tile::kSpearHoleLeft);
 }
 
 bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2) ||
            isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft) || isIn(tile, Tile::kGoal, Tile::kThief) ||
-           isIn(tile, Tile::kLever, Tile::kLampLeft) || isIn(tile, Tile::kMakerUp, Tile::kMakerLeft);
+           isIn(tile, Tile::kLever, Tile::kLampLeft) || isIn(tile, Tile::kMakerUp, Tile::kMakerLeft) ||
+           isIn(tile, Tile::kSpearHoleUp, Tile::kSpearHoleLeft);
 }
 
 Tile otherFrame(Tile tile) {
@@ -232,8 +243,9 @@ Tile otherFrame(Tile tile) {
 
 std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &picture) {
     // Those seen from above, or that lie on the floor: up, right, down and left.
-    for (const Tile up : {Tile::kRollerUp, Tile::kScorpionUp, Tile::kBeetleUp, Tile::kOneWayUp, Tile::kDartUp,
-                          Tile::kPipeUp, Tile::kFlowUp, Tile::kLampUp, Tile::kBeamUp, Tile::kMakerUp}) {
+    for (const Tile up :
+         {Tile::kRollerUp, Tile::kScorpionUp, Tile::kBeetleUp, Tile::kOneWayUp, Tile::kDartUp, Tile::kPipeUp,
+          Tile::kFlowUp, Tile::kLampUp, Tile::kBeamUp, Tile::kMakerUp, Tile::kSpearHoleUp, Tile::kSpearTipUp}) {
         const int way = int(tile) - int(up);
         if (way < 0 || way > 3)
             continue;
@@ -259,10 +271,13 @@ std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &
         }
         return others;
     }
-    if (tile == Tile::kThinUpright)
-        return {{Tile::kThinLevel, rotated(picture)}};
-    if (tile == Tile::kThinLevel)
-        return {{Tile::kThinUpright, rotated(rotated(rotated(picture)))}};
+    for (const Tile upright : {Tile::kThinUpright, Tile::kSpearUpright}) {
+        const Tile level = Tile(int(upright) + 1);
+        if (tile == upright)
+            return {{level, rotated(picture)}};
+        if (tile == level)
+            return {{upright, rotated(rotated(rotated(picture)))}};
+    }
     constexpr std::pair<Tile, Tile> kMirrored[] = {
         {Tile::kPlayerDown1, Tile::kPlayerDown2},    {Tile::kPlayerUp1, Tile::kPlayerUp2},
         {Tile::kPlayerRight1, Tile::kPlayerLeft1},   {Tile::kPlayerRight2, Tile::kPlayerLeft2},

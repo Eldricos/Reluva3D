@@ -206,6 +206,16 @@ enum class Tile : uint8_t {
     kMakerLeft,
     kThinUpright,
     kThinLevel,
+    kSpearHoleUp,
+    kSpearHoleRight,
+    kSpearHoleDown,
+    kSpearHoleLeft,
+    kSpearTipUp,
+    kSpearTipRight,
+    kSpearTipDown,
+    kSpearTipLeft,
+    kSpearUpright,
+    kSpearLevel,
     kCount
 };
 
