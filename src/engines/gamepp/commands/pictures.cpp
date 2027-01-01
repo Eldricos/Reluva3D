@@ -364,6 +364,9 @@ void PictureCommands::addInstances() {
     change(0xf0014, [](ScriptCall &c, Scene::Instance &i) { i.frame = c.number(kPart); });
     change(0xf001e,
            [this](ScriptCall &c, Scene::Instance &i) { i.animation = _scene.animationOf(pathOf(c.bits(kPart))); });
+    // Back to the model's own.
+    change(0x140001, [](ScriptCall &c, Scene::Instance &i) { i.materials.erase(c.bits(kPart)); });
+    change(0x140002, [](ScriptCall &, Scene::Instance &i) { i.materials.clear(); });
     change(0x140005, [](ScriptCall &c, Scene::Instance &i) { i.materials[c.bits(kPart)] = c.bits(2 * kPart); });
     change(0x140016, [](ScriptCall &c, Scene::Instance &i) { i.backwards = c.bits(kPart); });
     change(0x140014, [](ScriptCall &c, Scene::Instance &i) { i.testDepth = c.bits(kPart); });
