@@ -66,7 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `files <folder>` | lists every file, with its size |
 | `check <game folder>` | compares every file with version 1.00's |
-| `run <game folder>` | runs the game with no window, with clicks and pictures by frame, or by commands typed as it goes (`-console`), and keeps what it plays. `-present-late` overlaps the game and its drawing, as the player does |
+| `run <game folder>` | runs the game with no window, with clicks and pictures by frame, or by commands typed as it goes (`-console`), and keeps what it plays. `-present-late` overlaps the game and its drawing, as the player does. `-play` has it play itself, `-from` any scene, with the story's flags given by `-flag` ([running.md](systems/running.md#in-reluva)) |
 | `archives <game folder>` | reads and decodes every entry of the archives |
 | `list`, `show`, `extract` | an archive's entries; one as text; one as a file, or a picture as a PNG |
 | `scenes`, `movies`, `battles` | the lists of each |

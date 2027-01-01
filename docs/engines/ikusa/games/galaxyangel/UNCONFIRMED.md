@@ -18,8 +18,8 @@ for.
 
 ## Seen running, not traced in the code
 
-- **No CD is asked for.** Reluva gives it none, and nothing complains as far
-  as the first battle's end
+- **No CD is asked for.** Reluva gives it none, and nothing complains to
+  the game's end
   ([running.md](systems/running.md#what-it-asks-of-windows)).
 - **Lines of conversation are 24 pixels apart**
   ([text.md](systems/text.md#drawing-a-character)).
@@ -32,8 +32,7 @@ for.
   the same names ([files.md](formats/files.md#the-installer)). Setup itself
   hasn't been run.
 - **What the tables' values mean**, the map's and the battles'
-  ([tables.md](formats/tables.md#the-map-tbi_01tbl-to-tbi_10tbl)), and where
-  each `\Exit` leads ([scripts.md](formats/scripts.md#leaving-the-scripts)).
+  ([tables.md](formats/tables.md#the-map-tbi_01tbl-to-tbi_10tbl)).
 - **The battles' rules are in `GA.exe`:** only tables and models have been
   found for them in the files.
 

@@ -10,7 +10,7 @@ four CDs, the first of a series. Game id `galaxyangel`, on the
 
 | Release | Program | State |
 |---|---|---|
-| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Recognised, imported from its CDs, and runs as far as winning its first battle |
+| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Recognised, imported from its CDs, and plays to its endings |
 
 Others are [listed](https://vndb.org/v860), and none has been looked at: an
 edition on DVD (December 2002), later ones, and unofficial translations into
@@ -20,10 +20,11 @@ either: import the game from its CDs.
 
 ## Where it stands
 
-It starts, and plays from its title screen through the prologue and the
-first conversations, their text right, to the first battle, which can be won,
-with its movies, music, voices and effects, by the mouse. What comes after
-hasn't been tried. Reluva runs the game's own program in its
+It plays from a new game to its endings, all its text right, with its
+battles, movies, music, voices and effects, and saves and loads. `reluva-tool`
+has played it so, [by itself](systems/running.md#in-reluva): every chapter,
+battle and ending. A person has played only its first part.
+Reluva runs the game's own program in its
 x86 emulator ([running.md](systems/running.md)). What comes next is in
 [PLAN.md](PLAN.md).
 
@@ -53,8 +54,8 @@ reluva-tool import <CDs> <destination> --choose 2
 | Page | What's in it |
 |---|---|
 | This page | The game's releases, where it stands |
-| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [archives](formats/archives.md), [tables](formats/tables.md), [scripts](formats/scripts.md), [pictures and animations](formats/pictures.md), [movies](formats/movies.md) |
-| [systems/](systems/) | How it works: [its program, and what it needs](systems/running.md), [text](systems/text.md), [sound](systems/sound.md) |
+| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [archives](formats/archives.md), [tables](formats/tables.md), [scripts](formats/scripts.md), [pictures and animations](formats/pictures.md), [movies](formats/movies.md), [saved games and settings](formats/saves.md) |
+| [systems/](systems/) | How it works: [its program, and what it needs](systems/running.md), [text](systems/text.md), [sound](systems/sound.md), [the battles](systems/battles.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

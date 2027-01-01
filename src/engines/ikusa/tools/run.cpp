@@ -12,7 +12,9 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "emulation/x86/com.h"
+#include "engines/ikusa/galaxyangel/formats/saved_game.h"
 #include "engines/ikusa/galaxyangel/host/game_process.h"
+#include "engines/ikusa/tools/autoplay.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -27,6 +29,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -61,7 +64,12 @@ struct Options {
     bool files = false;
     bool log = false;
     bool console = false;
-    bool presentLate = false; // DirectX::presentLate, as the player has it
+    bool sketch = false;              // only the pictures kept are drawn
+    std::optional<uint32_t> autoplay; // the seed of what AutoPlayer picks
+    uint64_t playUntil = UINT64_MAX;  // its last frame, the presses given going on from there
+    int from = 0;                     // the scene to go on with, from a saved game made for it
+    std::vector<uint64_t> flags;      // the story's flags set in it
+    bool presentLate = false;         // DirectX::presentLate, as the player has it
     std::vector<Press> presses;
 };
 
@@ -102,6 +110,7 @@ bool readOptions(int argc, char **argv, Options &o) {
         static const std::map<std::string, bool Options::*> kSwitches = {{"-files", &Options::files},
                                                                          {"-log", &Options::log},
                                                                          {"-console", &Options::console},
+                                                                         {"-sketch", &Options::sketch},
                                                                          {"-present-late", &Options::presentLate}};
         if (const auto it = kSwitches.find(arg); it != kSwitches.end()) {
             o.*it->second = true;
@@ -129,6 +138,14 @@ bool readOptions(int argc, char **argv, Options &o) {
             o.instructionsPerMs = std::max<uint64_t>(1, number);
         else if (arg == "-speed")
             o.speed = number;
+        else if (arg == "-play")
+            o.autoplay = uint32_t(number);
+        else if (arg == "-play-until")
+            o.playUntil = number;
+        else if (arg == "-from")
+            o.from = int(number);
+        else if (arg == "-flag")
+            o.flags.push_back(number);
         else if (arg == "-click" || arg == "-rightclick" || arg == "-key") {
             Press p;
             if (!readPress(value, arg == "-key" ? -1 : arg == "-click" ? 0 : 1, p))
@@ -137,7 +154,23 @@ bool readOptions(int argc, char **argv, Options &o) {
         } else
             return false;
     }
-    return true;
+    return !o.from || (o.autoplay && !o.save.empty());
+}
+
+// The first saved game, made to go on with a scene as its chapter starts.
+bool saveScene(const std::filesystem::path &folder, int scene, const std::vector<uint64_t> &flags) {
+    ikusa::galaxyangel::SavedGame game;
+    game.scene = scene;
+    game.chapter = std::clamp(scene / 100, 1, 11);
+    // The fourth number is their mood, and the fifth how much they like the
+    // player. In so good a mood, they can be counted on to win.
+    game.pilots.assign(6, {0, 0, 0, 40, 8 * game.chapter, 80});
+    for (const uint64_t flag : flags)
+        if (flag / 8 < game.flags.size())
+            game.flags[flag / 8] |= uint8_t(1 << flag % 8);
+    std::error_code ec;
+    std::filesystem::create_directories(folder / "save", ec);
+    return writeFile(folder / "save" / "ga01.sav", ikusa::galaxyangel::writeSavedGame(game));
 }
 
 // An address as module+offset.
@@ -167,11 +200,17 @@ void savePicture(const x86::DirectX::Frame &f, const std::filesystem::path &path
 class Console {
 public:
     bool quit() const { return _quit; }
+    // Whether AutoPlayer is to play on: until the screen asked for, and not
+    // while the presses are given here.
+    bool letsPlay() const { return _screen != 0; }
+    // Whether it stops after this frame, whose picture may then be kept.
+    bool stopsAt(uint64_t frame) const { return !_screen && frame >= _until; }
     // Asks what to do after this frame: presses are added to `presses`, and
     // said as the options that would repeat them. False to stop the game.
-    bool ask(uint64_t frame, const x86::DirectX::Frame &picture, std::vector<Press> &presses) {
-        if (frame < _until)
+    bool ask(uint64_t frame, const x86::Cpu &cpu, const x86::DirectX::Frame &picture, std::vector<Press> &presses) {
+        if (frame < _until || (_screen && ikusa::galaxyangel::screenShown(cpu) != _screen))
             return true;
+        _screen = 0;
         std::printf("[console] frame %llu\n", static_cast<unsigned long long>(frame));
         std::fflush(stdout);
         for (std::string line; next(line);) {
@@ -189,12 +228,18 @@ public:
                 _until = frame + std::max<uint64_t>(1, std::strtoull(rest.c_str(), nullptr, 0));
                 return true;
             }
+            if (command == "screen") {
+                _screen = uint32_t(std::strtoul(rest.c_str(), nullptr, 0));
+                return true;
+            }
             if (command == "quit") {
                 _quit = true;
                 return false;
             }
             if (command == "shot")
                 savePicture(picture, rest);
+            else if (command == "peek")
+                peek(cpu, rest);
             else if (command == "repeat")
                 repeat(rest);
             else if ((command == "click" || command == "rightclick" || command == "key") &&
@@ -202,8 +247,10 @@ public:
                 presses.push_back(press);
                 std::printf("-%s %s\n", command.c_str(), at.c_str());
             } else
-                std::printf("go <frames>, click or rightclick <x,y[,frames]>, key <key[,frames]>, shot <file>, "
-                            "repeat <times> <command>; <command>..., quit\n");
+                std::printf(
+                    "go <frames>, click or rightclick <x,y[,frames]>, key <key[,frames]>, shot <file>, "
+                    "peek <address> [dwords], screen <number> to go on until it's shown, with -play by its clicks, "
+                    "repeat <times> <command>; <command>..., quit\n");
             std::fflush(stdout);
         }
         return false;
@@ -211,6 +258,7 @@ public:
 
 private:
     uint64_t _until = 0;
+    uint32_t _screen = 0; // or until this is shown
     bool _quit = false;
     std::deque<std::string> _waiting; // what repeat has still to do
 
@@ -220,6 +268,18 @@ private:
         line = _waiting.front();
         _waiting.pop_front();
         return true;
+    }
+
+    static void peek(const x86::Cpu &cpu, const std::string &what) {
+        char *end = nullptr;
+        const uint32_t address = uint32_t(std::strtoul(what.c_str(), &end, 0));
+        const uint32_t count = std::max<uint32_t>(1, uint32_t(std::strtoul(end, nullptr, 0)));
+        for (uint32_t i = 0; i < count && cpu.valid(address + 4 * i, 4); ++i) {
+            if (i % 8 == 0)
+                std::printf("%s%08x:", i ? "\n" : "", address + 4 * i);
+            std::printf(" %08x", cpu.read32(address + 4 * i));
+        }
+        std::printf("\n");
     }
 
     void repeat(const std::string &what) {
@@ -286,6 +346,10 @@ int cmdRun(int argc, char **argv) {
         std::error_code ec;
         std::filesystem::create_directories(o.shots, ec);
     }
+    if (o.from && !saveScene(o.save, o.from, o.flags)) {
+        std::fprintf(stderr, "can't write a saved game in %s\n", o.save.string().c_str());
+        return 1;
+    }
     audio::Mixer movies(44100);
     GameProcess game(o.game, o.save, &movies);
     x86::Cpu &cpu = game.cpu();
@@ -316,6 +380,9 @@ int cmdRun(int argc, char **argv) {
     }
     game.directX().presentLate = o.presentLate;
     Console console;
+    std::optional<ikusa::galaxyangel::AutoPlayer> player;
+    if (o.autoplay)
+        player.emplace(cpu, *o.autoplay, std::filesystem::exists(o.save / "save" / "ga01.sav"));
     std::atomic<uint64_t> frames{0};
     auto speedFrom = std::chrono::steady_clock::now();
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
@@ -330,6 +397,20 @@ int cmdRun(int argc, char **argv) {
                         process.milliseconds ? process.milliseconds() : 0);
             speedFrom = now;
         }
+        if (player) {
+            o.presses.erase(std::remove_if(o.presses.begin(), o.presses.end(),
+                                           [&](const Press &p) { return p.frame + p.frames < frame; }),
+                            o.presses.end());
+            if (const auto press = player->next(frame);
+                press && frame <= o.playUntil && (!o.console || console.letsPlay())) {
+                Press p{frame + 2, press->frames, press->x, press->y, press->button};
+                if (!press->key.empty()) {
+                    p.button = -1;
+                    x86::windowsKey(keyNamed(press->key), p.vk, p.scan);
+                }
+                o.presses.push_back(p);
+            }
+        }
         for (const Press &p : o.presses) {
             const bool down = frame == p.frame;
             if (p.button >= 0 && frame + 1 == p.frame) {
@@ -343,15 +424,18 @@ int cmdRun(int argc, char **argv) {
             else
                 process.key(p.vk, p.scan, down);
         }
-        const bool wanted = o.shotFrames.empty()
-                                ? frame % o.every == 0
-                                : std::find(o.shotFrames.begin(), o.shotFrames.end(), frame) != o.shotFrames.end();
-        if (!o.shots.empty() && wanted && f.width > 0) {
+        const auto wanted = [&o](uint64_t which) {
+            return !o.shots.empty() && (o.shotFrames.empty() ? which % o.every == 0
+                                                             : std::find(o.shotFrames.begin(), o.shotFrames.end(),
+                                                                         which) != o.shotFrames.end());
+        };
+        game.directX().drawNothing = o.sketch && !wanted(frame + 1) && !(o.console && console.stopsAt(frame + 1));
+        if (wanted(frame) && f.width > 0) {
             char name[32];
             std::snprintf(name, sizeof name, "frame_%05llu.tga", static_cast<unsigned long long>(frame));
             savePicture(f, o.shots / name);
         }
-        if ((o.until && frame >= o.until) || (o.console && !console.ask(frame, f, o.presses)))
+        if ((o.until && frame >= o.until) || (o.console && !console.ask(frame, cpu, f, o.presses)))
             cpu.requestStop();
     };
     // The last stand-ins called, for where a failure was; with -log, every one.
@@ -410,10 +494,14 @@ const tool::Commands kCommands(
          "<game folder> [-save folder] [-until frame] [-click frame@x,y[,frames]]... [-rightclick frame@x,y[,frames]]... "
          "[-key frame@key[,frames]]... [-shots folder] [-every frames] [-shot frame]... [-fixed-clock instructions-per-ms] "
          "[-wav file] (what it plays, with -fixed-clock) "
-         "[-limit instructions] [-speed frames] [-present-late] [-files] [-log] [-console]",
+         "[-limit instructions] [-speed frames] [-present-late] [-sketch] [-files] [-log] [-console] "
+         "[-play seed [-play-until frame] [-from scene [-flag number]...]]",
          "run Galaxy Angel's program in the x86 emulator, input given by the frame, and "
          "say how far it gets; -console asks what to press every few frames, and -present-late "
-         "draws each frame while the program makes the next, as the player has it",
+         "draws each frame while the program makes the next, as the player has it; -sketch leaves undrawn what isn't kept; "
+         "-play has it play itself from the first saved game, or a new one if there's none, its answers picked by the "
+         "seed, to -play-until's frame; -from starts it at a scene, by its number, with the story's flags given by "
+         "-flag set, from a saved game it writes in the save folder",
          cmdRun},
     });
 

@@ -59,10 +59,56 @@ Nothing in what it imports, or in its text, looks for a CD
 - The battle is in 3D, and `d3dxof.dll` is first called as it loads. The
   ships fight with no orders given, and can win it so. It ends with the
   story going on.
+- From there it goes on to the end: every chapter, each pilot's story, all 22
+  battles, each ending, and the title screen again
+  ([what was played](../TESTING.md#last-checked)). It calls nothing that the
+  first battle doesn't, or that Reluva lacks.
 - Without the voices' files, or without the movies' (`gadat100.pak` apart),
   it goes just as far.
 - With DirectShow missing, a movie is passed over, and its file isn't
   opened.
+
+### The screens
+
+The program is a stack of screens, each an object with a number, made by
+0x405bd0. 18 is refused:
+
+| Number | Screen |
+|---|---|
+| 1, 11 | the story: 11 as a new game starts it |
+| 2, 3 | [a battle](battles.md), and its results |
+| 4 | a question: はい or いいえ |
+| 5 | the map of the ship. Each room visited takes 15 minutes of the story's day |
+| 6 | the page between two parts of a chapter: load, save, settings, back to the title screen, or on |
+| 7 | a chapter's title |
+| 8 | the title screen |
+| 9 | a movie |
+| 10 | how much each pilot likes the player |
+| 12, 13 | the saved games, to load one, and to save one |
+| 14 | the settings |
+| 15 | the album: pictures and music met in the story. The title screen has its button, アルバム, once the story has been finished |
+| 16 | the menu Esc opens in a battle |
+| 17 | the game over |
+
+In the story, a right click hides the text, and a click brings it back.
+
+### What it keeps in its memory
+
+`GA.exe` is always at the same place, and so is the pointer to its main
+object, 0x4eac40. From that object:
+
+| Offset | What |
+|---|---|
+| 0x308 | points to what [the saved files](../formats/saves.md) keep: first the settings, then, at 0x90, the chapter, the part and the scene |
+| 0x318 | the screen on top: its number at 8, its object at 0x18 |
+
+A row of buttons is the same on every screen: an object whose 0x34 is 3 when
+it can be clicked, with their number at 0x3c, and at 0x40 and 0x44 each one's
+flags (4: hidden) and picture, whose 0x20 has its four sides. A button is hit
+by its rectangle where flag 1 is set, and by its picture's shape where it
+isn't. On the story's screen, the answers' row is at 0x3680, what the text's
+window is doing at 0x3538 (1 runs the script, 5 shows a text, 6 asks), and
+the script's name at 0x5f0. The map's row is at 0x1250.
 
 ## In Reluva
 
@@ -91,7 +137,12 @@ What the game's sound card plays goes to Reluva's mixer
 `reluva-tool ikusa run <game folder>` runs the game with no window, clicking
 and pressing keys at the frames given. With `-fixed-clock` the time goes by
 the instructions run, and 1/60 of a second for each frame, so a run repeats
-exactly; `-wav` then keeps what it plays.
+exactly; `-wav` then keeps what it plays. With `-play` it plays itself
+(`AutoPlayer`), by what's above: it clicks the story on, picks answers and
+rooms by chance, saves between parts, and gives orders in the battles; after
+a game over it loads what it saved and tries another way. `-from` starts at
+any scene, and `-sketch` leaves undrawn the frames nobody looks at, which
+makes it two to three times as quick.
 
 ### Speed
 
@@ -109,12 +160,11 @@ takes about 11 seconds.
   without the voices or the movies was tried in an earlier trial.
 - **How it was checked:** played with the mouse in Reluva's window, from the
   title screen to the first conversation, and paused, gone on with and left;
-  from there to the first battle, won, by `reluva-tool ikusa run`. Both are
+  from there to its endings by `reluva-tool ikusa run -play`. Parts of both are
   recorded by the [game-files test](../TESTING.md#the-game-files-test). The pictures were
   looked at by eye, not compared with the original running.
 
 ## Open questions
 
-- Whether later battles need calls that the first doesn't.
 - What `Iks2DGrp.dll` looks `DirectXFileCreate` up by name for: the models
   seen are read by `Iks3DGrp.dll`.

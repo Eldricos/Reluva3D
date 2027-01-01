@@ -23,6 +23,7 @@ reluva_add_engine(ikusa
 # Its reluva-tool commands (reluva-tool help ikusa lists them).
 reluva_add_engine_tools(ikusa
     SOURCES
+        tools/autoplay.cpp
         tools/data.cpp
         tools/files.cpp
         tools/pages.cpp

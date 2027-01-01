@@ -40,7 +40,18 @@ going from running.
 
 `w` and three digits, and `flg` and three or four, are variables. A line sets one,
 with `=`, `+=`, `-=`, `*=` or `/=`, to a number, which can be negative, to
-another variable or to two of them (`w001 = w002 + w003`).
+another variable or to two of them (`w001 = w002 + w003`). The program knows
+others that no script uses: `b2`, `b4` and `b8`, 40 of each, of two, four and
+eight bits *(from the code)*. A [saved game](saves.md#a-saved-game) keeps all
+but the first few.
+
+| Variables | What they hold |
+|---|---|
+| `flg0000` to `flg2047` | a bit each |
+| `w027` to `w095` | [the pilots](saves.md#a-pilot) |
+| `w096`, `w097` | the time of the story's clock, in minutes, and its day |
+| `w098`, `w102` | the chapter, and the part of it |
+| `w101` | the scene to go on with |
 
 A condition is a test (`==`, `>=`, `<=`, `<`) or several, one to a line, in
 square brackets, then in braces what is done if they hold:
@@ -103,15 +114,15 @@ scripts whose first block isn't named as `id.tbl` says, `0454.scn`'s
 
 ### Leaving the scripts
 
-`\Exit` hands over to another part of the program. Before it, `w101` is
-set to the number of the scene to go on with afterwards *(inferred)*.
+`\Exit` hands over to another [screen](../systems/running.md#the-screens).
+Before it, `w101` is set to the number of the scene to go on with afterwards.
 
-| `\Exit` | Uses | Goes to *(inferred)* |
+| `\Exit` | Uses | Goes to |
 |---|---|---|
 | 1 | 26 | the map: `w098` is [its table](tables.md#the-map-tbi_01tbl-to-tbi_10tbl) |
 | 2 | 25 | a battle: `w004` is its number, 273 (0x111) for [`mp01_1_1.tbl`](tables.md#a-battle-mp01_1_1tbl) |
-| 4 | 2 | the end |
-| 5 | 53 | not worked out: `w102` is set for it, perhaps the pause between two parts of a chapter |
+| 4 | 2 | the title screen: the end |
+| 5 | 53 | the page between two parts of a chapter, where the game can be saved. `w102` is the part that's next |
 
 ### Scenes
 
@@ -142,8 +153,8 @@ The game's own code plays them. Reluva's reader is for the
 - **How it was checked:** Reluva's reader takes all 318 with no line it
   doesn't know. A script of our own counted each kind of line, command and
   value. 144 of the 10,224 voices named
-  aren't in `gadat011`; whether the game goes without them hasn't been
-  seen.
+  aren't in `gadat011`. The game goes on without them: four scenes that
+  name one (210, 224, 310 and 322) were played.
 
 ## Open questions
 

@@ -78,7 +78,7 @@ five, in the order 0, 2, 1, 3, 5, 4, 6, 7, 9, 10, 11 *(from the code)*.
 
 | Number | What | Named |
 |---|---|---|
-| 3 | her mood: each answer adds one or two to it, or takes one away. She fights by it | w030, w041, w052, w063, w074 |
+| 3 | her mood: each answer adds one or two to it, or takes one away. [She fights by it](../systems/battles.md#what-decides-them) | w030, w041, w052, w063, w074 |
 | 1 | her moods so far, since 4 last changed: 3 is added to it, and cleared, by `9999.scn` (IDS2000) | w029, w040, w051, w062, w073 |
 | 4 | how much she likes the player: 28 to 58 by the last battle, with answers picked by chance. 1 is added to it eleven times in the scripts, unless it's below 0 (IDS2001) | w032, w043, w054, w065, w076 |
 | 6 | all that answers have added *(inferred)* | w033, w044, w055, w066, w077 |
@@ -101,8 +101,10 @@ The order is Milfeulle, Ranpha, Mint, Forte, Vanilla.
 ## In Reluva
 
 The game reads and writes these files itself, in Reluva's folder for its
-saves ([running.md](../systems/running.md#in-reluva)). Nothing in Reluva uses them
-yet. The same saved game written again has the same bytes inside, but
+saves ([running.md](../systems/running.md#in-reluva)). `ikusa run -from`
+writes one, to start the game at any scene
+([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)); nothing else in Reluva
+uses them. The same saved game written again has the same bytes inside, but
 packed in stored blocks.
 
 ## Sources and checks
