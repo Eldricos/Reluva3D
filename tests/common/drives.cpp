@@ -29,11 +29,13 @@ void testWin32Files() {
     stdfs::remove_all(root);
     stdfs::create_directories(root / "game" / "GameData");
     std::ofstream(root / "game" / "GameData" / "Config.TXT") << "x";
+    std::ofstream(root / "game" / "GameData" / "film.bin") << "x";
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
     x86::Win32Process::Drive c;
     c.root = root / "game";
     c.writable = root / "save";
+    c.isReadOnly = [](const std::string &path) { return path == "C:\\GameData\\film.bin"; };
     process.addDrive(c);
     process.setCurrentFolder("C:\\GameData");
     CHECK(process.fullPath("..\\x\\.\\y") == "C:\\x\\y");
@@ -76,6 +78,13 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // A file the host says is read-only opens for reading alone, as such a
+    // file does in Windows.
+    cpu.writeString(mem, "C:\\GameData\\film.bin", 64);
+    CHECK(call("CreateFileA", {mem, 0xc0000000u, 0, 0, 3, 0x80, 0}) == 0xffffffffu && call("GetLastError", {}) == 5);
+    const uint32_t kept = call("CreateFileA", {mem, 0x80000000u, 0, 0, 3, 0x80, 0});
+    CHECK(kept != 0xffffffffu);
+    call("CloseHandle", {kept});
     // A view mapped for writing goes back into its file when let go, the
     // file made as long as the mapping (Mummy's grid, pieces.tga); a view
     // only read doesn't.

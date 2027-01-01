@@ -384,10 +384,11 @@ void Win32Process::addDriveStandIns() {
                 return &d;
         return nullptr;
     };
-    // Whether the program may write at a path: not on a CD, not where there's no drive.
+    // Whether the program may write at a path: not on a CD, not where there's no drive,
+    // not what the drive says is read-only.
     auto writable = [driveOf](const std::string &full) {
         const Drive *d = driveOf(full);
-        return d && d->type != 5;
+        return d && d->type != 5 && !(d->isReadOnly && d->isReadOnly(full));
     };
     // The writable copy of a file, made from the drive's own if there's one.
     auto writableCopy = [this](const std::string &path, bool keepContents) {
