@@ -4,14 +4,15 @@
 #pragma once
 
 #include "audio/mixer.h"
-#include "emulation/x86/avi_movie.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/dshow.h"
 #include "emulation/x86/multimedia_device.h"
+#include "emulation/x86/program_movie.h"
 
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -94,7 +95,7 @@ public:
     using Object::Object;
     std::weak_ptr<Graph> graph;
     std::string name;
-    std::shared_ptr<AviMovie> movie;           // for a film
+    std::shared_ptr<ProgramMovie> movie;       // for a film
     std::shared_ptr<const audio::Sound> sound; // the film's too; null if it has none
     bool rendered = false;                     // whether the graph plays it
     audio::SoundHandle output = audio::kNoSound;
@@ -280,6 +281,7 @@ struct DirectShow::State {
     DeviceMessages thread;
     ComHost com;
     dshow::Interfaces in;
+    std::function<void(const std::string &, std::vector<uint8_t> &)> fileRead;
 
     State(Win32Process &p, audio::Mixer &m, std::shared_ptr<SoundLines> l);
 

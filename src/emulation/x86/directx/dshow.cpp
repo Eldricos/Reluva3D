@@ -374,6 +374,10 @@ DirectShow::DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_p
     };
 }
 
+void DirectShow::onFileRead(std::function<void(const std::string &, std::vector<uint8_t> &)> fileRead) {
+    _s->fileRead = std::move(fileRead);
+}
+
 DirectShow::~DirectShow() {
     _s->isEnding = true;
     for (Graph *each : _s->graphs)

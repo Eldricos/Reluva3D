@@ -12,8 +12,10 @@
 #include "common/stream.h"
 #include "common/text.h"
 #include "emulation/x86/com_values.h"
+#include "emulation/x86/directx/dshow.h"
 #include "emulation/x86/media_libraries.h"
 #include "tests/common/com_program.h"
+#include "tests/common/mpeg1_writer.h"
 #include "tests/common/three_colour_movie.h"
 #include "tests/support/test.h"
 
@@ -232,6 +234,36 @@ void testFilm(const std::filesystem::path &tmp) {
     });
 }
 
+// An MPEG-1 film, known by what it holds and put right by the host as it's read.
+void testMpeg(const std::filesystem::path &tmp) {
+    Program p(tmp);
+    std::vector<uint8_t> film = test::threeColourFilm();
+    film[3] ^= 0xff;
+    CHECK(writeFile(tmp / "FILM.DAT", film));
+    p.media.directShow()->onFileRead([](const std::string &name, std::vector<uint8_t> &file) {
+        if (name == "C:\\film.dat")
+            file[3] ^= 0xff;
+    });
+    p.run([&p] {
+        CHECK(p.play("film.dat") == 0x80040240); // not by the name it's put right by
+        CHECK(p.play("C:\\film.dat") == 0);
+        CHECK(p.get(p.video, "get_VideoWidth") == 16 && p.getDouble(p.position, "get_Duration") == 0.6);
+        CHECK(p.call(p.control, "Run", {}) == 0);
+        const auto isNear = [&p](uint32_t colour) {
+            const uint32_t drawn = p.pixel(8, 8);
+            for (const int shift : {0, 8, 16})
+                if (std::abs(int(drawn >> shift & 0xff) - int(colour >> shift & 0xff)) > 2)
+                    return false;
+            return true;
+        };
+        CHECK(isNear(kRed));
+        p.sleep(210);
+        CHECK(isNear(kGreen));
+        CHECK(p.setDouble(p.position, "put_CurrentPosition", 0) == 0 && isNear(kRed));
+        CHECK(p.call(p.events, "WaitForCompletion", {kForever, p.out}) == 0 && isNear(kBlue));
+    });
+}
+
 void testWindow(const std::filesystem::path &tmp) {
     Program p(tmp);
     p.run([&p] {
@@ -371,7 +403,8 @@ void testFilters(const std::filesystem::path &tmp) {
     });
 }
 
-const test::Suite kSuite("common.unit.directshow",
-                         {{"film", testFilm}, {"window", testWindow}, {"sound", testSound}, {"filters", testFilters}});
+const test::Suite kSuite(
+    "common.unit.directshow",
+    {{"film", testFilm}, {"mpeg", testMpeg}, {"window", testWindow}, {"sound", testSound}, {"filters", testFilters}});
 
 } // namespace

@@ -60,6 +60,7 @@ add_library(reluva_emulation STATIC
     x86/msvcr7_files.cpp
     x86/msvcr7_text.cpp
     x86/msvcrt.cpp
+    x86/mpeg_movie.cpp
     x86/multimedia_device.cpp
     x86/pokes.cpp
     x86/win32.cpp

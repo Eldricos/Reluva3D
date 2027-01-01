@@ -14,9 +14,14 @@ There's a DirectShow only on a machine given one
 made by `CoCreateInstance`.
 
 - **Files:** the AVI films of [avi.md](../video/avi.md) that
-  [MCI](mci.md) plays, with their sound, and the sound files
+  [MCI](mci.md) plays, [MPEG-1 films](../video/mpeg1.md), with their sound,
+  and the sound files
   `src/audio/decode.h` reads (WAV, MP3, Ogg Vorbis, FLAC). More than one in
-  a graph play together; the first film is the one shown.
+  a graph play together; the first film is the one shown. An MPEG film is
+  known by what it holds, whatever its name.
+- **Files changed on the way:** the host can change what was read before
+  it's looked at (`DirectShow::onFileRead`), as for a game that scrambles
+  its films.
 - **Playing** (`IMediaControl`, `IMediaFilter`): run, pause and stop, which
   leave it where it is.
 - **Where it is** (`IMediaSeeking`, `IMediaPosition`): moved in whatever
@@ -41,14 +46,13 @@ made by `CoCreateInstance`.
 
 Not supported:
 
-- MPEG films, and sound in an AVI that isn't PCM.
+- MPEG-2, and sound in an AVI that isn't PCM.
 - Building a graph: a filter of the program's own isn't taken
   (`AddFilter` fails), so it can't be given the frames or the sound, and
   pins can't be connected.
 - MIDI files; `amstream.dll`'s multimedia streams; capture; DVDs.
 - Another clock (`SetSyncSource`): one given is ignored.
 - Calls by name (`IDispatch`), and the collections meant for scripts.
-- No game has been tried with it.
 
 ## How it works
 
@@ -80,14 +84,19 @@ makes it again: the film's window has another handle after that.
   *(inferred)*; and that a file DirectShow doesn't know is
   `VFW_E_UNKNOWN_FILE_TYPE`, and one that isn't there `VFW_E_NOT_FOUND`
   *(inferred)*.
-- `common.unit.directshow` plays a film and a sound on a clock of its own:
+- `common.unit.directshow` plays an AVI, an MPEG film and a sound on a clock of its own:
   what's drawn and heard, and when; the end by each way of being told;
   moving, stops, rates and formats; the window's place, parent, border,
   messages and full screen; and files as filters.
-- No game has been tried with it.
+- Galaxy Angel plays its films with it: a window of the game's for parent,
+  places in frames, and a message and an event at the end. Paused in
+  Reluva's window, its picture and sound both waited as long, to within a
+  twentieth of a second (January 2027).
 - **Confidence:** published unless marked.
 
 ## Used by
 
 - [The media libraries](media-libraries.md), where a host gives them a
-  mixer for it, which none does yet.
+  mixer for it:
+  - **`ikusa`**: Galaxy Angel's
+    [movies](../../engines/ikusa/games/galaxyangel/formats/movies.md).

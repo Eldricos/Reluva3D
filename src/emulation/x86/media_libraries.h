@@ -103,6 +103,7 @@ public:
     ///@{
     DirectSound *directSound() { return _directSound.get(); }
     A3d *a3d() { return _a3d.get(); }
+    DirectShow *directShow() { return _directShow.get(); }
     glide::Voodoo *voodoo() { return _voodoo.get(); }
     ///@}
 

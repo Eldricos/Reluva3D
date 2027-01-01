@@ -56,7 +56,7 @@ the COM host does when a method isn't stood in for
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
 | Audio Compression Manager | PCM, Microsoft and IMA ADPCM, both ways | Other codecs, filters, a program's own drivers |
 | **Video for Windows** | [MCIWnd](common/x86/mciwnd.md); [its codecs and `DrawDib`](common/x86/video-compression.md), for decoding; [AVI files' streams](common/x86/avi-file.md), read | Compressing and writing films; Indeo 3 and 4 |
-| DirectShow (ActiveMovie) | [Films and sound files played](common/x86/directshow.md) through its filter graph | MPEG films, a program's own filters, `amstream.dll` |
+| DirectShow (ActiveMovie) | [Films and sound files played](common/x86/directshow.md) through its filter graph | A program's own filters, `amstream.dll` |
 
 Miles, Smacker, Bink, QMixer and the like need no work of their own: they
 ship with their games and run in the emulator, on the systems above.

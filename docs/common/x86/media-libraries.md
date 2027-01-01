@@ -45,7 +45,8 @@ whether it's provided, an interface by what `ComHost::define` has recorded
 what's worth reporting are a list of its own.
 
 All of them together are more functions than a processor has room for
-unless it's asked for more (`Cpu`'s `maxNatives`), as the scanner does. No
+unless it's asked for more (`Cpu`'s `maxNatives`), as the scanner does,
+and a host with Windows XP's calls and DirectShow. No
 one PC had them all; a host that gives its game more than fit is warned
 of each that doesn't.
 

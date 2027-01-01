@@ -4,8 +4,10 @@
 #include "audio/decode.h"
 #include "common/maths.h"
 #include "common/text.h"
+#include "emulation/x86/avi_movie.h"
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/dshow_state.h"
+#include "emulation/x86/mpeg_movie.h"
 #include "emulation/x86/sound_lines.h"
 
 #include <algorithm>
@@ -59,9 +61,17 @@ uint32_t Source::open(std::vector<uint8_t> file) {
     const bool isAvi =
         file.size() >= 12 && !std::memcmp(file.data(), "RIFF", 4) && !std::memcmp(file.data() + 8, "AVI ", 4);
     if (isAvi) {
-        movie = std::make_shared<AviMovie>();
-        if (!movie->open(std::move(file)))
+        auto film = std::make_shared<AviMovie>();
+        if (!film->open(std::move(file)))
             return kCannotRender;
+        movie = std::move(film);
+    } else if (mpeg1::Film::matches(file)) {
+        auto film = std::make_shared<MpegMovie>();
+        if (!film->open(std::move(file)))
+            return kCannotRender;
+        movie = std::move(film);
+    }
+    if (movie) {
         sound = movie->sound();
         return kSOk;
     }
@@ -283,6 +293,8 @@ uint32_t Graph::add(const std::string &file, const std::string &name, std::share
         return kEInvalidArg;
     if (!readProgramFile(_s->process, file, bytes))
         return kNotFound;
+    if (_s->fileRead)
+        _s->fileRead(file, bytes);
     auto source = std::make_shared<Source>(_s);
     if (const uint32_t error = source->open(std::move(bytes)))
         return error;
@@ -360,7 +372,7 @@ bool Graph::ended() const {
 
 int Graph::frame() const {
     constexpr double kEdge = 1e-6; // a whole number of frames that came out just short
-    const AviMovie &movie = *film()->movie;
+    const ProgramMovie &movie = *film()->movie;
     return std::min(int(at() / movie.frameMs() + kEdge), movie.frames() - 1);
 }
 

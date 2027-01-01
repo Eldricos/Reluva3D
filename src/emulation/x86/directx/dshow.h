@@ -3,7 +3,11 @@
 
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::audio {
 class Mixer;
@@ -31,6 +35,13 @@ public:
      */
     DirectShow(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<SoundLines> lines = nullptr);
     ~DirectShow();
+
+    /**
+     * Has `fileRead` called with each file a program plays, by the name it
+     * gave, before it's known what it is: for a host to put right one its
+     * game keeps in another form.
+     */
+    void onFileRead(std::function<void(const std::string &name, std::vector<uint8_t> &file)> fileRead);
 
     struct State;
 

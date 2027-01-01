@@ -50,7 +50,7 @@ uint32_t Graph::callUser(Cpu &c, const char *name, const std::vector<uint32_t> &
 // Windows has no way here to give a window another parent, so it's made
 // again for that.
 void Graph::makeWindow(Cpu &c) {
-    const AviMovie &movie = *film()->movie;
+    const ProgramMovie &movie = *film()->movie;
     Win32Process &process = _s->process;
     const Win32Process::Window *old = process.window(_window);
     const bool visible = old && old->visible;
@@ -136,7 +136,7 @@ Graph::Area Graph::destination() const {
 void Graph::draw() const {
     if (!film())
         return;
-    AviMovie &movie = *film()->movie;
+    ProgramMovie &movie = *film()->movie;
     movie.show(frame());
     const Win32Process::Window *window = _s->process.window(_window);
     const auto client = _s->process.clientArea(_window);
@@ -150,12 +150,17 @@ void Graph::draw() const {
     const Surface &from = movie.picture();
     const Area part = sourceArea();
     const Area to = destination();
+    const int first = std::max(0, to.left);
+    const int last = std::min(width, to.left + to.width);
+    std::vector<int> columns; // of the film's, for each of the window's drawn on
+    for (int x = first; x < last; ++x)
+        columns.push_back(part.left + int(int64_t(x - to.left) * part.width / to.width));
     for (int y = std::max(0, to.top); y < std::min(height, to.top + to.height); ++y) {
         const int row = part.top + int(int64_t(y - to.top) * part.height / to.height);
         if (row < 0 || row >= from.h)
             continue;
-        for (int x = std::max(0, to.left); x < std::min(width, to.left + to.width); ++x) {
-            const int column = part.left + int(int64_t(x - to.left) * part.width / to.width);
+        for (int x = first; x < last; ++x) {
+            const int column = columns[size_t(x - first)];
             if (column < 0 || column >= from.w)
                 continue;
             const uint8_t *p = from.row(row) + 4 * std::ptrdiff_t(column);
@@ -318,7 +323,7 @@ std::optional<uint32_t> Graph::windowMethod(std::string_view m, Cpu &c) {
 std::optional<uint32_t> Graph::picture(std::string_view m, Cpu &c) {
     if (!film())
         return kENoInterface;
-    const AviMovie &movie = *film()->movie;
+    const ProgramMovie &movie = *film()->movie;
     const uint32_t value = c.arg(1);
     if (m == "get_AvgTimePerFrame") {
         putDouble(c, value, movie.frameMs() / 1000);
@@ -377,7 +382,7 @@ std::optional<uint32_t> Graph::picture(std::string_view m, Cpu &c) {
 
 uint32_t Graph::currentImage(Cpu &c) const {
     constexpr uint32_t kHeader = 40; // a BITMAPINFOHEADER
-    AviMovie &movie = *film()->movie;
+    ProgramMovie &movie = *film()->movie;
     const auto width = uint32_t(movie.width());
     const auto height = uint32_t(movie.height());
     const uint32_t pitch = (width * 3 + 3) & ~3u;
