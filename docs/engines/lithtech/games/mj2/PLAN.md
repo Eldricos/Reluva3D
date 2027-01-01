@@ -41,7 +41,7 @@ Each phase ends with something that runs, is tested and is committed.
    through the opening into the first world; the player walks, opens
    something, saves, quits and loads; and every world still starts. How it
    runs: [running.md](systems/running.md).
-3. **Drawing on the GPU** (written, its gate not measured): all this game
+3. **Drawing on the GPU** (written, its gate not met when first measured): all this game
    draws, pixel shaders (one or two, in 23 of the worlds) and cube textures
    (in 17) included, is drawn on the GPU, and lighting vertices and
    setting triangles up is shared among the processor's cores. Gate,

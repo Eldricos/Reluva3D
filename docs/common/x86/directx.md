@@ -40,7 +40,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
   (`Win32Process::windowDrawn`) has each blit's picture handed over the
   same way. A frame says where it is on the screen (`Frame::x`, `y`: the
   client area's corner in a window, 0, 0 full screen), so the engine
-  can put the pointer where the player points on the picture. With `DirectX::presentLate` a flip hands over the frame
+  can put the pointer where the player points on the picture. With
+  `DirectX::presentLate` a flip hands over the frame
   before, once its draws are done, and the program goes on while this
   one's are drawn. So does a blt to the primary of a plain copy (the
   same format and size, no colour key) from a surface a device draws to:
@@ -411,7 +412,13 @@ does too.
 
 - **Set-up on the CPU, as the software one does it** (`Draw::rasterize`'s
   own steps, in doubles), on up to seven threads while the program goes
-  on: the vertices lit and projected, once each; then each triangle's pixels on each row, exactly, so
+  on. First its corners are placed, and a triangle that faces away, is out
+  of view or has no pixel's centre within its bounds is dropped, before its
+  vertices are lit: in Mysterious Journey II's heaviest world that's seven
+  of eight. Each thread lights the vertices of its own triangles, up to 512
+  together, and those two threads share twice, as waiting for one thread to
+  light a large mesh kept the others idle. Then each triangle's pixels on
+  each row, exactly, so
   which pixels are drawn is the same by construction; the planes of z,
   1/w and the attributes divided by w; each stage's mip level and its
   filter.
@@ -419,10 +426,18 @@ does too.
   only when it changes), and its triangles, up to 512 at a time, to a
   thread that sets them up with their rows' spans. At a flush the
   program's thread helps with what's left, and what the threads made is
-  put together in the order it was drawn. The batch is binned into 16x16 tiles in drawing
-  order; the kernel runs a workgroup a tile, a thread a pixel, through
-  the tile's triangles in order, so depth and blending see what the
-  earlier ones wrote.
+  put together in the order it was drawn, written by the threads straight
+  into the memory the GPU takes it from. The batch is binned into 16x16
+  tiles in drawing order, each triangle with the box of the tile's pixels
+  it's within; the kernel runs a workgroup a tile, a thread a pixel,
+  through the tile's triangles in order, so depth and blending see what the
+  earlier ones wrote. What a draw that covers what's under it (no
+  blending, no alpha test, no colour key) makes of a pixel is worked out
+  only if no later one covers it too.
+- **Direct3D 8's buffers** are copied once and shared by the draws that
+  follow, until the program locks them, as it must to change them; the
+  indices of a range likewise. A buffer filled anew for each draw isn't:
+  each draw then copies what it uses.
 - **The pixel pipeline in the kernel**, from `Draw::shade`, `sample` and
   `finish`: the depth and stencil tests, every texture stage operation and argument
   modifier, point and bilinear sampling with the software one's 8-bit
@@ -455,6 +470,12 @@ does too.
   still its. On LEGO Island's island this sends next to nothing and
   brings back only the back buffer's drawn rows, once a frame, for the
   present: the depth buffer never comes back.
+- **A frame ahead.** With `DirectX::presentLate` a flip asks for its frame's
+  pixels without waiting for them (`GpuRaster::startSync`), then waits for
+  those of the frame before and shows it. The GPU then draws one frame
+  while the program works out the next, and a frame takes as long as the
+  slower of the two, not both together. A program that locks the back
+  buffer each frame gets nothing from it, as the lock has to wait.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
   the colour key, kept while their surfaces' versions don't change, and
   started again once it's 256 MB.
@@ -596,7 +617,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   each face; the states Direct3D 7 hasn't got; stages with no texture;
   vertices blended by one to three weights, and a normal's light so;
   meshes lit, fogged and blended, in buffers that take turns, the same on
-  several threads as on one and nearly so on the GPU; points; render targets and copies; state blocks and lights. Mysterious
+  several threads and shown late as on one, and nearly so on the GPU; what
+  was drawn from a buffer changed since; points; render targets and copies; state blocks and lights. Mysterious
   Journey II draws with it.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,

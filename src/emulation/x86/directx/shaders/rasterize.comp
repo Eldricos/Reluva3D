@@ -50,7 +50,8 @@ const int sKeep = 41;   // the target's bits left as they are
 const int sValues = 42; // how many values a triangle's planes are of
 const int sBlendOp = 43;
 const int sProgram = 44; // where the pixel shader is in the record; 0 for none
-const int sStage = 45, sStageWords = 27;
+const int sCovers = 45; // whether its colour replaces what's there wherever it's drawn, which its depth alone decides
+const int sStage = 46, sStageWords = 27;
 // Within a stage's words.
 const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1 = 4, cAlphaArg2 = 5;
 const int cAddressU = 6, cAddressV = 7, cBorder = 8, cBump = 9, cLuminanceScale = 13, cLuminanceOffset = 14;
@@ -570,52 +571,105 @@ void main() {
 
     uint first = batch[tileOffsets + tileIndex];
     uint last = batch[tileOffsets + tileIndex + 1u];
-    for (uint i = first; i < last; ++i) {
-        primAt = batch[tileList + i];
-        // The row's span, as the CPU found it.
-        int row = y - int(P(pY0));
-        if (row < 0 || row >= int(P(pRows)))
-            continue;
-        uint span = batch[P(pSpans) + uint(row)];
-        int from = int(span & 0xffffu);
-        int to = int(span >> 16);
-        if (x < from || x > to)
-            continue;
-        // A clear, in its place among the triangles.
-        uint clearing = P(pKind);
-        if ((clearing & 4u) != 0u) {
-            uint v = batch[P(pClearColor) + uint(row) * P(pBlitWidth) + uint(x - from)];
-            if (P(pClearDepth) == 0u || v < P(pKeyLow) || v > P(pKeyHigh))
-                color = v;
-            continue;
-        }
-        if (clearing != 0u) {
-            if ((clearing & 1u) != 0u)
-                color = P(pClearColor);
-            if ((clearing & 2u) != 0u && hasDepth) {
-                depth = (depth & ~P(pKeyLow)) | P(pClearDepth);
-                depthWritten = true;
+    uvec2 within = gl_LocalInvocationID.xy;
+    float fx = float(x);
+    float fy = float(y);
+    // What a draw that covers all before it makes of the pixel isn't worked
+    // out until it's wanted: by one that blends with it, or at the end.
+    const uint kNone = 0xffffffffu;
+    uint covering = kNone;
+    // One that isn't such a draw, past its depth test.
+    uint other = kNone;
+    float otherZ = 0.0;
+    uint otherDepth = 0u;
+    bool otherHidden = false;
+    for (uint i = first;;) {
+        while (i < last && other == kNone) {
+            uint entry = tileList + 2u * i++;
+            uint box = batch[entry + 1u]; // x0, x1, y0 and y1 in the tile
+            if (within.x < (box & 15u) || within.x > (box >> 4 & 15u) || within.y < (box >> 8 & 15u) ||
+                within.y > (box >> 12))
+                continue;
+            primAt = batch[entry];
+            // The row's span, as the CPU found it.
+            int row = y - int(P(pY0));
+            uint span = batch[P(pSpans) + uint(row)];
+            int from = int(span & 0xffffu);
+            int to = int(span >> 16);
+            if (x < from || x > to)
+                continue;
+            // A clear, in its place among the triangles.
+            uint clearing = P(pKind);
+            if ((clearing & 4u) != 0u) {
+                uint v = batch[P(pClearColor) + uint(row) * P(pBlitWidth) + uint(x - from)];
+                if (P(pClearDepth) == 0u || v < P(pKeyLow) || v > P(pKeyHigh)) {
+                    color = v;
+                    covering = kNone;
+                }
+                continue;
             }
-            continue;
+            if (clearing != 0u) {
+                if ((clearing & 1u) != 0u) {
+                    color = P(pClearColor);
+                    covering = kNone;
+                }
+                if ((clearing & 2u) != 0u && hasDepth) {
+                    depth = (depth & ~P(pKeyLow)) | P(pClearDepth);
+                    depthWritten = true;
+                }
+                continue;
+            }
+            stateAt = P(pState);
+            float z = plane(0, fx, fy);
+            uint depthNew = depth;
+            bool hidden = false;
+            bool covers = S(sCovers) != 0u;
+#ifdef BEYOND7
+            programAt = int(S(sProgram));
+            // A shader that gives the depth comes before its test.
+            if (programAt == 0 || H(hWritesDepth) == 0u)
+#endif
+            {
+                hidden = testDepth(z, depth, S(sZTest) != 0u && hasDepth, S(sStencil) != 0u && hasDepth, depthNew);
+                if (hidden && depthNew == depth)
+                    continue;
+            }
+            if (!covers) {
+                other = primAt;
+                otherZ = z;
+                otherDepth = depthNew;
+                otherHidden = hidden;
+            } else {
+                if (depthNew != depth) {
+                    depth = depthNew;
+                    depthWritten = true;
+                }
+                if (!hidden)
+                    covering = primAt;
+            }
+        }
+        float z;
+        uint depthNew = depth;
+        bool hidden = false;
+        if (covering != kNone) {
+            primAt = covering;
+            covering = kNone;
+            z = plane(0, fx, fy);
+        } else if (other != kNone) {
+            primAt = other;
+            other = kNone;
+            z = otherZ;
+            depthNew = otherDepth;
+            hidden = otherHidden;
+        } else {
+            break;
         }
         stateAt = P(pState);
-        float fx = float(x);
-        float fy = float(y);
-        float z = plane(0, fx, fy);
-        uint depthNew = depth;
-        bool zTest = S(sZTest) != 0u && hasDepth;
-        bool stencil = S(sStencil) != 0u && hasDepth;
-        bool hidden = false;
 #ifdef BEYOND7
         programAt = int(S(sProgram));
-        // A shader that gives the depth comes before its test.
-        if (programAt == 0 || H(hWritesDepth) == 0u)
 #endif
-        {
-            hidden = testDepth(z, depth, zTest, stencil, depthNew);
-            if (hidden && depthNew == depth)
-                continue;
-        }
+        bool zTest = S(sZTest) != 0u && hasDepth;
+        bool stencil = S(sStencil) != 0u && hasDepth;
         float rhw = plane(1, fx, fy);
         float inv = rhw != 0.0 ? 1.0 / rhw : 0.0;
         int stages = int(S(sStages));

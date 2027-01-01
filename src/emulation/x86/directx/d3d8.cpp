@@ -1187,7 +1187,7 @@ std::array<Device8::Source, Device8::kStreams> Device8::sources() const {
     std::array<Source, kStreams> from;
     for (size_t i = 0; i < from.size(); ++i)
         if (const Stream &stream = _streams[i]; stream.buffer)
-            from[i] = {stream.buffer->memory, stream.stride};
+            from[i] = {stream.buffer->memory, stream.stride, stream.buffer.get()};
     return from;
 }
 
@@ -1252,7 +1252,8 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
 }
 
 uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStreams> &from, uint32_t first,
-                              uint32_t count, const std::vector<uint32_t> *order) {
+                              uint32_t count, const std::vector<uint32_t> *order,
+                              const std::shared_ptr<const std::vector<uint32_t>> &keptOrder) {
     if (!_vertexShader)
         return kD3DErrInvalidCall;
     bindPalettes();
@@ -1262,7 +1263,15 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
         const uint8_t *vertices = from[0].stride >= size ? vertexPart(from[0], first, count, 0, size) : nullptr;
         if (!vertices)
             return kD3DErrInvalidCall;
-        drawVertices(primitive, _vertexShader, vertices, from[0].stride, count, order);
+        Shared kept{nullptr, keptOrder};
+        const uint64_t start = uint64_t(first) * from[0].stride;
+        const uint64_t bytes = uint64_t(count - 1) * from[0].stride + size;
+        if (Buffer8 *buffer = from[0].buffer; buffer && start + bytes <= buffer->size)
+            if (const auto &contents = buffer->contents(uint32_t(bytes))) {
+                kept.vertices = contents;
+                vertices = contents->data() + start;
+            }
+        drawVertices(primitive, _vertexShader, vertices, from[0].stride, count, order, kept);
         return kDDOk;
     }
     const Layout8 &layout = _layouts.at(_vertexShader);
@@ -1287,27 +1296,46 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
 }
 
 uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,
-                              uint32_t indices, bool wide, uint32_t base) {
+                              uint32_t indices, bool wide, uint32_t base, Buffer8 *buffer) {
     const std::optional<uint32_t> count = verticesOf(primitive, primitives);
     Cpu &c = s->cpu;
     if (!count || !primitives || !c.valid(indices, *count * (wide ? 4 : 2)))
         return kD3DErrInvalidCall;
+    if (buffer)
+        if (const auto kept = buffer->orders.find({indices, *count}); kept != buffer->orders.end()) {
+            const Buffer8::Order &o = kept->second;
+            return drawStreams(primitive, from, base + o.least, o.most - o.least + 1, o.indices.get(), o.indices);
+        }
     // Only the vertices used are taken, whatever range the program gives.
-    std::vector<uint32_t> order(*count);
+    std::vector<uint32_t> &order = _order;
+    order.resize(*count);
+    const uint8_t *from8 = c.bytes() + indices; // found valid above: read as they are, there being so many
+    if (wide)
+        for (size_t i = 0; i < *count; ++i)
+            order[i] = uint32_t(from8[4 * i]) | uint32_t(from8[4 * i + 1]) << 8 | uint32_t(from8[4 * i + 2]) << 16 |
+                       uint32_t(from8[4 * i + 3]) << 24;
+    else
+        for (size_t i = 0; i < *count; ++i)
+            order[i] = uint32_t(from8[2 * i]) | uint32_t(from8[2 * i + 1]) << 8;
     uint32_t least = std::numeric_limits<uint32_t>::max();
     uint32_t most = 0;
-    const uint8_t *from8 = c.bytes() + indices; // found valid above: read as they are, there being so many
-    for (uint32_t i = 0; i < *count; ++i) {
-        order[i] = wide ? uint32_t(from8[4 * size_t(i)]) | uint32_t(from8[4 * size_t(i) + 1]) << 8 |
-                              uint32_t(from8[4 * size_t(i) + 2]) << 16 | uint32_t(from8[4 * size_t(i) + 3]) << 24
-                        : uint32_t(from8[2 * size_t(i)]) | uint32_t(from8[2 * size_t(i) + 1]) << 8;
-        least = std::min(least, order[i]);
-        most = std::max(most, order[i]);
+    for (const uint32_t i : order) {
+        least = std::min(least, i);
+        most = std::max(most, i);
     }
     if (most - least > 0xfffff)
         return kD3DErrInvalidCall;
     for (uint32_t &i : order)
         i -= least;
+    const uint32_t bytes = *count * (wide ? 4 : 2);
+    if (buffer && indices - buffer->memory + uint64_t(bytes) <= buffer->size && buffer->contents(bytes)) {
+        constexpr size_t kMostKept = 4096;
+        if (buffer->orders.size() >= kMostKept)
+            buffer->orders.clear();
+        const auto kept = std::make_shared<const std::vector<uint32_t>>(order);
+        buffer->orders[{indices, *count}] = {least, most, kept};
+        return drawStreams(primitive, from, base + least, most - least + 1, kept.get(), kept);
+    }
     return drawStreams(primitive, from, base + least, most - least + 1, &order);
 }
 
@@ -1323,7 +1351,7 @@ std::optional<uint32_t> Device8::invokeDraws(std::string_view m, Cpu &c) {
             return kD3DErrInvalidCall;
         const bool wide = _indices.buffer->resource.format == kFmtIndex32;
         return drawIndexed(c.arg(1), c.arg(5), sources(), _indices.buffer->memory + c.arg(4) * (wide ? 4 : 2), wide,
-                           _indices.base);
+                           _indices.base, _indices.buffer.get());
     }
     const bool indexed = m == "DrawIndexedPrimitiveUP";
     if (m != "DrawPrimitiveUP" && !indexed)

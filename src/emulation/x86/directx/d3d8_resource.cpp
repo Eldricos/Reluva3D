@@ -320,6 +320,16 @@ Buffer8::~Buffer8() {
         s->process.memory().free(memory);
 }
 
+constexpr uint32_t kLockReadOnly = 0x10; // D3DLOCK_READONLY
+
+const std::shared_ptr<const std::vector<uint8_t>> &Buffer8::contents(uint32_t bytes) {
+    if (!_contents && !_locks && (_asked += bytes) >= size) {
+        const uint8_t *from = s->cpu.bytes() + memory;
+        _contents = std::make_shared<const std::vector<uint8_t>>(from, from + size);
+    }
+    return _contents;
+}
+
 const ComInterface *Buffer8::query(const std::string &iid) {
     const ComInterface &own = resource.type == 6 ? s->interfaces.vertexBuffer8 : s->interfaces.indexBuffer8;
     return iid == own.iid || iid == "{1b36bb7b-09b7-410a-b445-7d1430d7b33f}" ? &own : nullptr;
@@ -331,10 +341,18 @@ std::optional<uint32_t> Buffer8::invoke(const ComInterface &iface, int index, Cp
         if (c.arg(1) > size || !c.valid(c.arg(3), 4))
             return kD3DErrInvalidCall;
         c.write32(c.arg(3), memory + c.arg(1));
+        ++_locks;
+        if (!(c.arg(4) & kLockReadOnly)) {
+            _contents = nullptr;
+            _asked = 0;
+            orders.clear();
+        }
         return kDDOk;
     }
-    if (m == "Unlock")
+    if (m == "Unlock") {
+        _locks -= _locks > 0;
         return kDDOk;
+    }
     if (m == "GetDesc") { // D3DVERTEXBUFFER_DESC, or D3DINDEXBUFFER_DESC, which has no FVF
         const uint32_t v[6] = {resource.format, resource.type, resource.usage, resource.pool, size, fvf};
         for (uint32_t i = 0; i < (resource.type == 6 ? 6u : 5u); ++i)

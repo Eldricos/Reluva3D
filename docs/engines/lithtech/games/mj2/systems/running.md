@@ -99,6 +99,13 @@ the process:
   is repeated exactly only with the same size: with another, about half
   the worlds took a few hundred instructions more or fewer, and `MUSEUM`
   62 million fewer *(seen, not traced)*.
+- **The engine's variable `VSyncOnFlip`** is 0 on its command line, where the
+  game's settings have 1. With 1, before each frame is shown the engine
+  locks one pixel of the back buffer to read, and unlocks it without
+  looking (0x53376f to 0x5337d6): all that does is wait for the drawing,
+  and the drawing couldn't then go on while the program works out the next
+  frame. The picture doesn't change. With 0 it also asks Direct3D not to
+  wait for the screen (0x4d4c72), which Reluva doesn't do either way.
 
 `reluva-tool lithtech run <game folder>` runs it with no window. Its
 options:
@@ -114,6 +121,7 @@ options:
 | `-until n`, `-seconds s`, `-limit n` | stops at a frame, a time or a number of instructions |
 | `-fixed-clock n` | a millisecond is *n* instructions, so a run repeats exactly; the date is fixed too |
 | `-gpu` | draws on the GPU |
+| `-present-late` | shows each frame a frame later, its drawing going on meanwhile, as `speeds` and `profile` do |
 | `-idle-gpu` | the same with one that does nothing, to time all but the GPU's work; the pictures are black |
 | `-memory MB` | how much memory the program has |
 | `-files`, `-log`, `-at address`, `-calls n`, `-speed n` | to see what it does: the files opened, the calls to Windows, the registers at an address, the last calls before a failure, the speed |
@@ -136,14 +144,20 @@ worlds at 4 to 7 frames a second at 1024 by 768 and about 18 at 640 by
 ([directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu)):
 also the two pixel shaders, one that averages four samples of a picture
 drawn into a 256-pixel texture (`ps.1.1`, 13 worlds), and one that looks a
-cube texture up by a bump map (`ps.1.0`, 10 worlds). On a Windows PC with
-an NVIDIA GeForce RTX 2080, built by clang-cl, 7 of the 27 worlds run at 30
-frames a second or more and one (`PRISON`, 62) at 60: most at 15 to 30,
-`GALEASWRECKSUPPER` slowest at 9. That's short of
-[the plan's gate](../PLAN.md#phases), and slower than the Xeon below; why
-isn't known yet (`reluva-tool lithtech profile` is for finding out). With
-a GPU that does nothing (`-idle-gpu`), the same Xeon runs the worlds, at 1024 by 768 where each
-starts, at:
+cube texture up by a bump map (`ps.1.0`, 10 worlds).
+
+Measured on a Windows PC with an NVIDIA GeForce RTX 2080, built by
+clang-cl, 7 of the 27 worlds ran at 30 frames a second or more and one
+(`PRISON`, 62) at 60: most at 15 to 30, `GALEASWRECKSUPPER` slowest at 9.
+That's short of [the plan's gate](../PLAN.md#phases). `reluva-tool lithtech
+profile` showed why: each frame waited for the GPU, 13 to 33 ms of it, and
+the GPU then for the next; a fifth of the game's thread went in waiting for
+another to light a mesh. What the drawing does about both is in
+[directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu); that
+PC hasn't been measured with it yet.
+
+Before that, with a GPU that does nothing (`-idle-gpu`), the same Xeon ran
+the worlds, at 1024 by 768 where each starts, at:
 
 | Frames a second | Worlds |
 |---|---|
@@ -152,9 +166,14 @@ starts, at:
 | 30 to 60 | `UNDERWATERPORT`, `AIRFIELD`, `PROMENADE`, `ANSALAVILLAGE_NIGHT`, `INTRO`, `ORACLEDECOY`, `ANSALAVILLAGE`, `MUSEUM`, `OVERRIDECHAMBER`, `OUTRO`, `WINDMILLS` |
 | over 60 | `CHEMAYSCABIN`, `BEACH`, `PRISON` |
 
-A frame is up to 1000 draws of 80,000 to 150,000 triangles. In the slowest
-worlds the game's own code, emulated, is a third to two fifths of the
-program's thread.
+A frame is up to 1000 draws. Where each of these worlds starts, in
+thousands of triangles:
+
+| World | Given | Drawn, the rest facing away, out of view or between pixels |
+|---|---|---|
+| `GALEASWRECKSUPPER` | 556 | 67 |
+| `WINDYLABYRINTH` | 334 | 108 |
+| `AIRFIELD` | 96 | 19 |
 
 ## Sources and checks
 

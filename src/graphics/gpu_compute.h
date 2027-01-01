@@ -11,7 +11,8 @@
 // (setComputeFactory) and code asks for a device with createCompute().
 //
 // Work is recorded in order and run in that order; download() runs what's
-// recorded and waits for it, flush() only sends it on.
+// recorded and waits for it, flush() only sends it on, and startDownload()
+// sends it on with a read-back to wait for later.
 
 #include "common/types.h"
 
@@ -47,6 +48,8 @@ struct ComputeKernelCode {
 ///@{
 using ComputeBuffer = uint32_t;
 using ComputeKernel = uint32_t;
+/** A read-back started and not yet waited for; 0 is none. */
+using ComputeReading = uint32_t;
 ///@}
 
 /** A GPU device for compute work (this file's opening comment says how it runs). */
@@ -70,6 +73,15 @@ public:
     virtual void upload(ComputeBuffer buffer, uint32_t offset, const void *data, uint32_t bytes,
                         bool replaceAll = false) = 0;
     /**
+     * Memory for `bytes` to write, for finishUpload to copy to the start of
+     * the buffer, as upload with `replaceAll`: what's large is written once,
+     * by whichever threads. One at a time; slow to read.
+     * @return Null if there's none.
+     */
+    virtual void *startUpload(ComputeBuffer buffer, uint32_t bytes) = 0;
+    /** Copies what was written to where startUpload said, after the work recorded before. */
+    virtual void finishUpload() = 0;
+    /**
      * Records the kernel run over groupsX x groupsY x groupsZ workgroups,
      * with these buffers bound in order and `uniforms` as its one uniform
      * block.
@@ -78,7 +90,20 @@ public:
                           const std::vector<ComputeBuffer> &readWrite, const void *uniforms, uint32_t uniformBytes,
                           uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) = 0;
     /** Runs everything recorded and waits for it, then copies `bytes` from the buffer at `offset`. */
-    virtual Error download(ComputeBuffer buffer, uint32_t offset, void *out, uint32_t bytes) = 0;
+    Error download(ComputeBuffer buffer, uint32_t offset, void *out, uint32_t bytes) {
+        ComputeReading reading = 0;
+        if (Error e = startDownload(buffer, offset, bytes, reading))
+            return e;
+        return finishDownload(reading, out);
+    }
+    /**
+     * Sends what's recorded to the GPU without waiting, then a copy of
+     * `bytes` from the buffer at `offset`, as they are by then.
+     * @param out For finishDownload, which has to follow.
+     */
+    virtual Error startDownload(ComputeBuffer buffer, uint32_t offset, uint32_t bytes, ComputeReading &out) = 0;
+    /** Waits for a read-back, and copies its bytes to `out`. */
+    virtual Error finishDownload(ComputeReading reading, void *out) = 0;
     /** Sends what's recorded to the GPU without waiting. */
     virtual void flush() = 0;
 };

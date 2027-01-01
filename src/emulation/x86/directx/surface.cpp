@@ -899,7 +899,8 @@ uint32_t Surface::blt(Cpu &c) {
         return bltClipped(c, to);
     }
     if (s->owner.presentLate && (d.caps[0] & kCapsPrimarySurface)) {
-        if (!(flags & (kBltColorFill | kBltDepthFill)) && bltLate(s->com.as<Surface>(srcPtr), srcRect, to, flags, c))
+        if (s->owner.drawThreads != DirectX::DrawThreads::kGpu && !(flags & (kBltColorFill | kBltDepthFill)) &&
+            bltLate(s->com.as<Surface>(srcPtr), srcRect, to, flags, c))
             return kDDOk;
         s->finishDraws(); // as invoke would have
     }
@@ -1053,14 +1054,21 @@ uint32_t Surface::flip(Cpu &, const ComInterface &) {
     if (!late)
         for (const Surface *b : chain) // the others' stay on the GPU, the depth buffer's above all
             s->finishDrawsFor(b, nullptr);
-    else if (s->latePending)
-        s->presentFrameBefore();
+    else {
+        // On the GPU, this frame's pixels are asked for before the wait for the last one's.
+        if (s->owner.drawThreads == DirectX::DrawThreads::kGpu && s->gpu)
+            s->gpu->startSync(*chain[1]);
+        if (s->latePending)
+            s->presentFrameBefore();
+    }
     for (size_t i = 0; i + 1 < chain.size(); ++i) {
         std::swap(chain[i]->d.memory, chain[i + 1]->d.memory);
         std::swap(chain[i]->ownsMemory, chain[i + 1]->ownsMemory);
     }
     for (Surface *b : chain)
         b->touched();
+    if (s->gpu)
+        s->gpu->flipped(chain);
     if (late) {
         s->lateDraws.clear();
         for (dx::Device *dev : s->devices)
@@ -1251,6 +1259,11 @@ void DirectX::State::present() {
 }
 
 void DirectX::State::presentFrameBefore() {
+    if (owner.drawThreads == DirectX::DrawThreads::kGpu) { // this frame's drawing goes on there
+        finishDrawsFor(primary.lock().get(), nullptr);
+        presentShown();
+        return;
+    }
     for (dx::Device *dev : devices)
         if (auto it = lateDraws.find(dev); it != lateDraws.end())
             dev->finishDrawsThrough(it->second);

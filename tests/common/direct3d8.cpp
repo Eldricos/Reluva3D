@@ -469,6 +469,21 @@ void testBuffers(Threads threads) {
     h.clear(0);
     CHECK(h.on(kDrawIndexedPrimitive, {4, 0, 4, 2, 2}) == 0);
     CHECK(h.drawn(5, 5) == 0x00ff00 && h.drawn(630, 470) == 0x00ff00);
+    // What's drawn stays as its buffers were then, and what's next is as
+    // they are now, however often they were drawn before.
+    h.clear(0);
+    for (int i = 0; i < 4; ++i)
+        CHECK(h.on(kDrawIndexedPrimitive, {4, 0, 4, 2, 2}) == 0);
+    for (size_t i = 3; i < both.size(); i += 4)
+        both[i] = 0xffff0000u;
+    filled(vertices, both);
+    filled(indices, {0xffffffffu, 0u | 1u << 16, 2u | 2u << 16, 2u | 2u << 16}); // the second triangle gone
+    CHECK(h.on(kDrawIndexedPrimitive, {4, 0, 4, 2, 2}) == 0);
+    CHECK(h.drawn(5, 5) == 0xff0000 && h.drawn(630, 470) == 0x00ff00);
+    for (size_t i = 3; i < both.size(); i += 4)
+        both[i] = 0xff00ff00u;
+    filled(vertices, both);
+    filled(indices, {0xffffffffu, 0u | 1u << 16, 2u | 2u << 16, 1u | 3u << 16});
     CHECK(h.on(kSetStreamSource, {0, vertices, 12}) == 0); // too near together for the FVF
     CHECK(h.on(kDrawPrimitive, {5, 1, 2}) == kInvalidCall);
 
@@ -1461,11 +1476,12 @@ void onBoth(const std::filesystem::path &) {
 
 // Meshes lit, fogged and blended by weights, near and through the viewer,
 // in buffers that take turns: the same frames on several threads and the
-// GPU as on one. More triangles than one thread is given at a time.
+// GPU, and shown late, as on one. More triangles than one thread is given at a time.
 void testAlike(const std::filesystem::path &) {
     constexpr uint32_t kAcross = 41;
-    const auto play = [](Threads threads) {
+    const auto play = [](Threads threads, bool late = false) {
         Harness h(threads, 2); // SWAPEFFECT_FLIP
+        h.dx.presentLate = late;
         const float one = 1;
         const auto matrix = [&](uint32_t which, const std::array<float, 16> &m) {
             std::vector<uint32_t> w;
@@ -1520,14 +1536,20 @@ void testAlike(const std::filesystem::path &) {
                                                      indices, kIndex16, vertices, 32}) == 0);
             }
             CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+            if (!late || frame)
+                frames.push_back(h.shown);
+        }
+        if (late) {
+            CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
             frames.push_back(h.shown);
         }
         return frames;
     };
     const auto one = play(Threads::kOne);
-    CHECK(play(Threads::kAlways) == one);
+    CHECK(play(Threads::kAlways) == one && play(Threads::kAlways, true) == one);
     gfx::setComputeFactory(makeSdlCompute);
     const auto gpu = play(Threads::kGpu);
+    CHECK(play(Threads::kGpu, true) == gpu);
     gfx::setComputeFactory(nullptr);
     CHECK(gpu.size() == one.size());
     size_t drawn = 0;
