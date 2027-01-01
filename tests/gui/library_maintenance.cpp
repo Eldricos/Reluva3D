@@ -408,8 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // Only recognised so far.
-        {"gamepp", "forcecommander", Group::kUnreviewed},
+        // Its keys are in a text file, and no screen of its own changes them.
+        {"gamepp", "forcecommander", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

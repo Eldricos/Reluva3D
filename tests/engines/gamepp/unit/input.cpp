@@ -6,6 +6,7 @@
 //
 //   reluva-tests gamepp.unit.input
 
+#include "engines/gamepp/controls.h"
 #include "engines/gamepp/formats/keyboard.h"
 #include "engines/gamepp/native_game.h"
 
@@ -127,5 +128,59 @@ void testKeys(const std::filesystem::path &dir) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.input",
-                                        {{"keyboard", testKeyboard}, {"mouse", testMouse}, {"keys", testKeys}});
+static Event keyEvent(uint32_t key, bool down, uint16_t mods = 0) {
+    Event e;
+    e.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+    e.key = key;
+    e.mods = mods;
+    return e;
+}
+
+void testActions(const std::filesystem::path &) {
+    Controls plain({});
+    const auto one = [](Controls &c, bool isKey, uint32_t code, bool down) {
+        const std::vector<Controls::Change> now = c.changes();
+        return now.size() == 1 && now[0].isKey == isKey && now[0].code == code && now[0].down == down;
+    };
+    CHECK(plain.event(keyEvent('w', true)) && one(plain, true, 'W', true) && plain.changes().empty());
+    CHECK(plain.event(keyEvent('w', false)) && one(plain, true, 'W', false));
+    // With Ctrl it's the same action; the game itself asks for the rest.
+    CHECK(plain.event(keyEvent('3', true, keymod::kCtrl)) && one(plain, true, '3', true));
+    CHECK(!plain.event(keyEvent('m', true)) && plain.changes().empty());
+    Event click;
+    click.type = EventType::kMouseDown;
+    click.button = MouseButton::kRight;
+    CHECK(plain.event(click) && one(plain, false, uint32_t(NativeGame::Button::kRight), true));
+
+    // By a controller, the wheel and another key; the game's list has another key for it too.
+    Controls bound({{"binding.camera.forward", "pad:GamepadFaceUp"},
+                    {"binding.camera.zoom_in", "wheel:up"},
+                    {"binding.game.select", "key:M"},
+                    {"binding.units.group_1", "key:Ctrl+J"}});
+    std::vector<int32_t> keys(51, kNoKey);
+    keys[2] = 0x26;
+    bound.setKeyboard(keys);
+    GamepadState pad;
+    pad.buttons = 1u << 3;
+    bound.controllers({&pad, nullptr});
+    CHECK(one(bound, true, 0x26, true));
+    bound.controllers({nullptr, nullptr});
+    CHECK(one(bound, true, 0x26, false));
+    // What it had before does nothing.
+    CHECK(!bound.event(keyEvent('w', true)) && bound.changes().empty() && bound.isAnActions(0x26));
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = 1;
+    CHECK(bound.event(wheel) && one(bound, true, 'G', true) && one(bound, true, 'G', false));
+    CHECK(bound.event(keyEvent('m', true)) && one(bound, false, uint32_t(NativeGame::Button::kLeft), true));
+    CHECK(bound.event(keyEvent('m', false)) && one(bound, false, uint32_t(NativeGame::Button::kLeft), false));
+    CHECK(bound.event(keyEvent('j', true, keymod::kCtrl)) && one(bound, true, '1', true));
+    pad = {};
+    pad.axes[0] = -1;
+    bound.controllers({&pad, nullptr});
+    CHECK(bound.push() == (std::array<float, 2>{-1, 0}));
+}
+
+const reluva::test::Suite
+    kSuite("gamepp.unit.input",
+           {{"actions", testActions}, {"keyboard", testKeyboard}, {"mouse", testMouse}, {"keys", testKeys}});

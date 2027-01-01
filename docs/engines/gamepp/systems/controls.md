@@ -1,6 +1,6 @@
 # Game++: controls
 
-> **Status:** partial · **Code:** `src/engines/gamepp/native_game.cpp`, `src/engines/gamepp/play_page.cpp`, `src/engines/gamepp/formats/keyboard.cpp` · **Checked on:** Force Commander 1.0 (US), its first tutorial · **Confidence:** from the code
+> **Status:** partial · **Code:** `src/engines/gamepp/native_game.cpp`, `src/engines/gamepp/controls.cpp`, `src/engines/gamepp/play_page.cpp`, `src/engines/gamepp/formats/keyboard.cpp` · **Checked on:** Force Commander 1.0 (US), its first tutorial · **Confidence:** from the code
 
 How the mouse and the keys reach the scripts, which decide what they do.
 
@@ -39,6 +39,16 @@ of the list with that key, or -1 (0x6be420). Names are looked up in a
 table of 94 keys (0x83f468). Two have the name `Dot`, the full stop and the
 keypad's, and the last of a name counts.
 
+**Keys asked for by themselves.** The scripts don't look up all the actions
+that the list has. The four postures (F1 to F4), stop, patrol, unload and
+deploy (F5 to F8), the command center and the airfield (Home and End),
+destroying what's selected (Delete), going to who spoke last (Space), the
+panel (Tab) and the pause menu (Esc) are asked for by Windows' number, so a
+change of the list doesn't change them.
+
+**With Ctrl,** a group's key makes the group, the keys that turn the camera
+move it sideways, and the default angle's key keeps the angle there is.
+
 **Turned off.** Scripts stop the mouse (`0x39d/a`) and the keyboard
 (`0x398/32`) while a mission shows something. Characters typed still come
 (0x679fa0).
@@ -48,6 +58,14 @@ keypad's, and the last of a name counts.
 `NativeGame` makes the events and keeps the pointer's place. In the window
 the pointer is the system's own, until the right button is held: then the
 window holds the mouse, for it to turn the camera without an end.
+
+Each action, mouse button and push of the pointer is in the launcher's Game
+Controls (`controlActions`). `Controls` finds which are held, by whatever
+they're bound to, and gives the game the key that it knows each by: the
+list's, or the one the scripts ask for. A key that isn't bound to its action
+any more isn't given at all. Left as they are, all the keys are those of the
+game but one: F11, which selects the units against aircraft, is the
+launcher's own, so P does that.
 
 The commands that change a key for an action (`0x398/f`, `0x398/14`,
 `0x398/19`) aren't done; no script uses them.
@@ -59,8 +77,10 @@ The commands that change a key for an action (`0x398/f`, `0x398/14`,
 - The first tutorial's eighteen lessons about the camera were played in
   Reluva, by its keys and then by the mouse with one and both buttons. Each
   was taken as done by the tutorial's own script.
-- `gamepp.unit.input` has the list, the mouse's event, the actions, and both
-  turned off.
+- `gamepp.unit.input` has the list, the mouse's event, the actions, both
+  turned off, and the launcher's bindings: keys, a chord, the wheel and a
+  controller.
+- No controller has been tried by hand.
 
 ## Open questions
 

@@ -21,6 +21,7 @@ reluva_add_engine(gamepp
         commands/trees.cpp
         commands/units.cpp
         commands/values.cpp
+        controls.cpp
         detection.cpp
         formats/keyboard.cpp
         formats/maps.cpp
@@ -96,8 +97,8 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/particles.cpp
         ${tests}/unit/radar.cpp
         ${tests}/unit/rpk.cpp
-        ${tests}/unit/scene.cpp
         ${tests}/unit/saved_games.cpp
+        ${tests}/unit/scene.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/shadows.cpp
         ${tests}/unit/sounds.cpp

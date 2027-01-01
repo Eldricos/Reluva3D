@@ -1345,11 +1345,11 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
+| Star Wars: Force Commander | Launcher only | its keys are in a text file of the install, and no screen of its own changes them; Game Controls has them all |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic has no group, nor has Star Wars: Force Commander
-yet: only its menus run, and its controls aren't reviewed.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -2311,8 +2311,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   CDs, their copies or images, or an install, and the cut scenes setup
   leaves on the second CD. The plan is incomplete until it has the program
   and data of the first CD and the speech of the second; an install alone
-  is complete, and its note asks for the cut scenes. It's imported but not
-  playable yet ([game-files.md](engines/gamepp/systems/game-files.md)).
+  is complete, and its note asks for the cut scenes
+  ([game-files.md](engines/gamepp/systems/game-files.md)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.

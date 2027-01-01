@@ -5,9 +5,13 @@
 
 #include "audio/mixer.h"
 #include "common/log.h"
+#include "common/settings.h"
+#include "engines/gamepp/commands/saved_games.h"
 #include "engines/gamepp/scene/draw.h"
 #include "engines/gamepp/scene/paint.h"
 
+#include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 
@@ -18,6 +22,10 @@ namespace {
 constexpr int kFrameW = 640;
 constexpr int kFrameH = 480;
 constexpr uint32_t kFrameMillis = 16;
+
+// A stick held right over crosses the picture in about a second and a half.
+constexpr float kPushSpeed = 420;
+constexpr uint32_t kLongestPush = 100; // a load isn't a long push
 
 // Windows' numbers for the keys that don't have them already.
 std::optional<uint32_t> virtualKey(uint32_t key) {
@@ -70,56 +78,71 @@ std::optional<uint32_t> virtualKey(uint32_t key) {
 
 } // namespace
 
-bool PlayPage::handle(const Event &event) {
-    switch (event.type) {
-    case EventType::kQuit:
-    case EventType::kReturnToLauncher:
-        return false;
-    case EventType::kMouseMove:
-    case EventType::kMouseDown:
-    case EventType::kMouseUp: {
-        if (!_turning)
-            _game.moveMouse(float(event.mouseX) / (kFrameW - 1), float(event.mouseY) / (kFrameH - 1));
-        else if (event.type == EventType::kMouseMove)
-            _game.pushMouse(event.moveX, event.moveY);
-        const bool down = event.type == EventType::kMouseDown;
-        if (event.type == EventType::kMouseMove)
-            break;
-        if (event.button == MouseButton::kLeft)
-            _game.pressMouse(NativeGame::Button::kLeft, down);
-        else if (event.button == MouseButton::kMiddle)
-            _game.pressMouse(NativeGame::Button::kMiddle, down);
-        else if (event.button == MouseButton::kRight) {
-            _game.pressMouse(NativeGame::Button::kRight, down);
-            // It turns the camera while it's held, for as far as the mouse goes.
-            _turning = down;
-            _system.setRelativeMouse(down);
+PlayPage::PlayPage(System &system, const GameTarget &target)
+    : _system(system), _folder(target.path), _saves(target.savePath), _resume(target.resumeSave),
+      _masterVolume(settings::volume(target.settings, settings::kMasterVolume)), _controls(target.settings) {
+}
+
+void PlayPage::act() {
+    for (const Controls::Change &c : _controls.changes()) {
+        if (c.isKey) {
+            _game.pressKey(c.code, c.down, _with);
+            continue;
         }
-        break;
+        const auto button = NativeGame::Button(c.code);
+        _game.pressMouse(button, c.down);
+        if (button == NativeGame::Button::kRight) {
+            // It turns the camera while it's held, for as far as the mouse goes.
+            _turning = c.down;
+            _system.setRelativeMouse(c.down);
+        }
     }
-    case EventType::kMouseWheel:
+}
+
+void PlayPage::pushPointer(uint32_t milliseconds) {
+    const std::array<float, 2> push = _controls.push();
+    if (push[0] == 0 && push[1] == 0)
+        return;
+    const float by = kPushSpeed * float(std::min(milliseconds, kLongestPush)) / 1000;
+    if (_turning)
+        return _game.pushMouse(push[0] * by, push[1] * by);
+    _pointer[0] = std::clamp(_pointer[0] + push[0] * by, 0.0f, float(kFrameW - 1));
+    _pointer[1] = std::clamp(_pointer[1] + push[1] * by, 0.0f, float(kFrameH - 1));
+    _game.moveMouse(_pointer[0] / (kFrameW - 1), _pointer[1] / (kFrameH - 1));
+}
+
+bool PlayPage::handle(const Event &event) {
+    if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
+        return false;
+    const bool isMouse =
+        event.type == EventType::kMouseMove || event.type == EventType::kMouseDown || event.type == EventType::kMouseUp;
+    if (isMouse && !_turning) {
+        _pointer = {float(event.mouseX), float(event.mouseY)};
+        _game.moveMouse(_pointer[0] / (kFrameW - 1), _pointer[1] / (kFrameH - 1));
+    } else if (event.type == EventType::kMouseMove) {
+        _game.pushMouse(event.moveX, event.moveY);
+    }
+    const bool isKey = event.type == EventType::kKeyDown || event.type == EventType::kKeyUp;
+    if (isKey)
+        _with = {(event.mods & keymod::kShift) != 0, (event.mods & keymod::kCtrl) != 0,
+                 (event.mods & keymod::kAlt) != 0};
+    const bool taken = _controls.event(event);
+    act();
+    if (event.type == EventType::kMouseWheel && !taken)
         _game.turnWheel(event.wheelY);
-        break;
-    case EventType::kKeyDown:
-    case EventType::kKeyUp: {
+    if (isKey) {
         const bool down = event.type == EventType::kKeyDown;
-        if (const auto key = virtualKey(event.key); key && !event.repeat)
-            _game.pressKey(*key, down,
-                           {(event.mods & keymod::kShift) != 0, (event.mods & keymod::kCtrl) != 0,
-                            (event.mods & keymod::kAlt) != 0});
+        const auto key = virtualKey(event.key);
+        if (key && !taken && !event.repeat && !_controls.isAnActions(*key))
+            _game.pressKey(*key, down, _with);
         // Windows types these too.
         if (down && (event.key == key::kBackspace || event.key == key::kReturn || event.key == key::kEscape))
             _game.type(uint8_t(event.key));
-        break;
     }
-    case EventType::kTextInput:
+    if (event.type == EventType::kTextInput)
         for (const char *c = event.text; *c; ++c)
             if (static_cast<unsigned char>(*c) < 0x80)
                 _game.type(uint8_t(*c));
-        break;
-    default:
-        break;
-    }
     return true;
 }
 
@@ -128,6 +151,14 @@ Error PlayPage::run() {
         return err;
     if (Error err = _game.start(_saves))
         return err;
+    _controls.setKeyboard(_files.keyboard());
+    if (!_resume.empty()) {
+        const std::vector<SavedGameInfo> saves = savedGames(_saves);
+        if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &s) { return s.id == _resume; }))
+            return Error::fail("There's no saved game " + _resume);
+        if (Error err = _game.resume(std::stoi(_resume)))
+            return err;
+    }
     _system.setWindowTitle("Star Wars: Force Commander");
 
     TextureStore textures(_files);
@@ -159,6 +190,14 @@ Error PlayPage::run() {
         while (going && _system.pollEvent(event))
             going = handle(event);
         const uint64_t now = _system.getMillis();
+        std::array<GamepadState, 2> states;
+        std::array<const GamepadState *, 2> pads{};
+        for (int i = 0; i < int(pads.size()); ++i)
+            if (_system.readGamepad(i, states[size_t(i)]))
+                pads[size_t(i)] = &states[size_t(i)];
+        _controls.controllers(pads);
+        act();
+        pushPointer(uint32_t(now - before));
         _game.run(uint32_t(now - before));
         before = now;
         const std::vector<SceneView> views = _game.scene().views();

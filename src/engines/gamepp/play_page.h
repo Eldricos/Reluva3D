@@ -4,6 +4,8 @@
 #pragma once
 
 #include "common/system.h"
+#include "engines/engine.h"
+#include "engines/gamepp/controls.h"
 #include "engines/gamepp/native_game.h"
 
 #include <filesystem>
@@ -14,8 +16,8 @@ namespace reluva::gamepp {
 class PlayPage {
 public:
     /** @param system Outlives this. @param masterVolume On the Mixer's scale. */
-    PlayPage(System &system, std::filesystem::path game, std::filesystem::path saves, int masterVolume)
-        : _system(system), _folder(std::move(game)), _saves(std::move(saves)), _masterVolume(masterVolume) {}
+    /** @param target Its saved game to go on with, if it names one. */
+    PlayPage(System &system, const GameTarget &target);
 
     /** Until the player leaves. */
     Error run();
@@ -23,14 +25,21 @@ public:
 private:
     /** @return Whether to go on. */
     bool handle(const Event &event);
+    /** Gives the game what the player's actions press, and moves the pointer that a controller pushes. */
+    void act();
+    void pushPointer(uint32_t milliseconds);
 
     System &_system;
     std::filesystem::path _folder;
     std::filesystem::path _saves;
-    int _masterVolume; ///< On the Mixer's scale.
+    std::string _resume; ///< A saved game's id, or empty.
+    int _masterVolume;   ///< On the Mixer's scale.
     GameFiles _files;
     NativeGame _game{_files};
-    bool _turning = false; ///< The right button is held, and the mouse by the window.
+    Controls _controls;
+    NativeGame::Modifiers _with;     ///< The keys held that change what another does.
+    std::array<float, 2> _pointer{}; ///< In the window's pixels.
+    bool _turning = false;           ///< The right button is held, and the mouse by the window.
 };
 
 } // namespace reluva::gamepp

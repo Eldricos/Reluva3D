@@ -3,10 +3,11 @@
 
 // Game++, the engine of Star Wars: Force Commander: the engine's MetaEngine
 // (what the launcher knows of it and of the game) and its Engine, which
-// runs the menus but not the missions yet (docs/engines/gamepp/PLAN.md).
+// plays it from its own scripts (docs/engines/gamepp/PLAN.md).
 
-#include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/gamepp/commands/saved_games.h"
+#include "engines/gamepp/controls.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/import.h"
 #include "engines/gamepp/play_page.h"
@@ -22,8 +23,7 @@ namespace {
 /** Plays the game. */
 class GameppEngine : public Engine {
 public:
-    GameppEngine(System &system, const GameTarget &target)
-        : _page(system, target.path, target.savePath, settings::volume(target.settings, settings::kMasterVolume)) {}
+    GameppEngine(System &system, const GameTarget &target) : _page(system, target) {}
 
     Error run() override { return _page.run(); }
 
@@ -85,10 +85,25 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = "Reluva doesn't play the game's missions yet, so there's nothing to continue.";
-        caps.pauseRestriction = "Reluva plays only the game's menus yet.";
-        caps.fpsRestriction = "Reluva plays only the game's menus yet.";
+        caps.resume = true;
+        caps.actionBindings = true;
+        // Its keys are in a file of the install, which it has no screen for.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        // All of it goes by the time it's given, which the pause stops.
+        caps.manualPause = true;
+        // With fewer pictures than its 32 steps, what the scripts do before each comes out otherwise.
+        caps.minimumSafeFps = 40;
+        caps.maximumSafeFps = 60;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == kGameId && !target.savePath.empty() ? gamepp::savedGames(target.savePath)
+                                                                    : std::vector<SavedGameInfo>{};
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? controlActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
