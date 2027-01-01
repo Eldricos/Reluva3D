@@ -29,13 +29,14 @@ void testDefaults() {
     Settings defaults;
     for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
         defaults[row.key] = row.text ? std::string() : row.choices.front().first;
-    CHECK(defaults.size() == 6 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(defaults.size() == 7 && hostedMachine(defaults) == HostedMachine{});
     CHECK(hostedMachine({{"cpu", "legacy"},
                          {"cpu_mhz", ""},
                          {"windows_version", "legacy"},
                          {"memory", "legacy"},
                          {"graphics_card", "legacy"},
-                         {"card_video_filter", "off"}}) == HostedMachine{});
+                         {"card_video_filter", "off"},
+                         {"voodoo_device", "none"}}) == HostedMachine{});
     // The filter only as "on" says.
     for (const char *other : {"", "On", "game", "1"})
         CHECK(!hostedMachine({{"card_video_filter", other}}).videoFilter);
@@ -86,8 +87,8 @@ void testClockOverEngine() {
 // keep to theirs.
 void testRows() {
     const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
-    CHECK(rows.size() == 6);
-    if (rows.size() != 6)
+    CHECK(rows.size() == 7);
+    if (rows.size() != 7)
         return;
     const GameOption &cpu = rows[0];
     const GameOption &mhz = rows[1];
@@ -139,6 +140,14 @@ void testRows() {
     }
     const HostedMachine all = hostedMachine({{"cpu", "k6"}, {"cpu_mhz", "300"}, {"windows_version", "98se"}});
     CHECK(all.cpu == x86::findCpuProfile("k6") && all.cpuMhz == 300 && all.windows == x86::findWindowsVersion("98se"));
+    // The Voodoo beside the card: none unless a board is named rightly.
+    const GameOption &voodoo = rows[6];
+    CHECK(voodoo.key == settings::kVoodooDevice && voodoo.label == "Voodoo as Second Device" && !voodoo.text);
+    CHECK(voodoo.choices.size() == 3 && voodoo.choices.front().first == "none");
+    CHECK(hostedMachine({{"voodoo_device", "voodoo1"}}).voodooDevice == 1);
+    CHECK(hostedMachine({{"voodoo_device", "voodoo2"}}).voodooDevice == 2);
+    for (const char *other : {"", "none", "Voodoo2", "voodoo3"})
+        CHECK(hostedMachine({{"voodoo_device", other}}).voodooDevice == 0);
 }
 
 // The keys, labels and choices are the same for either count, so every
@@ -177,8 +186,8 @@ void testCounts() {
 void testLauncherFields() {
     for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
         const std::vector<GameOption> rows = hostedMachineOptions(count);
-        CHECK(rows.size() == 6);
-        if (rows.size() != 6)
+        CHECK(rows.size() == 7);
+        if (rows.size() != 7)
             return;
         for (const GameOption &row : rows)
             CHECK(row.advanced && !row.slider);

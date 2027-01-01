@@ -1502,7 +1502,9 @@ profile). How each game plays with any profile hasn't been tried. The
 same games offer a *Graphics Card* (`graphics_card`, `-card`) and its
 *Card's Video Filter* (`card_video_filter`, `-video-filter`), which their
 hosts give to `DirectX::useCard`
-([directx.md](directx.md#the-card)).
+([directx.md](directx.md#the-card)), and a *Voodoo as Second Device*
+(`voodoo_device`), given to `DirectX::offerVoodoo`
+([directx.md](directx.md#a-voodoo-as-the-second-device)).
 
 [gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
 [ms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus

@@ -48,6 +48,13 @@ struct GraphicsCard {
 std::span<const GraphicsCard> graphicsCards();
 
 /**
+ * A Voodoo Graphics (`voodoo2` false) or Voodoo2 as DirectDraw's second
+ * device describes it (DirectX::offerVoodoo): not one of graphicsCards(),
+ * as neither drew the desktop.
+ */
+const GraphicsCard &voodooDeviceCard(bool voodoo2);
+
+/**
  * The card whose id is `id`.
  * @return Null for kLegacyCard, and for an id no card has.
  */

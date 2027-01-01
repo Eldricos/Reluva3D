@@ -6,6 +6,7 @@
 // Display Driver") with 3D, the modes DirectX::modes lists, and
 // DirectX::videoMemory of video memory.
 
+#include "emulation/x86/directx/glide_draws.h"
 #include "emulation/x86/directx/internal.h"
 
 #include <algorithm>
@@ -32,6 +33,9 @@ enum : uint32_t {
 constexpr uint32_t kCapsOverlay = 0x80;
 constexpr uint32_t kScExclusive = 0x10;
 constexpr uint32_t kCreateEmulationOnly = 2;
+// The Voodoo's device (DirectX::offerVoodoo): Reluva's own GUID, not
+// 3dfx's driver's, which isn't known here.
+constexpr const char *kVoodooDeviceGuid = "{52656c75-7661-4456-9f6f-6f646f6f3344}";
 
 // What the adapter can do (DDCAPS's fields).
 constexpr uint32_t kDdCaps = 0x1 /* 3D */ | 0x40 /* BLT */ | 0x200 /* BLTSTRETCH */ | 0x400000 /* COLORKEY */ |
@@ -96,6 +100,8 @@ uint32_t DirectDraw::enumModes(Cpu &c, const ComInterface &iface) {
     const uint32_t desc = s->process.memory().alloc(size);
     uint32_t result = kDDOk;
     for (const DirectX::Mode &mode : s->owner.modes) {
+        if (!s->offersMode(mode))
+            continue;
         if (filter) {
             const uint32_t f = c.read32(filter + 4);
             if (((f & kSdWidth) && c.read32(filter + 12) != uint32_t(mode.width)) ||
@@ -352,7 +358,7 @@ DirectX::~DirectX() {
 
 bool DirectX::State::setMode(int modeWidth, int modeHeight, int modeBits) {
     if (std::none_of(owner.modes.begin(), owner.modes.end(), [&](const DirectX::Mode &mode) {
-            return mode.width == modeWidth && mode.height == modeHeight && mode.bits == modeBits;
+            return mode.width == modeWidth && mode.height == modeHeight && mode.bits == modeBits && offersMode(mode);
         }))
         return false;
     if (!desktopWidth) {
@@ -411,18 +417,12 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
                           "DrawPrimitive", "DrawIndexedPrimitive", "DrawPrimitiveVB", "DrawIndexedPrimitiveVB"})
         c.setWritesTracked(i.device7.name + "::" + m);
     c.setWritesTracked(i.surface7.name + "::IsLost");
-    auto text = [&](const std::string &t) {
-        const uint32_t a = process.memory().alloc(uint32_t(t.size() + 1));
-        c.writeString(a, t, uint32_t(t.size() + 1));
-        return a;
-    };
-    const uint32_t description = text("Primary Display Driver");
-    const uint32_t name = text("display");
-
-    auto create = [s](uint32_t guid) {
+    auto create = [s](Cpu &c, uint32_t guid) {
         auto dd = std::make_shared<dx::DirectDraw>();
         dd->s = s;
         dd->emulationOnly = guid == dx::kCreateEmulationOnly;
+        s->useVoodoo(s->voodoo && guid > dx::kCreateEmulationOnly && c.valid(guid, 16) &&
+                     ComHost::guid(c, guid) == dx::kVoodooDeviceGuid);
         s->directDraw = dd;
         return dd;
     };
@@ -430,7 +430,7 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     process.provideStdcall(dll, "DirectDrawCreate", 3, [s, create](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
             return dx::kDDErrInvalidParams;
-        c.write32(c.arg(1), s->com.pointer(create(c.arg(0)), s->interfaces.directDraw));
+        c.write32(c.arg(1), s->com.pointer(create(c, c.arg(0)), s->interfaces.directDraw));
         return dx::kDDOk;
     });
     // DirectDrawCreateEx(guid, out, iid, outer): an IDirectDraw7.
@@ -439,41 +439,88 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
             return dx::kDDErrInvalidParams;
         if (ComHost::guid(c, c.arg(2)) != dx::kIidDirectDraw7)
             return dx::kDDErrInvalidParams;
-        c.write32(c.arg(1), s->com.pointer(create(c.arg(0)), s->interfaces.directDraw7));
+        c.write32(c.arg(1), s->com.pointer(create(c, c.arg(0)), s->interfaces.directDraw7));
         return dx::kDDOk;
     });
-    // The one adapter, as the primary display (no GUID).
-    process.provideStdcall(dll, "DirectDrawEnumerateA", 2, [description, name](Cpu &c) {
-        uint32_t r = 0;
-        (void)c.call(c.arg(0), {0, description, name, c.arg(1)}, r);
-        return dx::kDDOk;
-    });
-    // The same in 16-bit characters, there while the program looks.
-    for (const bool ex : {false, true})
-        process.provideStdcall(dll, ex ? "DirectDrawEnumerateExW" : "DirectDrawEnumerateW", ex ? 3 : 2,
-                               [s, ex](Cpu &c) {
-                                   auto wide = [&](std::string_view chars) {
-                                       const uint32_t at = s->process.memory().alloc(uint32_t(2 * chars.size() + 2));
-                                       for (uint32_t i = 0; at && i <= chars.size(); ++i)
-                                           c.write16(at + 2 * i, i < chars.size() ? uint8_t(chars[i]) : 0);
-                                       return at;
-                                   };
-                                   const uint32_t about = wide("Primary Display Driver");
-                                   const uint32_t called = wide("display");
-                                   std::vector<uint32_t> args{0, about, called, c.arg(1)};
-                                   if (ex)
-                                       args.push_back(0);
-                                   uint32_t r = 0;
-                                   (void)c.call(c.arg(0), args, r);
-                                   s->process.memory().free(about);
-                                   s->process.memory().free(called);
-                                   return dx::kDDOk;
-                               });
-    process.provideStdcall(dll, "DirectDrawEnumerateExA", 3, [description, name](Cpu &c) {
-        uint32_t r = 0;
-        (void)c.call(c.arg(0), {0, description, name, c.arg(1), 0}, r);
-        return dx::kDDOk;
-    });
+    // The primary display (no GUID), and with DirectX::offerVoodoo the
+    // Voodoo by its own, each to the program's callback until it says
+    // stop: in 8- or 16-bit characters, and Ex's with a monitor (none).
+    for (const bool wide : {false, true})
+        for (const bool ex : {false, true}) {
+            const std::string name = std::string("DirectDrawEnumerate") + (ex ? "Ex" : "") + (wide ? "W" : "A");
+            process.provideStdcall(dll, name, ex ? 3 : 2, [s, wide, ex](Cpu &c) {
+                std::vector<uint32_t> made;
+                auto text = [&](std::string_view chars) {
+                    const uint32_t bytes = uint32_t(chars.size() + 1) * (wide ? 2 : 1);
+                    const uint32_t at = s->process.memory().alloc(bytes);
+                    for (uint32_t i = 0; at && i <= chars.size(); ++i) {
+                        const uint8_t ch = i < chars.size() ? uint8_t(chars[i]) : 0;
+                        if (wide)
+                            c.write16(at + 2 * i, ch);
+                        else
+                            c.write8(at + i, ch);
+                    }
+                    made.push_back(at);
+                    return at;
+                };
+                std::vector<std::array<uint32_t, 3>> devices{{0, text("Primary Display Driver"), text("display")}};
+                if (s->voodoo) {
+                    const uint32_t guid = s->process.memory().alloc(16);
+                    ComHost::writeGuid(c, guid, dx::kVoodooDeviceGuid);
+                    made.push_back(guid);
+                    const GraphicsCard &card = voodooDeviceCard(s->voodoo->generation == glide::Generation::kVoodoo2);
+                    devices.push_back({guid, text(card.description), text("3dfxvoodoo")});
+                }
+                for (const auto &[guid, about, called] : devices) {
+                    std::vector<uint32_t> args{guid, about, called, c.arg(1)};
+                    if (ex)
+                        args.push_back(0);
+                    uint32_t keepGoing = 0;
+                    if (c.call(c.arg(0), args, keepGoing) || !keepGoing)
+                        break;
+                }
+                for (const uint32_t at : made)
+                    s->process.memory().free(at);
+                return dx::kDDOk;
+            });
+        }
+}
+
+// The boards after them drew the desktop themselves, so had no second device.
+void DirectX::offerVoodoo(const glide::Board &board) {
+    if (board.generation == glide::Generation::kVoodoo1 || board.generation == glide::Generation::kVoodoo2)
+        _s->voodoo = board;
+}
+
+void DirectX::State::useVoodoo(bool on) {
+    if (on == onVoodoo)
+        return;
+    finishDraws();
+    if (on) {
+        primaryCard = {owner.card, owner.videoMemory, owner.videoFilter};
+        const GraphicsCard &card = voodooDeviceCard(voodoo->generation == glide::Generation::kVoodoo2);
+        owner.useCard(&card, glide::hasVideoFilter(*voodoo) && voodoo->videoFilter == glide::VideoFilter::kOn);
+        if (!voodooDraws)
+            voodooDraws = std::make_shared<dx::GlideDraws>(*voodoo);
+    } else {
+        owner.card = primaryCard.card;
+        owner.videoMemory = primaryCard.videoMemory;
+        owner.videoFilter = primaryCard.videoFilter;
+    }
+    onVoodoo = on;
+}
+
+void DirectX::State::releaseVoodoo() {
+    if (voodooDraws)
+        voodooDraws->release(cpu.memory().data());
+}
+
+// Those whose front, back and depth buffers, 16 bits each, fit its frame
+// buffer: 640 x 480 of the Voodoo Graphics' 2 MB, 800 x 600 of the
+// Voodoo2's 4.
+bool DirectX::State::offersMode(const DirectX::Mode &mode) const {
+    return !onVoodoo || (mode.bits == 16 && mode.width <= voodoo->maxWidth && mode.height <= voodoo->maxHeight &&
+                         uint64_t(mode.width) * mode.height * 6 <= voodoo->frameBufferMemory);
 }
 
 } // namespace reluva::x86

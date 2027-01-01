@@ -99,7 +99,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::
     _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
-    directX().useCard(hosted.card, hosted.videoFilter);
+    useHostedCards(directX(), hosted);
 }
 
 // The game sets the mode Game.txt keeps (Width, Height and BPP) at its

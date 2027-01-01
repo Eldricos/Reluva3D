@@ -11,6 +11,10 @@
 #include <memory>
 #include <vector>
 
+namespace reluva::glide {
+struct Board; // graphics/glide/pipeline.h
+} // namespace reluva::glide
+
 namespace reluva::x86 {
 
 /**
@@ -217,6 +221,16 @@ public:
      * with a choice may take them.
      */
     void offerPalettized();
+    /**
+     * Lists `board`, a Voodoo Graphics or Voodoo2, as DirectDraw's second
+     * device, past the primary display, as 3dfx's DirectX driver for them
+     * did: a DirectDraw made by its GUID describes that card
+     * (voodooDeviceCard) and its 16-bit modes, and its Direct3D draws are
+     * drawn by the board's own pixel pipeline, as far as it can draw them
+     * (docs/common/x86/directx.md#a-voodoo-as-the-second-device). Not
+     * listed unless this is called.
+     */
+    void offerVoodoo(const glide::Board &board);
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;

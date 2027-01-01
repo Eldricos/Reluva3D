@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "emulation/x86/opengl/gl_glide.h"
+#include "emulation/x86/directx/glide_draws.h"
 
 #include "common/maths.h"
 #include "emulation/x86/directx/internal.h"
-#include "emulation/x86/opengl/gl_constants.h"
 #include "graphics/glide/glide_defs.h"
 #include "graphics/glide/textures.h"
 
@@ -14,7 +13,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace reluva::x86::gl {
+namespace reluva::x86::dx {
 
 namespace {
 
@@ -31,15 +30,26 @@ enum class Op { kPass, kReplace, kModulate, kDecal, kAdd, kOther };
 
 // Direct3D's numbers, as the context makes its stages (Context::addStage).
 constexpr uint32_t kSelectArg1 = 2;
+constexpr uint32_t kSelectArg2 = 3;
 constexpr uint32_t kModulateOp = 4;
 constexpr uint32_t kAddOp = 7;
 constexpr uint32_t kBlendTextureAlpha = 13;
+constexpr uint32_t kDiffuse = 0;
 constexpr uint32_t kCurrent = 1;
 constexpr uint32_t kTexel = 2;
 
-Op opOf(uint32_t op, uint32_t arg1, uint32_t arg2, float scale) {
+// At the first stage, the vertices' colour is what's current.
+Op opOf(uint32_t op, uint32_t arg1, uint32_t arg2, float scale, bool first) {
     if (scale != 1)
         return Op::kOther;
+    if (first) {
+        arg1 = arg1 == kDiffuse ? kCurrent : arg1;
+        arg2 = arg2 == kDiffuse ? kCurrent : arg2;
+    }
+    if (op == kSelectArg2) {
+        op = kSelectArg1;
+        arg1 = arg2;
+    }
     const bool texelAndCurrent = (arg1 == kTexel && arg2 == kCurrent) || (arg1 == kCurrent && arg2 == kTexel);
     switch (op) {
     case kSelectArg1:
@@ -88,28 +98,6 @@ int blendOf(uint32_t f, bool source) {
     }
 }
 
-// The Voodoo format a texture goes to memory in, by what the program
-// asked for. -1 for one Reluva doesn't take there.
-int formatOf(const TextureImage &top, bool paletteOpaque, bool hasPalette) {
-    if (top.internalFormat == kColorIndex8)
-        return hasPalette && paletteOpaque ? kTexP8 : kTexArgb4444;
-    switch (top.base) {
-    case kAlpha:
-        return kTexAlpha8;
-    case kLuminance:
-        return kTexIntensity8;
-    case kLuminanceAlpha:
-    case kIntensity:
-        return kTexAlphaIntensity88;
-    case kRgb:
-        return kTexRgb565;
-    case kRgba:
-        return top.internalFormat == kRgb5A1 ? kTexArgb1555 : kTexArgb4444;
-    default:
-        return -1;
-    }
-}
-
 // An 0xAARRGGBB texel packed in a Voodoo format, each channel's top bits.
 uint16_t pack(int format, uint32_t argb) {
     const uint32_t a = argb >> 24;
@@ -117,6 +105,12 @@ uint16_t pack(int format, uint32_t argb) {
     const uint32_t g = argb >> 8 & 0xff;
     const uint32_t b = argb & 0xff;
     switch (format) {
+    case kTexRgb332:
+        return uint16_t((r >> 5) << 5 | (g >> 5) << 2 | b >> 6);
+    case kTexArgb8332:
+        return uint16_t(a << 8 | (r >> 5) << 5 | (g >> 5) << 2 | b >> 6);
+    case kTexAlphaIntensity44:
+        return uint16_t((a >> 4) << 4 | r >> 4);
     case kTexAlpha8:
         return uint16_t(a);
     case kTexIntensity8:
@@ -214,12 +208,14 @@ void GlideDraws::release(uint8_t *memory) {
     _mirrors = {};
 }
 
-const GlideDraws::Placed *GlideDraws::place(int tmu, const GlideStage &stage,
-                                            const std::shared_ptr<const dx::DecodedTexture> &held) {
-    const dx::DecodedTexture &decoded = *held;
+const GlideDraws::Placed *GlideDraws::place(int tmu, const GlideTexture &texture, const DecodedTexture &decoded) {
+    const auto same = [&decoded](const Placed &p) {
+        return p.decoded == &decoded && p.versions == decoded.versions && !p.owner.owner_before(decoded.owner) &&
+               !decoded.owner.owner_before(p.owner);
+    };
     std::vector<Placed> &placed = _placed[size_t(tmu)];
     for (const Placed &p : placed)
-        if (p.decoded.get() == &decoded)
+        if (same(p))
             return &p;
     const dx::DecodedTexture::Level &top = decoded.levels[0];
     const int larger = std::max(top.width, top.height);
@@ -228,12 +224,10 @@ const GlideDraws::Placed *GlideDraws::place(int tmu, const GlideStage &stage,
     if (!std::has_single_bit(unsigned(top.width)) || !std::has_single_bit(unsigned(top.height)) || larger > 256 ||
         larger > smaller * 8)
         return nullptr;
-    const TextureImage &image = stage.texture->levels[0];
-    const bool indexed = image.internalFormat == kColorIndex8 && stage.palette;
-    const bool opaque = indexed && std::all_of(stage.palette->begin(), stage.palette->end(),
-                                               [](uint32_t c) { return c >> 24 == 0xff; });
-    const int format = formatOf(image, opaque, indexed);
-    if (format < 0 || (format == kTexP8 && !_pipeline.board().palette))
+    const int format = texture.format;
+    if (format < 0 ||
+        (format == kTexP8 && (!_pipeline.board().palette || !texture.palette || texture.palette->size() < 256 ||
+                              !texture.indices || texture.indices->size() < decoded.levels.size())))
         return nullptr;
     Placed p;
     p.info.largeLod = std::countr_zero(unsigned(larger));
@@ -266,7 +260,7 @@ const GlideDraws::Placed *GlideDraws::place(int tmu, const GlideStage &stage,
         data.assign(texels * size_t(texelBytes(format)), 0);
         for (size_t i = 0; i < texels; ++i) {
             if (format == kTexP8) {
-                const std::vector<uint8_t> &indices = stage.texture->levels[level].indices;
+                const std::vector<uint8_t> &indices = (*texture.indices)[level];
                 data[i] = i < indices.size() ? indices[i] : 0;
             } else if (texelBytes(format) == 1) {
                 data[i] = uint8_t(pack(format, l.argb[i]));
@@ -280,15 +274,32 @@ const GlideDraws::Placed *GlideDraws::place(int tmu, const GlideStage &stage,
                                 l.height - 1);
     }
     if (format == kTexP8)
-        p.palette = *stage.palette;
-    p.decoded = held;
+        p.palette = *texture.palette;
+    p.decoded = &decoded;
+    p.versions = decoded.versions;
+    p.owner = decoded.owner;
     placed.push_back(std::move(p));
     return &placed.back();
 }
 
-bool GlideDraws::stagesFit(const dx::Draw &d, const std::array<GlideStage, 2> &stages) {
+bool GlideDraws::stagesFit(const dx::Draw &d, const std::array<GlideTexture, 2> &textures) {
     State &st = _pipeline.state();
-    const int count = d.stages;
+    // A stage without a texture reads it as opaque white, as Direct3D's own
+    // pixel code does, so the last stages modulating by it change nothing.
+    // Its alpha alone taken from it is 1: as Direct3D's defaults give of
+    // the first stage, with no texture.
+    int count = d.stages;
+    bool opaque = false;
+    while (!d.program && count > 0 && !d.bound[count - 1]) {
+        const dx::Draw::StageConfig &s = d.cfg.stage[count - 1];
+        const Op c = opOf(s.colorOp, s.colorArg1, s.colorArg2, s.colorScale, count == 1);
+        const Op a = opOf(s.alphaOp, s.alphaArg1, s.alphaArg2, s.alphaScale, count == 1);
+        opaque = opaque || a == Op::kReplace;
+        if ((c != Op::kPass && c != Op::kModulate) ||
+            (a != Op::kPass && a != Op::kModulate && !(a == Op::kReplace && count == 1)))
+            return false;
+        --count;
+    }
     if (d.program || count > 2 || count > _pipeline.board().tmus)
         return false;
     Op color[2] = {Op::kPass, Op::kPass};
@@ -296,14 +307,12 @@ bool GlideDraws::stagesFit(const dx::Draw &d, const std::array<GlideStage, 2> &s
     const Placed *placed[2] = {nullptr, nullptr};
     for (int i = 0; i < count; ++i) {
         const dx::Draw::StageConfig &s = d.cfg.stage[i];
-        color[i] = opOf(s.colorOp, s.colorArg1, s.colorArg2, s.colorScale);
-        alpha[i] = opOf(s.alphaOp, s.alphaArg1, s.alphaArg2, s.alphaScale);
+        color[i] = opOf(s.colorOp, s.colorArg1, s.colorArg2, s.colorScale, i == 0);
+        alpha[i] = opOf(s.alphaOp, s.alphaArg1, s.alphaArg2, s.alphaScale, i == 0);
         if (color[i] == Op::kOther || alpha[i] == Op::kOther || alpha[i] == Op::kDecal || alpha[i] == Op::kAdd ||
-            !d.bound[i] || !stages[size_t(i)].texture || stages[size_t(i)].texture->decoded.get() != d.bound[i])
+            !d.bound[i])
             return false;
-        const auto held =
-            std::find_if(d.held.begin(), d.held.end(), [&](const auto &h) { return h.get() == d.bound[i]; });
-        placed[i] = held == d.held.end() ? nullptr : place(i, stages[size_t(i)], *held);
+        placed[i] = d.bound[i]->levels.empty() ? nullptr : place(i, textures[size_t(i)], *d.bound[i]);
         if (!placed[i])
             return false;
     }
@@ -358,10 +367,15 @@ bool GlideDraws::stagesFit(const dx::Draw &d, const std::array<GlideStage, 2> &s
     st.alpha = {combineOf(alpha[0], true), kLocalIterated, count ? kOtherTexture : kOtherIterated};
     if (count == 0)
         st.color.settings = st.alpha.settings = {kFuncLocal, kFactorZero, false};
+    if (opaque) {
+        st.alpha.local = kLocalConstant;
+        st.constantColor = 0xff000000u;
+    }
+    _drawing = {placed[0], placed[1]};
     return true;
 }
 
-bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideStage, 2> &stages,
+bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideTexture, 2> &textures,
                       const std::vector<std::array<dx::ClipVertex, 3>> &triangles,
                       const std::shared_ptr<dx::Surface> &target, bool front, const std::shared_ptr<dx::Surface> &depth,
                       uint8_t *memory) {
@@ -374,7 +388,7 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideStage, 2> &stages
                           (c.fog && c.fogTableMode == 0) || !depth || target->d.format.bytes() != 2 ||
                           depth->d.format.bytes() != 2 || target->d.width != depth->d.width ||
                           target->d.height != depth->d.height;
-    if (declined || !open(target->d.width, target->d.height) || !stagesFit(d, stages)) {
+    if (declined || !open(target->d.width, target->d.height) || !stagesFit(d, textures)) {
         ++_declined;
         return false;
     }
@@ -440,10 +454,7 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideStage, 2> &stages
         g.b = std::clamp(v.diffuse.b, 0.0f, 1.0f) * 255.0f;
         g.a = std::clamp(v.diffuse.a, 0.0f, 1.0f) * 255.0f;
         for (int i = 0; i < d.stages; ++i) {
-            const Placed *p = nullptr;
-            for (const Placed &q : _placed[size_t(i)])
-                if (q.decoded.get() == d.bound[i])
-                    p = &q;
+            const Placed *p = _drawing[size_t(i)];
             if (!p)
                 continue;
             glide::Vertex::Tmu &t = g.tmu[size_t(i)];
@@ -462,4 +473,4 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideStage, 2> &stages
     return true;
 }
 
-} // namespace reluva::x86::gl
+} // namespace reluva::x86::dx

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "emulation/x86/directx/device.h"
-#include "emulation/x86/opengl/gl_types.h"
 #include "graphics/glide/pipeline.h"
 
 #include <array>
@@ -12,22 +11,14 @@
 #include <memory>
 #include <vector>
 
-namespace reluva::x86::gl {
-
-/** A texture stage's texture, as a draw takes it to the Voodoo. */
-struct GlideStage {
-    std::shared_ptr<const Texture> texture;
-    // The palette its indices go through, where it has them: its own or the
-    // shared one, as it was when the draw was made.
-    std::shared_ptr<const std::vector<uint32_t>> palette;
-};
+namespace reluva::x86::dx {
 
 /**
- * The MiniGL's triangles drawn by a Voodoo's pixel pipeline (Glide's core,
- * on the board the machine has), into the window's buffers: its 5:6:5
- * colour and 16-bit depth surfaces, which the pipeline's buffers mirror.
- * A draw whose states the Voodoo hasn't is left to Direct3D's pixel code
- * (docs/common/x86/opengl.md#drawn-by-the-voodoos-pipeline).
+ * Triangles drawn by a Voodoo's pixel pipeline (Glide's core, on the
+ * board the machine has) into 5:6:5 colour and 16-bit depth surfaces,
+ * which the pipeline's buffers mirror: the MiniGL's, and the Voodoo's
+ * DirectDraw device's. A draw whose states the Voodoo hasn't is left to
+ * Direct3D's pixel code (docs/common/x86/opengl.md#drawn-by-the-voodoos-pipeline).
  */
 class GlideDraws {
 public:
@@ -35,10 +26,11 @@ public:
 
     /**
      * Draws the triangles (on the screen, Direct3D's pixel centres) into
-     * `target` (front or back) and `depth`, whose pixels are in `memory`.
+     * `target` (front or back) and `depth`, whose pixels are in `memory`;
+     * `textures` says how the first two stages' go to the board.
      * @return False, drawing nothing, for a draw the Voodoo can't do.
      */
-    bool draw(const dx::Draw &d, const std::array<GlideStage, 2> &stages,
+    bool draw(const dx::Draw &d, const std::array<GlideTexture, 2> &textures,
               const std::vector<std::array<dx::ClipVertex, 3>> &triangles, const std::shared_ptr<dx::Surface> &target,
               bool front, const std::shared_ptr<dx::Surface> &depth, uint8_t *memory);
     /**
@@ -67,7 +59,11 @@ private:
     };
     // Where a texture is in a TMU's memory.
     struct Placed {
-        std::shared_ptr<const dx::DecodedTexture> decoded; // what it was made from, held
+        // What it was made from: a decoded texture is made again in place
+        // (Direct3D's), so its levels' versions and its surface say which.
+        const DecodedTexture *decoded = nullptr;
+        std::vector<uint64_t> versions;
+        std::weak_ptr<Surface> owner;
         glide::TextureInfo info;
         uint32_t start = 0;
         uint32_t end = 0;
@@ -79,16 +75,17 @@ private:
     bool open(int width, int height);
     void settle(uint8_t *memory);
     void mirror(int buffer, const std::shared_ptr<dx::Surface> &surface, uint8_t *memory);
-    const Placed *place(int tmu, const GlideStage &stage, const std::shared_ptr<const dx::DecodedTexture> &held);
-    bool stagesFit(const dx::Draw &d, const std::array<GlideStage, 2> &stages);
+    const Placed *place(int tmu, const GlideTexture &texture, const DecodedTexture &decoded);
+    bool stagesFit(const dx::Draw &d, const std::array<GlideTexture, 2> &textures);
 
     glide::Pipeline _pipeline;
     std::array<Mirror, 3> _mirrors; // front, back, depth
     std::array<std::vector<Placed>, glide::kMaxTmus> _placed;
+    std::array<const Placed *, 2> _drawing{}; // the draw's stages' textures
     std::array<uint32_t, glide::kMaxTmus> _nextFree{};
     std::array<std::vector<uint32_t>, glide::kMaxTmus> _tmuPalette;
     uint64_t _drawn = 0;
     uint64_t _declined = 0;
 };
 
-} // namespace reluva::x86::gl
+} // namespace reluva::x86::dx

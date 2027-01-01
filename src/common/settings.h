@@ -302,6 +302,8 @@ constexpr const char *kWindowsVersion = "windows_version"; // "legacy" (default)
 constexpr const char *kGraphicsCard = "graphics_card";
 // "" (default) or "off": as Reluva shows frames; "on": a 16-bit frame through the card's video filter
 constexpr const char *kCardVideoFilter = "card_video_filter";
+// "none" (default); "voodoo1" or "voodoo2": that board as DirectDraw's second device (DirectX::offerVoodoo)
+constexpr const char *kVoodooDevice = "voodoo_device";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)

@@ -15,6 +15,10 @@
 #include <string>
 #include <vector>
 
+namespace reluva::x86::dx {
+class GlideDraws; // glide_draws.h
+} // namespace reluva::x86::dx
+
 namespace reluva::x86::gl {
 
 using dx::Color;
@@ -360,8 +364,6 @@ struct EvaluatorMap {
     std::vector<float> points;
 };
 
-class GlideDraws;
-
 /** A window's buffers, which every context drawing in it shares. */
 struct Drawable {
     uint32_t window = 0;
@@ -378,7 +380,7 @@ struct Drawable {
     bool frontDrawn = false;            // drawn in since it was last shown
     // The MiniGL's triangles drawn by the Voodoo's pipeline, where the
     // machine has it draw them (OpenGl::provideMiniGl).
-    std::shared_ptr<GlideDraws> glide;
+    std::shared_ptr<dx::GlideDraws> glide;
 };
 
 } // namespace reluva::x86::gl

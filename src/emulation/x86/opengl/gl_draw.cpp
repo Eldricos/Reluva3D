@@ -9,6 +9,7 @@
 #include "common/maths.h"
 #include "emulation/x86/opengl/context.h"
 #include "emulation/x86/opengl/gl_words.h"
+#include "graphics/glide/glide_defs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -614,10 +615,33 @@ void Context::keepForGlide(const std::shared_ptr<Texture> &t) {
         return;
     if (_glideTextures.size() > 32)
         std::erase_if(_glideTextures, [](const auto &kept) { return kept.second.decoded.expired(); });
-    const bool indexed = t->levels[0].internalFormat == kColorIndex8;
-    const std::vector<uint32_t> &palette = on(Cap::kSharedPalette) ? shared->palette : t->palette;
-    _glideTextures[decoded] = {t->decoded,
-                               {t, indexed ? std::make_shared<const std::vector<uint32_t>>(palette) : nullptr}};
+    const TextureImage &top = t->levels[0];
+    dx::GlideTexture g;
+    // The Voodoo's format nearest what the program asked for, each
+    // channel's top bits (docs/common/x86/opengl.md#drawn-by-the-voodoos-pipeline).
+    if (top.internalFormat == kColorIndex8) {
+        const std::vector<uint32_t> &palette = on(Cap::kSharedPalette) ? shared->palette : t->palette;
+        const bool opaque = std::all_of(palette.begin(), palette.end(), [](uint32_t c) { return c >> 24 == 0xff; });
+        g.format = opaque && palette.size() >= 256 ? glide::kTexP8 : glide::kTexArgb4444;
+        if (g.format == glide::kTexP8) {
+            auto indices = std::make_shared<std::vector<std::vector<uint8_t>>>();
+            for (size_t i = 0; i < t->decoded->levels.size(); ++i)
+                indices->push_back(t->levels[i].indices);
+            g.indices = std::move(indices);
+            g.palette = std::make_shared<const std::vector<uint32_t>>(palette);
+        }
+    } else if (top.base == kAlpha) {
+        g.format = glide::kTexAlpha8;
+    } else if (top.base == kLuminance) {
+        g.format = glide::kTexIntensity8;
+    } else if (top.base == kLuminanceAlpha || top.base == kIntensity) {
+        g.format = glide::kTexAlphaIntensity88;
+    } else if (top.base == kRgb) {
+        g.format = glide::kTexRgb565;
+    } else if (top.base == kRgba) {
+        g.format = top.internalFormat == kRgb5A1 ? glide::kTexArgb1555 : glide::kTexArgb4444;
+    }
+    _glideTextures[decoded] = {t->decoded, std::move(g)};
 }
 
 void Context::releaseGlide() {
@@ -631,13 +655,13 @@ bool Context::drawByGlide(const dx::Draw &draw, const std::vector<Triangle> &tri
     const auto to = targets(false);
     if (to.size() != 1)
         return false;
-    std::array<GlideStage, 2> stages;
+    std::array<dx::GlideTexture, 2> textures;
     for (int i = 0; i < std::min(draw.stages, 2); ++i)
         if (const auto kept = _glideTextures.find(draw.bound[i]); kept != _glideTextures.end())
-            stages[size_t(i)] = kept->second.stage;
+            textures[size_t(i)] = kept->second.texture;
     // What Direct3D's pixel code has waiting goes first.
     _device->finishDraws();
-    return _drawable->glide->draw(draw, stages, triangles, to[0], to[0] == _drawable->front && _drawable->doubled,
+    return _drawable->glide->draw(draw, textures, triangles, to[0], to[0] == _drawable->front && _drawable->doubled,
                                   _drawable->depth, _s.cpu.memory().data());
 }
 

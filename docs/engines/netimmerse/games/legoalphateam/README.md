@@ -104,7 +104,7 @@ What the launcher offers for the game, item by item
   of the game's time, or more, to the desktop's
   ([systems/options.md](systems/options.md#in-reluva)). Processor,
   Processor Clock (MHz), Windows Version, Memory, Graphics Card and Card's Video Filter (`cpu`,
-  `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter`), for all the
+  `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter`, `voodoo_device`), for all the
   engine's games: the machine the
   program is told of, Reluva's usual unless set, untried in the game
   ([the same page](systems/options.md#in-reluva)). The game's other

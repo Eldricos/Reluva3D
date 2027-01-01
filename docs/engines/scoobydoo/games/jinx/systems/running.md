@@ -215,7 +215,7 @@ on a thread of its own, as its message loop never hands back control.
   volumes are the game's own Sound screen's, kept with each player.
 - **The machine.** The launcher's *Processor*, *Processor Clock (MHz)*,
   *Windows Version*, *Memory*, *Graphics Card* and *Card's Video Filter* (`cpu`, `cpu_mhz`, `windows_version`,
-  `memory`, `graphics_card` and `card_video_filter`) are what the program is told it runs on: a
+  `memory`, `graphics_card`, `card_video_filter` and `voodoo_device`) are what the program is told it runs on: a
   [processor profile](../../../../../common/x86/cpu-profiles.md), the
   clock in whole MHz, 1 to 4000, a
   [release of Windows](../../../../../common/x86/windows.md#windows-versions),

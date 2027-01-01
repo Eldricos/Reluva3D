@@ -155,7 +155,7 @@ triangles are drawn by the board's own pixel pipeline, [Glide's
 core](../graphics/glide.md#the-pipeline-core), on the processor, so what it draws
 is a Voodoo's pixels, its texture filtering, combine units, blending
 and dither, not Direct3D's at 8 bits
-(`src/emulation/x86/opengl/gl_glide.cpp`). How the MiniGL itself turns
+(`src/emulation/x86/directx/glide_draws.cpp`). How the MiniGL itself turns
 OpenGL's state into Glide's isn't traced; each piece here is the plain
 one, from what the two APIs' documents say each setting does
 *(inferred)*.

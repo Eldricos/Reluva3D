@@ -954,7 +954,61 @@ primary of R5G6B5 is shown that way:
   is Glide's 16 levels *(guessed)*, and the filter is the player's choice,
   off by default.
 
+### A Voodoo as the second device
+
+The Voodoo Graphics and Voodoo2 drew 3D alone, beside another card that
+drew the desktop, and 3dfx's DirectX driver for them made the board a
+second DirectDraw device, past the primary display *(published)*: LEGO
+Island's setup names one `%s ( Secondary Device )`. With the player's
+*Voodoo as Second Device* (`voodoo_device=voodoo1` or `voodoo2`, one of
+the machine rows, off by default; `DirectX::offerVoodoo`), DirectX lists
+and draws one:
+
+| What | Reluva's | Confidence |
+| --- | --- | --- |
+| The list | `DirectDrawEnumerateA`, `W`, `ExA` and `ExW` give the primary (no GUID, "Primary Display Driver", "display"), then the board | *(from the code)* |
+| Its entry | a GUID of Reluva's own, the card's description ("3dfx Voodoo Graphics", "3dfx Voodoo2") and `3dfxvoodoo` | *(guessed)*: 3dfx's driver's GUID and strings aren't recorded |
+| PCI ids | 0x121a; 1 and 2 | *(published)*: the PCI ID Repository |
+| Video memory | 4 MB and 12 MB: the frame buffer's 2 and 4 with 2 and 4 to each texture unit | *(guessed)*: common boards' sizes |
+| Textures | 256 a side at 8 to 1, powers of two; one at once, two on the Voodoo2; the Banshee's formats | *(inferred)* from Glide's board and its formats, which are the same |
+| Display modes | the 16-bit modes whose front, back and depth buffers fit the frame buffer: to 640 x 480 and 800 x 600 | *(inferred)* |
+| The rest | as [The card](#the-card)'s Banshee: 16 bits only, no stencil, no transform | *(inferred)* |
+
+- **One at a time:** a DirectDraw made by the board's GUID makes DirectX
+  describe the board's card (`voodooDeviceCard`, not one of the *Graphics
+  Card* choices) and its modes; one made by no GUID, or another, the
+  primary's card again. Direct3D, surfaces and modes follow the DirectDraw
+  made last, as a game makes one at a time *(inferred)*.
+- **Drawn by the board's pipeline:** the HAL made on it gives its
+  triangles to `glide::Pipeline` through the drawer
+  [the MiniGL uses](opengl.md#drawn-by-the-voodoos-pipeline), over copies
+  of the 5:6:5 target and its 16-bit Z buffer, with Direct3D's states in
+  Glide's: the Z test and writes, alpha test and blending, dithering,
+  table fog, filtering, clamping, and one or two texture stages of select,
+  modulate, decal and add. Direct3D's pixel centres are on whole numbers,
+  Glide's at halves, so each corner moves by half a pixel; Z goes to 0 to
+  65535, W as it is. A stage without a texture reads it as opaque white,
+  as Direct3D's own pixel code does *(from the code)*. A draw it can't
+  draw (stencil, other operations, a texture it doesn't take) goes to
+  Direct3D's code, after the pipeline's pixels are put back, as anything
+  else that reads or writes the surfaces does: a lock, a blit, a clear.
+- **Textures** go to the board's memory in its own formats, from the
+  surface's: 565, 1555, 4444, 332, 8332, A8, L8 as intensity, A8L8 and
+  A4L4 as alpha-intensity, and P8 through its palette where the palette is
+  opaque (4444 otherwise).
+- **Where it isn't:** the software devices on it draw as on the primary;
+  how 3dfx's driver mapped Direct3D's states isn't traced, so the mapping
+  is the plain one.
+
 ## Sources and checks
+
+- **The Voodoo as the second device:** `common.unit.voodoo_device`
+  enumerates DirectDraw's devices in each form, makes the board's by the
+  GUID listed, asks its identity, memory and modes and sets them, and
+  draws shaded, dithered, depth-tested triangles through Direct3D 7 as a
+  program does: the pixels it reads back by `Lock` are the pipeline's
+  drawing the same triangles, exactly, and a draw the board can't do is
+  Direct3D's over them.
 
 - **The card's video filter:** `common.unit.direct3d_caps`'s *video
   filter* writes a 16-bit primary through `Lock` as a program does, a

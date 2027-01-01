@@ -7,7 +7,7 @@
 #pragma once
 
 #include "emulation/x86/directx/internal.h"
-#include "emulation/x86/opengl/gl_glide.h"
+#include "emulation/x86/directx/glide_draws.h"
 #include "emulation/x86/opengl/gl_types.h"
 
 #include <array>
@@ -385,7 +385,7 @@ private:
     // Textures by what they were decoded to, for the Voodoo's pipeline.
     struct KeptForGlide {
         std::weak_ptr<const dx::DecodedTexture> decoded;
-        GlideStage stage;
+        dx::GlideTexture texture;
     };
     std::map<const dx::DecodedTexture *, KeptForGlide> _glideTextures;
     std::optional<dx::TriangleSetup> _setup; // for its triangles

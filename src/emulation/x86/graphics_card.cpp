@@ -27,7 +27,23 @@ constexpr std::array kCards = {
                  false, true, kVoodooTextures},
 };
 
+// The Voodoo Graphics and Voodoo2, 3D alone past another card: their PCI
+// ids as the PCI ID Repository lists them (121a:0001, 121a:0002), 4 and 12
+// MB, one texture unit and two, the same texture formats (Glide 2.4
+// Reference Manual, GrTextureFormat_t), the Voodoo2's video filter as
+// glide::hasVideoFilter says.
+constexpr std::array kVoodooDevices = {
+    GraphicsCard{"voodoo1", "3dfx Voodoo Graphics (4 MB)", "3dfx Voodoo Graphics", 0x121a, 0x0001, 4, 256, 8, 1, true,
+                 true, true, false, false, kVoodooTextures},
+    GraphicsCard{"voodoo2", "3dfx Voodoo2 (12 MB)", "3dfx Voodoo2", 0x121a, 0x0002, 12, 256, 8, 2, true, true, true,
+                 false, true, kVoodooTextures},
+};
+
 } // namespace
+
+const GraphicsCard &voodooDeviceCard(bool voodoo2) {
+    return kVoodooDevices[voodoo2 ? 1 : 0];
+}
 
 std::span<const GraphicsCard> graphicsCards() {
     return kCards;

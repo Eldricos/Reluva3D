@@ -17,6 +17,7 @@
 #include "common/maths.h"
 #include "emulation/x86/directx/d3d8.h"
 #include "emulation/x86/directx/device.h"
+#include "emulation/x86/directx/glide_draws.h"
 #include "emulation/x86/directx/gpu_raster.h"
 
 #include <algorithm>
@@ -1296,6 +1297,80 @@ bool Device::drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3
     return false;
 }
 
+// The Voodoo's texture formats by their channels' masks: those its
+// DirectX driver takes (voodooDeviceCard), each as Glide keeps it.
+GlideTexture Device::glideTexture(int stage) const {
+    GlideTexture g;
+    const std::shared_ptr<Surface> &t = textures[size_t(stage)];
+    if (!t || (t->resource && !t->resource->faces.empty()))
+        return g;
+    const PixelFormat &f = t->d.format;
+    const bool alpha = f.flags & kPfAlphaPixels;
+    if (f.flags & kPfPaletteIndexed8) {
+        if (!t->palette)
+            return g;
+        auto palette = std::make_shared<std::vector<uint32_t>>(256);
+        for (size_t i = 0; i < 256; ++i)
+            (*palette)[i] = t->palette->argb[i];
+        // Its alpha goes with the colours only as 4:4:4:4 of them.
+        if (!std::all_of(palette->begin(), palette->end(), [](uint32_t c) { return c >> 24 == 0xff; })) {
+            g.format = glide::kTexArgb4444;
+            return g;
+        }
+        auto indices = std::make_shared<std::vector<std::vector<uint8_t>>>();
+        for (const Surface *l = t.get(); l;) {
+            std::vector<uint8_t> level(size_t(l->d.width) * size_t(l->d.height));
+            for (int y = 0; y < l->d.height; ++y)
+                std::memcpy(level.data() + size_t(y) * size_t(l->d.width),
+                            s->cpu.memory().data() + l->d.memory + uint32_t(y * l->d.pitch), size_t(l->d.width));
+            indices->push_back(std::move(level));
+            const Surface *next = nullptr;
+            for (const auto &a : l->attached)
+                if (a->d.caps[0] & kCapsMipMap)
+                    next = a.get();
+            l = next;
+        }
+        g.format = glide::kTexP8;
+        g.indices = std::move(indices);
+        g.palette = std::move(palette);
+    } else if (f.flags & kPfLuminance) {
+        g.format = f.bits == 8 && alpha ? glide::kTexAlphaIntensity44
+                   : f.bits == 8        ? glide::kTexIntensity8
+                   : alpha              ? glide::kTexAlphaIntensity88
+                                        : -1;
+    } else if (f.bits == 8 && alpha && !f.r) {
+        g.format = glide::kTexAlpha8;
+    } else if (f.bits == 8 && f.r == 0xe0) {
+        g.format = glide::kTexRgb332;
+    } else if (f.bits == 16 && f.r == 0xf800) {
+        g.format = glide::kTexRgb565;
+    } else if (f.bits == 16 && f.r == 0x7c00 && alpha) {
+        g.format = glide::kTexArgb1555;
+    } else if (f.bits == 16 && f.r == 0x0f00) {
+        g.format = glide::kTexArgb4444;
+    } else if (f.bits == 16 && f.r == 0xe0) {
+        g.format = glide::kTexArgb8332;
+    }
+    return g;
+}
+
+// The Voodoo's pipeline draws `d` into its target if it can: after
+// Direct3D's draws waiting, which went first.
+bool Device::drawOnVoodoo(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
+    if (!onVoodoo || !s->voodooDraws || !d.target)
+        return false;
+    std::array<GlideTexture, 2> textures;
+    for (int i = 0; i < std::min(d.stages, 2); ++i)
+        textures[size_t(i)] = glideTexture(i);
+    finishQueue();
+    if (GpuRaster *g = gpu()) {
+        g->sync(d.target.get());
+        g->sync(d.depth.get());
+    }
+    return s->voodooDraws->draw(d, textures, triangles, d.target, d.target == s->primary.lock(), d.depth,
+                                s->cpu.memory().data());
+}
+
 uint64_t Device::drawsQueued() {
     return _queue ? _queue->pushed() : 0;
 }
@@ -1343,6 +1418,12 @@ void Device::drawBatch() {
 void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles) {
     if (triangles.empty())
         return;
+    if (onVoodoo) {
+        draw.detail = s->owner.textureDetail;
+        if (drawOnVoodoo(draw, triangles))
+            return;
+        s->releaseVoodoo();
+    }
     draw.detail = s->owner.textureDetail; // OpenGL's draws too, made by its context
     double area = 0;                      // roughly, by bounding boxes
     for (const auto &t : triangles) {
@@ -1375,8 +1456,9 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
 void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order) {
     drawBatch();
     const DirectX::DrawThreads mode = drawMode();
-    // Set up here for the GPU, or for a scene kept, which takes them as set up.
-    if (mode == DirectX::DrawThreads::kGpu || capturing()) {
+    // Set up here for the GPU, the Voodoo's pipeline, or a scene kept,
+    // which take them as set up.
+    if (mode == DirectX::DrawThreads::kGpu || onVoodoo || capturing()) {
         std::vector<std::array<ClipVertex, 3>> triangles;
         setup().addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), triangles);
         _batch = std::move(triangles);
@@ -2962,6 +3044,8 @@ void Device::configure8() {
 // the viewport) of the target (flag 1), the Z buffer (flag 2) and its
 // stencil (flag 4), within the viewport.
 void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil) {
+    if (onVoodoo)
+        s->releaseVoodoo(); // the clear is Direct3D's
     Cpu &c = s->cpu;
     const Rect vp{viewport.x, viewport.y, viewport.x + viewport.width, viewport.y + viewport.height};
     if (DirectX::Scene *scene = capturing(); scene && (flags & 3)) {
@@ -3069,6 +3153,8 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
 }
 
 void Device::queueRows(std::function<void(int band, int bands)> rows, double area) {
+    if (onVoodoo)
+        s->releaseVoodoo();
     const DirectX::DrawThreads mode = drawMode();
     if (GpuRaster *g = gpu())
         g->sync(); // what's drawn there first

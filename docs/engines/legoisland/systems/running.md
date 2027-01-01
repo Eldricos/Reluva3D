@@ -333,7 +333,7 @@ saved games are kept with it.
 
 The machine the program is told of is the engine's *Processor*,
 *Processor Clock (MHz)*, *Windows Version*, *Memory*, *Graphics Card* and *Card's Video Filter* settings (`cpu`,
-`cpu_mhz`, `windows_version`, `memory`, `graphics_card` and `card_video_filter`): a
+`cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter` and `voodoo_device`): a
 [processor profile](../../../common/x86/cpu-profiles.md), the clock in
 whole MHz, 1 to 4000, a
 [release of Windows](../../../common/x86/windows.md#windows-versions),

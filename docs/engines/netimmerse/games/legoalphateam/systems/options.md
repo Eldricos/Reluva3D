@@ -61,7 +61,7 @@ refused; what the game does then hasn't been tried.
 
 The machine the program is told of: the engine's **Processor**,
 **Processor Clock (MHz)**, **Windows Version**, **Memory**, **Graphics Card** and **Card's Video Filter** settings
-(`cpu`, `cpu_mhz`, `windows_version`, `memory`, `graphics_card` and `card_video_filter`), for all its games,
+(`cpu`, `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter` and `voodoo_device`), for all its games,
 which are this one: a
 [processor profile](../../../../../common/x86/cpu-profiles.md), the
 clock in whole MHz, 1 to 4000, a

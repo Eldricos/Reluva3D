@@ -232,6 +232,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
             return kDDErrInvalidPixelFormat;
         auto device = std::make_shared<Device>(s, target);
         device->hardware = hardware;
+        device->onVoodoo = s->onVoodoo && hardware;
         s->singlePrecision(c);
         c.write32(out, s->com.pointer(device, s->interfaces.device7));
         return kDDOk;
@@ -763,9 +764,11 @@ namespace reluva::x86 {
 void DirectX::State::finishDraws() {
     for (dx::Device *d : devices)
         d->finishDraws();
+    releaseVoodoo();
 }
 
 void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b) {
+    releaseVoodoo();
     if (owner.drawThreads != DirectX::DrawThreads::kGpu || !gpu) {
         finishDraws();
         return;

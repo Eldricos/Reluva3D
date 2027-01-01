@@ -8,6 +8,7 @@
 
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/directx.h"
+#include "graphics/glide/pipeline.h"
 
 #include <algorithm>
 #include <array>
@@ -16,6 +17,7 @@
 #include <map>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -260,6 +262,7 @@ struct Rect {
 };
 
 class DirectDraw;
+class GlideDraws;
 class GpuRaster;
 class Surface;
 class Palette;
@@ -657,6 +660,23 @@ struct DirectX::State {
     uint32_t videoUsed = 0;
     std::weak_ptr<dx::Surface> primary;
     std::shared_ptr<dx::DirectDraw> directDraw;
+    // DirectX::offerVoodoo's board, and whether the DirectDraw made last is
+    // its device: then DirectX::card and the rest describe it, as the
+    // primary's are kept meanwhile, and its draws go to its pipeline.
+    std::optional<glide::Board> voodoo;
+    bool onVoodoo = false;
+    std::shared_ptr<dx::GlideDraws> voodooDraws;
+    struct PrimaryCard {
+        const GraphicsCard *card = nullptr;
+        uint32_t videoMemory = 0;
+        bool videoFilter = false;
+    } primaryCard;
+    /** Makes the DirectDraw made next the Voodoo's device, or the primary's. */
+    void useVoodoo(bool on);
+    /** Puts what the Voodoo's pipeline drew into the surfaces, before they're used another way. */
+    void releaseVoodoo();
+    /** Whether a display mode is the device's: on the Voodoo, its 16-bit ones up to its largest. */
+    bool offersMode(const DirectX::Mode &mode) const;
     // Direct3D 1 and 2's handles, which the program passes in render states
     // and execute buffers: textures (D3DTEXTUREHANDLE) and materials
     // (D3DMATERIALHANDLE), from 1.

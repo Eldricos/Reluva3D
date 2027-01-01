@@ -11,10 +11,12 @@
 
 #include "common/settings.h"
 #include "emulation/x86/cpu_profile.h"
+#include "emulation/x86/directx/directx.h"
 #include "emulation/x86/graphics_card.h"
 #include "emulation/x86/memory_profile.h"
 #include "emulation/x86/windows_version.h"
 #include "engines/engine.h"
+#include "graphics/glide/pipeline.h"
 
 #include <charconv>
 #include <cstdint>
@@ -51,6 +53,7 @@ struct HostedMachine {
     const x86::MemoryProfile *memory = nullptr;   // null: no profile, so 256 MB and the host's own memory size
     const x86::GraphicsCard *card = nullptr;      // null: DirectX's generic card
     bool videoFilter = false;                     // DirectX::videoFilter: the card's, where it has one
+    int voodooDevice = 0; // DirectX::offerVoodoo's board: 0 none, 1 a Voodoo Graphics, 2 a Voodoo2
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -90,7 +93,24 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
     machine.memory = x86::findMemoryProfile(value(settings::kMemory));
     machine.card = x86::findGraphicsCard(value(settings::kGraphicsCard));
     machine.videoFilter = value(settings::kCardVideoFilter) == "on";
+    machine.voodooDevice = value(settings::kVoodooDevice) == "voodoo1"   ? 1
+                           : value(settings::kVoodooDevice) == "voodoo2" ? 2
+                                                                         : 0;
     return machine;
+}
+
+/** Tells `directX` of the machine's graphics card and of the Voodoo beside it, if it has one. */
+inline void useHostedCards(x86::DirectX &directX, const HostedMachine &machine) {
+    directX.useCard(machine.card, machine.videoFilter);
+    if (machine.voodooDevice == 1)
+        directX.offerVoodoo(glide::voodoo1Board());
+    if (machine.voodooDevice == 2) {
+        // 12 MB, as voodooDeviceCard lists it: 4 of frame buffer, 4 to each texture unit.
+        glide::Board board = glide::voodoo2Board();
+        board.frameBufferMemory = 4u << 20;
+        board.tmuMemory = 4u << 20;
+        directX.offerVoodoo(board);
+    }
 }
 
 /**
@@ -205,9 +225,20 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
                                                  {std::string(x86::kLegacyCard)},
                                                  "Reluva's Usual card has no video filter. Choose a Graphics Card "
                                                  "first."};
+    GameOption voodoo;
+    voodoo.key = settings::kVoodooDevice;
+    voodoo.label = "Voodoo as Second Device";
+    voodoo.tooltip =
+        "A 3dfx Voodoo Graphics or Voodoo2 beside the graphics card, as a second device in DirectDraw's "
+        "list, as 3dfx's own DirectX driver added one. A game that lets its player choose a device offers it; "
+        "chosen, the game is told of that card, in 16-bit modes alone, and its Direct3D is drawn as the "
+        "Voodoo's pixel pipeline draws, where the pipeline can draw it. Reluva's reading of 3dfx's documents, "
+        "not a copy of a card's picture. How each game plays with it hasn't been tried.";
+    voodoo.choices = {{"none", "None"}, {"voodoo1", "Voodoo Graphics"}, {"voodoo2", "Voodoo2"}};
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
-    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = filter.advanced = true;
-    return {cpu, mhz, windows, memory, card, filter};
+    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = filter.advanced =
+        voodoo.advanced = true;
+    return {cpu, mhz, windows, memory, card, filter, voodoo};
 }
 
 /**

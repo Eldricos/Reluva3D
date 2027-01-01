@@ -474,6 +474,7 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
         l->device->renderStates[22] = 1; // CULLMODE: none, Direct3D 1's default
         l->device->ramp = iid == kIidRampDevice;
         l->device->hardware = iid == kIidHalDevice;
+        l->device->onVoodoo = s->onVoodoo && l->device->hardware;
         l->pool = s->process.memory().alloc(kPoolVertices * kVertexSize);
         if (!l->pool)
             return nullptr;
@@ -590,6 +591,7 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
             return kDDErrInvalidPixelFormat;
         auto device = std::make_shared<Device>(s, target);
         device->hardware = kind == kIidHalDevice;
+        device->onVoodoo = s->onVoodoo && device->hardware;
         device->ramp = kind == kIidRampDevice;
         if (!third)
             device->setLegacyState(1, 0); // no texture handle: the vertices' colours, their alpha too

@@ -113,6 +113,15 @@ struct DecodedTexture {
     mutable std::shared_ptr<const DirectX::Scene::Texture> scene;
 };
 
+/** How a draw's decoded texture goes to the Voodoo's memory, as the library drawing it says. */
+struct GlideTexture {
+    int format = -1; // a glide::TexFormat; -1 for none the board takes
+    // With glide::kTexP8: each level's indices and the palette they go
+    // through (0xAARRGGBB), as they were when the draw was made.
+    std::shared_ptr<const std::vector<std::vector<uint8_t>>> indices;
+    std::shared_ptr<const std::vector<uint32_t>> palette;
+};
+
 class Device;
 class GpuRaster;
 class LegacyViewport;
@@ -440,6 +449,11 @@ public:
     /** Made as the HAL or the T&L HAL: DirectX::card's own device, not one of Microsoft's in software. */
     bool hardware = false;
     /**
+     * The HAL of DirectX::offerVoodoo's device: its draws are drawn by the
+     * board's pixel pipeline where it can draw them.
+     */
+    bool onVoodoo = false;
+    /**
      * The Ramp device's (the monochromatic lighting model): lights are grey,
      * a vertex has a shade, 0 to 1, and its material's ramp a colour for
      * each. The material's own is used if `rampMaterial`; else white's.
@@ -674,6 +688,8 @@ private:
     virtual int askedSamples() const;
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
     bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    bool drawOnVoodoo(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    GlideTexture glideTexture(int stage) const; // how the stage's texture goes to the Voodoo
     void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
     const DecodedTexture *texture(int stage);
     // The draw as the states are now.

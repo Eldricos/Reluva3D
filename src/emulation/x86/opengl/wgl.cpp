@@ -163,7 +163,7 @@ std::shared_ptr<Drawable> OpenGl::State::drawableOf(uint32_t window) {
     if (d->glide)
         d->glide->release(cpu.memory().data());
     if (d->miniGl && miniGlBoard && !d->glide)
-        d->glide = std::make_shared<gl::GlideDraws>(*miniGlBoard);
+        d->glide = std::make_shared<dx::GlideDraws>(*miniGlBoard);
     d->front.reset();
     d->back.reset();
     d->accum.clear();
