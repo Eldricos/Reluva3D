@@ -57,7 +57,7 @@ install has one or the other. Setup asks which *(inferred)*.
 | `GA_config.ini` | settings with no screen of their own: the size of the picture (640 x 480), refresh rate (60), multisampling, transform and lighting by the hardware, the sound's rate (44,100) and the most sounds at once (16) |
 | `Dat\gadat000` to `gadat042` | the [archives](archives.md) |
 | `Dat\gadat100` to `gadat132` | the [movies](movies.md) |
-| `save\ga00.sav`... | saved games, made by the game: `save\ga%02d.sav`, as `ga_base.tbl` has it. Each is written as `.tmp` first, then renamed (0x41af80 in `GA.exe`) |
+| `save\ga00.sav`... | [settings and saved games](saves.md), made by the game: `save\ga%02d.sav`, as `ga_base.tbl` has it. Each is written as `.tmp` first, then renamed (0x41af80 in `GA.exe`) |
 
 `GA_start.exe`, on CD 1, is what the CD's autorun starts. It finds the
 installed game by `Path` in `Software\BROCCOLI\GalaxyAngel` in the

@@ -42,6 +42,53 @@ uint32_t entryId(std::string_view name) {
     return nameHash(text::toLower(text::CodePage::kJapanese, name));
 }
 
+bool isPacked(const std::vector<uint8_t> &stored) {
+    return stored.size() >= kPackedHeaderBytes && stored[0] == 'Z' && stored[1] == '0';
+}
+
+Error unpack(const std::vector<uint8_t> &stored, const std::string &what, std::vector<uint8_t> &out) {
+    out.clear();
+    if (!isPacked(stored))
+        return Error::fail(what + " isn't packed as the game's files are");
+    const uint32_t size = readBE32(stored.data() + 2);
+    if (size > kLargestEntry)
+        return Error::fail(what + " is too large");
+    if (Error e = inflateRaw(stored.data() + kPackedHeaderBytes, stored.size() - kPackedHeaderBytes, size, out))
+        return Error::fail(what + ": " + e.message);
+    if (crc32(out.data(), out.size()) != readBE32(stored.data() + 6)) {
+        out.clear();
+        return Error::fail(what + " is damaged");
+    }
+    return Error::success();
+}
+
+std::vector<uint8_t> pack(const std::vector<uint8_t> &data) {
+    constexpr size_t kLargestBlock = 0xffff;
+    std::vector<uint8_t> out = {'Z', '0'};
+    const uint32_t size = uint32_t(data.size());
+    const uint32_t sum = crc32(data.data(), data.size());
+    const auto put = [&out](uint32_t value, int bytes) {
+        for (; bytes > 0; --bytes, value >>= 8)
+            out.push_back(uint8_t(value));
+    };
+    out.resize(kPackedHeaderBytes);
+    writeBE32(out.data() + 2, size);
+    writeBE32(out.data() + 6, sum);
+    size_t at = 0;
+    do {
+        const size_t block = std::min(data.size() - at, kLargestBlock);
+        put(at + block == data.size(), 1); // stored, and whether it's the last
+        put(uint32_t(block), 2);
+        put(~uint32_t(block), 2);
+        out.insert(out.end(), data.begin() + ptrdiff_t(at), data.begin() + ptrdiff_t(at + block));
+        at += block;
+    } while (at < data.size());
+    // As gzip ends. The game's zlib 1.1.3 needs a byte after the stream to find its end.
+    put(sum, 4);
+    put(size, 4);
+    return out;
+}
+
 Error Pak::open(const std::filesystem::path &index) {
     _index = index;
     _entries.clear();
@@ -85,19 +132,9 @@ Error Pak::read(const Entry &entry, std::vector<uint8_t> &out) const {
     in.read(reinterpret_cast<char *>(stored.data()), std::streamsize(stored.size()));
     if (size_t(in.gcount()) != stored.size())
         return Error::fail(where + " is cut short");
-    if (stored.size() < kPackedHeaderBytes || stored[0] != 'Z' || stored[1] != '0') {
-        out = std::move(stored);
-        return Error::success();
-    }
-    const uint32_t size = readBE32(stored.data() + 2);
-    if (size > kLargestEntry)
-        return Error::fail(where + " is too large");
-    if (Error e = inflateRaw(stored.data() + kPackedHeaderBytes, stored.size() - kPackedHeaderBytes, size, out))
-        return Error::fail(where + ": " + e.message);
-    if (crc32(out.data(), out.size()) != readBE32(stored.data() + 6)) {
-        out.clear();
-        return Error::fail(where + " is damaged");
-    }
+    if (isPacked(stored))
+        return unpack(stored, where, out);
+    out = std::move(stored);
     return Error::success();
 }
 

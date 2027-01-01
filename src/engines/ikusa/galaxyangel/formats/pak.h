@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +20,13 @@ namespace reluva::ikusa::galaxyangel {
 uint32_t nameHash(std::string_view name);
 /** The same of the name in lower case: an archive's entries are found by it. */
 uint32_t entryId(std::string_view name);
+
+/** Whether the bytes are packed, as an archive's entries and the saved games can be. */
+bool isPacked(const std::vector<uint8_t> &stored);
+/** Packed bytes as they were, checked. `what` they are begins the error. */
+Error unpack(const std::vector<uint8_t> &stored, const std::string &what, std::vector<uint8_t> &out);
+/** The bytes as the game can unpack them, though no smaller. */
+std::vector<uint8_t> pack(const std::vector<uint8_t> &data);
 
 /** An archive's index, and its entries read from its volumes as they're asked for. */
 class Pak {

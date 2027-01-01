@@ -13,6 +13,7 @@ reluva_add_engine(ikusa
         galaxyangel/formats/movie.cpp
         galaxyangel/formats/pak.cpp
         galaxyangel/formats/picture.cpp
+        galaxyangel/formats/saved_game.cpp
         galaxyangel/formats/script.cpp
         galaxyangel/formats/table.cpp
         galaxyangel/import.cpp
@@ -45,10 +46,12 @@ reluva_add_engine_tests(ikusa
         ${tests}/unit/import.cpp
         ${tests}/unit/movies.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.import unit.movies unit.pictures unit.scripts engine)
+        unit.archives unit.detection unit.import unit.movies unit.pictures unit.saves
+        unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/ikusa/gamedata.cmake):
 # RELUVA_GALAXYANGEL=<Galaxy Angel's folder> ctest -L gamedata, and for the
