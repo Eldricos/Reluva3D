@@ -32,6 +32,8 @@ struct TextLayout {
 };
 
 std::vector<TextQuad> layText(const GameFont &font, const std::string &text, float x, float y, const TextLayout &how);
+/** How far down its lines go together. */
+int32_t heightOfText(const GameFont &font, const std::string &text, const TextLayout &how);
 /** The width and height of a line. */
 std::array<int32_t, 2> sizeOfText(const GameFont &font, const std::string &text, float scaleX, float scaleY);
 

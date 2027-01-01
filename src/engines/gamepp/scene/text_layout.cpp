@@ -62,17 +62,29 @@ std::vector<Line> linesOf(const GameFont &font, const std::string &text, int32_t
     return out;
 }
 
+std::vector<Line> linesOf(const GameFont &font, const std::string &text, const TextLayout &how) {
+    return how.wrapWidth ? linesOf(font, text, *how.wrapWidth, how.scaleX) : std::vector<Line>{{0, text.size()}};
+}
+
+// From one line to the next.
+int32_t stepOf(const GameFont &font, const TextLayout &how) {
+    return int32_t(float(int32_t(float(font.height) * how.scaleY)) + 2 * how.scaleY);
+}
+
 } // namespace
+
+int32_t heightOfText(const GameFont &font, const std::string &text, const TextLayout &how) {
+    return int32_t(linesOf(font, text, how).size()) * stepOf(font, how);
+}
 
 std::vector<TextQuad> layText(const GameFont &font, const std::string &text, float x, float y, const TextLayout &how) {
     std::vector<TextQuad> out;
     if (how.scaleX == 0 || how.scaleY == 0)
         return out;
-    const std::vector<Line> lines =
-        how.wrapWidth ? linesOf(font, text, *how.wrapWidth, how.scaleX) : std::vector<Line>{{0, text.size()}};
+    const std::vector<Line> lines = linesOf(font, text, how);
     const float height = float(font.height);
     const float gap = height * how.scaleX * kGap;
-    const auto step = float(int32_t(float(int32_t(height * how.scaleY)) + 2 * how.scaleY));
+    const auto step = float(stepOf(font, how));
     for (const Line &line : lines) {
         float left = x;
         for (size_t i = line.from; i < line.to; ++i) {

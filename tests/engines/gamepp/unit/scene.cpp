@@ -46,6 +46,7 @@ void testText(const std::filesystem::path &) {
     const std::vector<TextQuad> lines = layText(font, "AAA BBB\nA", 0, 0, wrapped);
     CHECK(lines.size() == 7 && lines[2].on[1] == 0 && lines[3].on[0] == 0 && lines[3].on[1] == 34 &&
           lines[6].on[0] == 0 && lines[6].on[1] == 68);
+    CHECK(heightOfText(font, "AAA BBB\nA", wrapped) == 3 * 34 && heightOfText(font, "AAA BBB\nA", {}) == 34);
     // A word too long by itself is broken, and loses a letter there.
     wrapped.wrapWidth = 17;
     CHECK(layText(font, "AAAAA", 0, 0, wrapped).size() == 4);

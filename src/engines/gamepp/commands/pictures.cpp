@@ -288,6 +288,8 @@ void PictureCommands::addTexts() {
         if (c.bits(5 * kPart))
             how.clip = rectOf(c.at(6 * kPart));
         g.text = layText(font, c.string(2 * kPart), float(in[0]), float(in[1]), how);
+        // Its rectangle then ends where the text does (0x692c1c).
+        c.at(4 * kPart)[3] = uint32_t(in[1] + heightOfText(font, c.string(2 * kPart), how));
         g.colour = paintOf(c.bits(9 * kPart));
     });
     _machine.setCommand(kFlat, 0xa0032, [this](ScriptCall &c) {

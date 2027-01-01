@@ -117,7 +117,8 @@ that fits, or where the text has a new line. A word too long by itself is
 broken where it no longer fits, and the letter there is lost, as the space
 would be. To measure a line for this the program adds 2 pixels after each
 character, not the gap, in whole numbers (0x693240). Lines are the
-characters' height and 2 pixels apart. What's outside the clipping
+characters' height and 2 pixels apart, and the rectangle's bottom is then
+put where the last of them ends, for the script to read (0x692c1c). What's outside the clipping
 rectangle isn't shown.
 
 A font's picture is how much of the text's colour shows, by its brightest
