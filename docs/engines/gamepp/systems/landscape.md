@@ -64,7 +64,9 @@ one to reach *R*, which the last is. A ring of radius *r* is at
 
 so the dome starts below the ground. Its picture lies flat over the
 world, repeated so many times over *R*. The colour of a corner goes from
-low to overhead by *t*^64, where *t* is 1 − *r*²/*R*² (0x5f1260).
+low to overhead by *t*^64, where *t* is 1 − *r*²/*R*² (0x5f1260). A script
+can give one new sizes at any time, as the hangars do every frame: its
+picture stays (0x5f2470).
 
 A corner also has a haze, by the Sky's number *(guessed)*. It has no
 effect in Direct3D, which works out a corner's fog itself.

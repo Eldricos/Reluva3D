@@ -137,6 +137,8 @@ they ask (`0x6400c3`), the host's answer event 21 and approve what they
 allow (`0x6400c9`), and everyone gets event 32 and reads what's now so
 (`0x6400c5`). Requests are answered one at a time, the first before the
 next is taken. Event 18 is a new player, 16 the game's start, 27 its end.
+Event 33, for the makers' test keys, never comes: the program sends it only
+with a switch on that nothing in it turns on (0x665b0e).
 
 ### Libraries
 

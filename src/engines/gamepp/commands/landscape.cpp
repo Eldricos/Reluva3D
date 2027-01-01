@@ -124,38 +124,44 @@ void LandscapeCommands::addSky() {
         }
     });
     set(0x10f, [this](ScriptCall &c, uint32_t *sky) {
-        Dome dome;
+        const auto known = _domes.find(sky[kSkyInstance]);
+        Dome dome = known != _domes.end() ? known->second : Dome();
         dome.rings = std::clamp(c.integer(kGiven), kFewestRings, kMostRings);
         dome.height = c.number(kGiven + kPart);
         dome.radius = c.number(kGiven + 2 * kPart);
-        Scene::Material air;
-        air.blended = true;
-        air.bothSides = true;
-        dome.material = _scene.addMaterial(air);
-        Scene::Object o;
-        o.corners.resize(1);
-        o.lines.resize(1);
-        o.parts.resize(1);
-        o.materials = {dome.material};
+        ShapeLines lines;
         // A row of each ring's corners, one more than the row before, and the triangles between them (0x5f0d30).
         for (int32_t ring = 0; ring < dome.rings; ++ring) {
             const int32_t first = ring * (ring + 1) / 2;
             const int32_t next = first + ring + 1;
             for (int32_t i = 0; i <= ring; ++i) {
                 for (const int32_t corner : {first + i, next + i, next + i + 1})
-                    o.lines[0].triangles.push_back(uint16_t(corner));
+                    lines.triangles.push_back(uint16_t(corner));
                 if (i < ring)
                     for (const int32_t corner : {first + i, next + i + 1, first + i + 1})
-                        o.lines[0].triangles.push_back(uint16_t(corner));
+                        lines.triangles.push_back(uint16_t(corner));
             }
         }
-        dome.object = _scene.addObject(std::move(o));
-        Scene::Instance i;
-        i.shown = true;
-        i.stage = int32_t(sky[kSkyStage]);
-        i.object = dome.object;
-        dome.instance = _scene.addInstance(std::move(i));
-        sky[kSkyInstance] = dome.instance;
+        // One that's there only changes its shape, and keeps its texture (0x5f2470).
+        if (!_scene.instance(dome.instance) || !_scene.object(dome.object)) {
+            Scene::Material air;
+            air.blended = true;
+            air.bothSides = true;
+            dome.material = _scene.addMaterial(air);
+            Scene::Object o;
+            o.corners.resize(1);
+            o.lines.resize(1);
+            o.parts.resize(1);
+            o.materials = {dome.material};
+            dome.object = _scene.addObject(std::move(o));
+            Scene::Instance i;
+            i.shown = true;
+            i.stage = int32_t(sky[kSkyStage]);
+            i.object = dome.object;
+            dome.instance = _scene.addInstance(std::move(i));
+            sky[kSkyInstance] = dome.instance;
+        }
+        _scene.object(dome.object)->lines[0] = std::move(lines);
         dome.by = c.frame.object->id;
         dome.at = size_t(sky - c.frame.object->data.data());
         _domes[dome.instance] = dome;

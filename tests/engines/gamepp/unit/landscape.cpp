@@ -83,7 +83,8 @@ void testSky(const std::filesystem::path &dir) {
          {"Go",
           {sky(0x10a, {number(0.0f), number(0.0f), number(100.0f), number(int32_t(0xff7f0000)), number(0x7f)}),
            sky(0x10f, {number(3), number(300.0f), number(1000.0f)})}}},
-        {{}, {"Update", {sky(0x11a, {})}}}};
+        {{}, {"Update", {sky(0x11a, {})}}},
+        {{}, {"Shape", {sky(0x10f, {number(4), number(300.0f), number(1000.0f)})}}}};
     const GameFiles files;
     Scene scene(files);
     Landscapes landscapes(files);
@@ -106,6 +107,13 @@ void testSky(const std::filesystem::path &dir) {
     CHECK(near(corners.places[6][1], -100) && near(corners.places[4][2], 0) && corners.places[4][0] > 50);
     CHECK(std::fabs(corners.places[6][0] - 550) < 1 && std::fabs(corners.places[6][2] + corners.places[9][2]) < 1);
     CHECK(corners.colours[0][0] == 1 && corners.colours[9][2] == 1 && corners.colours[9][0] < 0.01f);
+    // Shaped again it's the same one, so it keeps its texture.
+    const uint32_t before = o.data[o.data.size() - 2];
+    const uint32_t material = dome->materials[0];
+    CHECK(w.machine->call(o, "Shape") && o.data[o.data.size() - 2] == before);
+    CHECK(scene.object(scene.instance(before)->object)->materials[0] == material);
+    commands.drawSky();
+    CHECK(scene.object(scene.instance(before)->object)->corners[0].places.size() == 15);
     // It goes with its object.
     w.machine->stop(o);
     w.machine->step();
