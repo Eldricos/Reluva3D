@@ -11,7 +11,8 @@ the [x86 emulator](../x86/README.md)'s programs do.
 ## What Reluva supports
 
 - [Cinepak](cinepak.md), [Microsoft Video 1](msvideo1.md) in 8 and 16
-  bits, and [Indeo 5](indeo5.md), by their own decoders.
+  bits, and [Indeo 5](indeo5.md), by their own decoders. Video 1's colours
+  are [to the bit](msvideo1.md#what-reluva-supports) what Windows' codec gave.
 - Microsoft RLE in 8 bits (`BI_RLE8`, or `MRLE`), and uncompressed
   pictures of 8, 16, 24 and 32 bits, with their own masks or the usual
   ones, the bottom row first or the top one.

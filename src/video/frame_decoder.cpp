@@ -98,6 +98,8 @@ std::unique_ptr<FrameDecoder> makeWindowsDecoder(const FrameFormat &f) {
             continue; // no handler given
         if (upperCase(codec) == avi::fourcc("IV50"))
             return std::make_unique<Indeo5Frames>(f.width, f.height);
+        if (f.bits == 16 && (upperCase(codec) == avi::fourcc("CRAM") || upperCase(codec) == avi::fourcc("MSVC")))
+            return std::make_unique<msvideo1::Decoder>(f.width, f.height, f.bits, true);
         if (auto decoder = makeWindowsDecoder(codec, f.width, f.height, f.bits, f.topDown)) {
             decoder->setPalette(f.palette);
             return decoder;

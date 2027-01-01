@@ -34,9 +34,9 @@ using namespace reluva;
 namespace {
 
 constexpr int kRate = 44000; // 44 frames a millisecond
-constexpr uint32_t kRed = 0xff0000;
-constexpr uint32_t kGreen = 0x00ff00;
-constexpr uint32_t kBlue = 0x0000ff;
+constexpr uint32_t kRed = 0xf80000;
+constexpr uint32_t kGreen = 0x00f800;
+constexpr uint32_t kBlue = 0x0000f8;
 constexpr uint32_t kNotice = 0x8001;
 constexpr uint32_t kAborted = 0x80004004; // E_ABORT
 constexpr uint32_t kWrongState = 0x80040227;
@@ -249,7 +249,7 @@ void testWindow(const std::filesystem::path &tmp) {
         CHECK(p.call(p.window, "put_BorderColor", {0x000000ff}) == 0); // red, as a COLORREF
         CHECK(p.call(p.video, "SetDestinationPosition", {20, 10, 40, 20}) == 0);
         p.sleep(110);
-        CHECK(p.pixel(5, 5) == kRed && p.pixel(30, 15) == kGreen && p.pixel(60, 15) == kRed);
+        CHECK(p.pixel(5, 5) == 0xff0000 && p.pixel(30, 15) == kGreen && p.pixel(60, 15) == 0xff0000);
         CHECK(p.call(p.video, "IsUsingDefaultDestination", {}) == 1 && p.get(p.video, "get_DestinationWidth") == 40);
         CHECK(p.call(p.video, "SetDefaultDestinationPosition", {}) == 0 && p.pixel(5, 5) == kGreen);
         CHECK(p.call(p.video, "SetSourcePosition", {2, 2, 9, 1}) == x86::kEInvalidArg);
@@ -267,7 +267,7 @@ void testWindow(const std::filesystem::path &tmp) {
         CHECK(p.call(p.video, "GetCurrentImage", {size, image}) == 0x80040225);
         CHECK(p.call(p.control, "Pause", {}) == 0 && p.call(p.video, "GetCurrentImage", {size, image}) == 0);
         CHECK(p.cpu.read32(image + 4) == 8 && p.cpu.read32(image + 8) == 4 && p.cpu.read16(image + 14) == 24);
-        CHECK(p.cpu.read32(image + 40) == 0x0000ff00);
+        CHECK(p.cpu.read32(image + 40) == 0x0000f800);
 
         // The whole screen, and back.
         CHECK(p.call(p.window, "put_FullScreenMode", {kForever}) == 0 && p.width == p.process.screenWidth);

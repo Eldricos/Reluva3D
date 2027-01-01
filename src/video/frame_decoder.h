@@ -80,6 +80,11 @@ constexpr uint32_t rgb555(uint32_t value) {
     return (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
 }
 
+/** RGB555 as 0x00rrggbb, each 5 bits widened to 8 with zeros below them. */
+constexpr uint32_t rgb555Shifted(uint32_t value) {
+    return (value & 0x7c00) << 9 | (value & 0x3e0) << 6 | (value & 0x1f) << 3;
+}
+
 /** A bitmap header's compression, where it isn't a codec's code. */
 ///@{
 constexpr uint32_t kUncompressed = 0; // BI_RGB
@@ -114,7 +119,8 @@ struct FrameFormat {
 /**
  * A decoder for a program's film, its palette set: in any codec
  * makeWindowsDecoder() has, in Indeo 5, or in kBitFields. By its
- * compression, or else by its handler. Null if there's none here.
+ * compression, or else by its handler. Null if there's none here. Its
+ * colours are to the bit what Windows' own codec gave, as programs compare them.
  */
 std::unique_ptr<FrameDecoder> makeWindowsDecoder(const FrameFormat &format);
 

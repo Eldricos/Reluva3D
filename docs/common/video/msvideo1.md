@@ -12,7 +12,8 @@ by the stream's handler or its `strf` compression.
 
 - **16-bit pictures** (RGB555) and **8-bit** ones (indices into the
   palette after `strf`'s header). Output: RGBA32, each 5-bit colour
-  widened to 8 by repeating its top bits. Palette changes within a movie
+  widened to 8 by repeating its top bits, or, for a program Reluva hosts,
+  with zeros, as Windows' codec did. Palette changes within a movie
   recolour what's already drawn too.
 
 ## The format
@@ -47,6 +48,10 @@ by the stream's handler or its `strf` compression.
   every frame of Jinx at the Sphinx's two 16-bit logos (`TLClogo.AVI`, 134
   frames, and `IBSlogo.avi`, 175, both 640x480) matched FFmpeg's decoding.
   No 8-bit movie has been tried yet.
+- **That Windows' codec widens with zeros** is told by LEGO Chess: it cuts
+  out a film's background by the 24-bit colour 0x808090 exactly (0x4011d2),
+  which the film has as 16, 16, 18 of 31, and a recording of the game shows
+  it cut out *(confirmed)*. `common.unit.frame_decoder` has that colour.
 - **Confidence:** published unless marked.
 
 ## Used by

@@ -250,11 +250,11 @@ void testMovie(const std::filesystem::path &tmp) {
         CHECK(own && own != p.window && !p.process.window(own)->visible);
         CHECK(p.say("status film length") == "3" && p.say("where film source") == "0 0 8 4");
         CHECK(p.error("play film notify") == 0 && p.process.window(own)->visible);
-        CHECK(p.drawnIn == own && p.colour == 0xff0000 && p.drawnWidth == 8);
+        CHECK(p.drawnIn == own && p.colour == 0xf80000 && p.drawnWidth == 8);
         p.sleep(110); // the next frame comes by itself
-        CHECK(p.colour == 0x00ff00 && p.say("status film position") == "1");
+        CHECK(p.colour == 0x00f800 && p.say("status film position") == "1");
         p.sleep(200);
-        CHECK(p.colour == 0x0000ff && p.notified(1) == 1 && p.say("status film mode") == "stopped");
+        CHECK(p.colour == 0x0000f8 && p.notified(1) == 1 && p.say("status film mode") == "stopped");
 
         // In the program's window, larger, over and over.
         CHECK(p.error("window film handle " + std::to_string(p.window)) == 0 && !p.process.window(own)->visible);
@@ -262,9 +262,9 @@ void testMovie(const std::filesystem::path &tmp) {
         CHECK(p.say("where film destination") == "60 30 80 40");
         CHECK(p.error("play film from 0 repeat") == 0 && p.drawnIn == p.window && p.drawnWidth == 200);
         p.sleep(410);
-        CHECK(p.colour == 0x00ff00 && p.say("status film mode") == "playing");
-        CHECK(p.error("step film by 1") == 0 && p.colour == 0x0000ff && p.say("status film mode") == "stopped");
-        CHECK(p.error("seek film to start") == 0 && p.colour == 0xff0000);
+        CHECK(p.colour == 0x00f800 && p.say("status film mode") == "playing");
+        CHECK(p.error("step film by 1") == 0 && p.colour == 0x0000f8 && p.say("status film mode") == "stopped");
+        CHECK(p.error("seek film to start") == 0 && p.colour == 0xf80000);
         CHECK(p.error("setaudio film volume to 500") == 0 && p.say("status film volume") == "500");
         CHECK(p.error("close all") == 0 && !p.process.window(own) && p.process.window(p.window));
     });

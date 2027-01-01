@@ -149,7 +149,7 @@ void testFormats() {
     CHECK(p.vfw("ICSendMessage", {codec, 0x403d, ex, 52}) == 0);
     CHECK(p.vfw("ICSendMessage", {codec, 0x403c, ex, 52}) == 0);
     CHECK(p.vfw("ICSendMessage", {codec, 0x403e, ex, 52}) == 0);
-    CHECK(p.rgb(part + 4 * (2 * 6 + 1)) == 0xff && p.rgb(part + 4 * (4 * 6 + 4)) == 0xff);
+    CHECK(p.rgb(part + 4 * (2 * 6 + 1)) == 0xf8 && p.rgb(part + 4 * (4 * 6 + 4)) == 0xf8);
     CHECK(p.rgb(part + 4 * (1 * 6 + 1)) == 0 && p.rgb(part + 4 * (2 * 6 + 5)) == 0);
     p.cpu.write32(ex + 20, 3); // past its edge
     CHECK(int32_t(p.vfw("ICSendMessage", {codec, 0x403e, ex, 52})) == -6);
@@ -159,7 +159,7 @@ void testFormats() {
     CHECK(p.vfw("ICGetDisplayFormat", {codec, in, made, 0, 0, 0}) == codec && p.cpu.read16(made + 14) == 32);
     CHECK(p.vfw("ICGetDisplayFormat", {0, in, made, 8, 0, 0}) != 0 && p.cpu.read32(made + 32) == 256);
     const uint32_t dib = p.vfw("ICImageDecompress", {0, 0, in, data, 0});
-    CHECK(dib != 0 && p.cpu.read32(dib) == 40 && p.rgb(dib + 40) == 0x0000ff);
+    CHECK(dib != 0 && p.cpu.read32(dib) == 40 && p.rgb(dib + 40) == 0x0000f8);
 
     const uint32_t info = p.memory(568);
     CHECK(p.vfw("ICGetInfo", {codec, info, 568}) == 568);
@@ -260,15 +260,15 @@ void testDrawDib() {
     const uint32_t film = p.frame(0, data);
     CHECK(p.vfw("DrawDibBegin", {hdd, dc, 4, 2, film, 8, 4, 0}) == 1);
     CHECK(p.vfw("DrawDibDraw", {hdd, dc, 0, 0, 0, 0, film, data, 0, 0, 0, 0, 0x8}) == 1); // DDF_SAME_DRAW
-    CHECK(at(0, 0) == 0xff0000 && at(3, 1) == 0xff0000 && at(3, 2) == 0x040404);
+    CHECK(at(0, 0) == 0xf80000 && at(3, 1) == 0xf80000 && at(3, 2) == 0x040404);
     p.frame(1, data);
     CHECK(p.vfw("DrawDibDraw", {hdd, dc, 0, 0, 0, 0, film, data, 0, 0, 0, 0, 0x18}) == 1);
-    CHECK(at(0, 0) == 0xff0000);
+    CHECK(at(0, 0) == 0xf80000);
     CHECK(p.vfw("DrawDibDraw", {hdd, dc, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2}) == 1); // DDF_UPDATE
-    CHECK(at(0, 0) == 0xff0000 && at(4, 0) == 0x00ff00 && at(7, 1) == 0x00ff00);
+    CHECK(at(0, 0) == 0xf80000 && at(4, 0) == 0x00f800 && at(7, 1) == 0x00f800);
     const uint32_t info = p.memory(40);
     const uint32_t buffer = p.vfw("DrawDibGetBuffer", {hdd, info, 40, 0});
-    CHECK(buffer != 0 && p.rgb(buffer) == 0x00ff00 && p.cpu.read32(info + 4) == 8);
+    CHECK(buffer != 0 && p.rgb(buffer) == 0x00f800 && p.cpu.read32(info + 4) == 8);
     CHECK(p.vfw("DrawDibEnd", {hdd}) == 1 && p.vfw("DrawDibGetBuffer", {hdd, info, 40, 0}) == 0);
 
     CHECK(p.vfw("DrawDibDraw", {hdd, dc, 0, 0, 8, 4, p.format(8, 4, 24, fourcc("IV32")), data, 0, 0, 8, 4, 0}) == 0);

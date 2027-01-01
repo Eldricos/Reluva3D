@@ -253,10 +253,10 @@ void testFrames(const std::filesystem::path &tmp) {
         const uint32_t dib = p.avi("AVIStreamGetFrame", {get, frame});
         return dib ? p.cpu.read32(dib + p.cpu.read32(dib)) & 0xffffff : 0xffffffffu;
     };
-    CHECK(colour(1) == 0xff0000 && colour(3) == 0x00ff00 && colour(4) == 0x0000ff);
-    CHECK(colour(1) == 0xff0000 && colour(2) == 0x00ff00 && colour(0) == 0xff0000);
+    CHECK(colour(1) == 0xf80000 && colour(3) == 0x00f800 && colour(4) == 0x0000f8);
+    CHECK(colour(1) == 0xf80000 && colour(2) == 0x00f800 && colour(0) == 0xf80000);
     CHECK(colour(5) == 0xffffffffu && colour(uint32_t(-1)) == 0xffffffffu);
-    CHECK(p.avi("AVIStreamRelease", {video}) == 0 && colour(4) == 0x0000ff); // it holds the stream
+    CHECK(p.avi("AVIStreamRelease", {video}) == 0 && colour(4) == 0x0000f8); // it holds the stream
     CHECK(p.avi("AVIStreamGetFrameClose", {get}) == 0);
 
     // In a format asked for: the screen's, and one of its own size.

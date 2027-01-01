@@ -5,7 +5,8 @@
 
 namespace reluva::msvideo1 {
 
-Decoder::Decoder(int width, int height, int bits) : _bits(bits), _picture(width, height, bits == 8) {
+Decoder::Decoder(int width, int height, int bits, bool exact)
+    : _bits(bits), _exact(exact), _picture(width, height, bits == 8) {
 }
 
 bool Decoder::decode(const uint8_t *data, uint32_t size) {

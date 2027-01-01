@@ -693,30 +693,30 @@ void testMciWnd(const std::filesystem::path &tmp) {
     CHECK(process.sendMessage(w, 0x499, 0, h.text("C:\\TEXT.AVI")) == 296);
     // Opened: the window takes the movie's size and shows its first frame.
     CHECK(process.sendMessage(w, 0x499, 0, h.text("C:\\MOVIE.AVI")) == 0);
-    CHECK(process.window(w)->width == 8 && process.window(w)->height == 4 && shown == 0xff0000);
+    CHECK(process.window(w)->width == 8 && process.window(w)->height == 4 && shown == 0xf80000);
     CHECK(process.sendMessage(w, 0x467, 0, 0) == 0 && process.sendMessage(w, 0x469, 0, 0) == 3);
     CHECK(process.sendMessage(w, 0x466, 0, 0) == 0 && process.sendMessage(w, 0x46a, 0, 0) == 525);
 
     // Played: a frame each 100 ms, stopping at the end.
     process.sendMessage(w, 0x806, 0, 0);
     now += 150;
-    CHECK(process.sendMessage(w, 0x466, 0, 0) == 1 && shown == 0x00ff00);
+    CHECK(process.sendMessage(w, 0x466, 0, 0) == 1 && shown == 0x00f800);
     const uint32_t mode = process.memory().alloc(16);
     CHECK(process.sendMessage(w, 0x46a, 16, mode) == 526 && h.cpu.string(mode) == "playing");
     now += 500;
-    CHECK(process.sendMessage(w, 0x466, 0, 0) == 3 && shown == 0x0000ff);
+    CHECK(process.sendMessage(w, 0x466, 0, 0) == 3 && shown == 0x0000f8);
     CHECK(process.sendMessage(w, 0x46a, 0, 0) == 525);
 
     // Paused partway, it stays; sought to the start, it shows frame 0.
     process.sendMessage(w, 0x807, 0, 0xffffffff);
-    CHECK(process.sendMessage(w, 0x466, 0, 0) == 0 && shown == 0xff0000);
+    CHECK(process.sendMessage(w, 0x466, 0, 0) == 0 && shown == 0xf80000);
     process.sendMessage(w, 0x806, 0, 0);
     now += 120;
     process.sendMessage(w, 0x809, 0, 0);
     now += 1000;
     CHECK(process.sendMessage(w, 0x466, 0, 0) == 1 && process.sendMessage(w, 0x46a, 0, 0) == 529);
     process.sendMessage(w, 0x807, 0, 0xfffffffe);
-    CHECK(process.sendMessage(w, 0x466, 0, 0) == 3 && shown == 0x0000ff);
+    CHECK(process.sendMessage(w, 0x466, 0, 0) == 3 && shown == 0x0000f8);
 
     process.sendMessage(w, 0x804, 0, 0);
     CHECK(process.sendMessage(w, 0x469, 0, 0) == 0 && process.sendMessage(w, 0x46a, 0, 0) == 524);
@@ -854,16 +854,16 @@ void testMci(const std::filesystem::path &tmp) {
           ask("where film source") == "0 0 8 4" && ask("status film nominal frame rate") == "10000");
     const uint32_t own = uint32_t(std::stoul(ask("status film window handle")));
     CHECK(shown.empty() && !process.window(own)->visible && say("play film") == 0 && process.window(own)->visible);
-    CHECK((shown == std::vector<uint32_t>{own, 8, 4, 0xff0000}));
+    CHECK((shown == std::vector<uint32_t>{own, 8, 4, 0xf80000}));
     now += 110;
     mci.update();
-    CHECK(shown[3] == 0x00ff00 && ask("status film position") == "1");
+    CHECK(shown[3] == 0x00f800 && ask("status film position") == "1");
     CHECK(say("window film handle " + std::to_string(notified)) == 0 && say("put film destination at 2 0 6 8") == 0 &&
           !process.window(own)->visible && shown[0] == notified);
     CHECK(ask("where film destination") == "2 0 6 8");
-    CHECK(say("put film destination") == 0 && shown[3] == 0x00ff00);
-    CHECK(say("step film by 1") == 0 && shown[3] == 0x0000ff && say("step film") == 282 &&
-          say("seek film to start") == 0 && shown[3] == 0xff0000);
+    CHECK(say("put film destination") == 0 && shown[3] == 0x00f800);
+    CHECK(say("step film by 1") == 0 && shown[3] == 0x0000f8 && say("step film") == 282 &&
+          say("seek film to start") == 0 && shown[3] == 0xf80000);
     CHECK(say("play film repeat") == 0);
     now += 310;
     CHECK(ask("status film mode") == "playing" && ask("status film position") == "0");

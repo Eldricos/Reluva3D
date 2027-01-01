@@ -93,8 +93,14 @@ void testChoice() {
     for (const uint32_t code : {fourcc("CRAM"), fourcc("msvc"), 0u}) { // 0: by its handler
         f.compression = code;
         const auto d = video::makeWindowsDecoder(f);
-        CHECK(d && d->decode(frame.data(), frame.size()) && rgbAt(*d, 7, 3) == 0x00ff00);
+        CHECK(d && d->decode(frame.data(), frame.size()) && rgbAt(*d, 7, 3) == 0x00f800);
     }
+    // One block of a single colour, to the bit what Windows' codec gave: LEGO Chess looks for just this grey.
+    f.compression = fourcc("CRAM");
+    f.width = 4;
+    const Bytes grey = {0x12, 0xc2};
+    const auto exact = video::makeWindowsDecoder(f);
+    CHECK(exact && exact->decode(grey.data(), grey.size()) && rgbAt(*exact, 0, 0) == 0x808090);
     f.handler = fourcc("IV32");
     f.compression = fourcc("IV32");
     CHECK(video::makeWindowsDecoder(f) == nullptr);

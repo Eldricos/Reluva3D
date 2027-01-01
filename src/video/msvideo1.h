@@ -21,9 +21,11 @@ class Decoder : public video::FrameDecoder {
 public:
     /**
      * A decoder for pictures of this size, the first one black.
-     * @param bits 16 for RGB555, 8 for a palette's indices.
+     * @param bits  16 for RGB555, 8 for a palette's indices.
+     * @param exact Whether 5-bit colours are widened with zeros, as by
+     *              Windows' codec, not by repeating their top bits.
      */
-    Decoder(int width, int height, int bits);
+    Decoder(int width, int height, int bits, bool exact = false);
 
     /** The palette of an 8-bit stream. */
     void setPalette(const video::MoviePalette &colors) override { _picture.setPalette(colors); }
@@ -39,9 +41,14 @@ public:
 
 private:
     // A colour as stored, as the picture takes it.
-    uint32_t color(uint32_t value) const { return _bits == 8 ? value : video::rgb555(value); }
+    uint32_t color(uint32_t value) const {
+        if (_bits == 8)
+            return value;
+        return _exact ? video::rgb555Shifted(value) : video::rgb555(value);
+    }
 
     int _bits;
+    bool _exact;
     video::Picture _picture;
 };
 
