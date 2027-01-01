@@ -5,11 +5,17 @@
 
 #include "graphics/glide/glide_defs.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
 
 namespace reluva::glide {
+
+double fogTableW(int i) {
+    return maths::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
+}
 
 int combineChannel(const CombineSettings &s, int local, int other, int localAlpha, int factor) {
     int v = 0;

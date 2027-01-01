@@ -41,6 +41,7 @@ struct HostSetup {
     HostedMachine machine;                                   // what the player's settings ask of it
     x86::DirectX::TextureDetail textures;                    // the Graphics page's, the same
     std::optional<glide::Board> voodoo;                      // with kVoodooOpenGl: voodooBoard's
+    bool voodooPipeline = false;                             // the MiniGL drawn by its pipeline
     audio::Mixer *mixer = nullptr;                           // where its sound goes; none, unheard
 };
 
@@ -63,6 +64,9 @@ x86::DirectX::TextureDetail textureDetail(const std::map<std::string, std::strin
  * the MiniGL takes the video filter; none without the part.
  */
 std::optional<glide::Board> voodooBoard(uint32_t parts, const std::map<std::string, std::string> &settings);
+
+/** Whether `settings` have the MiniGL's triangles drawn by the Voodoo's pipeline. */
+bool miniGlByPipeline(const std::map<std::string, std::string> &settings);
 
 /** The runner's options a game's program is played with. */
 x86::HostedProgram::Options runnerOptions();

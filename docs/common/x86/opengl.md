@@ -145,7 +145,61 @@ takes 256 colours of three bytes whatever the arguments say (0x1000a040);
 this one's reads them as the arguments say. It draws through Glide, so its
 blending and textures are the Voodoo's; this one draws through Direct3D's
 pixel code at 8 bits a channel before the 16, so they're close, not the
-same.
+same, unless the Voodoo's pipeline draws them, below.
+
+#### Drawn by the Voodoo's pipeline
+
+Off unless asked for (`MediaLibraries::Machine::voodooOpenGlPipeline`,
+the windows engine's *MiniGL Drawing* setting): then the MiniGL's
+triangles are drawn by the board's own pixel pipeline, [Glide's
+core](../graphics/glide.md#the-pipeline-core), on the processor, so what it draws
+is a Voodoo's pixels, its texture filtering, combine units, blending
+and dither, not Direct3D's at 8 bits
+(`src/emulation/x86/opengl/gl_glide.cpp`). How the MiniGL itself turns
+OpenGL's state into Glide's isn't traced; each piece here is the plain
+one, from what the two APIs' documents say each setting does
+*(inferred)*.
+
+- **The buffers** stay the window's 5:6:5 and 16-bit depth surfaces. The
+  pipeline's copies of them are taken when it first draws after another
+  use, and put back before anything else reads, draws or shows them:
+  `glReadPixels`, the depth and stencil calls, Direct3D's pixel code,
+  `SwapBuffers` and `glFlush`, and the window changing size.
+- **Corners**: Direct3D's pixel centres are on whole numbers, Glide's
+  and OpenGL's at halves, so the context's screen places are moved back
+  by half a pixel; depth is `z` times 65535, as the 16-bit depth buffer
+  holds it; texture places times 256 along the texture's longer side
+  and `1/w`, as Glide takes them.
+- **Textures** go to the board's memory as they're first drawn with, in
+  the formats closest to what the program asked for: 8-bit indices as
+  Glide's `P8` with the palette they're drawn through, where it's
+  opaque; RGB as 5:6:5, RGBA as 4:4:4:4 (5:5:5:1 where asked for),
+  alpha, luminance and their pair as Glide's 8- and 16-bit ones, each
+  channel's top bits *(guessed)*. When the memory is full, it's begun
+  again. A texture larger than 256, or longer than 8 to 1 on a side, or
+  not of powers of two, is left to Direct3D.
+- **Combining**: one texture replacing, modulating, decaling or adding
+  to the colour; two where the second modulates the first (Quake II's
+  lightmaps), the second on the second texture unit, where the board
+  has one. The depth test and mask, alpha test, blending (but the
+  destination's alpha, which a 16-bit buffer hasn't), dither, the
+  scissor box and the colour mask on or off are the Voodoo's own.
+- **Fog** of a perspective view is the fog table's: each of its 64
+  entries OpenGL's linear, exponential or squared exponential fog of
+  that entry's w (Glide's `guFogTableIndexToW`).
+- **Left to Direct3D's pixel code**, where the Voodoo has no way to do
+  it: logic ops, stipples, stencils, a colour mask of some channels,
+  separate specular colour, fog by the vertex, other texture
+  environments, and more textures than the board has units. What it
+  draws goes on the same buffers, between the pipeline's.
+
+*Tested* (`common.unit.opengl`, the MiniGL's cases): a shaded triangle
+dithered, an 8-bit texture filtered through the shared palette and
+modulated, in front by depth, a blend behind it, a logic op left to
+Direct3D between them, and linear fog by the table, each the same pixel
+for pixel as the pipeline gives for the same triangles drawn straight.
+Quake II's test, with the setting, draws each of its frames this way,
+none left to Direct3D *(seen, not traced)*.
 
 ### GLU
 

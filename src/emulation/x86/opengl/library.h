@@ -63,8 +63,9 @@ struct OpenGl::State {
     static constexpr uint32_t kMiniGlStrings = 0x40000000u;      // added to a name, the MiniGL's glGetString
     uint32_t nextContext = 0;
     uint32_t swapInterval = 1;
-    std::set<uint32_t> miniGlWindows; // whose buffers are the MiniGL's
-    bool miniGlFilter = false;        // its frames through the board's video filter
+    std::set<uint32_t> miniGlWindows;        // whose buffers are the MiniGL's
+    bool miniGlFilter = false;               // its frames through the board's video filter
+    std::optional<glide::Board> miniGlBoard; // whose pixel pipeline draws its triangles
 
     /** A context drawing in the window of `dc`; the MiniGL's with `miniGl`. 0 for none. */
     uint32_t createContext(uint32_t dc, bool miniGl);

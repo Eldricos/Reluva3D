@@ -564,6 +564,8 @@ dx::Draw Context::makeDraw(bool textured, const std::shared_ptr<const dx::Decode
             if (const dx::DecodedTexture *decodedTexture = decoded(t)) {
                 _stageUnits[size_t(d.stages - first)] = u;
                 d.held.push_back(t->decoded);
+                if (_drawable->glide)
+                    keepForGlide(t);
                 addStage(d, u, decodedTexture, *t);
             }
         }
@@ -575,7 +577,9 @@ dx::PixelFormat Context::colorFormat() const {
     return dx::rgbFormat(_drawable && _drawable->miniGl ? 16 : 32);
 }
 
-std::shared_ptr<dx::Surface> Context::surface(bool front) {
+std::shared_ptr<dx::Surface> Context::surface(bool front, bool release) {
+    if (release)
+        releaseGlide();
     std::shared_ptr<dx::Surface> &s = front || !_drawable->doubled ? _drawable->front : _drawable->back;
     if (!s) {
         s = _s.makeSurface(_drawable->width, _drawable->height, colorFormat(), {dx::kCapsOffscreenPlain, 0, 0, 0});
@@ -587,22 +591,59 @@ std::shared_ptr<dx::Surface> Context::surface(bool front) {
     return s;
 }
 
-std::vector<std::shared_ptr<dx::Surface>> Context::targets() {
+std::vector<std::shared_ptr<dx::Surface>> Context::targets(bool release) {
     std::vector<std::shared_ptr<dx::Surface>> out;
     const uint32_t b = state.color.drawBuffer;
     const bool front = b == kFront || b == kFrontLeft || b == kFrontAndBack || b == kLeft;
     const bool back = b == kBack || b == kBackLeft || b == kFrontAndBack || b == kLeft || b == kNone;
     if (front || !_drawable->doubled) {
-        out.push_back(surface(true));
+        out.push_back(surface(true, release));
         _drawable->frontDrawn = true;
     }
     if (back && _drawable->doubled)
-        out.push_back(surface(false));
+        out.push_back(surface(false, release));
     std::erase(out, nullptr);
     return out;
 }
 
+// The texture a decoded one was made from, for the Voodoo's pipeline: a
+// draw that waits holds its decoded textures, whose own are kept with them.
+void Context::keepForGlide(const std::shared_ptr<Texture> &t) {
+    const dx::DecodedTexture *decoded = t->decoded.get();
+    if (_glideTextures.count(decoded) && _glideTextures[decoded].decoded.lock() == t->decoded)
+        return;
+    if (_glideTextures.size() > 32)
+        std::erase_if(_glideTextures, [](const auto &kept) { return kept.second.decoded.expired(); });
+    const bool indexed = t->levels[0].internalFormat == kColorIndex8;
+    const std::vector<uint32_t> &palette = on(Cap::kSharedPalette) ? shared->palette : t->palette;
+    _glideTextures[decoded] = {t->decoded,
+                               {t, indexed ? std::make_shared<const std::vector<uint32_t>>(palette) : nullptr}};
+}
+
+void Context::releaseGlide() {
+    if (_drawable && _drawable->glide)
+        _drawable->glide->release(_s.cpu.memory().data());
+}
+
+// One buffer at a time, as the Voodoo draws: front and back both go
+// Direct3D's way.
+bool Context::drawByGlide(const dx::Draw &draw, const std::vector<Triangle> &triangles) {
+    const auto to = targets(false);
+    if (to.size() != 1)
+        return false;
+    std::array<GlideStage, 2> stages;
+    for (int i = 0; i < std::min(draw.stages, 2); ++i)
+        if (const auto kept = _glideTextures.find(draw.bound[i]); kept != _glideTextures.end())
+            stages[size_t(i)] = kept->second.stage;
+    // What Direct3D's pixel code has waiting goes first.
+    _device->finishDraws();
+    return _drawable->glide->draw(draw, stages, triangles, to[0], to[0] == _drawable->front && _drawable->doubled,
+                                  _drawable->depth, _s.cpu.memory().data());
+}
+
 void Context::submit(const dx::Draw &draw, std::vector<Triangle> triangles) {
+    if (_drawable->glide && drawByGlide(draw, triangles))
+        return;
     const auto to = targets();
     for (size_t i = 0; i < to.size(); ++i) {
         dx::Draw d = draw;
@@ -627,6 +668,7 @@ void Context::flush() {
 void Context::finish() {
     flush();
     _device->finishDraws();
+    releaseGlide();
 }
 
 void Context::clear(uint32_t mask) {

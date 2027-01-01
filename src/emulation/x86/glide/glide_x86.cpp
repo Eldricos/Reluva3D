@@ -14,39 +14,29 @@ namespace reluva::glide {
 
 using x86::Cpu;
 
-namespace {
-
-// GR_FOG_TABLE_SIZE entries' eye-space w (Reference Manual,
-// guFogTableIndexToW).
-double fogIndexToW(int i) {
-    return maths::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
-}
-
-} // namespace
-
 void GlideDll::addFogUtilities() {
     // The utility library's fog tables, 64 entries (Glide 2's
     // GR_FOG_TABLE_SIZE; the boards Glide 3 runs here have 64 too).
     add("guFogTableIndexToW", 4, [](Cpu &c) {
-        c.fpuPush(fogIndexToW(int(c.arg(0))));
+        c.fpuPush(fogTableW(int(c.arg(0))));
         return 0u;
     });
     auto fogTable = [this](Cpu &c, const std::function<double(double w)> &f) {
         if (!guest(c.arg(0), 64))
             return 0u;
         for (int i = 0; i < 64; ++i)
-            c.write8(c.arg(0) + uint32_t(i), uint8_t(std::clamp(std::lround(f(fogIndexToW(i)) * 255.0), 0L, 255L)));
+            c.write8(c.arg(0) + uint32_t(i), uint8_t(std::clamp(std::lround(f(fogTableW(i)) * 255.0), 0L, 255L)));
         return 0u;
     };
     // Normalized so the last entry is the most fog (Reference Manual).
     add("guFogGenerateExp", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
-        const double last = 1 - maths::exp(-d * fogIndexToW(63));
+        const double last = 1 - maths::exp(-d * fogTableW(63));
         return fogTable(c, [d, last](double w) { return last > 0 ? (1 - maths::exp(-d * w)) / last : 0.0; });
     });
     add("guFogGenerateExp2", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
-        const double l = d * fogIndexToW(63);
+        const double l = d * fogTableW(63);
         const double last = 1 - maths::exp(-l * l);
         return fogTable(c,
                         [d, last](double w) { return last > 0 ? (1 - maths::exp(-(d * w) * (d * w))) / last : 0.0; });

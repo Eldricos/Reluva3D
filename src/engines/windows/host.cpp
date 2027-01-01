@@ -44,6 +44,11 @@ std::optional<glide::Board> voodooBoard(uint32_t parts, const std::map<std::stri
     return board;
 }
 
+bool miniGlByPipeline(const std::map<std::string, std::string> &settings) {
+    const auto drawing = settings.find(settings::kMiniGlDrawing);
+    return drawing != settings.end() && drawing->second == "glide";
+}
+
 HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::filesystem::path saves) {
     HostSetup s;
     s.game = std::move(game);
@@ -248,6 +253,7 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     pc.a3d = setup.parts & kA3d;
     pc.voodoo = setup.voodoo;
     pc.voodooOpenGl = setup.voodoo.has_value();
+    pc.voodooOpenGlPipeline = setup.voodooPipeline;
     if (setup.parts & kDirectMusic)
         pc.directMusicMixer = setup.mixer;
     if (setup.parts & kDirectShow)

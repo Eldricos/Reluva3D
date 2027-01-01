@@ -50,7 +50,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         // with grSstWinOpen, which asks for no smoothing of its own.
         const bool filter = machine.voodoo && machine.voodoo->videoFilter == glide::VideoFilter::kOn &&
                             glide::hasVideoFilter(*machine.voodoo);
-        _openGl->provideMiniGl("3dfxgl.dll", filter);
+        _openGl->provideMiniGl("3dfxgl.dll", filter,
+                               machine.voodooOpenGlPipeline ? machine.voodoo : std::optional<glide::Board>());
         process.provideSame("opengl32.dll", "3dfxvgl.dll");
     }
     if (machine.directSound)

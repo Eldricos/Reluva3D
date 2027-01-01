@@ -224,6 +224,216 @@ void testMiniGl() {
     CHECK(r.cpu.string(r("glGetString", gl::kVendor)) == "Reluva" && r.integer(gl::kMaxTextureSize) == 2048);
 }
 
+// A 5:6:5 pixel as glReadPixels gives it, each channel to the nearest of 255.
+uint32_t widened(uint16_t v) {
+    const auto to8 = [](uint32_t c, uint32_t most) { return (c * 255 + most / 2) / most; };
+    return to8(v >> 11, 31) << 16 | to8(v >> 5 & 0x3f, 63) << 8 | to8(v & 0x1f, 31);
+}
+
+using Rgba = std::array<float, 4>;
+
+// A pipeline on the test's board, drawing where Reluva's MiniGL does.
+struct Voodoo {
+    glide::Pipeline pipe{glide::voodoo2Board()};
+    Voodoo() {
+        CHECK(pipe.open(kWidth, kHeight, 2, 1));
+        std::fill_n(pipe.buffer(glide::kBufferBack), kWidth * kHeight, uint16_t(0));
+        std::fill_n(pipe.buffer(glide::kBufferAux), kWidth * kHeight, uint16_t(0xffff));
+        glide::State &s = pipe.state();
+        s.clip[2] = kWidth;
+        s.clip[3] = kHeight;
+        s.color = {{glide::kFuncLocal, glide::kFactorZero, false}, glide::kLocalIterated, glide::kOtherIterated};
+        s.alpha = s.color;
+        s.depthMode = glide::kDepthDisable;
+        s.depthFunc = glide::kCmpAlways;
+        s.alphaMask = false;
+    }
+    // A corner of a triangle, from OpenGL's window place: y up, depth 0 to
+    // 1. Glide's pixel centres are at halves, as OpenGL's.
+    static glide::Vertex at(float x, float y, float depth, Rgba c, float oow = 1) {
+        glide::Vertex v;
+        v.x = x;
+        v.y = float(kHeight) - y;
+        v.ooz = depth * 65535.0f;
+        v.oow = oow;
+        v.r = c[0] * 255.0f, v.g = c[1] * 255.0f, v.b = c[2] * 255.0f, v.a = c[3] * 255.0f;
+        return v;
+    }
+    void quad(glide::Vertex a, glide::Vertex b, glide::Vertex c, glide::Vertex d) {
+        pipe.triangle(a, b, c);
+        pipe.triangle(a, c, d);
+    }
+    uint32_t pixel(int x, int y) const {
+        return widened(pipe.buffer(glide::kBufferBack)[size_t(kHeight - 1 - y) * size_t(kWidth) + size_t(x)]);
+    }
+};
+
+// The pixels that differ between the MiniGL's back buffer and the pipeline's.
+int differences(Program &p, const Voodoo &v) {
+    const std::vector<uint32_t> got = p.picture();
+    int wrong = 0;
+    for (int y = 0; y < kHeight; ++y)
+        for (int x = 0; x < kWidth; ++x)
+            if ((got[size_t(y) * size_t(kWidth) + size_t(x)] & 0xffffff) != v.pixel(x, y) && wrong++ < 4)
+                std::printf("  (%d, %d): %06x, not %06x\n", x, y,
+                            got[size_t(y) * size_t(kWidth) + size_t(x)] & 0xffffff, v.pixel(x, y));
+    return wrong;
+}
+
+// The MiniGL's triangles drawn by the board's own pipeline: the same
+// pixels, dither and all, as the pipeline gives the same triangles drawn
+// as a Glide game would; and what the board can't draw left to Direct3D's
+// pixel code, between them.
+void testMiniGlPipeline() {
+    x86::MediaLibraries::Machine machine = miniGlMachine(false);
+    machine.voodooOpenGlPipeline = true;
+    Program p(test::DrawThreads::kOne, machine, "3dfxgl.dll");
+    p.media.directX().dither = true;
+    Voodoo v;
+    glide::State &s = v.pipe.state();
+    p.flat();
+    p.clear();
+
+    // Shaded, and dithered to 16 bits.
+    p("glBegin", gl::kTriangles);
+    p("glColor3f", 1.0f, 0.0f, 0.0f), p("glVertex3f", 4.0f, 4.0f, 0.0f);
+    p("glColor3f", 0.0f, 1.0f, 0.0f), p("glVertex3f", 60.0f, 6.0f, 0.0f);
+    p("glColor3f", 0.0f, 0.0f, 1.0f), p("glVertex3f", 30.0f, 44.0f, 0.0f);
+    p("glEnd");
+    v.pipe.triangle(Voodoo::at(4, 4, 0.5f, Rgba{1, 0, 0, 1}), Voodoo::at(60, 6, 0.5f, Rgba{0, 1, 0, 1}),
+                    Voodoo::at(30, 44, 0.5f, Rgba{0, 0, 1, 1}));
+    CHECK(differences(p, v) == 0);
+
+    // An 8-bit texture through the shared palette, filtered, times the
+    // colour, in front by the depth buffer.
+    std::vector<uint32_t> colours(256);
+    for (uint32_t i = 0; i < 256; ++i)
+        colours[i] = (i * 37 & 0xff) << 16 | (i * 91 & 0xff) << 8 | (255 - i);
+    p("3DFX_set_global_palette", p.words(colours));
+    p("glEnable", gl::kSharedTexturePalette);
+    std::vector<uint8_t> indices(64);
+    for (size_t i = 0; i < indices.size(); ++i)
+        indices[i] = uint8_t(i * 13 + 5);
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kLinear);
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMagFilter, gl::kLinear);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kColorIndex8, 8, 8, 0, gl::kColorIndex, gl::kUnsignedByte,
+      p.bytes(indices));
+    p("glEnable", gl::kTexture2d);
+    p("glEnable", gl::kDepthTest);
+    p("glDepthFunc", gl::kLess);
+    p("glColor3f", 0.8f, 0.6f, 1.0f);
+    p.quad(10, 10, 50, 40, -0.5f);
+    CHECK(p.fine());
+    std::vector<uint32_t> table(256);
+    for (size_t i = 0; i < 256; ++i)
+        table[i] = colours[i];
+    v.pipe.setPalette(0, 0, 255, table.data());
+    glide::TextureInfo info{3, 3, 0, glide::kTexP8};
+    const uint32_t start = v.pipe.textureBase();
+    v.pipe.downloadLevel(0, start, info, glide::kLevelsBoth, 3, indices.data(), 0, 7);
+    glide::TmuState &t = s.tmus[0];
+    t.hasSource = true, t.start = start, t.evenOdd = glide::kLevelsBoth, t.info = info;
+    t.minFilter = t.magFilter = glide::kFilterBilinear;
+    t.rgb = t.alpha = {glide::kFuncLocal, glide::kFactorZero, false};
+    s.color = {{glide::kFuncScaleOther, glide::kFactorLocal, false}, glide::kLocalIterated, glide::kOtherTexture};
+    s.alpha = {{glide::kFuncScaleOther, glide::kFactorLocalAlpha, false}, glide::kLocalIterated, glide::kOtherTexture};
+    s.depthMode = glide::kDepthZBuffer;
+    s.depthFunc = glide::kCmpLess;
+    s.depthMask = true;
+    const auto textured = [](float x, float y, float sow, float tow) {
+        glide::Vertex c = Voodoo::at(x, y, 0.75f, Rgba{0.8f, 0.6f, 1, 1});
+        c.tmu[0] = {sow, tow, 1};
+        return c;
+    };
+    v.quad(textured(10, 10, 0, 0), textured(50, 10, 256, 0), textured(50, 40, 256, 256), textured(10, 40, 0, 256));
+    CHECK(differences(p, v) == 0);
+
+    // Half see-through, and behind the texture where they cross.
+    p("glDisable", gl::kTexture2d);
+    p("glEnable", gl::kBlend);
+    p("glBlendFunc", gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+    p("glColor4f", 0.0f, 0.2f, 1.0f, 0.5f);
+    p.quad(20, 5, 40, 45, -0.75f);
+    t.hasSource = false;
+    s.color = {{glide::kFuncLocal, glide::kFactorZero, false}, glide::kLocalIterated, glide::kOtherIterated};
+    s.alpha = s.color;
+    s.blendRgbSrc = glide::kBlendSrcAlpha;
+    s.blendRgbDst = glide::kBlendOneMinusSrcAlpha;
+    v.quad(Voodoo::at(20, 5, 0.875f, Rgba{0, 0.2f, 1, 0.5f}), Voodoo::at(40, 5, 0.875f, Rgba{0, 0.2f, 1, 0.5f}),
+           Voodoo::at(40, 45, 0.875f, Rgba{0, 0.2f, 1, 0.5f}), Voodoo::at(20, 45, 0.875f, Rgba{0, 0.2f, 1, 0.5f}));
+    CHECK(differences(p, v) == 0);
+
+    // A logic op, which the board hasn't, drawn by Direct3D's pixel code on
+    // what the pipeline drew, and the pipeline drawing on after it with the
+    // depth it left.
+    p("glDisable", gl::kBlend);
+    p("glDisable", gl::kDepthTest);
+    p("glEnable", gl::kColorLogicOp);
+    p("glLogicOp", gl::kXor);
+    p("glColor3f", 1.0f, 1.0f, 1.0f);
+    p.quad(24, 20, 34, 30);
+    p("glDisable", gl::kColorLogicOp);
+    uint16_t *back = v.pipe.buffer(glide::kBufferBack);
+    for (int y = kHeight - 30; y < kHeight - 20; ++y)
+        for (int x = 24; x < 34; ++x)
+            back[size_t(y) * size_t(kWidth) + size_t(x)] ^= 0xffff;
+    CHECK(differences(p, v) == 0);
+    p("glEnable", gl::kDepthTest);
+    p("glColor3f", 0.5f, 0.5f, 0.25f);
+    p.quad(0, 0, 64, 20, -0.6f);
+    s.blendRgbSrc = glide::kBlendOne;
+    s.blendRgbDst = glide::kBlendZero;
+    v.quad(Voodoo::at(0, 0, 0.8f, Rgba{0.5f, 0.5f, 0.25f, 1}), Voodoo::at(64, 0, 0.8f, Rgba{0.5f, 0.5f, 0.25f, 1}),
+           Voodoo::at(64, 20, 0.8f, Rgba{0.5f, 0.5f, 0.25f, 1}), Voodoo::at(0, 20, 0.8f, Rgba{0.5f, 0.5f, 0.25f, 1}));
+    CHECK(differences(p, v) == 0);
+    CHECK(p.fine());
+
+    // Shown as drawn.
+    const std::vector<uint32_t> drawn = p.picture();
+    p.function("3dfxgl.dll", "wglSwapBuffers", {p.dc});
+    CHECK(p.shown.size() == drawn.size());
+    for (int y = 0; y < kHeight && p.shown.size() == drawn.size(); y += 7)
+        CHECK((p.shown[size_t(kHeight - 1 - y) * size_t(kWidth) + 3] & 0xffffff) ==
+              (drawn[size_t(y) * size_t(kWidth) + 3] & 0xffffff));
+}
+
+// The fog table, from OpenGL's linear fog of a distance that in a
+// perspective view is w.
+void testMiniGlFog() {
+    x86::MediaLibraries::Machine machine = miniGlMachine(false);
+    machine.voodooOpenGlPipeline = true;
+    Program p(test::DrawThreads::kOne, machine, "3dfxgl.dll");
+    p("glDisable", gl::kDither);
+    p("glMatrixMode", gl::kProjection);
+    p("glLoadIdentity");
+    p("glFrustum", -1.0, 1.0, -1.0, 1.0, 1.0, 1000.0);
+    p("glMatrixMode", gl::kModelview);
+    p("glLoadIdentity");
+    p.clear();
+    p("glEnable", gl::kFog);
+    p("glFogi", gl::kFogMode, gl::kLinear);
+    p("glFogf", gl::kFogStart, 10.0f);
+    p("glFogf", gl::kFogEnd, 200.0f);
+    p("glFogfv", gl::kFogColor, p.floats({0.25f, 0.5f, 1.0f, 1.0f}));
+    p("glColor3f", 1.0f, 0.0f, 0.0f);
+    constexpr float kDistance = 60;
+    p.quad(-kDistance, -kDistance, kDistance, kDistance, -kDistance);
+    Voodoo v;
+    glide::State &s = v.pipe.state();
+    s.dither = glide::kDitherDisable;
+    s.fogMode = glide::kFogWithTable;
+    s.fogColor = 0x4080ff;
+    for (int i = 0; i < 64; ++i)
+        s.fogTable[size_t(i)] = uint8_t(std::clamp(std::lround((glide::fogTableW(i) - 10) / 190 * 255), 0L, 255L));
+    v.quad(Voodoo::at(0, 0, 0, Rgba{1, 0, 0, 1}, 1 / kDistance), Voodoo::at(64, 0, 0, Rgba{1, 0, 0, 1}, 1 / kDistance),
+           Voodoo::at(64, 48, 0, Rgba{1, 0, 0, 1}, 1 / kDistance),
+           Voodoo::at(0, 48, 0, Rgba{1, 0, 0, 1}, 1 / kDistance));
+    CHECK(differences(p, v) == 0);
+    // Between the fog's colour and red, a quarter of the way at 60 of 10 to 200.
+    const uint32_t middle = p.pixel(32, 24);
+    CHECK((middle >> 16) > 0xa0 && (middle & 0xff) > 0x30 && (middle & 0xff) < 0x80);
+}
+
 void testMatrices() {
     Program p;
     p("glLoadIdentity");
@@ -826,6 +1036,8 @@ static const test::Suite
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
                {"a Voodoo's driver", [](const std::filesystem::path &) { testVoodooDriver(); }},
                {"3dfx's MiniGL", [](const std::filesystem::path &) { testMiniGl(); }},
+               {"MiniGL by the Voodoo's pipeline", [](const std::filesystem::path &) { testMiniGlPipeline(); }},
+               {"MiniGL's fog table", [](const std::filesystem::path &) { testMiniGlFog(); }},
                {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
                {"places", [](const std::filesystem::path &) { testPlaces(Threads::kOne); }},
                {"lighting", [](const std::filesystem::path &) { testLighting(Threads::kOne); }},

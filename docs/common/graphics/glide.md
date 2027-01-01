@@ -1407,8 +1407,10 @@ the processor's fallback is checked in its place).
   yet.
 
 - **`windows`**: a game whose record gives it a Voodoo, with Reluva's
-  MiniGL, whose frames go through the board's video filter: Quake II's
-  test's OpenGL renderer ([its record](../../engines/windows/records.md#a-voodoo)).
+  MiniGL, whose frames go through the board's video filter, and whose
+  triangles the pipeline draws where the player asks
+  ([the MiniGL's](../x86/opengl.md#drawn-by-the-voodoos-pipeline)):
+  Quake II's test's OpenGL renderer ([its record](../../engines/windows/records.md#a-voodoo)).
 
 - **`nfs`**: Need for Speed III's own Voodoo renderers (`voodoo2a.dll`,
   the Voodoo3 patch's, `voodooa.dll`), run unchanged with

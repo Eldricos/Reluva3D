@@ -205,6 +205,7 @@ add_library(reluva_emulation STATIC
     x86/opengl/gl_evaluators.cpp
     x86/opengl/gl_extensions.cpp
     x86/opengl/gl_functions.cpp
+    x86/opengl/gl_glide.cpp
     x86/opengl/gl_pixels.cpp
     x86/opengl/gl_state.cpp
     x86/opengl/gl_state_functions.cpp

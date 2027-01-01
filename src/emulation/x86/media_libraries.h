@@ -104,6 +104,9 @@ public:
         // opengl32.dll: 3dfxgl.dll as 3dfx's MiniGL (OpenGl::provideMiniGl),
         // on `voodoo`'s video filter; 3dfxvgl.dll as opengl32.dll.
         bool voodooOpenGl = false;
+        // With voodooOpenGl and `voodoo`, the MiniGL's triangles drawn by
+        // that board's pixel pipeline, not Direct3D's pixel code.
+        bool voodooOpenGlPipeline = false;
         // The Voodoo in the PC, and with it Glide; none, and a game that
         // looks for one finds no Glide library.
         std::optional<glide::Board> voodoo;

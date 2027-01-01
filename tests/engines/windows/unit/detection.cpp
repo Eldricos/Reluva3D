@@ -77,8 +77,9 @@ void testWrongFiles(const std::filesystem::path &tmp) {
 } // namespace
 
 // A record's Voodoo: none without the part; a Voodoo Graphics, or the
-// board the player names, with the player's Glide options; and those
-// options offered with the game alone.
+// board the player names, with the player's Glide options; its pipeline
+// drawing the MiniGL only when asked; and those options offered with the
+// game alone.
 void testVoodoo() {
     CHECK(!windows::voodooBoard(windows::kXpCalls, {{settings::kGlideBoard, "voodoo2"}}));
     const auto plain = windows::voodooBoard(windows::kVoodooOpenGl, {});
@@ -89,6 +90,9 @@ void testVoodoo() {
           chosen->videoFilter == glide::VideoFilter::kOn);
     const auto unknown = windows::voodooBoard(windows::kVoodooOpenGl, {{settings::kGlideBoard, "voodoo9"}});
     CHECK(unknown && unknown->generation == glide::voodoo1Board().generation);
+    CHECK(!windows::miniGlByPipeline({}));
+    CHECK(!windows::miniGlByPipeline({{settings::kMiniGlDrawing, "direct3d"}}));
+    CHECK(windows::miniGlByPipeline({{settings::kMiniGlDrawing, "glide"}}));
     const MetaEngine *engine = findEngine("windows");
     if (!engine)
         return;
@@ -96,7 +100,10 @@ void testVoodoo() {
         const auto offered = engine->options(r.gameId, {});
         const bool board = std::any_of(offered.begin(), offered.end(),
                                        [](const GameOption &o) { return o.key == settings::kGlideBoard; });
+        const bool drawing = std::any_of(offered.begin(), offered.end(),
+                                         [](const GameOption &o) { return o.key == settings::kMiniGlDrawing; });
         CHECK(board == bool(r.parts & windows::kVoodooOpenGl));
+        CHECK(drawing == board);
         CHECK(windows::setupFor(r, "game", "saves").natives >= (board ? x86::Cpu::kMostNatives : 0));
     }
 }

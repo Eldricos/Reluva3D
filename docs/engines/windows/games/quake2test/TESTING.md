@@ -49,7 +49,8 @@ with its error, showing the console.
 
 On the MiniGL: in a copy's `baseq2/config.cfg`, `set vid_ref "gl"` and
 `set gl_driver "3dfxgl"`, then `-set glideboard=voodoo2,glide_video_filter=on`
-for a Voodoo2 with its filter. Its console log then names
+for a Voodoo2 with its filter, and `minigl_drawing=glide` among them
+for its triangles drawn by the board's pipeline. Its console log then names
 "3Dfx Interactive Voodoo(tm)" as its renderer.
 
 For the test's console log, add `set logfile 2` to a copy's

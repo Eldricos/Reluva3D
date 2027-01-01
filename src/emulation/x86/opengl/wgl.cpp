@@ -160,6 +160,10 @@ std::shared_ptr<Drawable> OpenGl::State::drawableOf(uint32_t window) {
     d->width = width, d->height = height;
     d->doubled = pixelFormats[window] == 1;
     d->miniGl = miniGlWindows.count(window) != 0;
+    if (d->glide)
+        d->glide->release(cpu.memory().data());
+    if (d->miniGl && miniGlBoard && !d->glide)
+        d->glide = std::make_shared<gl::GlideDraws>(*miniGlBoard);
     d->front.reset();
     d->back.reset();
     d->accum.clear();
@@ -377,9 +381,10 @@ void OpenGl::State::provideWindows() {
     });
 }
 
-void OpenGl::provideMiniGl(const std::string &dll, bool videoFilter) {
+void OpenGl::provideMiniGl(const std::string &dll, bool videoFilter, const std::optional<glide::Board> &drawBy) {
     State &s = *_s;
     s.miniGlFilter = videoFilter;
+    s.miniGlBoard = drawBy;
     // Its own functions take an address only once a program asks for one,
     // as most processes never load it, and every library at once has a
     // fifth of the room for natives to spare.

@@ -54,7 +54,7 @@ messages, as on Windows. Its own keys are set in its *Key Config* menu
 (F4) and kept in `baseq2/config.cfg`, with its saves. Its renderer is set by `vid_ref` and `gl_driver` in
 `baseq2/config.cfg`; whether its *Video* menu sets them hasn't been
 tried. Beyond the machine's settings, *Game Options* has
-the Voodoo's *Glide Board* and *Glide Video Filter*
+the Voodoo's *Glide Board*, *Glide Video Filter* and *MiniGL Drawing*
 ([the record's Voodoo](../../records.md#a-voodoo)), which apply on the
 MiniGL alone.
 

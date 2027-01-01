@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include "graphics/glide/pipeline.h"
+
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace reluva::x86 {
@@ -35,8 +38,11 @@ public:
      * a Voodoo's 16 bits, shown on the screen as the board's own output,
      * through its video filter with `videoFilter`
      * (docs/common/x86/opengl.md#3dfxs-minigl).
+     * @param drawBy With a board, its triangles are drawn by that Voodoo's
+     *        pixel pipeline, as far as it can draw them
+     *        (docs/common/x86/opengl.md#drawn-by-the-voodoos-pipeline).
      */
-    void provideMiniGl(const std::string &dll, bool videoFilter);
+    void provideMiniGl(const std::string &dll, bool videoFilter, const std::optional<glide::Board> &drawBy = {});
 
     struct State;
 

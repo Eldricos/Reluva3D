@@ -7,6 +7,7 @@
 #pragma once
 
 #include "emulation/x86/directx/internal.h"
+#include "emulation/x86/opengl/gl_glide.h"
 #include "emulation/x86/opengl/gl_types.h"
 
 #include <array>
@@ -255,6 +256,11 @@ public:
     void sharedPaletteChanged();
     Texture *boundTexture(uint32_t target);
     std::shared_ptr<dx::Surface> readSurface();
+    /**
+     * Puts what the Voodoo's pipeline drew into the window's buffers,
+     * before they're used another way (GlideDraws::release).
+     */
+    void releaseGlide();
     /** The colour buffers' format: X888, or 565 in the MiniGL's window. */
     dx::PixelFormat colorFormat() const;
     uint32_t renderMode() const { return _renderMode; }
@@ -301,8 +307,12 @@ private:
     void rectangle(const dx::ClipVertex &from, float width, float height,
                    std::vector<std::array<dx::ClipVertex, 3>> &to) const;
     void submit(const dx::Draw &draw, std::vector<std::array<dx::ClipVertex, 3>> triangles);
-    std::vector<std::shared_ptr<dx::Surface>> targets();
-    std::shared_ptr<dx::Surface> surface(bool front);
+    // The buffers drawn in, and one of them; with `release`, what the
+    // Voodoo's pipeline drew put in them first.
+    std::vector<std::shared_ptr<dx::Surface>> targets(bool release = true);
+    std::shared_ptr<dx::Surface> surface(bool front, bool release = true);
+    bool drawByGlide(const dx::Draw &draw, const std::vector<std::array<dx::ClipVertex, 3>> &triangles);
+    void keepForGlide(const std::shared_ptr<Texture> &t);
     void hit(float depth);
     void endHits();
     void feed(float value);
@@ -372,7 +382,13 @@ private:
     std::vector<std::array<dx::ClipVertex, 3>> _waiting;
     std::optional<dx::Draw> _draw;
     std::array<int, kUnits> _stageUnits{0, 1}; // the unit each of its stages is
-    std::optional<dx::TriangleSetup> _setup;   // for its triangles
+    // Textures by what they were decoded to, for the Voodoo's pipeline.
+    struct KeptForGlide {
+        std::weak_ptr<const dx::DecodedTexture> decoded;
+        GlideStage stage;
+    };
+    std::map<const dx::DecodedTexture *, KeptForGlide> _glideTextures;
+    std::optional<dx::TriangleSetup> _setup; // for its triangles
 
     // The textures of the name 0, which each context has of its own.
     std::shared_ptr<Texture> _noTexture1d = std::make_shared<Texture>();

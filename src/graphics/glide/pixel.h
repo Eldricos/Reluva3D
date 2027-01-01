@@ -121,6 +121,12 @@ inline uint16_t floatDepth(double oow) {
 }
 
 /**
+ * The eye-space w that fog table entry `i` (0-63) stands for (Glide 2.4
+ * Reference Manual, guFogTableIndexToW).
+ */
+double fogTableW(int i);
+
+/**
  * The fog table's blend factor for a pixel's floating-point w (as
  * floatDepth gives it): the entry its top 6 bits name, moved towards the
  * next by its next 8 bits (Voodoo2 specification, fogMode's figure; the

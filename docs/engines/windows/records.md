@@ -66,14 +66,15 @@ hosting engine has them.
 
 ### A Voodoo
 
-A record with `kVoodooOpenGl` gets *Glide Board* and *Glide Video
-Filter* among its game's options (`settings::kGlideBoard` and
-`glide_video_filter`, two of the
-[player's overrides](../../common/graphics/glide.md#the-players-overrides)).
-A board the setting doesn't name rightly leaves the Voodoo Graphics. The
-MiniGL draws by Direct3D's pixel code, not on the board, so of the board
-its frames take only the video filter, and Glide's other options aren't
-offered. The Voodoo's Glide is there for a game that calls it itself;
+A record with `kVoodooOpenGl` gets *Glide Board*, *Glide Video
+Filter* and *MiniGL Drawing* among its game's options
+(`settings::kGlideBoard`, `glide_video_filter`, two of the
+[player's overrides](../../common/graphics/glide.md#the-players-overrides),
+and `minigl_drawing`). A board the setting doesn't name rightly leaves
+the Voodoo Graphics. The MiniGL draws by Direct3D's pixel code unless
+`minigl_drawing` is `glide`, when the board's own pipeline draws what
+it can ([drawn by the Voodoo's pipeline](../../common/x86/opengl.md#drawn-by-the-voodoos-pipeline));
+Glide's other options aren't offered. The Voodoo's Glide is there for a game that calls it itself;
 its natives don't fit the usual room, so such a record also sets
 `natives` to `Cpu::kMostNatives`.
 

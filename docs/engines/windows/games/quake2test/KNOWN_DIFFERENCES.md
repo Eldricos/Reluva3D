@@ -9,7 +9,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   [MiniGL](../../../../common/x86/opengl.md#3dfxs-minigl) answers in its
   place, as 3dfx's does, but draws by Direct3D's pixel code at 8 bits a
   channel before the board's 16, not through Glide, so its blending and
-  textures are close to a Voodoo's, not the same.
+  textures are close to a Voodoo's, not the same. With *MiniGL Drawing*
+  set to *Voodoo Pipeline*, the board's own pipeline draws them; how
+  3dfx's turns OpenGL's state into Glide's isn't traced, so that's the
+  plain mapping of one to the other, not its own
+  ([drawn by the Voodoo's pipeline](../../../../common/x86/opengl.md#drawn-by-the-voodoos-pipeline)).
 
 - **Its writes.** The test writes its settings (`baseq2/config.cfg`)
   and its saves (`baseq2/save/`) into its own folder. Reluva keeps them

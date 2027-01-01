@@ -213,6 +213,7 @@ int cmdRun(int argc, char **argv) {
         setup.replacedFunctions.clear();
     setup.textures = windows::textureDetail(settings);
     setup.voodoo = windows::voodooBoard(setup.parts, settings);
+    setup.voodooPipeline = windows::miniGlByPipeline(settings);
     if (!version.empty())
         setup.windowsVersion = version;
     if (!cpu.empty()) {
