@@ -1264,7 +1264,9 @@ void Win32Process::addUserStandIns() {
             style &= ~(kWsMinimize | kWsMaximize);
         if (show != was)
             sendMessage(handle, kWmShowWindow, show, 0);
-        if (const Window *win = window(handle); win && show && !was && !(win->style & kWsChild))
+        // SW_SHOWNORMAL, SW_SHOWMAXIMIZED and SW_RESTORE do it to one that shows already, too.
+        const bool activates = show && (!was || command == 1 || command == 3 || command == 9);
+        if (const Window *win = window(handle); win && activates && !(win->style & kWsChild))
             activate(handle);
         if (paintOnShow && show && !was && window(handle)) {
             uint32_t result = 0;

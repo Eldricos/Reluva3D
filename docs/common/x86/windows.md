@@ -109,7 +109,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   top-level window the first time activates it (`WM_ACTIVATEAPP`,
   `WM_ACTIVATE`, `WM_SETFOCUS`), whether by `ShowWindow` or by making it
   with `WS_VISIBLE`, as Windows does: Jedi Knight makes its window visible
-  and waits for the activation before it starts. Other pieces:
+  and waits for the activation before it starts. `SW_SHOWNORMAL`,
+  `SW_SHOWMAXIMIZED` and `SW_RESTORE` activate one that shows already, too:
+  Galaxy Angel shows its window by `SetWindowPos` with `SWP_NOACTIVATE`, then
+  asks for that, and looks at some keys only while it's active. Other pieces:
   - the active window and the focus (`SetFocus`, with `WM_KILLFOCUS` and
     `WM_SETFOCUS`), and window longs (`GetWindowLongA`, `SetWindowLongA`:
     the procedure, style, identifier and user data);

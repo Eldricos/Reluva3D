@@ -1,18 +1,18 @@
-saved: b480842025438bf6 | stopped at frame 2600
+saved: aae52ed25185ea12 | stopped at frame 2600
 saved/shots/frame_00100.tga: e0e08e0f506b624a
 saved/shots/frame_00200.tga: de8137290a4d4354
 saved/shots/frame_00300.tga: a8421c174ad4aeb1
 saved/shots/frame_00400.tga: 93b2cb3d29e9691e
 saved/shots/frame_00500.tga: 8d974dccd328d5ff
 saved/shots/frame_00600.tga: 0665fca2371ef06c
-saved/shots/frame_00700.tga: f0c44fe450659a5a
+saved/shots/frame_00700.tga: 8cb898f533a55d0d
 saved/shots/frame_00800.tga: f009780dd1331f3c
 saved/shots/frame_00900.tga: fc1486d2910cca88
 saved/shots/frame_01000.tga: ead69fb19b85af0d
 saved/shots/frame_01100.tga: ffc54e20029ea517
-saved/shots/frame_01200.tga: dc99d010dedc85bb
-saved/shots/frame_01300.tga: e414c97f3e182cf6
-saved/shots/frame_01400.tga: 5e52465a39949d4b
+saved/shots/frame_01200.tga: d98ffb09f0e5ec5a
+saved/shots/frame_01300.tga: f3dac5edf89957c1
+saved/shots/frame_01400.tga: 1e5ff4a95036cf66
 saved/shots/frame_01500.tga: 5817393a00142c32
 saved/shots/frame_01600.tga: 9eeff0cf0e4c5a6e
 saved/shots/frame_01700.tga: f494562b150a5fe6
@@ -27,11 +27,11 @@ saved/shots/frame_02500.tga: b8f6b7266860b3fb
 saved/shots/frame_02600.tga: 7a5e1d164c3eb71b
 saved/written/save/ga00.sav: e33d0a45f999a187
 saved/written/save/ga01.sav: e936e44e57a21955
-saved/written/save/ga05.sav: cc54fc355e5c8756
-saved/sound.wav: d882bb69726c2970
+saved/written/save/ga05.sav: 166c769eddb932c5
+saved/sound.wav: 2f986790cc3d7d1c
 again: 156cb76a1a980c56 | stopped at frame 365
 again/shots/frame_00365.tga: 0819780ebdc15998
 again/written/save/ga00.sav: e33d0a45f999a187
 again/written/save/ga01.sav: e936e44e57a21955
-again/written/save/ga05.sav: cc54fc355e5c8756
+again/written/save/ga05.sav: 166c769eddb932c5
 again/sound.wav: 0b0aa6b5a9f0e9e4

@@ -831,6 +831,18 @@ static void testWindowsAndRegistry() {
     const uint32_t shown = r;
     CHECK((seen == std::vector<uint32_t>{0x81, 0x1, 0x18, 0x1c, 0x6, 0x7}));
     CHECK(!cpu.call(fn("USER32.dll", "GetActiveWindow"), {}, r) && r == shown);
+    // Shown by SetWindowPos without being activated, one is by ShowWindow after that.
+    CHECK(!cpu.call(fn("USER32.dll", "CreateWindowExA"),
+                    {0, text("testclass"), text("Title"), 0x00cf0000, 0, 0, 640, 480, 0, 0, 0, 0}, r) &&
+          r != 0);
+    const uint32_t placed = r;
+    CHECK(!cpu.call(fn("USER32.dll", "SetWindowPos"), {placed, 0, 0, 0, 640, 480, 0x50}, r) && r == 1);
+    CHECK(process.window(placed)->visible);
+    CHECK(!cpu.call(fn("USER32.dll", "GetActiveWindow"), {}, r) && r == shown);
+    CHECK(!cpu.call(fn("USER32.dll", "ShowWindow"), {placed, 1}, r) && r == 1);
+    CHECK(!cpu.call(fn("USER32.dll", "GetActiveWindow"), {}, r) && r == placed);
+    CHECK(!cpu.call(fn("USER32.dll", "SetActiveWindow"), {shown}, r) && r == placed);
+    CHECK(!cpu.call(fn("USER32.dll", "DestroyWindow"), {placed}, r) && r == 1);
     CHECK(!cpu.call(fn("USER32.dll", "SetFocus"), {0}, r) && r == shown);
     for (const auto &[pressed, vk] : std::vector<std::pair<uint32_t, uint32_t>>{
              {key::kKpPlus, 0x6b}, {key::kKpMinus, 0x6d}, {key::kKpMultiply, 0x6a}, {key::kKpDivide, 0x6f}}) {
