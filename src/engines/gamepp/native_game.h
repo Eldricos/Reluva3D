@@ -32,7 +32,7 @@ public:
     static constexpr float kPointsAcross = 3200;
     static constexpr float kPointsDown = 2400;
 
-    enum class Button : uint32_t { kLeft = 0, kRight = 1 };
+    enum class Button : uint32_t { kLeft = 0, kRight = 1, kMiddle = 2 };
     struct Modifiers {
         bool shift = false;
         bool control = false;
@@ -55,8 +55,12 @@ public:
 
     /** Where the pointer is, 0 to 1 of the picture's width and height. */
     void moveMouse(float x, float y);
+    /** From there, by the mouse's own counts: it stays in the picture, which the game is told of how far it was pushed past. */
+    void pushMouse(float right, float down);
     void pressMouse(Button button, bool down);
-    /** By Windows' number for it. */
+    /** Away from the player, or towards them below 0. */
+    void turnWheel(int32_t clicks);
+    /** By Windows' number for it. Not for a key that only repeats. */
     void pressKey(uint32_t virtualKey, bool down, Modifiers with);
     /** A character typed, in Windows-1252; 8 is the backspace. */
     void type(uint8_t character);
@@ -67,7 +71,13 @@ public:
     bool ended() const { return _machine->ended(); }
 
 private:
-    void sendMouse();
+    struct MouseMove {
+        bool moved = false;
+        std::array<int32_t, 2> counts{};
+        std::array<int32_t, 2> past{};
+        int32_t clicks = 0;
+    };
+    void sendMouse(const MouseMove &move);
 
     const GameFiles &_files;
     ScriptTemplates _templates;
@@ -85,8 +95,9 @@ private:
     std::unique_ptr<ParticleCommands> _particles;
     std::unique_ptr<SoundCommands> _sounds;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
-    std::array<uint32_t, 2> _point{};
-    std::array<uint32_t, 2> _buttons{};
+    std::array<int32_t, 2> _point{};
+    std::array<float, 2> _pushed{}; ///< Parts of a count that pushMouse() hasn't used.
+    std::array<uint32_t, 3> _buttons{};
 };
 
 } // namespace reluva::gamepp

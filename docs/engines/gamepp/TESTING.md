@@ -14,6 +14,7 @@ files):
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
+| `gamepp.unit.input` | The mouse's event, which key does what, and both turned off by a script |
 | `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; lines against it; the sky's dome |
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |

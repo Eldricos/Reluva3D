@@ -79,7 +79,7 @@ void act(NativeGame &game, const Action &action) {
     } else {
         const size_t comma = action.with.find(',');
         const auto y = comma == std::string::npos ? 0.0f : float(std::atof(action.with.c_str() + comma + 1));
-        game.moveMouse(float(std::atof(action.with.c_str())) / kPictureW, y / kPictureH);
+        game.moveMouse(float(std::atof(action.with.c_str())) / (kPictureW - 1), y / (kPictureH - 1));
         if (action.what == "click") {
             game.pressMouse(NativeGame::Button::kLeft, true);
             game.pressMouse(NativeGame::Button::kLeft, false);

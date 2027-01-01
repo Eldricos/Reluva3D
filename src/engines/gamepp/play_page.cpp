@@ -78,20 +78,32 @@ bool PlayPage::handle(const Event &event) {
     case EventType::kMouseMove:
     case EventType::kMouseDown:
     case EventType::kMouseUp: {
-        _game.moveMouse(float(event.mouseX) / kFrameW, float(event.mouseY) / kFrameH);
+        if (!_turning)
+            _game.moveMouse(float(event.mouseX) / (kFrameW - 1), float(event.mouseY) / (kFrameH - 1));
+        else if (event.type == EventType::kMouseMove)
+            _game.pushMouse(event.moveX, event.moveY);
         const bool down = event.type == EventType::kMouseDown;
         if (event.type == EventType::kMouseMove)
             break;
         if (event.button == MouseButton::kLeft)
             _game.pressMouse(NativeGame::Button::kLeft, down);
-        else if (event.button == MouseButton::kRight)
+        else if (event.button == MouseButton::kMiddle)
+            _game.pressMouse(NativeGame::Button::kMiddle, down);
+        else if (event.button == MouseButton::kRight) {
             _game.pressMouse(NativeGame::Button::kRight, down);
+            // It turns the camera while it's held, for as far as the mouse goes.
+            _turning = down;
+            _system.setRelativeMouse(down);
+        }
         break;
     }
+    case EventType::kMouseWheel:
+        _game.turnWheel(event.wheelY);
+        break;
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         const bool down = event.type == EventType::kKeyDown;
-        if (const auto key = virtualKey(event.key))
+        if (const auto key = virtualKey(event.key); key && !event.repeat)
             _game.pressKey(*key, down,
                            {(event.mods & keymod::kShift) != 0, (event.mods & keymod::kCtrl) != 0,
                             (event.mods & keymod::kAlt) != 0});
@@ -163,6 +175,7 @@ Error PlayPage::run() {
     _game.setMixer(nullptr);
     if (!silent)
         _system.stopAudio();
+    _system.setRelativeMouse(false);
     _system.setTextInput(false);
     _system.setMouseCursorVisible(true);
     return failed;

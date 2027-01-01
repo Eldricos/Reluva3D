@@ -56,6 +56,11 @@ public:
 
     /** The cursor a script asked for; -1 for none. */
     int32_t cursor() const { return _cursor; }
+    /** Whether the game listens to them; a script turns them off while it shows something. */
+    ///@{
+    bool mouseIsOn() const { return _mouseIsOn; }
+    bool keyboardIsOn() const { return _keyboardIsOn; }
+    ///@}
     /** A setting by its number; 0 for one that hasn't been set. */
     float setting(uint32_t number) const;
     /** What the volumes are of, by the scripts' numbers. */
@@ -83,11 +88,14 @@ private:
     };
     std::vector<Player> _players;
     std::map<uint32_t, uint32_t> _settings; // by number, as bits
+    std::vector<int32_t> _keyboard;         ///< Which key does each action.
     std::array<float, 4> _volumes{1, 1, 1, 1};
     float _frameMultiplier = 1;
     float _mouseSpeed = 0.5f;
     float _keySpeed = 0.5f;
     int32_t _cursor = -1;
+    bool _mouseIsOn = true;
+    bool _keyboardIsOn = true;
 };
 
 } // namespace reluva::gamepp

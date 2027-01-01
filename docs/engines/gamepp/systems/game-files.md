@@ -63,7 +63,7 @@ game's scripts name all 18 cut scenes, without the `.znm`.
 | `.bmp`, `.tga`, `.wav` | Pictures and sounds, in the usual formats | Readable |
 | `.znm` | Cut scenes: gzip of SMUSH's `SANM`, 640 by 480, video `Bl16`, sound `Wave` (VIMA) | [Read in full](../../../common/video/sanm.md) |
 | `.imu` | Music: `MCMP` blocks, VIMA among them, holding an `iMUS` file | [Read in full](../../../common/audio/imuse.md) |
-| `focom.txt`, `subtext.txt`, `keyboard.txt` | The game's text by number, the subtitles, the keys | Readable |
+| `focom.txt`, `subtext.txt`, `keyboard.txt` | The game's text by number, the subtitles ([sound.md](sound.md)), the keys ([controls.md](controls.md)) | Read in full |
 
 Movies and music are LucasArts' formats of the time, described publicly
 ([MultimediaWiki](https://wiki.multimedia.cx/index.php/Smush)), so their

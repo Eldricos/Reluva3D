@@ -3,6 +3,7 @@
 
 #include "engines/gamepp/commands/settings.h"
 
+#include "engines/gamepp/formats/keyboard.h"
 #include "engines/gamepp/formats/script_libraries.h"
 #include "engines/gamepp/game_files.h"
 
@@ -109,7 +110,8 @@ SettingsCommands::SettingsCommands(ScriptMachine &machine, const GameFiles &file
       _settings({{kSoftwareCursor, 1},
                  {kMipmaps, 1},
                  {kDetail, std::bit_cast<uint32_t>(50.0f)},
-                 {kFog, std::bit_cast<uint32_t>(50.0f)}}) {
+                 {kFog, std::bit_cast<uint32_t>(50.0f)}}),
+      _keyboard(files.keyboard()) {
     addText();
     addSaved(kOptions, _options);
     addSaved(kPlayer, _player);
@@ -255,10 +257,9 @@ void SettingsCommands::addPlayers() {
 }
 
 void SettingsCommands::addSystem() {
-    const auto nothing = [](ScriptCall &) {};
     _machine.setCommand(kSystem, 0xf, [this](ScriptCall &c) { _cursor = c.words.empty() ? -1 : int32_t(c.words[0]); });
-    _machine.setCommand(kKeyboard, 0x32, nothing);
-    _machine.setCommand(kMouse, 0xa, nothing);
+    _machine.setCommand(kKeyboard, 0x32, [this](ScriptCall &c) { _keyboardIsOn = c.bits(0) != 0; });
+    _machine.setCommand(kMouse, 0xa, [this](ScriptCall &c) { _mouseIsOn = c.bits(0) != 0; });
     const auto kept = [this](uint32_t set, uint32_t get, float &value, float least, float most) {
         float *v = &value;
         _machine.setCommand(kSystem, set,
@@ -279,8 +280,11 @@ void SettingsCommands::addSystem() {
     // By a property of the project's (0x531d70) that the US edition leaves
     // out: it then says no to each country its scripts ask about.
     _machine.setCommand(kSystem, 0x46, [](ScriptCall &c) { *c.at(1) = 0; });
-    // A letter's or a digit's key is its character.
-    _machine.setCommand(kKeyboard, 0xa, [](ScriptCall &c) { *c.at(kPart) = c.bits(0); });
+    // The first action a key does, or -1 (0x6be420).
+    _machine.setCommand(kKeyboard, 0xa, [this](ScriptCall &c) {
+        const auto found = std::find(_keyboard.begin(), _keyboard.end(), c.integer(0));
+        *c.at(kPart) = found != _keyboard.end() ? uint32_t(found - _keyboard.begin()) : uint32_t(kNoKey);
+    });
 
     // Whether it's the game itself, not run from its makers' editor.
     _machine.setCommand(kFocomSystem, 0x50, [](ScriptCall &c) { *c.at(0) = 1; });
@@ -295,6 +299,7 @@ void SettingsCommands::addSystem() {
         _machine.setCommand(kFocomSystem, set,
                             [this](ScriptCall &c) { _settings[c.words.empty() ? 0 : c.words[0]] = c.bits(1); });
 
+    const auto nothing = [](ScriptCall &) {};
     _machine.setCommand(kSmush, 0xa, nothing);
     _machine.setCommand(kSmush, 0x14, nothing);
     _machine.setCommand(kSmush, 0x1e, [](ScriptCall &c) { *c.at(0) = 0; });

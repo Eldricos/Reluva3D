@@ -36,8 +36,8 @@ the launcher doesn't play the game this way.
 The game adds up the mouse's movements, which it reads from DirectInput,
 and keeps the sum within a range of its own (0x679633). Where the pointer
 is on the screen is its share of that range (0x6796e5). At 640 by 480, a
-movement of 100 takes the pointer 80 pixels, as with a range of 800 by
-600 *(inferred)*.
+movement of 100 takes the pointer 80 pixels: the range is 800 by 600,
+and scripts are given four points to each ([controls.md](controls.md)).
 
 ### How far it gets
 
@@ -108,8 +108,6 @@ What the commands are is in [scripts.md](scripts.md).
 
 ## Open questions
 
-- What sets the mouse's range: perhaps the scripts' own 2D stage, which
-  they call virtual.
 - A few blue points and lines at the picture's left and top edges, in the
   mission: the game's, or the emulator's drawing.
 - Everything after the tutorial's second task.

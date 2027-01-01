@@ -117,7 +117,7 @@ Lines ask for its values by number:
 
 | Event | Number | Values |
 |---|---|---|
-| Mouse | 3 | 20 its place, a Point of the flat stages; 40 and 50 the left and right button: 0 up, 1 pressed, 2 held, 3 let go |
+| Mouse | 3 | 20 its place, a Point of the flat stages, and what else is in [controls.md](controls.md) |
 | Key | 4 | 10 Windows' number for the key; 15 whether it's down; 20, 30, 40 Shift, Ctrl, Alt |
 | Key, as a character | 28 | 10 the character, a Char |
 | From the network | 16 to 32 | 10 the player; 20 a text; 30 a number |

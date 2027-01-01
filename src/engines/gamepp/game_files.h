@@ -53,6 +53,8 @@ public:
     std::shared_ptr<const audio::Sound> sound(const RpkArchive &archive, const std::string &name) const;
     /** What's said in the speech, by subtitleName, in Windows-1252; empty without the file. */
     std::map<std::string, std::string> subtitles() const;
+    /** Which key does each action (formats/keyboard.h); empty without the file. */
+    std::vector<int32_t> keyboard() const;
     /** The project's enumerations, which its scripts' lines give by number. */
     std::map<uint32_t, ScriptWords::Enumeration> enumerations() const;
 

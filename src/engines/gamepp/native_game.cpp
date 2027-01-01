@@ -27,12 +27,19 @@ enum : uint32_t {
     kKeyShift = 20,
     kKeyControl = 30,
     kKeyAlt = 40,
+    kMouseMoved = 10,
     kMousePoint = 20,
+    kMousePast = 25, ///< How far past the picture's edge it was pushed, in points.
+    kMouseCounts = 30,
+    kMouseWheel = 35,
     kMouseLeft = 40,
+    kMouseMiddle = 45,
     kMouseRight = 50,
 };
 // A button's: ButtonState's values, by their names in the program (0x851d50).
 enum : uint32_t { kUp = 0, kPressed = 1, kHeld = 2, kReleased = 3 };
+// The mouse's own counts go from 0 to 800 and to 600 (0x6797a0).
+constexpr int32_t kPointsACount = 4;
 
 } // namespace
 
@@ -89,28 +96,64 @@ void NativeGame::draw() {
 }
 
 void NativeGame::moveMouse(float x, float y) {
-    const std::array<uint32_t, 2> to = {uint32_t(std::clamp(x, 0.0f, 1.0f) * (kPointsAcross - 1)),
-                                        uint32_t(std::clamp(y, 0.0f, 1.0f) * (kPointsDown - 1))};
+    const std::array<int32_t, 2> to = {int32_t(std::clamp(x, 0.0f, 1.0f) * kPointsAcross),
+                                       int32_t(std::clamp(y, 0.0f, 1.0f) * kPointsDown)};
     if (to == _point)
         return;
+    std::array<int32_t, 2> counts{};
+    for (size_t i = 0; i < counts.size(); ++i)
+        counts[i] = to[i] / kPointsACount - _point[i] / kPointsACount;
     _point = to;
-    sendMouse();
+    sendMouse({.moved = true, .counts = counts});
+}
+
+// 0x6794f0
+void NativeGame::pushMouse(float right, float down) {
+    const std::array<float, 2> by = {right, down};
+    constexpr std::array<int32_t, 2> kMost = {int32_t(kPointsAcross), int32_t(kPointsDown)};
+    std::array<int32_t, 2> counts{};
+    std::array<int32_t, 2> past{};
+    for (size_t i = 0; i < counts.size(); ++i) {
+        _pushed[i] += by[i];
+        counts[i] = int32_t(_pushed[i]);
+        _pushed[i] -= float(counts[i]);
+        const int32_t to = _point[i] + counts[i] * kPointsACount;
+        _point[i] = std::clamp(to, 0, kMost[i]);
+        past[i] = to - _point[i];
+    }
+    if (counts[0] || counts[1])
+        sendMouse({.moved = true, .counts = counts, .past = past});
 }
 
 void NativeGame::pressMouse(Button button, bool down) {
     uint32_t &state = _buttons[size_t(button)];
     state = down ? kPressed : kReleased;
-    sendMouse();
+    sendMouse({});
     state = down ? kHeld : kUp;
 }
 
-void NativeGame::sendMouse() {
-    _machine->event(kEventMouse, {{kMousePoint, {kPoint, {_point[0], _point[1]}}},
+void NativeGame::turnWheel(int32_t clicks) {
+    sendMouse({.clicks = clicks});
+}
+
+// 0x59cde0
+void NativeGame::sendMouse(const MouseMove &move) {
+    if (!_settings->mouseIsOn())
+        return;
+    const auto pair = [](const std::array<int32_t, 2> &v) { return ScriptValue{uint32_t(v[0]), uint32_t(v[1])}; };
+    _machine->event(kEventMouse, {{kMouseMoved, {kBool, {move.moved}}},
+                                  {kMousePoint, {kPoint, pair(_point)}},
+                                  {kMousePast, {kSize, pair(move.past)}},
+                                  {kMouseCounts, {kSize, pair(move.counts)}},
+                                  {kMouseWheel, {kInt, {uint32_t(move.clicks)}}},
                                   {kMouseLeft, {kInt, {_buttons[0]}}},
+                                  {kMouseMiddle, {kInt, {_buttons[2]}}},
                                   {kMouseRight, {kInt, {_buttons[1]}}}});
 }
 
 void NativeGame::pressKey(uint32_t virtualKey, bool down, Modifiers with) {
+    if (!_settings->keyboardIsOn())
+        return;
     _machine->event(kEventKey, {{kKeyCode, {kInt, {virtualKey}}},
                                 {kKeyDown, {kBool, {down}}},
                                 {kKeyShift, {kBool, {with.shift}}},

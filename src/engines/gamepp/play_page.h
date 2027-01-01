@@ -30,6 +30,7 @@ private:
     int _masterVolume; ///< On the Mixer's scale.
     GameFiles _files;
     NativeGame _game{_files};
+    bool _turning = false; ///< The right button is held, and the mouse by the window.
 };
 
 } // namespace reluva::gamepp

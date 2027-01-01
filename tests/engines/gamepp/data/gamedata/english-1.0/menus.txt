@@ -4,4 +4,4 @@ player: 9933ef03421fdb40 | 25 objects after 145 frames, 3 things not done
 player.shown: 83e07ac8b144302c
 player.saved: 20669dfa76bdb6b6
 skirmish: 32ac78b0e9a0ed84 | 25 objects after 260 frames, 3 things not done
-skirmish.shown: 260d589dc0a87107
+skirmish.shown: 900a37ad55023987

@@ -11,6 +11,7 @@
 #include "common/stream.h"
 #include "common/text.h"
 #include "engines/gamepp/detection.h"
+#include "engines/gamepp/formats/keyboard.h"
 #include "engines/gamepp/formats/text.h"
 #include "image/bmp.h"
 
@@ -24,6 +25,7 @@ namespace {
 
 constexpr const char *kMovies = "Resource/Movies";
 constexpr const char *kMusic = "Resource/Music";
+constexpr const char *kKeyboard = "Resource/forcecommand/Focom Translation/keyboard.txt";
 constexpr const char *kSubtitles = "Resource/forcecommand/Focom Translation/subtext.txt";
 
 std::vector<std::string> filesIn(const std::filesystem::path &gameFolder, const char *folder, const char *extension) {
@@ -87,6 +89,12 @@ std::string subtitleName(const std::string &file) {
         if (c >= 'a' && c <= 'z')
             c = char(c - 'a' + 'A');
     return out;
+}
+
+std::vector<int32_t> GameFiles::keyboard() const {
+    std::vector<uint8_t> data;
+    const auto file = fs::findFile(_folder, kKeyboard);
+    return file && readFile(*file, data) ? readKeyboard(data) : std::vector<int32_t>();
 }
 
 std::map<std::string, std::string> GameFiles::subtitles() const {
