@@ -568,8 +568,14 @@ bool passesWithin(const std::array<float, 3> &from, const std::array<float, 3> &
     return d2 <= double(radius) * radius;
 }
 
-float pulseWait(float left, float dt) {
-    return (left > 0 ? left : 0) - dt;
+double weaponSeconds(float dt, float weaponsPower, const CombatSettings &s) {
+    if (!(dt > 0))
+        return dt;
+    return (double(s.weaponRateBoost) * double(weaponsPower) + 1) * double(dt);
+}
+
+float pulseWait(float left, double seconds) {
+    return float(double(left > 0 ? left : 0) - seconds);
 }
 
 float pulseDelay(const WeaponDefinition &w, ProgramRandom &random) {

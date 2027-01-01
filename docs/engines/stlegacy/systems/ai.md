@@ -1,6 +1,6 @@
 # Star Trek: Legacy: the AI's attacks
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/game/ai.h`, `src/engines/stlegacy/game/world.h` (`World::stepCraft`, `World::attack`, `World::fire`), `src/engines/stlegacy/game/game.cpp` (the slots) · **Checked against:** `Legacy.exe` 1.0's code, its AI's fields probed in the hosted program through STL12's ambush, and the hosted trace's draws on 1.0, 1.1 and 1.2 · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/game/ai.h`, `src/engines/stlegacy/game/world.h` (`World::step`, `World::steer`, `World::attack`, `World::choose`, `World::fire`), `src/engines/stlegacy/game/game.cpp` (the slots) · **Checked against:** `Legacy.exe` 1.0's code, its AI's fields probed in the hosted program through STL12's ambush, and the hosted trace's draws on 1.0, 1.1 and 1.2 · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -129,7 +129,17 @@ Its goal (0x4433c0), each pass:
    `cfgFLYBY_RECALC_DISTANCE_COEFF` (2 unless set; 6 in config.cfg)
    times the flyby length times the reach.
 3. The goal is kept `MAP_EDGE_BUFFER` within the map's extent (0x482700),
-   and flown to as a point is, arriving (0x43ff70 with its flag 1).
+   and flown to as a point is, arriving (0x43ff70 with its flag 1):
+   with the pathfinder's flag [0x763aa0] clear, straight for it
+   (0x4401be), the control's way (+0xe0) the goal less the node and its
+   distance (+0x104) that way's length, not a point a look ahead along
+   it (traced on 1.0 from 3,782: 2,178.8 to the goal, where a point
+   ahead is 185 off).
+
+The AI steps before any craft flies ([native-game.md](native-game.md#the-game-cycle)),
+so the target's point is its place as the pass began: probed on 1.0,
+the flyby ambusher's +0x208 at 3,782 is the Enterprise's node then, its
+velocity's pass short of where the Enterprise flies to in it.
 
 Probed on 1.0 at 3,782: the third ambusher's +0x180, +0x1f0, +0x1fc and
 +0x208 as these rules give them from its draw of 0.
@@ -182,12 +192,14 @@ choice (1.1: 1,079, 1,258, 22; 1.2: 1,299, 1,573, 23).
   `flyByGoal`) and the cloverleaf (`cloverleafSize`, `cloverleafOrbit`).
 - `World::attack` flies an attack (`CraftOrder::kAttackOrder`): the
   manoeuvre at its first pass, then the cloverleaf as an orbit, or the
-  flyby's goal as a point, its way planned anew whenever the goal moves.
-  The circle and the chase fly by instead.
+  flyby's goal as a point, steered straight for. The circle and the
+  chase fly by instead. As the program's, every craft's AI steers and
+  chooses its weapons before any flies (`World::step`, `World::steer`,
+  `World::choose`).
 - A craft of the AI's that attacks fires at its target every pass it
   may (`CraftCombat::attacking`), choosing its weapons as the program
   does when its time is out (`nextWeaponTimer`, the time drawn, and
-  `World::fire`): its beams then if the weapons system's energy is over
+  `World::choose`, the time run down in its craft's step after): its beams then if the weapons system's energy is over
   `g_AiEnergyThreshold`, and its pulses while it is over a pulse's, its
   pulses on while any reaches its target from one of its hardpoints;
   the torpedoes, whose choice isn't followed, whenever they can
@@ -207,45 +219,63 @@ choice (1.1: 1,079, 1,258, 22; 1.2: 1,299, 1,573, 23).
 
 Fought by the native AI and weapons against the scripted player (the
 hosted run's input), the program's AI's and weapons' draws given
-(`-hosted-speech -hosted-draws`, the game-files test's `ai-damage`) and
-not (`own-damage`), against the hosted run:
+(`-hosted-speech -hosted-draws`, the game-files test's `ai-damage` and
+`ai-flight`) and not (`own-damage`), against the hosted run:
 
 | | 1.0 | 1.1 | 1.2 |
 |---|---|---|---|
 | Hits hosted | 1,704 | 1,984 | 2,395 |
 | of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 704, 311, 688 | 777, 494, 712 | 886, 461, 1,047 |
-| Hits native, the draws given | 1,324 | 1,343 | 1,576 |
-| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 602, 353, 369 | 552, 324, 467 | 621, 424, 531 |
-| at the program's pass, on its craft, by its attacker | 6 | 8 | 1 |
+| Hits native, the draws given | 1,594 | 1,545 | 1,862 |
+| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 628, 343, 623 | 651, 321, 573 | 712, 406, 744 |
+| at the program's pass, on its craft, by its attacker | 38 | 16 | 29 |
 | The ambusher's death, hosted | 7,253 | 7,233 | 8,132 |
-| natively, the draws given | 6,315 | 5,460 | 6,277 |
-| Hulls' furthest apart, the draws given | 310 (pass 5,700) | 515 (5,450) | 510 (6,300) |
-| Hits native, its own draws | 600 | 340 | 497 |
+| natively, the draws given | 6,431 | 5,964 | 6,606 |
+| Hulls' furthest apart, the draws given | 312 (pass 5,650) | 363 (5,950) | 419 (6,600) |
+| Hits native, its own draws | 709 | 402 | 534 |
 | Hulls' furthest apart, its own draws | 874 (7,250) | 880 (7,250) | 880 (8,150) |
 
-With the draws given the ambushers' manoeuvres are the program's and
-they choose and fire their pulses on its draws, now spending their
-weapons system's energy: up to 4,600 on 1.0 the flyby hits about as
-often as the program's (45, 44 and 37 hits in each 200 passes from
-4,000, against 43, 32 and 31), where 0x445240 was 1 every pass traced;
-from 4,600 to 5,400 the program's hardly fires (5 hits) and the
-native's does (93), which isn't explained. The Enterprise's beams are
-the program's: on all three releases its first is held the program's
-passes, from its pass, hit for hit (14 on 1.0, 1.946 to 15.40), and
-those of the presses that reach alike: on 1.0 the program's first 13
-beams are made at its passes natively, 12 of them for as many hits,
-and one more at 4,279. As the crafts' flight
-drifts from the program's, some presses reach natively that don't in
-the program (at 4,278 its target is 46.5 degrees off its banks'), and
-some that reach in it don't natively: the beams come oftener, the
-ambusher's shields rest less between them (not back to 300 on 1.0 as
-the program's at 5,600), and it dies 900 to 1,850 passes early, of
-4,916 of the Enterprise's damage on 1.0 where the program's takes
-5,666. Hardly any hit lands at the program's pass: the draws are given
-in order, but the shots' passes drift with the crafts' flight. With
-Reluva's own draws the third ambusher draws a cloverleaf too, the F key
-finds no ambusher and the Enterprise fires nothing; the ambushers'
-pulses still hit it.
+Slice 6c's, for the same: 1,324, 1,343 and 1,576 hits, 6, 8 and 1 at
+the program's pass, the death at 6,315, 5,460 and 6,277, the hulls'
+furthest 310, 515 and 510; 600, 340 and 497 on its own draws.
+
+How long each craft flies within 0.5 of the program's (`compare
+flight`, the draws given), from the ambush's start (the Enterprise from
+3,000), the pass each is first further; slice 6c's in brackets:
+
+| | 1.0 | 1.1 | 1.2 |
+|---|---|---|---|
+| The Enterprise, apart from | 4,152 (4,152) | 3,223 (3,223) | 3,457 (3,457) |
+| The flyby ambusher | 4,152 (3,807) | 3,673 (3,301) | 3,897 (3,507) |
+| The cloverleaves | 4,161, 4,164 (4,163, 4,164) | 3,724, 3,736 (3,616, 3,618) | 3,963, 3,969 (3,838, 3,836) |
+
+On 1.0 every craft is within 0.5 of the program's, place and heading,
+from the ambush's start (3,781) to the Enterprise's attack (its F at
+4,147): the flyby ambusher within 0.27, where it was 0.5 apart by 3,807.
+The Enterprise then turns for its flyby as the program's does to the
+fifth figure for three passes, and at 4,151 its speed falls where the
+program's doesn't: its turn's rate over its curve's pitch bend, a bend
+near nothing whose sign the program's floats give otherwise
+([native-game.md](native-game.md#flight)); the ambushers follow it
+apart. On 1.1 and 1.2 the Enterprise is already apart at warp, before
+the ambush (its velocity 5e-5 of a radian off its heading), so the
+ambushers follow it apart the sooner.
+
+With the draws given the ambushers' manoeuvres are the program's, each
+attack's weapons chosen before its manoeuvre's flight draws as the
+program's (0x443850 before 0x445890: at 3,781 on 1.0 the flyby
+ambusher's weapons draw comes before its side's), and their pulses are
+shot at the program's passes until the flight parts
+(on 1.0 every shot from 4,024 to 4,103), by the weapon's seconds the
+craft's power quickens ([combat.md](combat.md#firing)); their hits land
+at its pass or one later, as the pulses' meeting their target isn't
+the program's. The Enterprise's beams are the program's where the
+flight is. With Reluva's own draws the third ambusher draws a
+cloverleaf too, so the F key finds no ambusher and the Enterprise fires
+nothing: the script's pointer is where the program's flyby ambusher is,
+and natively, a cloverleaf, it is 276 from there by 4,150 on 1.0 (the
+two cloverleaves within 0.02 of the program's). The ambushers' pulses
+still hit it.
 
 ## Sources and checks
 
@@ -265,6 +295,12 @@ pulses still hit it.
   answer (at 0x445ba1) and 0x443850's calls each pass for the three
   ambushers and the Enterprise; the weapons system's energy from the
   ambushers' spawn ([combat.md](combat.md#firing)).
+  Through passes 3,781 to 4,300 on 1.0, each craft's object, smooth
+  control (+0x2e0), AI process (+0x68) and node (+4) each pass, and the
+  blocks of the world's step at 3,781, 3,782, 4,209 and 4,210
+  ([native-game.md](native-game.md#the-game-cycle)); to 4,152 the
+  Enterprise's engines system (+0x1c8) and power (+0x1bc); through 3,781
+  to 3,830 the weapons' choice (0x4a6a96) and its time (0x4ac494).
 - **How it was checked:** the comparisons above, on 1.0, 1.1 and 1.2;
   `stlegacy.unit.ai` works each part by hand from made-up figures: the
   reaches, the manoeuvre's draw, the flyby's goal and its letting go,
@@ -273,14 +309,19 @@ pulses still hit it.
   and the level's weighing of the hits, the choice's time, a beam's
   first hit and its energy's threshold, a pulse cannon fired, shooting,
   spending its energy, waiting and stopped out of its reach or energy,
-  and the hardpoints' places and arcs.
+  the hardpoints' places and arcs, and the world's order: an attack's
+  flyby aimed at its target's place as the pass began, steered straight
+  for its goal, and the engines' figures by their health.
 
 ## Open questions
 
 - When 0x445240 lets the attack fire, past the target's +0x13c mask
   (1 every pass of 4,140 to 4,420 on 1.0), and the AI's choice of its
   torpedoes (0x492a10, 0x48f940).
-- Why the F key finds no ambusher on Reluva's own draws.
+- The flyby's pause from 4,600 to 5,400 on 1.0, where the program's
+  hardly fires: not probed in 6d.
+- Whether the weapons' choices come at the program's passes once the
+  flight parts: their time is drawn and run down as the program's.
 - The circle's and the chase's flight (0x443020, 0x4428a0, 0x448330),
   and what 0x4423b0 asks.
 - The AI's other modes: waiting and finding targets (0x447a60,

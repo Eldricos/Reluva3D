@@ -99,7 +99,9 @@
 #            crafts (-hosted-hits), the damage, deaths and hulls and
 #            shields compared, and the same fought by the native AI and
 #            weapons, the AI's and the weapons' draws given the hosted
-#            program's states (-hosted-draws) and then its own
+#            program's states (-hosted-draws), with each craft's flight
+#            from pass 3,000 against the program's (-flight), and then
+#            its own
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -226,7 +228,8 @@ elseif(STEP STREQUAL "trace")
     file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
     set(hosted "${OUTPUT}/${STEP}/hosted.interface.txt")
     record_run(hosted "interface trace: " stlegacy run "${game_dir}" -save "${save}" -fixed-clock
-               -limit 90000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}")
+               -limit 90000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}"
+               -flight 3000)
     record_run(compare "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off)
     # The same run's objects, for the summary: the craft the program moved, as near as ours are.
     record_run(compare-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
@@ -252,6 +255,9 @@ elseif(STEP STREQUAL "trace")
     # The same fought by the native AI and weapons: its and their draws
     # given the hosted program's states, then its own.
     record_run(ai-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -tutorial off -hosted-speech -hosted-draws)
+    # And how near each craft the program moved flies to its flight, pass for pass.
+    record_run(ai-flight "compare flight: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off -hosted-speech -hosted-draws)
     record_run(own-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off -hosted-speech)

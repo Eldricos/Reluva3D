@@ -35,6 +35,7 @@ struct CombatSettings {
     float baseShieldHitPoints = 500;                  // 0x737fb8
     float baseShieldHitPointsWeight = 1;              // 0x737fbc
     float baseShieldRechargeRate = 50;                // 0x737fb0
+    float weaponRateBoost = 1;                        // weaponRateBoost (0x752768), a console variable
     float baseShieldRechargeRateWeight = 1;           // 0x737fb4
     float minShieldFractionWeight = 0.3f;             // 0x737fc0
     float shieldUnderAttackRechargeModifier = 0.75f;  // 0x737fc8
@@ -254,8 +255,8 @@ struct CraftCombat {
     /**
      * What fires, and at what: the player's fire key's press, which asks
      * its phasers to fire once (0x4a6c30 into 0x493e60), and the target
-     * its commands give; or an attack's (World::stepCraft), the AI's
-     * phasers fired by its choice of weapons (World::fire).
+     * its commands give; or an attack's (World::attack), the AI's
+     * phasers fired by its choice of weapons (World::choose).
      */
     bool firingPhasers = false;
     bool firingPhotons = false;
@@ -403,11 +404,17 @@ bool withinReach(float reach, float ownRadius, float targetRadius, float distanc
 bool passesWithin(const std::array<float, 3> &from, const std::array<float, 3> &to, const std::array<float, 3> &centre,
                   float radius);
 /**
- * A pulse cannon's wait, run down each pass (0x635042): what is left, if
- * more than nothing, less the pass's seconds; it may shoot once that is
- * nothing or less.
+ * The seconds a weapon's waits run down in a pass (0x634f30): the pass's,
+ * quickened by the craft's power to its weapons ([+0x1bc]+0x10) times
+ * weaponRateBoost, and one.
  */
-float pulseWait(float left, float dt);
+double weaponSeconds(float dt, float weaponsPower, const CombatSettings &s);
+/**
+ * A pulse cannon's wait, run down each pass (0x635042): what is left, if
+ * more than nothing, less the weapon's seconds (weaponSeconds()); it may
+ * shoot once that is nothing or less.
+ */
+float pulseWait(float left, double seconds);
 /**
  * The wait a pulse cannon's shot adds (0x636600, 0x63a640): its
  * shotDelay times one and a draw of 0.05's share from the program's

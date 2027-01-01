@@ -162,6 +162,22 @@ void Game::cycle(float dt) {
                 _trace(traceHullLine(id, o->combat.hull.current, o->combat.shields.system.present,
                                      o->combat.shields.hitPoints));
     }
+    if (_trace && traceFlightFrom && _cycles + 1 >= traceFlightFrom) {
+        std::map<int32_t, TracedFlight> flights;
+        for (const GameObject &o : _world.objects()) {
+            if (!o.id || o.gone || o.removed || !o.flightDefinition.found)
+                continue;
+            TracedFlight f;
+            f.id = o.id;
+            f.at = {o.transform[9], o.transform[10], o.transform[11]};
+            f.forward = {o.transform[6], o.transform[7], o.transform[8]};
+            f.up = {o.transform[3], o.transform[4], o.transform[5]};
+            f.velocity = o.flight.velocity;
+            flights[o.id] = f;
+        }
+        for (const auto &[id, f] : flights)
+            _trace(traceFlightLine(f));
+    }
     // The interface takes what was given (the window's messages, the
     // mouse's state and buffer) and acts on it before the mission's pass,
     // which comes before the world's (0x474af5, 0x474b47); the game time

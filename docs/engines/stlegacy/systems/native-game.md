@@ -281,6 +281,36 @@ orders ([Movement](#movement)), then runs the director's shot
 ([The camera's shot](#the-cameras-shot)): the rest of the world's part
 is the later slices'.
 
+The crafts' part of the world's step goes in the program's order
+(probed on 1.0 at STL12's passes 3,781, 3,782, 4,209 and 4,210, the
+calls' return sites each pass):
+
+1. Every AI process, in the order they were made (0x404de0, each
+   0x441970 from 0x43b0b1): each gives its craft's control where to
+   go, and an attack chooses its weapons (0x445b40 into 0x4a6c30 and
+   0x4a6a40). No craft has flown yet, so an attack aims at its
+   target's place as the pass began: traced, the flyby ambusher's aim
+   (+0x208) at 3,782 is the Enterprise's place before its flight that
+   pass, and the Enterprise's at 4,148 the ambusher's.
+2. The objects' step, the newest first (0x48ba30, vfunc +0xcc), the
+   ordnance's (0x636890) and the warps' (0x6347b0).
+3. Each craft's own step, the newest first (0x48d4b0, each 0x4ac1e0):
+   its control's flight (0x4b7bb0 into 0x4bfd80), its shields'
+   recharge (0x48f980 from 0x48a670), its weapons' choice's time run
+   down (0x4ac494) and its weapons system's step (0x4939a0 from
+   0x48a680).
+4. The sweep (0x48c600), then each craft's repair, the newest first
+   (0x4aa5c0 from 0x4ac724), and each weapon's step (0x637b50 from
+   0x636875); the player's fire key last (0x4a6c30 from 0x442edc).
+
+`World::step` follows it: the AI's steering and choice for every craft
+(`World::steer`, `World::choose`), then each craft's flight, warp and
+weapons system the newest first, then the repairs and every craft's
+weapons and shots (`World::fire`). A craft's engines' figures go by
+their system's health (+0x10 over +8, 0x484710) as the hits have left
+it: traced, the Enterprise's asked speed 105.6581 at 4,148 on 1.0,
+where its full health gives 105.6824.
+
 ### Movement
 
 #### Where an object is
@@ -412,7 +442,21 @@ the position is +0x78, not the centre's +0xe8):
    craft is, 2 (t0 × b) / |t0|³; the turns asked about right and up,
    the bend on each times the way's length times 0.275 (0x6c0bc8); each
    rate held under the bend times the more of its speed and half the way
-   times 1.1 (0x6c0bc0). Else each turn is the angle to the point about
+   times 1.1 (0x6c0bc0). The program makes the curve in the world's
+   floats (0x4beef0 from 0x4bfbd5): its coefficient b is three times
+   the point (the node's place and the way, summed as a float) less
+   three times the place, less twice t0 and t1, each rounded; the bend
+   and the turns are rounded too (0x4bee30). Reluva works b from the
+   way in doubles: a goal tens of thousands out makes the two differ in
+   the fifth figure, which decides the sign of a bend near nothing and
+   so whether a turn's rate over it stops the craft (traced: on 1.0 the
+   Enterprise's at 4,151 and, with the rounding followed, the flyby
+   ambusher's at 3,820; at the Enterprise's first move, 1,755 to 1,756,
+   the program's rounding gives its turning to the bit where Reluva's
+   is off in the fourth figure). Followed alone, without the rest of
+   the step's floats, it leaves the crafts further from the program's,
+   so it isn't yet ([Not as the game does it](#not-as-the-game-does-it)).
+   Else each turn is the angle to the point about
    the axis (0x4bf570), less as the point leans out of its plane, and no
    pitch when the turn is over a quarter turn.
 3. Within an eighth of a turn of the point, it rolls upright about the
@@ -545,7 +589,7 @@ bottom once past it (0x43c300). The control is given it (its +0x30,
 engines' top, +0x34, then the way, +0x2c), no faster than 50 (0x4411fb,
 0x732d18); the control holds the speed it keeps to what the AI asks,
 either way (0x4c0670). A planet gone ends the order (0x44126d). Natively
-`orbitApproach`, `orbitHeading` and `World::stepCraft`.
+`orbitApproach`, `orbitHeading` and `World::steer`.
 
 The three figures, and the chance a planet turns backwards (0x73a950,
 below), are `RTS_CFG.h`'s, the rules' C header the program reads at
@@ -580,7 +624,7 @@ it, a quarter turn and no roll, 0x6da400); its speed goes to the one it
 keeps, 0. The program's other way, for a craft flown by keys with its
 control's +0x118 set (0x4c0494), isn't followed (**read**; the
 program's ship levels out the same way after its orbit, **traced**;
-natively `World::stepIdle`).
+natively `World::idle`).
 
 A planet's turning (+0xf8) is drawn as it is made (0x4b8c90, from the
 planet's start 0x4ba5b5): its definition's `rotationSpeed` (def+0x4f0,
@@ -1191,6 +1235,13 @@ compared call by call (`missions/interface_trace.h`):
   1.0, 0x4aaff0 in 1.1, 0x4ab5c0 in 1.2), its words and the random
   numbers' state then; `died 0x80010279` after it, when the hit killed
   it;
+- `flight 0x80018038 at x y z forward x y z up x y z velocity x y z`:
+  each craft's flight from a pass on (`-flight pass` to `stlegacy run`
+  and `stlegacy play`; the game-files test's from 3,000), with the
+  objects: the hosted program's for every craft with a smooth control
+  (+0x2e0), its node's place, forward and up ([+4]+0x78, +0x6c, +0x60)
+  and its velocity (+0x118); the native game's its transform's and
+  flight's;
 - `draw side 0x4ac5f65`: one of the AI's draws (`manoeuvre`, `side` or
   `height`) or its weapons' (`weapons`, the time to the next choice of
   them; `choice`, its torpedoes' draw; `shot`, a pulse cannon's wait:
@@ -1234,7 +1285,10 @@ case) and state, and within the tolerance of the same place, with a
 hash of each side's definitions; and the variables' values at the same
 pass; and the fight: the hits in turn, at the same pass on the same craft
 by the same attacker, the deaths at the same pass, and the crafts'
-hulls and shields within the tolerance. `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
+hulls and shields within the tolerance; and for each craft the program
+moved (its `flight` place not the same at every pass), at how many
+passes it is within the tolerance of the program's, from which it is
+first not, and the furthest apart (`compare flight`). `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
 handle) and `+0x4d4` (whether it has ended), the answers the hosted
 trace has for them, by the pass and the call's place among that slot's
 calls in it, before the native game's own: a trace option, so that the
@@ -1366,6 +1420,11 @@ draws one frame on SDL's offscreen driver.
   9 units over STL12's first 350 passes, and some craft with no orders
   by up to 1.2, and stay here; the rest of the world's part (0x4749a0,
   0x5a4e00) is the later slices'.
+- **The control's curve is worked in doubles**, where the program's is
+  made in the world's floats ([Flight](#flight)), so a bend near nothing
+  can have the other sign and a craft's speed fall, or not, where the
+  program's doesn't: the Enterprise's, in STL12 on 1.0, apart from
+  4,151.
 - **The torpedoes fire by Reluva's own rules**: the beams and pulses
   fire as the program's, the AI's as it chooses and the player's once a
   press of the left button, the cycle after the interface takes it, and

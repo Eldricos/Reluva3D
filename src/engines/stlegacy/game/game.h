@@ -97,6 +97,8 @@ public:
     void setLog(std::function<void(const std::string &)> log);
     /** Told of the objects at the first cycle, then of the mission's trace lines (MissionHost::trace). */
     void setTrace(std::function<void(const std::string &)> trace);
+    /** The cycle from which a trace tells each craft's flight as the cycle begins (traceFlightLine); 0, never. */
+    uint64_t traceFlightFrom = 0;
 
     /**
      * Reads the mission's map (a .sol by its name, as in the campaign's

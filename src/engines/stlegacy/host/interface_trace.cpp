@@ -203,6 +203,32 @@ void HostedInterfaceTrace::objects(const Cpu &cpu) const {
     }
 }
 
+// The crafts with a smooth control (+0x2e0), by id: their node's matrix
+// ([+4]+0x54: right, up, forward, position) and velocity (+0x118).
+void HostedInterfaceTrace::flights(const Cpu &cpu) const {
+    std::map<int32_t, TracedFlight> found;
+    for (uint32_t slot = 0; slot < kIdSlots; ++slot) {
+        TracedObject t;
+        if (!object(cpu, slot, t) || !t.craft || t.removed)
+            continue;
+        const uint32_t o = cpu.read32(_ids + 8 * slot + 4);
+        const uint32_t node = cpu.valid(o, 0x2e4) ? cpu.read32(o + 4) : 0;
+        if (!cpu.read32(o + 0x2e0) || !cpu.valid(node, 0x84))
+            continue;
+        TracedFlight f;
+        f.id = t.id;
+        for (uint32_t i = 0; i < 3; ++i) {
+            f.up[i] = asFloat(cpu.read32(node + 0x60 + 4 * i));
+            f.forward[i] = asFloat(cpu.read32(node + 0x6c + 4 * i));
+            f.at[i] = asFloat(cpu.read32(node + 0x78 + 4 * i));
+            f.velocity[i] = asFloat(cpu.read32(o + 0x118 + 4 * i));
+        }
+        found[t.id] = f;
+    }
+    for (const auto &[id, f] : found)
+        line(traceFlightLine(f));
+}
+
 // The planets' turning, from the list of them (a pointer to its begin
 // and end at +4 and +8, as 0x4abfe6 walks it), by id.
 void HostedInterfaceTrace::spins(const Cpu &cpu) const {
@@ -334,6 +360,8 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         ++_pass;
         if (traceObjectsAt(_pass) && line)
             objects(cpu);
+        if (flightFrom && _pass >= flightFrom && line)
+            flights(cpu);
         if (_pass == 1 && line)
             spins(cpu);
         if (line) {

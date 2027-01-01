@@ -267,14 +267,15 @@ void testWorld(const std::filesystem::path &tmp) {
     GameObject o = attacker();
     w.stepCraft(o, 0.05f, paths);
     CHECK(o.order.begun && o.order.manoeuvre == Manoeuvre::kCircle);
-    // It fires at what it attacks, and a flyby stands in for the circle.
-    CHECK(o.combat.target == target && o.combat.attacking && o.order.flyBy.active && o.flight.steering);
+    // It fires at what it attacks, its weapons chosen as it does, and a
+    // flyby stands in for the circle.
+    CHECK(o.combat.target == target && o.combat.weaponTimer > 0 && o.order.flyBy.active && o.flight.steering);
     // The player's flies by, its weapons by its keys.
     w.playerCraft = 0x1234;
     GameObject p = attacker();
     p.id = 0x1234;
     w.stepCraft(p, 0.05f, paths);
-    CHECK(p.order.manoeuvre == Manoeuvre::kFlyBy && !p.combat.attacking && p.combat.target == 0);
+    CHECK(p.order.manoeuvre == Manoeuvre::kFlyBy && p.combat.weaponTimer == 0 && p.combat.target == 0);
     // With none given, the world's own numbers: from 1, 0.02304, a cloverleaf.
     World own;
     own.spawn(files, SolMap{});
@@ -287,6 +288,63 @@ void testWorld(const std::filesystem::path &tmp) {
     own.remove(q.order.target);
     own.stepCraft(q, 0.05f, paths);
     CHECK(q.order.kind == CraftOrder::Kind::kNone);
+}
+
+// The world's pass in the program's order: every AI first, the oldest
+// first, then every craft's flight. A runner made first flies for a point
+// 1,000 ahead; an attacker made after it flies by it (the settings'
+// default manoeuvre), its goal chosen
+// about the runner where the pass began, not where it has flown to; the
+// runner's engines fly by their system's health.
+void testWorldOrder(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    writeText(game / "config.cfg", "cfg_AICONTROLLED_DEFAULT_MANEUVER = 1\r\n");
+    writeText(game / "odf" / "ships" / "raider.odf", "classLabel = \"Craft\"\r\n");
+    GameFiles files;
+    CHECK(!files.open(game));
+    World w;
+    w.spawn(files, SolMap{});
+    const GameObject *a = w.spawnObject(files, "raider", 2, {0, 0, 100});
+    const int32_t runner = a ? a->id : 0;
+    const GameObject *b = w.spawnObject(files, "raider", 1, {0, 0, 0});
+    const int32_t attacker = b ? b->id : 0;
+    CHECK(runner && attacker);
+    if (!runner || !attacker)
+        return;
+    const auto flier = [](GameObject &o) {
+        o.radius = 1;
+        o.flightDefinition.found = true;
+        o.flightDefinition.maxShipSpeed = 40;
+        o.flightDefinition.maxForwardAccel = 40;
+        o.flightDefinition.enginesLevel = 1;
+    };
+    GameObject &r = *w.find(runner);
+    flier(r);
+    faceAlong(r.transform, {0, 0, 1});
+    r.flight.velocity = {0, 0, 40};
+    r.order.kind = CraftOrder::Kind::kPoint;
+    r.order.to = {0, 0, 1100};
+    // Its engines at half their health, which their figures go by.
+    r.combat.engines.present = true;
+    r.combat.engines.max = 100;
+    r.combat.engines.current = 50;
+    GameObject &o = *w.find(attacker);
+    flier(o);
+    o.order.kind = CraftOrder::Kind::kObject;
+    o.order.type = CraftOrder::kAttackOrder;
+    o.order.target = runner;
+    // Its weapons chosen before its flyby's side is drawn, as the draws
+    // come in the program's pass.
+    w.pass = 3;
+    w.giveDraws({{3, AiDraw::kWeapons, 5}, {3, AiDraw::kSide, 9}});
+    const std::vector<SolPath> paths;
+    w.step(0.5f, paths);
+    ProgramRandom given(5);
+    CHECK(o.combat.weaponTimer == float(double(nextWeaponTimer(given, AttackSettings{})) - 0.5));
+    CHECK(r.transform[11] > 100.5f && o.order.manoeuvre == Manoeuvre::kFlyBy && r.flight.engines.health == 0.5f);
+    CHECK(o.order.flyBy.point[0] == 0 && o.order.flyBy.point[2] == 100);
+    // Straight for its goal from where it was, not for a point ahead on the way there.
+    CHECK(o.flight.steer == o.order.to);
 }
 
 // A craft of two beams' banks and one beam at once, its weapons' level
@@ -331,8 +389,9 @@ void testFiring(const std::filesystem::path &tmp) {
           g->combat.shots[0].weapon == 1 && g->combat.beamsFiring);
     CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 3.6f));
     CHECK(near(g->combat.weaponsEnergy, 0.75f));
-    // Its weapons chosen, the next choice between half a second and two.
-    CHECK(g->combat.weaponTimer >= 0.5f && g->combat.weaponTimer <= 2);
+    // Its weapons chosen, the next choice between half a second and two,
+    // run down by the pass's half in the craft's step that follows.
+    CHECK(g->combat.weaponTimer >= 0 && g->combat.weaponTimer <= 1.5f);
     // Chosen again with its energy at 0.75, no more than the AI's
     // threshold, its beam is let go without a hit, and the energy restored
     // by a third of the rate 1, 0.5 of a second.
@@ -346,7 +405,8 @@ void testFiring(const std::filesystem::path &tmp) {
 // A pulse cannon's: reach 40 (range 40 by cfg_weaponRange 1, at the full
 // level), with radii of 5 and 10 to a target 50 away; fired as the AI
 // chooses its weapons, and then each pass it can, a shot each time its
-// wait of 0.3 or a little more is done.
+// wait of 0.3 or a little more is done, run down by a pass's 0.1 and
+// its third of the craft's power: 0.1333 a pass.
 void testPulses(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeText(game / "config.cfg", "cfg_weaponRange = 1\r\ncfg_weaponDamageWeight = 0.5\r\n");
@@ -381,7 +441,7 @@ void testPulses(const std::filesystem::path &tmp) {
     const std::vector<SolPath> paths;
     w.step(0.1f, paths);
     CHECK(g->combat.shots.size() == 1 && g->combat.pulsesFiring);
-    CHECK(g->combat.cooldown[0] > 0.19f && g->combat.cooldown[0] < 0.22f);
+    CHECK(g->combat.cooldown[0] > 0.16f && g->combat.cooldown[0] < 0.19f);
     // Its shot spends energyPerPulsePhaser, 0.05.
     CHECK(near(g->combat.weaponsEnergy, 0.95f, 1e-5f));
     // Not chosen again, it fires on: the shot meets its target, which
@@ -389,7 +449,7 @@ void testPulses(const std::filesystem::path &tmp) {
     w.step(0.1f, paths);
     CHECK(g->combat.shots.empty() && g->combat.pulsesFiring);
     CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 2));
-    CHECK(g->combat.cooldown[0] > 0.09f && g->combat.cooldown[0] < 0.12f);
+    CHECK(g->combat.cooldown[0] > 0.03f && g->combat.cooldown[0] < 0.06f);
     // Out of its reach, it stops; back in it, it waits for its next choice.
     m->transform[11] = 56;
     w.step(0.1f, paths);
@@ -493,6 +553,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.ai", {
                                                                 {"a cloverleaf", testCloverleaf},
                                                                 {"settings and the trace", testRead},
                                                                 {"an attack in the world", testWorld},
+                                                                {"the world's order", testWorldOrder},
                                                                 {"firing", testFiring},
                                                                 {"pulses", testPulses},
                                                                 {"hardpoints", testHardpoints},

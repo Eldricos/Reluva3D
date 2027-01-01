@@ -257,7 +257,14 @@ void testWeapons(const std::filesystem::path &tmp) {
     CHECK(withinReach(300, 40, 60, 159999) && !withinReach(300, 40, 60, 160000));
     // A wait of 0.2 less a pass of 0.1 leaves 0.1; one overrun, -0.05,
     // counts as nothing, so the pass leaves -0.1.
-    CHECK(near(pulseWait(0.2f, 0.1f), 0.1f) && near(pulseWait(-0.05f, 0.1f), -0.1f));
+    CHECK(near(pulseWait(0.2f, 0.1), 0.1f) && near(pulseWait(-0.05f, 0.1), -0.1f));
+    // The waits run down by the pass's seconds and the craft's power to
+    // its weapons times weaponRateBoost: a pass of 0.1 at a quarter's
+    // power counts 0.125, at twice the boost 0.15; none left as it is.
+    CombatSettings boosted;
+    CHECK(std::fabs(weaponSeconds(0.1f, 0.25f, boosted) - 0.125) < 1e-7);
+    boosted.weaponRateBoost = 2;
+    CHECK(std::fabs(weaponSeconds(0.1f, 0.25f, boosted) - 0.15) < 1e-7 && weaponSeconds(0, 0.25f, boosted) == 0);
     // The delay 0.3 times one and a draw of 0.05's share, the generator's next.
     w.shotDelay = 0.3f;
     ProgramRandom draws(1);
@@ -434,6 +441,39 @@ void testTrace(const std::filesystem::path &) {
     CHECK(c.hostedHits == 2 && c.nativeHits == 1 && c.sameHits == 1 && c.hostedDeaths == 1);
     CHECK(c.nativeDeaths == 1 && c.sameDeaths == 0 && c.bothHulls == 2 && c.nearHulls == 1);
     CHECK(c.hullFurthest == 1 && c.hullFurthestPass == 1);
+
+    // A craft's flight: its place, its axes and its velocity, read back;
+    // compared for the crafts the program moved only, the one that stays
+    // put left out.
+    TracedFlight f;
+    f.id = int32_t(0x80018038u);
+    f.at = {1, 2, 3};
+    f.forward = {0, 0, 1};
+    f.up = {0, 1, 0};
+    f.velocity = {0, 0, 50};
+    CHECK(traceFlightLine(f) == "flight 0x80018038 at 1 2 3 forward 0 0 1 up 0 1 0 velocity 0 0 50");
+    TracedFlight still = f;
+    still.id = int32_t(0x80010279u);
+    const auto flown = [&](const std::array<float, 3> &second, const std::array<float, 3> &third) {
+        std::string out;
+        TracedFlight g = f;
+        for (const std::array<float, 3> &at : {f.at, second, third}) {
+            g.at = at;
+            out += traceFlightLine(g) + "\n" + traceFlightLine(still) + "\npass 1 0.1\n";
+        }
+        return readTrace(out);
+    };
+    const InterfaceTrace program = flown({1, 2, 8}, {1, 2, 13});
+    CHECK(program.flights.size() == 6 && program.flights.at({2, f.id}).at[2] == 8);
+    CHECK(program.flights.at({1, f.id}).velocity[2] == 50 && program.flights.at({1, f.id}).up[1] == 1);
+    // A third pass 0.6 off, past kTraceTolerance.
+    const TraceComparison fc = compareTraces(program, flown({1, 2.4f, 8}, {1, 2.6f, 13}));
+    CHECK(fc.flights.size() == 1 && fc.flights.count(f.id));
+    if (fc.flights.count(f.id)) {
+        const TraceComparison::Flight &got = fc.flights.at(f.id);
+        CHECK(got.first == 1 && got.both == 3 && got.near == 2 && got.apart == 3);
+        CHECK(std::fabs(got.furthest - 0.6) < 1e-6);
+    }
 }
 
 } // namespace

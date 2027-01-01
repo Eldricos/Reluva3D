@@ -100,6 +100,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   so they are other draws than the program's but in a comparison with
   `-hosted-draws`. The mission's cloak (`+0x2a4`, `+0x2ac`) is only
   noted, and `+0x288`'s flag does nothing.
+- **The crafts' turning is worked in doubles** where the program makes
+  its curve in the world's floats (0x4beef0), so a craft's flight can
+  part from the program's where a bend is near nothing: in STL12's
+  ambush on 1.0 the Enterprise's, from 4,151
+  ([systems/native-game.md](systems/native-game.md#flight)).
 - **The native game's cycle is a fixed 20 ms**, the menus' fixed step
   (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
   frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the

@@ -279,6 +279,8 @@ struct GameObject {
      */
     bool direct = false;
     DirectControl control;
+    /** Whether its AI gave its control a way this cycle, for the control to fly it (World::step). */
+    bool flies = false;
     /** A craft's systems, how it takes damage and its weapons, from its definition (combat.h). */
     CombatDefinition combatDefinition;
     CraftCombat combat;
@@ -416,16 +418,18 @@ public:
     const IdTable &ids() const { return _ids; }
 
     /**
-     * The crafts' part of the world's cycle (0x474880): each with a
-     * physics definition flies `dt` game seconds along its order, or
-     * without one, as World::stepCraft says, or by the player's keys when flown directly
-     * (flyDirect()); then each with a physics definition looks
-     * whether it may warp (World::checkWarp), and its warp drive engages.
+     * The crafts' part of the world's cycle (0x474880): first each
+     * craft's AI, the oldest first (0x404de0), its control given its way
+     * (World::steer) and its weapons chosen; then each craft's own step,
+     * the newest first (0x48d4b0): its fight, its flight by its control,
+     * or by the player's keys when flown directly (flyDirect()), its
+     * check of whether it may warp (World::checkWarp), its warp drive and
+     * its weapons system; then every craft's weapons and shots.
      */
     void step(float dt, const std::vector<SolPath> &paths);
     /**
-     * One craft's step: the AI's steering for its order (0x441400), then
-     * its flight (0x4bfd80). Along a path it steers for a point a look
+     * One craft's step alone, as step() takes it in two: the AI's
+     * steering for its order (0x441400), then its flight (0x4bfd80). Along a path it steers for a point a look
      * ahead beyond where it is on the way to the path's next point, which
      * it takes once within the look ahead of it, and stops at the path's
      * last, where the order ends once within a fifth of its sphere; to
@@ -433,12 +437,6 @@ public:
      * docs/engines/stlegacy/systems/native-game.md (Flight).
      */
     void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths);
-    /**
-     * A craft's flight given nothing by its AI, without an order or at a
-     * path's end (0x4be720 resets the control each pass): it slows to a
-     * stop, stops turning and comes level, as fly() says.
-     */
-    void stepIdle(GameObject &o, float dt) const;
     /**
      * Where a craft at `at` making for `goal` stops (0x438130): a goal in
      * a planet's sphere moves to before the planet. The program also goes
@@ -573,14 +571,33 @@ private:
     size_t _nextDraw = 0;
     // The numbers an AI's draw takes (AiRandom).
     ProgramRandom &aiRandom(AiDraw what);
+    // The AI's part of a craft's step (0x441970): its control given
+    // where to go for its order; whether the control then flies it.
+    bool steer(GameObject &o, const std::vector<SolPath> &paths);
     // A craft's attack on its order's target (the AI's mode 0xa, 0x445b40).
-    void attack(GameObject &o, const GameObject &target, float dt);
-    // Its flight steered round an orbit, at its engines' top (0x4431d0, 0x4bf450).
-    void steerOnOrbit(GameObject &o, const Orbit &orbit, float dt) const;
-    // A craft's part of the fight each cycle before its flight: dying, its shields and repair.
+    void attack(GameObject &o, const GameObject &target);
+    // Its control steered round an orbit, at its engines' top (0x4431d0, 0x4bf450).
+    void steerOnOrbit(GameObject &o, const Orbit &orbit) const;
+    // The control given nothing by the AI, without an order or at a
+    // path's end (0x4be720 resets it each pass): it slows to a stop,
+    // stops turning and comes level, as fly() says.
+    static void idle(FlightState &f);
+    // A craft's part of the fight each cycle: dying, and its shields' recharge.
     void stepFight(GameObject &o, float dt);
-    // Its weapons each cycle, after its flight: its shots on their way, then its choice and firing.
+    // The AI's choice of weapons, in its step (0x4a6a40).
+    void choose(GameObject &o);
+    // Its weapons system's step, after its flight (0x4939a0), and the choice's time.
+    void stepWeapons(GameObject &o, float dt);
+    // Its weapons' steps once every craft has flown: its shots on their way, those made, its beams held.
     void fire(GameObject &o, float dt, std::vector<Hit> &hits);
+    // Whether a weapon reaches its craft's target, and whether the target is within its arc.
+    bool reaches(const GameObject &o, const WeaponDefinition &w) const;
+    bool inArc(const GameObject &o, const WeaponDefinition &w, const std::array<float, 3> &to) const;
+    // Its phasers fired (0x493e60), and its pulses (0x4937a0).
+    void firePhasers(GameObject &o, bool ai);
+    void firePulses(GameObject &o);
+    // The weapons system's level's weight on its shots (0x5d78f0).
+    float levelWeight(const GameObject &o) const;
     // A craft put last in its team's list (0x4866c0, 0x481030), as the release has it.
     // A planet's turning drawn from its definition's (GameObject::spin).
     void drawSpin(GameObject &g);

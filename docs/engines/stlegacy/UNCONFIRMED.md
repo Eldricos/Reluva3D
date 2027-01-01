@@ -190,15 +190,20 @@ What Reluva does that hasn't been checked against the running original.
   2.62, not 3, so the flag changes something not worked out. Settled by
   tracing the director's sum (0x620720) for that shot
   ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
-- **The crafts' flight in STL12's ambush** (January 2027): with the
-  program's draws given, the Enterprise's beams are the program's where
-  the crafts are where the program's are, but the flight drifts: on 1.0
-  its press at 4,278 reaches natively, its target 6.8 degrees off an aft
-  bank's axis, where the program's is 46.5 degrees off every bank's, and
-  some of the program's presses reach where the native's don't. Settled
-  by the player's ship's attack flight and the ambushers' flyby and
-  cloverleaf flown as the program's, pass for pass
-  ([systems/ai.md](systems/ai.md#stl12s-ambush)).
+- **The crafts' flight in STL12's ambush** (January 2027): on 1.0 each
+  craft flies within 0.5 of the program's from the ambush's start to
+  the Enterprise's attack; at 4,151 the Enterprise's speed falls where
+  the program's doesn't, by its curve's pitch bend near nothing, whose
+  sign the program's floats decide (0x4beef0, 0x4bee30: the curve made
+  in the world's floats, which followed alone gives the Enterprise's
+  first turn to the bit at 1,755 to 1,756 but leaves the crafts further
+  from the program's later, the rest of the step's floats not
+  followed). On 1.1 and 1.2 the Enterprise's velocity is 5e-5 of a
+  radian off its heading at warp, so it is apart before the ambush (at
+  3,223 and 3,457). Settled by the control's step worked in the
+  program's floats throughout (0x4bf920, 0x4c0159, 0x4c0275) and
+  compared pass for pass (`compare flight`)
+  ([systems/native-game.md](systems/native-game.md#flight)).
 - **The flyby's pause** (January 2027): on 1.0 the program's flyby
   ambusher hardly fires from 4,600 to 5,400 (5 hits), the native's does
   (93); 0x445240 was traced only to 4,420. Settled by tracing 0x445240
@@ -236,7 +241,11 @@ What Reluva does that hasn't been checked against the running original.
 - **A pulse meeting its target** (January 2027): natively a pulse hits
   if its way in a pass comes within its target's sphere, flying straight
   at where the target was. The program leads its target (0x635a00) and
-  meets it by 0x5d76f0, neither read.
+  meets it by 0x5d76f0, neither read; with its shots at the program's
+  passes, a native pulse meets the Enterprise at the program's pass or
+  one later (a pair shot at 4,028 on 1.0 hits at 4,038 and 4,039 in the
+  program, both at 4,039 natively), and shot from its hardpoints it is
+  no nearer.
 - **A craft without a model's hardpoints** (January 2027): natively its
   weapons reach within half their `fireArc` of its forward, from its
   centre; every craft of STL12 has its model, and its weapons reach
@@ -608,6 +617,23 @@ What Reluva does that hasn't been checked against the running original.
   (0x4859c0) isn't traced.
 
 ## Settled
+
+- **The world's order** (January 2027): every AI process steps, the
+  oldest first, before any craft flies (0x404de0), then each craft, the
+  newest first (0x48d4b0, 0x4ac1e0), its repair and every weapon's step
+  after; probed on 1.0 at STL12's 3,781, 3,782, 4,209 and 4,210. With
+  it, and the flyby steered straight for its goal (0x4401be), the flyby
+  ambusher keeps within 0.5 of the program's to 4,152, where it was apart
+  from 3,807 ([systems/native-game.md](systems/native-game.md#the-game-cycle)).
+- **When an attack chooses its weapons** (January 2027): in its step
+  before its manoeuvre's flight (0x443850 before 0x445890), so its
+  weapons' draw comes before a flyby's side's, as at STL12's 3,781 on
+  1.0 (probed, 0x4a6a96).
+- **A pulse cannon's wait** (January 2027): run down by the weapon's
+  seconds, the pass's quickened by the craft's power to its weapons
+  times `weaponRateBoost` (0x634f30); with the draws given the
+  ambushers' shots on 1.0 are at the program's passes, every one from
+  4,024 to 4,103 ([systems/combat.md](systems/combat.md#firing)).
 
 - **Where the weapons' level weighs the hits** (January 2027): as each
   shot is made (0x5d78f0, Ordnance), its damage by its craft's weapons

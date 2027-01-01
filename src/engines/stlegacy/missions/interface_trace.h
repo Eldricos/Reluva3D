@@ -9,6 +9,7 @@
 // (game/mission_host.h) share; and the two compared, call by call. See
 // docs/engines/stlegacy/systems/native-game.md (The interface's trace).
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -160,6 +161,22 @@ struct TracedDraw {
 };
 std::string traceDrawLine(const TracedDraw &d);
 
+/**
+ * A craft's flight as a pass begins, which a trace asked for it has of
+ * each craft with a smooth control (+0x2e0) from a pass on (`stlegacy run
+ * -flight`, `play -flight`): its node's position, forward and up (the
+ * matrix at [+4]+0x54, which the AI steers by) and its velocity (+0x118):
+ * `flight 0x80018038 at 1 2 3 forward 0 0 1 up 0 1 0 velocity 0 0 50`.
+ */
+struct TracedFlight {
+    int32_t id = 0;
+    std::array<float, 3> at = {0, 0, 0};
+    std::array<float, 3> forward = {0, 0, 0};
+    std::array<float, 3> up = {0, 0, 0};
+    std::array<float, 3> velocity = {0, 0, 0};
+};
+std::string traceFlightLine(const TracedFlight &f);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -207,6 +224,8 @@ struct InterfaceTrace {
     std::vector<std::pair<uint64_t, int32_t>> deaths;
     /** The AI's draws, each at the pass it came in, in turn. */
     std::vector<std::pair<uint64_t, TracedDraw>> draws;
+    /** The crafts' flight (traceFlightLine), by pass and id. */
+    std::map<std::pair<uint64_t, int32_t>, TracedFlight> flights;
 };
 
 /** Reads a trace's lines; those of no kind written here are left out. */
@@ -295,6 +314,20 @@ struct TraceComparison {
     size_t nearHulls = 0;
     double hullFurthest = 0;
     uint64_t hullFurthestPass = 0;
+    /**
+     * The crafts' flight, of each the hosted program moved: over the
+     * passes both have it, the first, the first its node is further than
+     * kTraceTolerance from the program's (0 for none), how many passes,
+     * how many of them within kTraceTolerance, and the furthest apart.
+     */
+    struct Flight {
+        uint64_t first = 0;
+        uint64_t apart = 0;
+        size_t both = 0;
+        size_t near = 0;
+        double furthest = 0;
+    };
+    std::map<int32_t, Flight> flights;
 };
 
 /** Compares the native game's trace with the hosted program's, over the passes both have. */

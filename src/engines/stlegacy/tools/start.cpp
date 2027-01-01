@@ -110,7 +110,7 @@ void runUsage() {
         stderr,
         "usage: reluva-tool stlegacy run <game folder> [-save folder] [-input steps] [-script file] "
         "[-seconds s] [-limit instructions] [-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] "
-        "[-draws folder] [-log] [-calls count] [-interface file] [-passes n]\n");
+        "[-draws folder] [-log] [-calls count] [-interface file] [-passes n] [-flight pass]\n");
 }
 
 // Plays Legacy.exe by this machine's clock, headless, with input from a
@@ -182,6 +182,9 @@ int cmdRun(int argc, char **argv) {
             tracePath = argv[++a];
         } else if (arg == "-passes" && value && wholeNumber(argv[a + 1], number)) {
             trace.passes = number;
+            ++a;
+        } else if (arg == "-flight" && value && wholeNumber(argv[a + 1], number)) {
+            trace.flightFrom = number;
             ++a;
         } else if (arg == "-files") {
             options.fileLog = [](const std::string &line) { std::printf("[file] %s\n", line.c_str()); };
@@ -276,7 +279,7 @@ const reluva::tool::Commands
                   {"run",
                    "<game folder> [-save folder] [-input steps] [-script file] [-seconds s] [-limit instructions] "
                    "[-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] [-draws folder] "
-                   "[-log] [-calls count] [-interface file] [-passes n]",
+                   "[-log] [-calls count] [-interface file] [-passes n] [-flight pass]",
                    "play Legacy.exe in the x86 interpreter by this machine's clock, with no window, the input "
                    "given by a script (-input's steps and -script's file: docs/common/x86/windows.md, Input by a "
                    "script), for -seconds (60) or to the script's stop or -limit instructions: how far it got, "
@@ -290,7 +293,8 @@ const reluva::tool::Commands
                    "the missions make into the program's interface, with its arguments and answer, and each pass "
                    "of their rules, with the game's variables as it begins and the objects at the first, the JIT "
                    "off, ending the run after -passes passes (0, no end, unless given): what stlegacy play "
-                   "-compare reads. Writes go as start's do",
+                   "-compare reads; -flight adds each craft's flight, its node's place, axes and velocity, each "
+                   "pass from that one. Writes go as start's do",
                    cmdRun},
               });
 

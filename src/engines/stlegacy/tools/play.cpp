@@ -43,7 +43,7 @@ void usage() {
         stderr,
         "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
         "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-hosted-draws] [-keys file] "
-        "[-tutorial on|off]\n");
+        "[-tutorial on|off] [-flight pass]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -126,6 +126,22 @@ void printComparison(const TraceComparison &c, bool quiet) {
                 c.hostedHits, c.nativeHits, c.sameHits, c.hostedDeaths, c.nativeDeaths, c.sameDeaths, c.hostedHulls,
                 c.nativeHulls, c.bothHulls, c.nearHulls, kTraceTolerance, c.hullFurthest,
                 static_cast<unsigned long long>(c.hullFurthestPass));
+    if (!c.flights.empty()) {
+        size_t both = 0;
+        size_t near = 0;
+        std::string crafts;
+        for (const auto &[id, f] : c.flights) {
+            both += f.both;
+            near += f.near;
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "%s%#x from %llu, %zu of %zu within %g, apart from %llu, the furthest %.3f",
+                          crafts.empty() ? "" : "; ", unsigned(id), static_cast<unsigned long long>(f.first), f.near,
+                          f.both, kTraceTolerance, static_cast<unsigned long long>(f.apart), f.furthest);
+            crafts += buf;
+        }
+        std::printf("compare flight: %zu crafts moved by the program, %zu places in both, %zu within %g; %s\n",
+                    c.flights.size(), both, near, kTraceTolerance, crafts.c_str());
+    }
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
                 "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
                 c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.near, kTraceTolerance,
@@ -228,6 +244,7 @@ int cmdPlay(int argc, char **argv) {
     bool hostedHits = false;
     bool hostedDraws = false;
     bool tutorial = true;
+    uint64_t flightFrom = 0;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -249,6 +266,8 @@ int cmdPlay(int argc, char **argv) {
             hostedSpeech = true;
         } else if (arg == "-hosted-hits") {
             hostedHits = true;
+        } else if (arg == "-flight" && value && wholeNumber(argv[a + 1], flightFrom)) {
+            ++a;
         } else if (arg == "-hosted-draws") {
             hostedDraws = true;
         } else if (arg == "-keys" && value) {
@@ -289,10 +308,14 @@ int cmdPlay(int argc, char **argv) {
         }
         hosted = readTrace(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
         cycles = hosted.passes.size();
+        // The crafts' flight told from where the hosted run's is, to compare.
+        if (!flightFrom && !hosted.flights.empty())
+            flightFrom = hosted.flights.begin()->first.first;
     }
     std::string traced;
     Game game;
     game.tutorial = tutorial;
+    game.traceFlightFrom = flightFrom;
     if (log)
         game.setLog([](const std::string &line) { std::printf("  %s\n", line.c_str()); });
     if (!tracePath.empty() || !comparePath.empty())
@@ -508,7 +531,8 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-         "[-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-hosted-draws] [-keys file] [-tutorial on|off]",
+         "[-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-hosted-draws] [-keys file] [-tutorial on|off] "
+         "[-flight pass]",
          "the native game without a window: a mission's map (the campaign's first unless one is named, "
          "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
          "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
@@ -523,7 +547,9 @@ const reluva::tool::Commands kCommands(
          "it has, each at its pass and drawing from the program's random numbers as they were, in place of "
          "their own weapons'; -hosted-draws gives the AI's draws the states the program's had for its own. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
          "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
-         "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",
+         "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off); -flight writes each "
+         "craft's flight, its node's place, axes and velocity, each cycle from that one, as stlegacy run -flight "
+         "does, and a comparison does from the first pass the hosted trace has them",
          cmdPlay},
         {"duel", "<game folder> <craft> <craft> [-cycles n]",
          "two of the game's crafts, by their definitions, in a duel of Reluva's: the second 300 ahead of the "

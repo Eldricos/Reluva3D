@@ -232,6 +232,19 @@ std::string traceDiedLine(int32_t id) {
     return "died " + hex(uint32_t(id));
 }
 
+std::string traceFlightLine(const TracedFlight &f) {
+    std::string s = "flight " + hex(uint32_t(f.id));
+    const auto add = [&](const char *name, const std::array<float, 3> &v) {
+        s += std::string(" ") + name + " " + number(double(v[0])) + " " + number(double(v[1])) + " " +
+             number(double(v[2]));
+    };
+    add("at", f.at);
+    add("forward", f.forward);
+    add("up", f.up);
+    add("velocity", f.velocity);
+    return s;
+}
+
 namespace {
 
 constexpr const char *kDrawNames[] = {"manoeuvre", "side", "height", "weapons", "choice", "shot"};
@@ -331,6 +344,27 @@ InterfaceTrace readTrace(std::string_view text) {
                 d.state = uint32_t(std::strtoul(rest.c_str() + name.size(), nullptr, 16));
                 trace.draws.emplace_back(trace.passes.size(), d);
             }
+        } else if (line.rfind("flight ", 0) == 0) {
+            // Told as the pass begins, as the objects are.
+            const std::string rest(line.substr(7));
+            TracedFlight f;
+            char *end = nullptr;
+            f.id = int32_t(std::strtoul(rest.c_str(), &end, 16));
+            const auto read = [&](const char *name, std::array<float, 3> &v) {
+                const size_t at = rest.find(name);
+                if (at == std::string::npos)
+                    return;
+                const char *p = rest.c_str() + at + std::strlen(name);
+                for (float &x : v) {
+                    x = std::strtof(p, &end);
+                    p = end;
+                }
+            };
+            read(" at ", f.at);
+            read(" forward ", f.forward);
+            read(" up ", f.up);
+            read(" velocity ", f.velocity);
+            trace.flights[{trace.passes.size() + 1, f.id}] = f;
         } else if (line.rfind("died ", 0) == 0) {
             const auto id = int32_t(std::strtoul(std::string(line.substr(5)).c_str(), nullptr, 16));
             trace.deaths.emplace_back(trace.passes.size(), id);
@@ -586,6 +620,33 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
             out.hullFurthest = d;
             out.hullFurthestPass = key.first;
         }
+    }
+    // The flights of the crafts the program moved: the map is ordered by
+    // pass, so an id's first entry is its first place.
+    std::map<int32_t, std::array<float, 3>> firstFlight;
+    std::map<int32_t, bool> moved;
+    for (const auto &[key, f] : hosted.flights) {
+        const auto [it, made] = firstFlight.emplace(key.second, f.at);
+        if (!made && it->second != f.at)
+            moved[key.second] = true;
+    }
+    for (const auto &[key, a] : hosted.flights) {
+        const auto it = native.flights.find(key);
+        if (key.first > passes || !moved.count(key.second) || it == native.flights.end())
+            continue;
+        const TracedFlight &b = it->second;
+        const double dx = double(a.at[0]) - b.at[0];
+        const double dy = double(a.at[1]) - b.at[1];
+        const double dz = double(a.at[2]) - b.at[2];
+        const double d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        TraceComparison::Flight &c = out.flights[key.second];
+        if (!c.both++)
+            c.first = key.first;
+        if (d <= kTraceTolerance)
+            ++c.near;
+        else if (!c.apart)
+            c.apart = key.first;
+        c.furthest = std::max(c.furthest, d);
     }
     return out;
 }

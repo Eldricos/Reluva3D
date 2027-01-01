@@ -43,6 +43,8 @@ public:
     std::function<void(const std::string &line)> line;
     /** Passes to trace; once the next begins, done() is true and nothing more is told. 0, no end. */
     uint64_t passes = 0;
+    /** The pass from which each craft's flight is told as the pass begins (traceFlightLine); 0, never. */
+    uint64_t flightFrom = 0;
 
     /**
      * Watches `game`'s program, loaded, of the release `version` ("1.0",
@@ -113,6 +115,7 @@ private:
     void transfer(x86::Cpu &cpu, uint32_t from);
     void taken(uint64_t input);
     void objects(const x86::Cpu &cpu) const;
+    void flights(const x86::Cpu &cpu) const;
     void spins(const x86::Cpu &cpu) const;
     bool object(const x86::Cpu &cpu, uint32_t slot, TracedObject &out) const;
     void variables(const x86::Cpu &cpu);
