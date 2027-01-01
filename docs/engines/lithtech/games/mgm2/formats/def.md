@@ -18,8 +18,8 @@ lines and tabs don't matter.
 | `logo` | 18 | Its sign, a PCX in the same folder |
 | `theme` | 18 | Its music *(inferred)* |
 | `completed`, `belowpar`, `perfect` | 18 | The variables that keep how it was finished ([cfg.md](cfg.md)) |
-| `unlock`, `unlock_val` | 18 | The variable that opens it, and the value it needs *(inferred)* |
-| `locked_msg` | 5 | What's said while it's closed *(inferred)* |
+| `unlock`, `unlock_val` | 18 | The variable that opens it, and the value it needs: the fifth course of each cup needs 1 in `belowpar_` of the fourth, the others 0 in a variable that stays 0 |
+| `locked_msg` | 5 | What's said while it's closed *(inferred)*. Pirate Island and Medieville, which are always open, have one too |
 
 ## In Reluva
 
@@ -30,7 +30,9 @@ lines and tabs don't matter.
 ## Sources and checks
 
 - **Where the facts come from:** the files.
-- **How it was checked:** all 18 read, with no line left over.
+- **How it was checked:** all 18 read, with no line left over. Mushy Fields
+  closed with Jurassic Gardens finished, and open with it finished under
+  par, in Course Selection.
 
 ## Open questions
 

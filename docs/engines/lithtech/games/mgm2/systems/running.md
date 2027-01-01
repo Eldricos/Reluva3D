@@ -264,9 +264,9 @@ written on the way out.
   by their pictures; each of the 18 courses and the two special ones played
   from the menu to its last score card by a script of putts
   ([TESTING.md](../TESTING.md#the-game-files-test)).
-- **A cup opening:** with four of Bronze's courses marked as finished in
+- **A cup opening:** with the others of Bronze's courses marked as finished in
   `game.cfg`, Silver stayed locked until Wood Ridge A's last score card, and
-  was open after it.
+  was open after it ([what opens a cup](../formats/cfg.md#what-opens-a-cup-or-a-course)).
 - **The ball that bounces for ever:** the two putts on clocks that gave frames
   of 21 to 110 ms, and at 60 frames a second; a trace of 24 frames of each,
   with the ball rising and falling on one spot.
@@ -286,8 +286,33 @@ written on the way out.
   the wedge, at 820 to 1000 units a second, 11 were held; with 64 tries, none
   of 41.
 
+### Beside the original
+
+A recording of the original on Windows, at 60 pictures a second with its
+sound: "Mini Golf Master 2 | Returned in 805 Days!" (YouTube
+`KZuBSwZHCJE`), 48 minutes, with holes of eight courses. The player is an
+Amateur, on an Nvidia GeForce GTX 1650 at 1280 x 1024, in a window.
+
+Hollyhill A's first hole was played in Reluva as in the recording (4:42 and
+5:05), from the tee with the aim untouched, at 60 frames a second:
+
+| What | Recording | Reluva |
+|---|---|---|
+| The power meter's run, from the first press to the second | About 0.7 and 0.8 s | The same curve, its speed within half a percent |
+| The ball, by the view that follows it, at the nearest power | 1.00 s, 2.00 s after the putt | The same view at 0.95 s, 1.94 s, and in the hole as well |
+| From the putt's sound to the cheer | 2.28 s | 2.20 s |
+| The music of the menu and of the course | | The same samples at the same speed, over 7 and 5 seconds |
+| The music and the effects, both volumes set as the player had them | | Each about as loud against the other, within 2 dB |
+
+The power was not quite the same, as it goes by whole frames, so the last
+hundredths of the ball's times mean nothing.
+
+The pictures of nine holes from their tees, the panels, Course Selection,
+the Hall of Fame and the Settings are as in Reluva. At his size the hole's
+view is drawn too low in height and too far right: a strip of the last
+screen shows under it. Reluva doesn't offer that size.
+
 ## Open questions
 
-- **Nobody has listened to the sound.** It plays from start to end, by its
-  recorded level.
+- **Nobody has listened to the sound.** It was only measured.
 - **What `gameinfo.nmc` holds.**

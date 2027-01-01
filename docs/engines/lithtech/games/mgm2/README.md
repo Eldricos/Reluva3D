@@ -18,8 +18,9 @@ and its window and main menu keep that name. Game id `mgm2`, run by
 Partial: its own program runs in the x86 emulator, with its menus,
 pictures, sound, keyboard, mouse and controller ([running.md](systems/running.md)). Scripts
 have loaded every hole and played every course from the menu to its last
-score card, one of them for two players. No person has played it through or
-compared it with the original yet, or listened to its sound. Its settings,
+score card, one of them for two players. Beside a
+recording of the original, a putt's meter, ball and sounds are the same. No
+person has played it through yet, or listened to its sound. Its settings,
 its hall of fame and its averages are kept between games. Every kind of file it has is
 read and shown by a data viewer (`reluva-viewer`), its 163 holes among
 them. What comes next is in [PLAN.md](PLAN.md).

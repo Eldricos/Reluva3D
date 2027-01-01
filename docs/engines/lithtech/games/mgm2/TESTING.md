@@ -63,8 +63,8 @@ hole at eight strokes. Some courses need a faster clock for it, such as
 ### What the automated checks don't cover
 
 - **The sound,** which is mixed by the host's clock.
-- **How it feels to play:** the ball's roll and the pointer's speed beside the
-  original's ([UNCONFIRMED.md](UNCONFIRMED.md)).
+- **How it feels to play,** and the pointer's speed beside the original's
+  ([UNCONFIRMED.md](UNCONFIRMED.md)).
 - **Opening a cup by playing,** rather than by *Unlock All Courses*.
 - **The data viewer** on the game's own files.
 
@@ -82,9 +82,10 @@ it follows as it plays (alone, it lists them).
    after each hole, and the course ticked in the menu after the ninth, with
    sound throughout.
    Then every course of every cup, for one player, with *Unlock All
-   Courses* off. *Expect* a cup to open when the one before it is finished;
-   and the ball's speed, bounces and sounds as in the original on Windows,
-   played beside it.
+   Courses* off. *Expect* each cup and course to open as
+   [cfg.md](formats/cfg.md#what-opens-a-cup-or-a-course) says; and the ball's
+   bounces, the pointer and the sounds as in the original on Windows, played
+   beside it.
 3. **Leaving.** Quit from the menu, then play again and close the window on a
    hole. *Expect* the launcher back within a few seconds each time.
 4. **Again,** with the same saves. *Expect* the settings and the courses
@@ -118,4 +119,5 @@ it follows as it plays (alone, it lists them).
 | 31 December 2026 | English | Linux | Steps 4 to 7, in scripted runs of `reluva-tool lithtech play`: a game for two players added to an earlier one's scores; each size, the software renderer, the volumes and the music off, set in the menu and kept; every course opened and closed; the joystick and the keys V, C, R and Q |
 | 31 December 2026 | English | Linux, Vulkan in software | The data viewer's holes, all 163 looked at, one beside the game's own picture; some of each other page. `reluva-tool lithtech` read every texture, picture, sprite, font, course, model and world |
 | 1 January 2027 | English | Linux | Steps 8 and 9 in part: the controls in scripted runs of `reluva-tool lithtech play`, the controller a made-up one; the pause, the focus and the wheel in `reluva` on a virtual display. No real controller was used. In the launcher: the icon, the details, *Verify Game Files*, each page of Game Settings, a key and the wheel added in Game Controls and used in the game, and the time played counted |
-| 1 January 2027 | English | Linux | The game-files test, made and passed again. By scripts of `reluva-tool lithtech play -fixed-clock`: each of the 18 courses, Random and Hardest played from the menu to the last score card, and Silver opened by finishing the last of Bronze's |
+| 1 January 2027 | English | Linux | The game-files test, made and passed again. By scripts of `reluva-tool lithtech play -fixed-clock`: each of the 18 courses, Random and Hardest played from the menu to the last score card, and Silver opened by finishing the last of Bronze's first four |
+| 1 January 2027 | English | Linux | Beside a recording of the original on Windows: a putt's meter, ball and sounds measured, nine holes' pictures and the menus looked at, and the cups that are open ([running.md](systems/running.md#beside-the-original)). The sound was measured, not listened to |

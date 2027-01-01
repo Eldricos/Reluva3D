@@ -11,9 +11,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **The ball's roll at 60 frames a second.** The game was made to run at any
-  display's rate. The same putt in the original would settle whether it
-  rolls alike ([running.md](systems/running.md#in-reluva)).
 - **The pointer's speed,** which is the emulated mouse's: a count to a pixel
   of the window. The original beside it would settle it
   ([running.md](systems/running.md#the-pointer)).
@@ -49,4 +46,7 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
-None yet.
+- **The ball's roll at 60 frames a second** is the original's, and so are the
+  power meter's speed, the music's and the balance of the sound: the same
+  putt measured in a recording of the original
+  ([running.md](systems/running.md#beside-the-original)).

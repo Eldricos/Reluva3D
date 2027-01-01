@@ -12,6 +12,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **It draws 60 pictures a second,** as on a 60 Hz display. The original
   goes by the display it's on ([running.md](systems/running.md#in-reluva)).
 
+- **The picture is 1024 x 768 at most.** The original offers what the display
+  card does. At 1280 x 1024 it draws the hole's view out of its frame
+  ([running.md](systems/running.md#beside-the-original)).
+
 ## Bugs fixed
 
 - **A hole's loading can't stop for good.** The original can lose a request

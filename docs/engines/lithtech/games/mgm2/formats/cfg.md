@@ -34,8 +34,25 @@ The variables of note:
 | `c_MusicVol`, `c_SoundVolume` | The volumes, 0 to 100 |
 | `c_DisableMusic`, `c_DisableSound` | 1 for none |
 | `completed_<course>`, `belowpar_<course>`, `perfect_<course>` | 1 once a course has been finished, finished under par, or finished with nine holes in one: the check, the star and the star with a P on its sign |
-| `unlock_<course>` | Written as 0 for each course; not known |
+| `unlock_<course>` | Written as 0 for each course, which is the value its `.DEF` file asks for, so the course is open ([def.md](def.md)) |
 | `unlockallcourses` | 1 opens every course (0x1000d03e, 0x1000d0b1 in `cshell.dll`), and shows each as finished. The `completed_` variables stay as they are |
+
+### What opens a cup or a course
+
+`cshell.dll` has a table of the cups (0x100bc79c on), each with its courses,
+the variables that must all be 1, and what's said while it's closed:
+
+| Cup | Opened by |
+|---|---|
+| Bronze | Always open |
+| Silver | The first four courses of Bronze finished |
+| Gold | The first four courses of Silver finished |
+| Bonus | The fifth courses, Mushy Fields, Counting Downs and Neptune Station, each finished under par |
+| Special | The first four courses of Gold finished |
+
+A cup's fifth course is closed itself, until the fourth is finished under
+par ([def.md](def.md)). It isn't needed for the next cup, and finishing it
+doesn't stand in for one of the four.
 
 ### A `.stt` file
 
@@ -80,9 +97,12 @@ the variable, and leaves the rest of the file as it was.
   averages are right, and the hall of fame is as above. A
   course opened and closed by `unlockallcourses`, with the courses finished
   as they were.
+- **What opens a cup:** Course Selection with thirteen different sets of
+  courses finished, one of them as in a recording of the original, which
+  shows the same cups and courses open
+  ([running.md](../systems/running.md#beside-the-original)).
 
 ## Open questions
 
-- What `unlock_<course>` is for.
 - What the settings the menus don't show do. Many are left from another
   game ([files.md](files.md#leftovers)).

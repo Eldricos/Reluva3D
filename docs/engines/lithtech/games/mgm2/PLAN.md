@@ -72,7 +72,8 @@ Each phase ends with something that runs, is tested and is committed.
    (`RELUVA_MGM2`), which loads all 162 holes and plays a scripted route; a
    playthrough of every cup by a person, compared with the original running
    ([TESTING.md](TESTING.md#a-playthrough-by-hand)). A script has played
-   every course meanwhile.
+   every course meanwhile, and a recording of the original agrees with
+   Reluva ([running.md](systems/running.md#beside-the-original)).
 
 ### Risks
 
