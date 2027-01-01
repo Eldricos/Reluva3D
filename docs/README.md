@@ -66,6 +66,7 @@ Laid out as `src/common/` is, a page per component:
   [Intel Indeo 5](common/video/indeo5.md),
   [the frame decoder](common/video/frame-decoder.md),
   [MDEC frames](common/video/mdec.md),
+  [MPEG-1 films](common/video/mpeg1.md),
   [FLIC animations](common/video/flic.md),
   [4X movies](common/video/fourxm.md), and
   [QuickTime movies](common/video/quicktime.md) with
