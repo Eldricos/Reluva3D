@@ -12,6 +12,7 @@
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/bytes.h"
+#include "common/events.h"
 #include "common/fs.h"
 #include "common/maths.h"
 #include "common/net.h"
@@ -831,6 +832,12 @@ static void testWindowsAndRegistry() {
     CHECK((seen == std::vector<uint32_t>{0x81, 0x1, 0x18, 0x1c, 0x6, 0x7}));
     CHECK(!cpu.call(fn("USER32.dll", "GetActiveWindow"), {}, r) && r == shown);
     CHECK(!cpu.call(fn("USER32.dll", "SetFocus"), {0}, r) && r == shown);
+    for (const auto &[pressed, vk] : std::vector<std::pair<uint32_t, uint32_t>>{
+             {key::kKpPlus, 0x6b}, {key::kKpMinus, 0x6d}, {key::kKpMultiply, 0x6a}, {key::kKpDivide, 0x6f}}) {
+        uint32_t virtualKey = 0;
+        uint32_t scanCode = 0;
+        CHECK(x86::windowsKey(pressed, virtualKey, scanCode) && virtualKey == vk);
+    }
     CHECK(!cpu.call(fn("USER32.dll", "GetFocus"), {}, r) && r == 0);
     CHECK(!cpu.call(fn("USER32.dll", "SetWindowLongA"), {shown, uint32_t(-21), 1234}, r) && r == 0);
     CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {shown, uint32_t(-21)}, r) && r == 1234);

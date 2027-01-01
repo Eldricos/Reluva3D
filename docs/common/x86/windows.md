@@ -346,7 +346,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   ([joystick.md](joystick.md)).
   - They become window messages to the main window (`WM_MOUSEMOVE`,
     button presses, double clicks for classes with `CS_DBLCLKS`,
-    `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
+    `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam). `windowsKey`
+    gives the virtual key and scan code for one of Reluva's keys, the
+    keypad's operators among them.
   - They also update the pointer (within `ClipCursor`'s rectangle) and
     what `GetKeyState` and `GetAsyncKeyState` report.
   - With `setCursorMessages`, a move first posts `WM_SETCURSOR` to the
