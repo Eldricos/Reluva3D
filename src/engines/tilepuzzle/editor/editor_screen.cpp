@@ -46,13 +46,14 @@ constexpr int kPaletteLeft = kPanelLeft + 4;
 constexpr int kPaletteColumns = 8;
 constexpr int kGroundsTop = kBarHeight + 14;
 constexpr int kGroundRows = (int(Ground::kCount) + kPaletteColumns - 1) / kPaletteColumns;
-constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 14;
+constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 4;
 constexpr int kThingRows = (int(ThingKind::kCount) + kPaletteColumns - 1) / kPaletteColumns;
-constexpr int kColorsTop = kThingsTop + kThingRows * kCell + 4;
-constexpr int kToolsTop = kColorsTop + 19;
+constexpr int kColorsTop = kThingsTop + kThingRows * kCell + 3;
+constexpr int kToolsTop = kColorsTop + 17;
 constexpr int kToolColumns = 4;
-constexpr int kPiecesTop = kToolsTop + 2 * 15;
-constexpr int kHelpTop = kPiecesTop + 15 + 4;
+constexpr int kButtonHeight = 14; // with a pixel to the next
+constexpr int kPiecesTop = kToolsTop + 2 * kButtonHeight;
+constexpr int kHelpTop = kPiecesTop + kButtonHeight + 3;
 constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's room: a pixel for each cell at most
 constexpr int kMostMiniScale = 4;
 constexpr int kListRow = 12; // of the problems' list, over the map
@@ -87,13 +88,13 @@ Rect colorArea(int i) {
 
 Rect toolArea(int i) {
     const int x = kPanelLeft + 1 + i % kToolColumns * 35;
-    const int y = kToolsTop + i / kToolColumns * 15;
-    return {x, y, x + 34, y + 14};
+    const int y = kToolsTop + i / kToolColumns * kButtonHeight;
+    return {x, y, x + 34, y + kButtonHeight - 1};
 }
 
 Rect pieceButtonArea(int i) {
     const int x = kPanelLeft + 1 + i * 47;
-    return {x, kPiecesTop, x + 45, kPiecesTop + 14};
+    return {x, kPiecesTop, x + 45, kPiecesTop + kButtonHeight - 1};
 }
 
 // Beside the grounds' heading.
@@ -1004,7 +1005,6 @@ private:
         draw::fillRect(out, kMap.right, kMap.top, kPanelWidth, kMap.height(), ega::kBlue);
         draw::fillRect(out, kMap.right, kMap.top, 1, kMap.height(), ega::kLightBlue);
         text::draw(out, kPanelLeft + 8, kGroundsTop - 12, "Ground", ega::kLightCyan);
-        text::draw(out, kPanelLeft + 8, kThingsTop - 12, "Things", ega::kLightCyan);
         const Rect paint = paintArea();
         draw::fillRect(out, paint.left, paint.top, paint.width(), paint.height(), ega::kCyan);
         text::draw(out, paint.left + 3, paint.top + 2, kPaintLabel, ega::kWhite);

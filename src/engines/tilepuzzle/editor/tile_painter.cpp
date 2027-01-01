@@ -24,9 +24,10 @@ constexpr Rect kCanvas{44, 72, 44 + kTileSize *kZoom + 1, 72 + kTileSize *kZoom 
 constexpr int kRight = 324; // where all beside the canvas starts
 constexpr int kTiles = int(Tile::kCount);
 constexpr int kTileColumns = 16;
-constexpr int kTileRows = (kTiles + kTileColumns - 1) / kTileColumns;
+constexpr int kTileRows = 10; // that there's room for
+static_assert(kTiles <= kTileRows * kTileColumns);
 constexpr int kTileCell = kTileSize + 1;
-constexpr int kTilesTop = kCanvas.top;
+constexpr int kTilesTop = kCanvas.top - 2 * kTileCell;
 constexpr int kNameTop = kTilesTop + kTileRows * kTileCell + 5;
 
 constexpr int kColorsTop = kNameTop + 36;

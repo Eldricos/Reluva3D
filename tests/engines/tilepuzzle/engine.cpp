@@ -130,7 +130,7 @@ Point swatch(Ground ground) {
     return swatch(32, int(ground));
 }
 Point swatch(ThingKind kind) {
-    return swatch(32 + (int(Ground::kCount) + 7) / 8 * 17 + 14, int(kind));
+    return swatch(32 + (int(Ground::kCount) + 7) / 8 * 17 + 4, int(kind));
 }
 
 // The middle of a level's cell in the editor, with the view at the level's top left.
