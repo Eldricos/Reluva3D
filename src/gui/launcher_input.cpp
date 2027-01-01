@@ -1277,9 +1277,6 @@ void Launcher::drawInputBindings() {
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        // Closing the popup any other way than by its own buttons stops listening.
-        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
-            cancelCapture();
         if (players > 1) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted("Bindings For");
@@ -1302,6 +1299,10 @@ void Launcher::drawInputBindings() {
         const ImGuiStyle &style = ImGui::GetStyle();
         // Save and Cancel stay below the list, whatever its length.
         ImGui::BeginChild("controls", ImVec2(0, -(ImGui::GetFrameHeight() + style.ItemSpacing.y)));
+        // Closing the popup any other way than by its own buttons stops listening.
+        // Asked within the list, as the popup's name is known only where it's opened.
+        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
+            cancelCapture();
         std::vector<std::string> contexts;
         for (const auto &action : actions)
             if (std::find(contexts.begin(), contexts.end(), action.context) == contexts.end())
