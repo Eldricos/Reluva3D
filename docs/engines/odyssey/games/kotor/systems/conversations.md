@@ -144,7 +144,9 @@ The camera is chosen at 0x62a889 *(from the code)*:
   (0x6b7a3e). A creature's is its `CAMERAHOOK`'s height in its model,
   or without one its `HEAD_G`'s if above 0, or else a height it keeps
   at +0x28 (the class whose table is at 0x747028: 0x60b3b0, 0x693f80,
-  0x693e60). Conversations with `OldHitCheck` set, 23 of 712, take
+  0x693e60). A door's and a placeable's is 1.5 m (0x613460, in the
+  tables at 0x74b420 and 0x74b278, told apart by the names their code
+  reads, such as `opening` and `LightNode`). Conversations with `OldHitCheck` set, 23 of 712, take
   another path that tests what the camera can see (0x6b5c77); the rest
   are placed as below *(from the code)*. Each frame the camera's update
   places it again (0x6b74df), so the shot follows the two as they move.
@@ -306,8 +308,8 @@ skills in the `_VAL` labels, isn't traced.
 - A line of angle 6 is seen through its placed camera, with that
   camera's view angle. Angles 0 to 4 are shot as the program shoots
   them, between the speaker's and listener's camera hooks, each frame,
-  or a creature's head without one; a speaker or listener with neither,
-  such as a door, leaves the follow camera. Angles 0 and 4 stand where the last line's camera stood,
+  or without one a creature's head, or 1.6 m above a door or a
+  placeable; a creature with neither leaves the follow camera. Angles 0 and 4 stand where the last line's camera stood,
   where the program stands at the last placed camera's eye; the two
   agree after a line of angle 6 *(guessed)*. A 5, and a 3 after a 3,
   keep the last shot. A computer's screen takes only placed cameras.
@@ -431,8 +433,7 @@ skills in the `_VAL` labels, isn't traced.
   off, and the third test of the bit, at 0x62a75d.
 
 - What the scene's sight test at +0x38 counts, the path for
-  `OldHitCheck`, the height a creature keeps at +0x28, and the heights
-  doors and placeables give (0x6b7a3e).
+  `OldHitCheck`, and the height a creature keeps at +0x28.
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.

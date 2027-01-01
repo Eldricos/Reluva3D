@@ -1112,12 +1112,20 @@ std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
     return subtitles || !voiced ? words : std::string();
 }
 
-// The camerahook of a creature or the player where the area places it
-// (0x6b7a53); without one, 0.1 m above where it stands and its head_g's
-// height there, if above its feet (0x693e60). Others, and a creature
-// with neither, are shot from the follow camera.
+// The camerahook of a creature, the player, a door or a placeable where
+// the area places it (0x6b7a53); without one, 0.1 m above where it stands
+// and a height: a creature's head_g's, if above its feet (0x693e60), and
+// a door's or placeable's 1.5 m (0x613460). A creature with neither is
+// shot from the follow camera.
 std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
     Area::Placed *p = cutPlaced(id);
+    const bool creature = p != nullptr;
+    for (size_t i = 0; !p && i < _area->doors().size() && i < _doorIds.size(); ++i)
+        if (_doorIds[i] == id)
+            p = &_area->placedAt(_area->doors()[i].placed);
+    for (size_t i = 0; !p && i < _area->placeables().size(); ++i)
+        if (placeableId(int(i)) == id)
+            p = &_area->placedAt(_area->placeables()[i].placed);
     if (!p || !p->model)
         return std::nullopt;
     const int hook = p->model->model().find("camerahook");
@@ -1125,6 +1133,8 @@ std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
         const gfx::Mat4 m = gfx::multiply(p->place, p->model->nodeMatrix(hook));
         return gfx::Vec3{m[12], m[13], m[14]};
     }
+    if (!creature)
+        return gfx::Vec3{p->place[12], p->place[13], p->place[14] + 1.6f};
     const int head = p->model->model().find("head_g");
     if (head < 0)
         return std::nullopt;
