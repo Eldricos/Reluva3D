@@ -424,6 +424,13 @@ bool within(const std::vector<std::array<float, 3>> &outline, const std::array<f
 
 // The outline taken flat, whatever its points' heights (guessed: they lie
 // within a metre of the floor in the Endar Spire's).
+void World::face(ObjectId id, const std::array<float, 3> &direction) {
+    GameObject *o = find(id);
+    const float length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1]);
+    if (o && length > 0)
+        o->info.orientation = {direction[0] / length, direction[1] / length, 0};
+}
+
 void World::moveTo(ObjectId creature, const std::array<float, 3> &to) {
     GameObject *c = find(creature);
     if (!c)

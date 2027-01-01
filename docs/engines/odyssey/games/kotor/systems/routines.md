@@ -63,7 +63,7 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-148 routines are written, 12 of them actions the world runs as their
+150 routines are written, 12 of them actions the world runs as their
 turn in its queue comes: the doors', items', animations', moves' and
 conversations' ([conversations.md](conversations.md#in-reluva)). They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
@@ -112,6 +112,9 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `SetFacingPoint` turning the creature at once about the up axis, the
   area turning its model; `GetIsEncounterCreature` false, as no
   encounter spawns one yet;
+- `SetLockOrientationInDialog` and `SetLockHeadFollowInDialog` kept
+  for the conversation's turns
+  ([conversations.md](conversations.md#turning-to-each-other));
 - `SetListening`, `SetListenPattern`, `SetMinOneHP` and
   `SetIsDestroyable` kept on the object, for when something is said
   aloud and creatures are hurt;

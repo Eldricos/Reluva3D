@@ -1083,6 +1083,8 @@ void AreaPlay::showConversation(float seconds) {
         if (!_cut && c->dialog->animatedCut())
             startCut(*c);
         const float cut = _cut ? cutLine(entry) : 0;
+        turnInLine(c->listener, c->speaker);
+        turnInLine(c->speaker, c->listener);
         startShot(c->angle, c->speaker, c->listener, entry);
         if (entry.delay != 0xffffffff)
             _lineLeft = float(entry.delay);
@@ -1110,6 +1112,51 @@ void AreaPlay::showConversation(float seconds) {
 // always shown (inferred: they're in a list of their own).
 std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
     return subtitles || !voiced ? words : std::string();
+}
+
+// As a line begins its speaker and listener turn to each other (0x628fc8,
+// 0x6293a0): one whose orientation a script locked stays, one whose head
+// it locked faces the other, and the rest turn only what their head
+// can't, by the angle past their appearance's head_arc_h, or 40 degrees,
+// and one more (0x60a540, 0x6291a1). Only creatures turn.
+void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
+    const GameObject *o = _world->find(who);
+    const GameObject *other = _world->find(toward);
+    if (!o || !other || who == toward || o->info.kind != ObjectKind::kCreature || _world->orientationLocked(who))
+        return;
+    const bool player = who == _world->player();
+    Area::Placed *p = cutPlaced(who);
+    if (!p)
+        return;
+    const gfx::Vec3 feet = player ? _feet : gfx::Vec3{o->info.position[0], o->info.position[1], o->info.position[2]};
+    const float dx = other->info.position[0] - feet[0];
+    const float dy = other->info.position[1] - feet[1];
+    if (dx * dx + dy * dy <= 0)
+        return;
+    const float facing = player ? _facing : maths::atan2(o->info.orientation[1], o->info.orientation[0]);
+    const float to = maths::atan2(dy, dx);
+    float off = to - facing;
+    while (off > 3.14159265f)
+        off -= 2 * 3.14159265f;
+    while (off < -3.14159265f)
+        off += 2 * 3.14159265f;
+    float turn = off;
+    if (!_world->headLocked(who)) {
+        const std::string cell = _area->cell("appearance", o->info.appearance, "head_arc_h");
+        const float arc = cell.empty() ? 40 : std::strtof(cell.c_str(), nullptr);
+        const float past = std::abs(off) / kRadiansPerDegree - arc - 1;
+        if (past <= 0)
+            return;
+        turn = (off < 0 ? -past : past) * kRadiansPerDegree;
+    }
+    const float now = facing + turn;
+    _world->face(who, {maths::cos(now), maths::sin(now), 0});
+    if (player) {
+        _facing = now;
+        placePlayer();
+    } else {
+        p->place = placement(feet, now - 3.14159265f / 2);
+    }
 }
 
 // The camerahook of a creature, the player, a door or a placeable where
@@ -1394,6 +1441,8 @@ void AreaPlay::skipLine() {
     else {
         // The player says the replies, to the line's speaker.
         _dialog->showReplies();
+        turnInLine(c->speaker, c->with);
+        turnInLine(c->with, c->speaker);
         startShot(c->replyAngle, c->with, c->speaker, c->dialog->replies()[c->replies[0]]);
     }
 }
@@ -1685,6 +1734,7 @@ void AreaPlay::walkCreatures(float seconds) {
         p.animationTime = w.time;
         p.place = placement(w.feet, maths::atan2(dy, dx) - 3.14159265f / 2);
         p.lighting = _area->lightingAt({w.feet[0], w.feet[1], w.feet[2] + 1});
+        _world->face(it->first, {dx, dy, 0});
         _world->moveTo(it->first, w.feet);
         ++it;
     }

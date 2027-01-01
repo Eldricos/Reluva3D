@@ -239,6 +239,29 @@ with the same tag, and is called from the objects' own code, not the
 module's, so the module, whose `Mod_Tag` is empty in `m01aa`, isn't in it
 *(inferred)*.
 
+### Turning to each other
+
+As a line begins, its two sides turn to each other: the object at the
+conversation's +0x174 to the one at +0x170, then the other way
+(0x628fc8, 0x6293a0) *(from the code)*; which is the speaker isn't
+traced. Each turn is by 0x4ccbb0, the one `SetFacing` and
+`SetFacingPoint` use (0x542510). One is skipped when:
+
+- `SetLockOrientationInDialog` locked it: routine 505 (0x546dc0) keeps
+  it in a list at +0xb44, tested by 0x627a80;
+- it isn't a creature, or a value at its creature's +0x20c, not
+  known, isn't above 0.
+
+One whose head `SetLockHeadFollowInDialog` (routine 506) locked, in the
+list at +0xb48 tested by 0x627bf0, turns all the way to the other. The
+rest turn only when the angle between their facing and the other is
+more than the `head_arc_h` of their `appearance.2da` row, or 40 degrees
+without one (0x60a540), and then by that angle less the arc and one
+more degree (0x6291a1) *(from the code)*: the head is to turn the rest
+*(inferred)*. The Endar Spire's appearances have 30, one has 40.
+Trask, at the end of his walk, faces the player, as the recording
+shows *(confirmed)*.
+
 ### Animated cut-scenes
 
 A conversation whose `AnimatedCut` is 1 plays animations made for it,
@@ -347,8 +370,10 @@ skills in the `_VAL` labels, isn't traced.
   above a door or a placeable. Angle 0 takes 1, 2 or 3 from the
   conversation's walk, each entry and its replies moving it. The
   replies, while listed, are shot with the player speaking to the
-  line's speaker, at the first's angle *(inferred)*. Nobody turns to
-  face whom they speak to, as in the game they do. Angle 4 stands
+  line's speaker, at the first's angle *(inferred)*. Each line, and
+  the replies, turn their two sides to each other as above, the turn
+  toward the other *(inferred)*; the heads don't follow, and +0x20c
+  isn't tested. A creature walking faces where it goes. Angle 4 stands
   where the last line's camera stood, where the program stands at the
   last placed camera's eye; the two agree after a line of angle 6
   *(guessed)*. A 5, and a 3 after a 3,
@@ -454,6 +479,8 @@ skills in the `_VAL` labels, isn't traced.
   0x4ac340 and 0x4ac1e0, `OldHitCheck` read at 0x5a27eb, and the placed
   cameras kept by 0x623250 from the GIT's reader at 0x505c7d and set at
   0x6b58f0; `dialoganimations.2da` read with `odyssey 2da`.
+- *(from the code)*: the turns at 0x628fc8 and 0x6293a0, the locks'
+  routines at 0x546dc0 and 0x546e40, and the arc read at 0x60a540.
 - *(from the code)*: the Subtitles bit read at 0x6743b7 and tested at
   0x6a3eb0 and 0x5a4173.
 - *(from the code)*: the cut-scenes' names at 0x620ea0, its table of
@@ -472,6 +499,8 @@ skills in the `_VAL` labels, isn't traced.
 - The two other conditions for a voiceless line's words with Subtitles
   off, and the third test of the bit, at 0x62a75d.
 
+- Which side of a line is at +0x170 and which at +0x174; what +0x20c
+  is; how the head follows; whether the replies' list turns anyone.
 - What the scene's sight test at +0x38 counts, and the camera's path
   for `OldHitCheck`.
 - Where the program places a cut-scene's camera model and its stunts,

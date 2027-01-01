@@ -581,6 +581,20 @@ struct Routines {
         const GameObject *o = object(w, c, 1);
         c.returnInt(o ? int32_t(std::count(o->info.spells.begin(), o->info.spells.end(), c.intArgument(0))) : 0);
     }
+    // Kept in lists the conversation reads as each line begins (0x546dc0,
+    // 0x546e40, by way of 0x627990).
+    static void setLockOrientationInDialog(World &w, ScriptCall &c) {
+        if (c.intArgument(1) != 0)
+            w._lockedTurns.insert(c.objectArgument(0));
+        else
+            w._lockedTurns.erase(c.objectArgument(0));
+    }
+    static void setLockHeadFollowInDialog(World &w, ScriptCall &c) {
+        if (c.intArgument(1) != 0)
+            w._lockedHeads.insert(c.objectArgument(0));
+        else
+            w._lockedHeads.erase(c.objectArgument(0));
+    }
     // Turned at once, about the up axis only (guessed); the area shows it.
     static void setFacingPoint(World &w, ScriptCall &c) {
         GameObject *o = w.find(c.self);
@@ -866,6 +880,8 @@ struct Routines {
         {"GetIsEncounterCreature", getIsEncounterCreature},
         {"GetHasSpell", getHasSpell},
         {"SetFacingPoint", setFacingPoint},
+        {"SetLockOrientationInDialog", setLockOrientationInDialog},
+        {"SetLockHeadFollowInDialog", setLockHeadFollowInDialog},
         {"SetListening", setListening},
         {"GetIsListening", getIsListening},
         {"SetListenPattern", setListenPattern},

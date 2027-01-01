@@ -498,8 +498,8 @@ rest.
   ([conversations.md](systems/conversations.md#animated-cut-scenes)).
 - **Conversations' shots:** the second of the two sides always taken,
   nothing tested for what the camera can see, angle 4 standing where the
-  last line's camera stood, the replies shot at the first's angle, nobody turned
-  to face whom they speak to
+  last line's camera stood, the replies shot at the first's angle, the turns to
+  whom they speak with by a guessed sign, without the head following
   ([conversations.md](systems/conversations.md#in-reluva)).
 - **The journal's screen:** the two lists by a quest's end, the sort
   button's four orders in turn

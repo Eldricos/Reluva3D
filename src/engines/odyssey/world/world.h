@@ -16,6 +16,7 @@
 #include "engines/odyssey/world/objects.h"
 
 #include <array>
+#include <set>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -285,6 +286,12 @@ public:
     const ReturnOffer &returnOffer() const { return _returnOffer; }
     /** The objects a script has turned since last asked, in order, each once; cleared. */
     std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
+    /** Turns an object to a direction on the ground, with nothing shown: the area turns it too. */
+    void face(ObjectId id, const std::array<float, 3> &direction);
+    /** Whether SetLockOrientationInDialog keeps it from turning to whom it speaks with. */
+    bool orientationLocked(ObjectId id) const { return _lockedTurns.count(id) != 0; }
+    /** Whether SetLockHeadFollowInDialog keeps its head from following them. */
+    bool headLocked(ObjectId id) const { return _lockedHeads.count(id) != 0; }
     /** The doors' changes since last asked, in the order made; cleared. */
     std::vector<DoorChange> takeDoorChanges() { return std::exchange(_doorChanges, {}); }
     /** What the game keeps from one module to the next. */
@@ -486,6 +493,8 @@ private:
     bool _wornChanged = false;
     std::vector<AnimationPlay> _animations;
     std::vector<ObjectId> _turned;
+    std::set<ObjectId> _lockedTurns;
+    std::set<ObjectId> _lockedHeads;
     // The fade SetGlobalFadeIn or Out last asked for: what it covered when
     // asked, held until `start`, then going from all of it (in) or none of
     // it (out) over `length` seconds.
