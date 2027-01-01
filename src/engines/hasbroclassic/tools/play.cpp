@@ -6,6 +6,7 @@
 // picture saved when asked.
 
 #include "audio/mixer.h"
+#include "audio/wav.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/hasbroclassic/game/saved_games.h"
@@ -200,6 +201,7 @@ int cmdPlay(int argc, char **argv) {
     std::string lastShot;
     bool log = false;
     bool sound = false;
+    std::string wavFile;
     std::vector<Step> steps;
     std::vector<Sweep> sweeps;
     const std::vector<std::string> args(argv, argv + argc);
@@ -236,6 +238,8 @@ int cmdPlay(int argc, char **argv) {
             log = true;
         } else if (arg == "-sound") {
             sound = true;
+        } else if (arg == "-wav" && more) {
+            wavFile = args[++a];
         } else if (!parseStep(args, a, steps)) {
             std::fprintf(stderr, "unknown option %s\n", arg.c_str());
             return 2;
@@ -244,6 +248,10 @@ int cmdPlay(int argc, char **argv) {
     // The program would write its players and saved games among the game's own files.
     if (saveDir.empty()) {
         std::fprintf(stderr, "say where it's to save, with -save\n");
+        return 2;
+    }
+    if (!wavFile.empty() && instructionsPerMs) {
+        std::fprintf(stderr, "-wav can't be used with -fixed-clock, which has no sound\n");
         return 2;
     }
     std::stable_sort(steps.begin(), steps.end(), [](const Step &a, const Step &b) { return a.at < b.at; });
@@ -324,6 +332,9 @@ int cmdPlay(int argc, char **argv) {
     const auto start = std::chrono::steady_clock::now();
     std::vector<uint32_t> picture(size_t(Player::kWidth) * Player::kHeight, 0xff000000u);
     std::vector<int16_t> mixed;
+    audio::Sound heard; // for -wav
+    heard.channels = 2;
+    heard.rate = kRate;
     int64_t mixedFrames = 0;
     int loudest = 0;
     int second = 0;
@@ -336,6 +347,8 @@ int cmdPlay(int argc, char **argv) {
                 mixed.resize(size_t(due) * 2);
                 mixer.mix(mixed.data(), int(due));
                 mixedFrames += due;
+                if (!wavFile.empty())
+                    heard.samples.insert(heard.samples.end(), mixed.begin(), mixed.end());
                 for (const int16_t v : mixed)
                     loudest = std::max(loudest, std::abs(int(v)));
             }
@@ -352,6 +365,8 @@ int cmdPlay(int argc, char **argv) {
         if (finished || (!instructionsPerMs && now >= seconds)) {
             if (!instructionsPerMs && !lastShot.empty())
                 writeShot(picture, lastShot);
+            if (!wavFile.empty() && !writeFile(wavFile, audio::encodePcmWav(heard)))
+                std::fprintf(stderr, "can't write %s\n", wavFile.c_str());
             const double at = instructionsPerMs ? programMs / 1000.0 : now;
             std::printf("%s after %.1f s, %llu turns%s%s\n",
                         ended ? "the game exited" : (error.empty() ? "stopped" : "the game failed"), at,
@@ -367,7 +382,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [-save folder] [-for seconds] [-fixed-clock instructions-per-ms] [-no-cd] [-skip-movies] "
-         "[-hurry] [-until-played seconds-more] [-resume saved-game] [-log] [-sound] "
+         "[-hurry] [-until-played seconds-more] [-resume saved-game] [-log] [-sound] [-wav file.wav] "
          "[-shot seconds file.tga] [-last-shot file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
          "[-key seconds return|escape|backspace|f1] [-sweep seconds every-seconds \"x,y x,y...\"]",
          "play the game as the engine does, with no window: input at the times given, and the picture saved "

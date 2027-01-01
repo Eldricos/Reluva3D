@@ -157,7 +157,8 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   (`-fixed-clock <instructions a millisecond>`) a run repeats exactly. With
   `-hurry` each turn takes a step of the animations and none is waited
   for, and `-sweep` clicks a list of places over and over: a whole game
-  takes from ten seconds to three minutes so.
+  takes from ten seconds to three minutes so. `-wav` keeps what it
+  played, off a fixed clock.
 
 ### Opening movies
 
