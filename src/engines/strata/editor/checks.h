@@ -101,6 +101,19 @@ std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalo
  */
 std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function<bool(std::string_view)> &has);
 
+struct Script;
+
+/** A warning of the script's against the map: something it names that nothing on the map has. */
+struct ScriptNote {
+    int line = 0;        // the script's, from 1; 0 for a wall's, which is on no line
+    int handlerLine = 0; // the "on" block's, the line is in
+    std::string text;    // after "Line N " (or, for a wall's, all of it), as a sentence
+    int wall = kNone;    // a wall setting off a block the script lacks
+};
+
+/** The script's warnings against the map, as the checks give them, in the order they're found. */
+std::vector<ScriptNote> scriptNotes(const Level &level, const ThingCatalog &things, const Script &script);
+
 /** checkMap() in the content's project, then checkProject(): what the editor lists for a map, errors first. */
 std::vector<Problem> checkMapInProject(const Level &level, const Content &content);
 

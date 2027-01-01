@@ -495,11 +495,64 @@ runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
 paste a surface's texture, Ctrl+Shift+C copies the sectors selected,
 and Enter plays from the camera. Tab or Escape goes back to the map.
 
-### Checks
+### The script page
 
-The map's script is written in a text editor, not this one: checking the
-map, and playing it, read its `.script` file again
-([script.md](../formats/script.md)).
+F4, or **Script** on the toolbar, shows the open map's script
+([script.md](../formats/script.md)) in place of the map, to edit; F4 or
+Escape goes back to the map, and F4 again to the script as it was left,
+its cursor and its undo kept.
+
+- **Colours:** each word is coloured by what it is where it stands, as
+  the compiler reads it: keywords (`on`, `end`, `if`, `else`, `not`),
+  events, commands, the names of actions, sounds and kinds of thing,
+  numbers, quoted text, comments, variables and comparisons. A word the
+  compiler wouldn't take there, such as a command, an action, a sound or
+  a kind of thing it doesn't know, or a quote left open, is red.
+- **Problems as it's typed:** the script is compiled at every change.
+  Its mistake, with which it wouldn't run, is listed under the text, its
+  line underlined in red and its number red. So are its warnings against
+  the map, in amber: a tag nothing on the map has, or a Run Script wall
+  whose trigger it has no block for, as the checks give them
+  ([Checks](#checks)). A problem clicked puts the cursor on its line;
+  four are shown, and F5 lists them all.
+- **Completion:** a word being typed offers what it could be there, in a
+  list under it: `on` outside a block; a command, `if`, `else` or `end`
+  in one; an event after `on`; an action after `special`, a sound after
+  `sound`, a kind of thing after `spawn` and something to pick up after
+  `give`; the script's variables, `not` and the comparisons in `if`,
+  `set` and `add`; and where a tag goes, the map's tags of that kind
+  (sectors' for `special`, `light` and `on enter`, Run Script walls' for
+  `on trigger`, monsters' for `on killed`, Teleport Destinations' for
+  `spawn`). Ctrl+Space offers them where nothing's typed yet. Up and Down
+  choose, Tab or Enter, or a click, takes one, and Escape closes the list.
+- **Indenting:** Enter indents the new line a step of two spaces for
+  each `on` and `if` it's inside, and an `end` or `else` typed on a line
+  of its own goes back a step at once. Tab and Shift+Tab move the lines
+  selected a step in or out; the spaces either side of a line broken by
+  Enter go. Indentation is drawn wider than a space, so blocks show.
+- **Tags:** Ctrl+click on a tag (after `on trigger`, `on enter` or
+  `on killed`, in `special`, `light` or `spawn`) goes back to the map
+  with what has it selected, as [Ctrl+F](#finding-and-selecting-the-same)
+  does.
+- **Editing:** the arrows, Ctrl with them by words, Home (to the line's
+  text, then its start), End, Ctrl+Home and Ctrl+End, PageUp and
+  PageDown, Shift with any to select, a click or drag, and a double-click
+  for a word. Ctrl+A selects it all; Ctrl+C, Ctrl+X and Ctrl+V copy, cut
+  and paste by the system's clipboard, with other programs. Ctrl+Z and
+  Ctrl+Y (or Ctrl+Shift+Z) undo and redo, 500 steps, apart from the
+  map's undo: a word typed is one step.
+
+The script is kept with the map: Ctrl+S, or **Save**, saves both, the
+script to the map's `.script` file, and a script left empty takes its
+file away. Until then its changes show as the map's do (**Save\***), and
+leaving the map or the editor asks first. The checks (F5) and test play
+(F9) use the script as it is on the page, saved or not. Opened with no
+changes of its own, the page reads the file again, so a script changed in
+another editor since is what's shown; with changes, it keeps its own.
+A map renamed takes its script, and the page's changes, with it. A
+map's backups ([Backups](#backups)) don't include its script.
+
+### Checks
 
 F5 lists the map's problems, then its project's, errors first; choosing
 one selects what's at fault and goes to it.

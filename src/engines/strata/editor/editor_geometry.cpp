@@ -171,8 +171,11 @@ void Editor::renameMap(const std::string &from, const std::string &to) {
         status("Not renamed: " + e.message);
         return;
     }
-    if (open)
+    if (open) {
+        if (_scriptFor == _mapName)
+            _scriptFor = to;
         _mapName = to;
+    }
     // The open map's copy is the editor's: written again only if it had no changes of its own.
     if (!open && (same(_level.info.next, from) || same(_level.info.secretNext, from))) {
         const bool wasDirty = _dirty;

@@ -62,6 +62,7 @@ struct ScriptStep {
     Special special;
     Sound sound = Sound::kNone;
     std::string text;
+    int line = 0; // in the script, from 1
 };
 
 /** An `on` block: what sets it off, and its steps. */
@@ -87,6 +88,32 @@ struct ScriptError {
 
 /** Whether a script's `special` can run action `a`: those that work the sectors with a tag. */
 bool worksSectors(Action a);
+
+/** A word of a script's line, and where it starts in it, in bytes: a quoted one keeps its quotes. */
+struct ScriptWord {
+    size_t at = 0;
+    std::string text;
+};
+
+/**
+ * A line's words, as compileScript() splits it.
+ * @param comment Set to where a # comment starts, or the line's length.
+ * @return False for a quote with none closing it: the words before it are
+ *         in `out`, and the quote, to the line's end, is the last.
+ */
+bool scriptWords(std::string_view line, std::vector<ScriptWord> &out, size_t &comment);
+
+/** What a script's words may be, as compileScript() reads them: for the editor's colours and completion. */
+///@{
+const std::vector<std::string> &scriptEvents();
+const std::vector<std::string> &scriptCommands(); // what a line in an "on" block may start with, bar if, else and end
+const std::vector<std::string> &scriptComparisons();
+std::vector<std::string> scriptActions(); // what "special" can run
+std::vector<std::string> scriptSounds();
+///@}
+
+/** Whether `s` is a variable's name, as a script has them. */
+bool scriptName(std::string_view s);
 
 /**
  * Compiles a map's script (docs/engines/strata/formats/script.md), naming

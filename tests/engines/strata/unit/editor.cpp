@@ -1744,6 +1744,147 @@ void testTracing(const std::filesystem::path &tmp) {
     CHECK(!after.load(folder / "tracing.ini") && !after.hasSection("map01"));
 }
 
+// Text typed, as the system sends it while the script page takes typing.
+void typeText(Kit &k, const std::string &text) {
+    for (const char c : text) {
+        if (c == '\n') {
+            k.key(key::kReturn);
+            continue;
+        }
+        Event e;
+        e.type = EventType::kTextInput;
+        e.text[0] = c;
+        e.text[1] = '\0';
+        k.send(e);
+    }
+}
+
+// F4 and a script typed, the page indenting it: no problems, saved with the map to map01.script by Ctrl+S; a
+// mistake typed shown on its line, and checked (F5) and played as it stands, unsaved; Ctrl+Z taking back the
+// script's typing, not the map's; F4 back to the map, and again to the script as it was left. The toolbar, with
+// Script, still fits.
+void testScriptPage(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    // The last button, half of it 27 wide, in the screen.
+    const auto game = k.editor->fieldAt("Game");
+    CHECK(game.has_value() && game->first + 27 < 1280);
+    const std::string map = mapText(k);
+    k.key(key::kF1 + 3);
+    CHECK(k.editor->scripting() && k.editor->scriptText().text().empty());
+    typeText(k, "on start\nmessage \"Hi\"\nend");
+    CHECK(k.editor->scriptText().text() == "on start\n  message \"Hi\"\nend\n");
+    CHECK(k.editor->scriptProblems().empty() && k.editor->unsaved());
+    k.key('s', keymod::kCtrl);
+    const auto file = k.content.project.folder(kMapsFolder) / "map01.script";
+    CHECK(fileText(file) == "on start\n  message \"Hi\"\nend\n" && !k.editor->unsaved() && mapText(k) == map);
+
+    k.key(key::kUp);
+    k.key(key::kEnd);
+    typeText(k, "\nfrob");
+    CHECK(k.editor->scriptProblems().size() == 1 && k.editor->scriptProblems()[0].error);
+    CHECK(k.editor->scriptProblems()[0].line == 3 && k.editor->scriptProblems()[0].text == "\"frob\" isn't a command");
+    k.key(key::kF1 + 4);
+    const auto &problems = k.editor->problems();
+    CHECK(std::any_of(problems.begin(), problems.end(),
+                      [](const Problem &p) { return p.text.starts_with("The script's line 3: \"frob\""); }));
+    k.key(key::kEscape);
+    CHECK(k.editor->scripting() && fileText(file) == "on start\n  message \"Hi\"\nend\n");
+    k.key('z', keymod::kCtrl);
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->scriptText().text() == "on start\n  message \"Hi\"\nend\n" && mapText(k) == map);
+    CHECK(!k.editor->unsaved());
+
+    k.key(key::kF1 + 3);
+    CHECK(!k.editor->scripting());
+    k.key('3');
+    k.key(key::kF1 + 3);
+    CHECK(k.editor->scripting() && k.editor->scriptText().cursor().line == 1);
+    // A script with nothing in it is none: saved, its file goes.
+    k.key('a', keymod::kCtrl);
+    k.key(key::kBackspace);
+    k.key('s', keymod::kCtrl);
+    CHECK(!std::filesystem::exists(file));
+}
+
+// Typing offers what a word could be: "sp" in a block, special and spawn, Down and Tab taking spawn; Ctrl+Space on
+// an empty line in a block, the commands; a choice clicked taken; a sector's tag offered from the map after the
+// action; Escape closing what's offered, then the page.
+void testScriptCompletion(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    int tag = 0;
+    for (const Sector &s : k.editor->level().sectors)
+        tag = tag ? tag : s.tag;
+    k.key(key::kF1 + 3);
+    typeText(k, "on start\nsp");
+    CHECK(k.editor->completions() == std::vector<std::string>({"special", "spawn"}));
+    k.key(key::kDown);
+    k.key(key::kTab);
+    CHECK(k.editor->scriptText().lines()[1] == "  spawn" && k.editor->completions().empty());
+    k.key(key::kReturn);
+    k.key(key::kSpace, keymod::kCtrl);
+    // Its text, if the system sends any, isn't typed.
+    typeText(k, " ");
+    const std::vector<std::string> offered = k.editor->completions();
+    CHECK(offered.size() == 15 && offered[0] == "if" && offered[3] == "message");
+    const auto choice = k.editor->fieldAt("Choice special");
+    CHECK(choice.has_value());
+    if (choice)
+        k.click(choice->first, choice->second);
+    CHECK(k.editor->scriptText().lines()[2] == "  special");
+    typeText(k, " door ");
+    k.key(key::kSpace, keymod::kCtrl);
+    const std::vector<std::string> tags = k.editor->completions();
+    CHECK(std::find(tags.begin(), tags.end(), std::to_string(tag)) != tags.end());
+    k.key(key::kEscape);
+    CHECK(k.editor->completions().empty() && k.editor->scripting());
+    k.key(key::kEscape);
+    CHECK(!k.editor->scripting());
+}
+
+// Ctrl+click on a tag in the script: back to the map, with the sectors that have it selected. Copy and paste go by
+// the system's clipboard; a problem clicked puts the cursor on its line.
+void testScriptLinks(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    int tag = 0;
+    for (const Sector &s : k.editor->level().sectors)
+        tag = tag ? tag : s.tag;
+    k.key(key::kF1 + 3);
+    typeText(k, "on start\nlight " + std::to_string(tag) + " 200\nend\non trigger 999\nstop\nend");
+    CHECK(k.editor->scriptProblems().size() == 1 && !k.editor->scriptProblems()[0].error);
+    CHECK(k.editor->scriptProblems()[0].line == 4);
+    const auto problem = k.editor->fieldAt("Problem 1");
+    CHECK(problem.has_value());
+    if (problem)
+        k.click(problem->first, problem->second);
+    CHECK(k.editor->scriptText().cursor() == edit::TextPlace({3, 0}));
+
+    k.key('a', keymod::kCtrl);
+    k.key('c', keymod::kCtrl);
+    CHECK(k.sys.clipboardText() == k.editor->scriptText().text().substr(0, k.editor->scriptText().text().size() - 1));
+    k.sys.setClipboardText("# pasted\n");
+    k.key(key::kEnd, keymod::kCtrl);
+    k.key('v', keymod::kCtrl);
+    CHECK(k.editor->scriptText().lines().back() == "" && k.editor->scriptText().lines()[5] == "end# pasted");
+
+    // The tag on line 2, after "light ": a click on it, with Ctrl, a few pixels into it.
+    const std::string &line = k.editor->scriptText().lines()[1];
+    const auto at = k.editor->scriptScreenPlace({1, int(line.find(std::to_string(tag))) + 1});
+    Event e;
+    e.type = EventType::kMouseDown;
+    e.button = MouseButton::kLeft;
+    e.mouseX = at.first;
+    e.mouseY = at.second;
+    e.clicks = 1;
+    e.mods = keymod::kCtrl;
+    k.send(e);
+    std::vector<int> tagged;
+    for (size_t i = 0; i < k.editor->level().sectors.size(); ++i)
+        if (k.editor->level().sectors[i].tag == tag)
+            tagged.push_back(int(i));
+    CHECK(!k.editor->scripting() && k.editor->selection() == std::set<int>(tagged.begin(), tagged.end()));
+    CHECK(k.editor->unsaved());
+}
+
 static const reluva::test::Suite
     kSuite("strata.unit.editor",
            {
@@ -1755,6 +1896,9 @@ static const reluva::test::Suite
                {"key list", [](const std::filesystem::path &tmp) { testKeyList(tmp); }},
                {"shape and curve", [](const std::filesystem::path &tmp) { testShapeAndCurve(tmp); }},
                {"tracing", [](const std::filesystem::path &tmp) { testTracing(tmp); }},
+               {"script page", [](const std::filesystem::path &tmp) { testScriptPage(tmp); }},
+               {"script completion", [](const std::filesystem::path &tmp) { testScriptCompletion(tmp); }},
+               {"script links", [](const std::filesystem::path &tmp) { testScriptLinks(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
                {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},

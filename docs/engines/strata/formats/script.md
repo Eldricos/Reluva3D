@@ -17,8 +17,11 @@ light, and end the map.
 The language is Strata's own design. The idea, a map's events running
 small scripts, is from the games of the time that came after Doom, such
 as Hexen's; nothing of their languages or their compiled forms is used.
-It is written in any text editor, not Strata's: the editor reads the
-file again each time it checks the map or plays it.
+It's written on the editor's script page (F4), which colours it,
+shows its mistakes as it's typed and offers what a word could be
+([editor.md](../systems/editor.md#the-script-page)), or in any text
+editor: the editor reads the file again as the page opens with no
+changes of its own, and checks and plays what the page holds.
 
 ```text
 # The armoury: its door opens when the guards are dead, and the alarm

@@ -59,6 +59,8 @@ public:
     ///@}
     /** The last setMouseConfinementAllowed()'s: whether the window may hold the pointer. */
     bool mouseConfinementAllowed() const { return _confinementAllowed; }
+    std::string clipboardText() const override { return _clipboard; }
+    void setClipboardText(const std::string &text) override { _clipboard = text; }
 
 private:
     int _width = 0;
@@ -70,6 +72,7 @@ private:
     bool _cursorVisible = true;
     int _cursorChanges = 0;
     bool _confinementAllowed = true;
+    std::string _clipboard; // what setClipboardText() put there, as a system keeps it for other programs
 };
 
 } // namespace reluva

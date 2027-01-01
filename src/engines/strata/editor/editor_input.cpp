@@ -245,6 +245,10 @@ void Editor::event(const Event &e) {
         _sys.setTextInput(false);
         t.apply(t.text);
     }
+    if (_scripting && _popup == Popup::kNone && !_typing) {
+        scriptEvent(e);
+        return;
+    }
     if (_typing || _popup != Popup::kNone) {
         if (e.type == EventType::kTextInput) {
             if (_typing) {
@@ -628,7 +632,9 @@ void Editor::keyDown(const Event &e) {
         if (f == 1) {
             _popup = Popup::kHelp;
             _scroll = 0;
-        } else if (f == 5)
+        } else if (f == 4)
+            openScript();
+        else if (f == 5)
             runChecks();
         else if (f == 9)
             testPlay(shift(e));
@@ -848,6 +854,8 @@ void Editor::key3D(const Event &e) {
         _popup = Popup::kHelp;
         _scroll = 0;
     }
+    if (k == key::kF1 + 3)
+        openScript();
     if (k == key::kF1 + 4)
         runChecks();
     if (k == key::kF1 + 8)

@@ -814,6 +814,20 @@ void checkScript(const Level &level, const ThingCatalog &things, std::vector<Pro
                            ". Play goes on without the script."});
         return;
     }
+    for (const ScriptNote &n : scriptNotes(level, things, script)) {
+        if (n.wall != kNone)
+            out.push_back({S::kWarning, W::kWall, n.wall, middle(level, level.walls[size_t(n.wall)]), n.text});
+        else
+            out.push_back({S::kWarning,
+                           W::kMap,
+                           kNone,
+                           {},
+                           "The script's \"on\" at line " + std::to_string(n.handlerLine) + " " + n.text});
+    }
+}
+
+std::vector<ScriptNote> scriptNotes(const Level &level, const ThingCatalog &things, const Script &script) {
+    std::vector<ScriptNote> out;
     std::set<int> triggered;
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
@@ -824,9 +838,10 @@ void checkScript(const Level &level, const ThingCatalog &things, std::vector<Pro
             return h.event == ScriptEvent::kTrigger && h.arg == w.tag;
         });
         if (!handled)
-            out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
+            out.push_back({0, 0,
                            "Wall " + std::to_string(i) + " runs the script's \"on trigger " + std::to_string(w.tag) +
-                               "\", which the script doesn't have."});
+                               "\", which the script doesn't have.",
+                           int(i)});
     }
     const auto sectorTagged = [&](int tag) {
         return std::any_of(level.sectors.begin(), level.sectors.end(), [&](const Sector &s) { return s.tag == tag; });
@@ -842,38 +857,24 @@ void checkScript(const Level &level, const ThingCatalog &things, std::vector<Pro
                            [&](const Thing &t) { return t.type == "teleport_dest" && t.tag == tag; });
     };
     for (const ScriptHandler &h : script.handlers) {
-        const std::string where = "The script's \"on\" at line " + std::to_string(h.line);
         const std::string tag = std::to_string(h.arg);
         if (h.event == ScriptEvent::kTrigger && !triggered.contains(h.arg))
-            out.push_back({S::kWarning,
-                           W::kMap,
-                           kNone,
-                           {},
-                           where + " is for trigger " + tag + ", but no wall's Run Script special has that tag."});
+            out.push_back(
+                {h.line, h.line, "is for trigger " + tag + ", but no wall's Run Script special has that tag."});
         else if (h.event == ScriptEvent::kEnter && !sectorTagged(h.arg))
-            out.push_back({S::kWarning,
-                           W::kMap,
-                           kNone,
-                           {},
-                           where + " is for entering tag " + tag + ", but no sector has that tag."});
+            out.push_back({h.line, h.line, "is for entering tag " + tag + ", but no sector has that tag."});
         else if (h.event == ScriptEvent::kKilled && !monsterTagged(h.arg))
-            out.push_back({S::kWarning,
-                           W::kMap,
-                           kNone,
-                           {},
-                           where + " is for tag " + tag + "'s monsters killed, but no monster has that tag."});
+            out.push_back({h.line, h.line, "is for tag " + tag + "'s monsters killed, but no monster has that tag."});
         for (const ScriptStep &s : h.steps) {
             const bool sectors = s.op == ScriptOp::kSpecial || s.op == ScriptOp::kLight;
             if ((sectors && !sectorTagged(s.tag)) || (s.op == ScriptOp::kSpawn && !destination(s.tag)))
-                out.push_back({S::kWarning,
-                               W::kMap,
-                               kNone,
-                               {},
-                               where +
-                                   (sectors ? " works sectors tagged " : " spawns at teleport destinations tagged ") +
-                                   std::to_string(s.tag) + ", but there are none."});
+                out.push_back(
+                    {s.line, h.line,
+                     std::string(sectors ? "works sectors tagged " : "spawns at teleport destinations tagged ") +
+                         std::to_string(s.tag) + ", but there are none."});
         }
     }
+    return out;
 }
 
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,

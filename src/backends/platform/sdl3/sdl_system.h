@@ -151,6 +151,8 @@ public:
     bool joystickEventSample(int player, GamepadState &out) const override;
     void setJoystickEventPlayers(int players) override;
     void setTextInput(bool on) override;
+    std::string clipboardText() const override;
+    void setClipboardText(const std::string &text) override;
     void setMouseCursorVisible(bool visible) override;
     void setMouseCursor(const Cursor *cursor) override;
     void setVideoMode(int width, int height, bool fullscreen) override;

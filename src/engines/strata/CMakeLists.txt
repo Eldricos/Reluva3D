@@ -39,7 +39,9 @@ reluva_add_engine(strata
         editor/editor_geometry.cpp
         editor/editor_input.cpp
         editor/editor_panel.cpp
+        editor/editor_script.cpp
         editor/project_ops.cpp
+        editor/script_text.cpp
         editor/shape_ops.cpp
         editor/texture_ops.cpp
         game/things.cpp
@@ -78,6 +80,7 @@ reluva_add_engine_tests(strata
         ${tests}/unit/checks.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
+        ${tests}/unit/script_text.cpp
         ${tests}/unit/shapes.cpp
         ${tests}/unit/frontend.cpp
         ${tests}/unit/lockstep.cpp
@@ -94,4 +97,4 @@ reluva_add_engine_tests(strata
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.breaking unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.marks unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.shapes unit.specials unit.world engine)
+        unit.breaking unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.marks unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.scripttext unit.shapes unit.specials unit.world engine)

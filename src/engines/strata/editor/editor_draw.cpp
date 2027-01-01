@@ -87,6 +87,21 @@ void Editor::draw(Surface &screen) {
     _panelW = int(340 * _u);
     _statusH = int(28 * _u);
     _nextHits.clear();
+    if (_scripting) {
+        // Popups turn typing off as they close: the page turns it on again.
+        if (_popup != Popup::kNone) {
+            _scriptInput = false;
+        } else if (!_scriptInput && !_typing) {
+            _sys.setTextInput(true);
+            _scriptInput = true;
+        }
+        drawScript();
+        drawToolbar();
+        drawStatus();
+        drawPopup();
+        _hits = std::move(_nextHits);
+        return;
+    }
     if (_3d)
         draw3D();
     else

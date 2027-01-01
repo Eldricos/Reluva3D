@@ -8,6 +8,7 @@
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/editor/script_text.h"
 #include "engines/strata/editor/shape_ops.h"
 #include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/game/world.h"
@@ -67,7 +68,27 @@ public:
      */
     void setSkill(int skill, bool only);
     /** Whether the map has changes not saved. */
-    bool unsaved() const { return _dirty; }
+    bool unsaved() const { return _dirty || scriptUnsaved(); }
+
+    /** A problem with the script being edited, on its line (0 for one on no line): for the script page. */
+    struct ScriptProblem {
+        int line = 0;
+        std::string text;
+        bool error = false; // the compiler's, with which the script doesn't run; else a warning against the map
+    };
+    /** Whether the script page is showing, and its text and problems: for tests. */
+    ///@{
+    bool scripting() const { return _scripting; }
+    const edit::ScriptText &scriptText() const { return _script; }
+    const std::vector<ScriptProblem> &scriptProblems() const { return _scriptProblems; }
+    /** The completion's choices showing, and which is picked: none when it's closed. */
+    const std::vector<std::string> &completions() const;
+    int completionPicked() const { return _completionPick; }
+    /** Where a place in the script is on screen, as the last frame drew it: the middle of its line's row. */
+    std::pair<int, int> scriptScreenPlace(edit::TextPlace p) const;
+    /** What the last checks (F5, a save or a test) found. */
+    const std::vector<Problem> &problems() const { return _problems; }
+    ///@}
 
     /** Saves the map to the project's maps folder. */
     Error save();
@@ -202,7 +223,22 @@ private:
     void backUp();        // the changes not saved, a while after the first of them
     void offerBackup();   // as a map opens: its changes not saved, if they're newer than its file
     void curveSelected(); // the walls selected bent by the panel's pieces and bulge
-    void loadTracing();   // the open map's tracing picture, from tracing.ini
+    void openScript();    // the script page, with the open map's script
+    void closeScript();
+    bool scriptUnsaved() const;
+    Error saveScript();   // the script page's text to the map's .script, or the file taken away if it's empty
+    void refreshScript(); // _scriptProblems, after the text changes
+    void scriptEvent(const Event &e);
+    void scriptKey(const Event &e);
+    void scriptEdited(); // after any change to the text: its problems, the cursor in view, the completion
+    void
+    openCompletion(bool asked); // asked with Ctrl+Space, else as a word's typed: only if there's something to offer
+    void acceptCompletion();
+    void keepCursorInView();
+    edit::TextPlace scriptPlaceAt(int x, int y) const;
+    float scriptX(const std::string &line, int col) const;
+    void drawScript();
+    void loadTracing(); // the open map's tracing picture, from tracing.ini
     void saveTracing();
     bool readTracingImage(); // the picture's file, into _tracingImage; false with the reason on the status line
     void drawTracing();
@@ -395,6 +431,20 @@ private:
     int _curvePieces = 8; // and Curve's
     float _curveBulge = 32;
     Tracing _tracing;
+    bool _scripting = false;   // the script page showing, in place of the map
+    bool _scriptInput = false; // text input turned on for it: popups turn it off
+    edit::ScriptText _script;
+    std::string _scriptFor; // the map whose script _script holds; empty when none's been read
+    std::vector<ScriptProblem> _scriptProblems;
+    int _scriptTop = 0;   // the first line shown
+    int _scriptRows = 30; // how many lines the page showed, at the last frame
+    int _scriptTextX = 0; // where the lines' text starts on screen, at the last frame
+    int _scriptTextY = 0;
+    int _scriptRowH = 20;
+    bool _scriptDragging = false;
+    bool _swallowText = false; // a key with Ctrl was the last event, so text coming now is its, not typed
+    std::optional<edit::Completion> _completion;
+    int _completionPick = 0;
     image::Image _tracingImage; // empty when there's none, or it can't be read
 };
 

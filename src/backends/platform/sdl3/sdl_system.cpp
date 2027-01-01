@@ -1089,6 +1089,17 @@ void SdlSystem::setTextInput(bool on) {
         SDL_StopTextInput(_window);
 }
 
+std::string SdlSystem::clipboardText() const {
+    char *text = SDL_GetClipboardText();
+    std::string out = text ? text : "";
+    SDL_free(text);
+    return out;
+}
+
+void SdlSystem::setClipboardText(const std::string &text) {
+    SDL_SetClipboardText(text.c_str());
+}
+
 void SdlSystem::setMouseCursorVisible(bool visible) {
     _cursorVisible = visible;
     // A cursor we draw keeps the system's pointer hidden.

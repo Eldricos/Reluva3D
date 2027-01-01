@@ -109,6 +109,10 @@ public:
     virtual bool pollEvent(Event &event) = 0;
     /** Whether typed text arrives as TextInput events (off by default). */
     virtual void setTextInput(bool on) { (void)on; }
+    /** The text on the system's clipboard, as UTF-8: empty when there's none, or no clipboard. */
+    virtual std::string clipboardText() const { return {}; }
+    /** Puts text on the system's clipboard, for other programs; does nothing where there's none. */
+    virtual void setClipboardText(const std::string &text) { (void)text; }
     /**
      * Whether the system's mouse pointer shows over the game (for games
      * that draw their own).

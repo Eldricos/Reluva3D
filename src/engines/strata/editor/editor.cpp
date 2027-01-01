@@ -88,6 +88,11 @@ void Editor::open(const std::string &name) {
     _popup = Popup::kNone;
     _typing.reset();
     _3d = false;
+    if (_scripting)
+        closeScript();
+    _scriptFor.clear();
+    _script.set("");
+    _scriptProblems.clear();
     loadTracing();
     // The whole map in view, or the grid's middle for a new one.
     const Box &b = _level.bounds();
@@ -128,6 +133,10 @@ Error Editor::save() {
     _dirty = false;
     _changedAt.reset();
     std::filesystem::remove(backupFile(_mapName, "auto"), ec);
+    if (Error e = saveScript()) {
+        status("Saved " + _mapName + ", but not its script: " + e.message);
+        return e;
+    }
     _problems = checkMapInProject(_level, _content);
     const size_t errors = size_t(std::count_if(
         _problems.begin(), _problems.end(), [](const Problem &p) { return p.severity == Problem::Severity::kError; }));
@@ -504,9 +513,11 @@ bool Editor::surfacePicked(const Pick &p) const {
 }
 
 void Editor::rereadScript() {
-    // The script is written in a text editor, not this one: what was saved to its file since is what's checked
-    // and played.
-    if (hasMap())
+    // The script page's text, saved or not, is what's checked and played; else what's in its file, which may have
+    // been changed in another editor since.
+    if (scriptUnsaved())
+        _level.script = _script.text();
+    else if (hasMap())
         _level.script = readScript(_content.project.mapFile(_mapName));
 }
 
@@ -544,7 +555,7 @@ void Editor::resume() {
 }
 
 void Editor::leave(Request then) {
-    if (!_dirty) {
+    if (!unsaved()) {
         _request = then;
         return;
     }
@@ -556,6 +567,7 @@ void Editor::leave(Request then) {
         },
         [this, then] {
             _dirty = false;
+            _script.saved();
             _request = then;
         });
 }

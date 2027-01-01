@@ -20,34 +20,14 @@ constexpr int kMostNumber = 1000000000;
 constexpr int kMostTag = 1 << 20;
 constexpr int kMostSeconds = 3600; // a wait's or every's
 
-// A line's words: a "..." is one, its quotes kept so a message is told from a name; # to the line's end is a
-// comment, but not inside quotes.
 bool words(std::string_view line, std::vector<std::string> &out) {
+    static thread_local std::vector<ScriptWord> found;
+    size_t comment = 0;
+    const bool closed = scriptWords(line, found, comment);
     out.clear();
-    size_t i = 0;
-    while (i < line.size()) {
-        const char c = line[i];
-        if (c == '#')
-            break;
-        if (std::isspace(static_cast<unsigned char>(c))) {
-            ++i;
-            continue;
-        }
-        if (c == '"') {
-            const size_t close = line.find('"', i + 1);
-            if (close == std::string_view::npos)
-                return false;
-            out.emplace_back(line.substr(i, close - i + 1));
-            i = close + 1;
-            continue;
-        }
-        size_t end = i;
-        while (end < line.size() && !std::isspace(static_cast<unsigned char>(line[end])) && line[end] != '#')
-            ++end;
-        out.emplace_back(line.substr(i, end - i));
-        i = end;
-    }
-    return true;
+    for (ScriptWord &w : found)
+        out.push_back(std::move(w.text));
+    return closed;
 }
 
 bool wholeNumber(const std::string &s, int low, int high, int &out) {
@@ -86,12 +66,7 @@ bool seconds(const std::string &s, int &ticks) {
 }
 
 bool isName(const std::string &s) {
-    if (s.empty() || !(std::islower(static_cast<unsigned char>(s[0])) || s[0] == '_'))
-        return false;
-    for (const char c : s)
-        if (!(std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)) || c == '_'))
-            return false;
-    return true;
+    return scriptName(s);
 }
 
 class Compiler {
@@ -322,6 +297,7 @@ private:
     std::optional<ScriptError> add(ScriptStep s) {
         if (_handler->steps.size() >= kMostSteps)
             return fail("an \"on\" block has at most 65536 steps");
+        s.line = _line;
         _handler->steps.push_back(std::move(s));
         return std::nullopt;
     }
@@ -367,6 +343,81 @@ private:
 };
 
 } // namespace
+
+// A "..." is one word, its quotes kept so a message is told from a name; # to the line's end is a comment, but not
+// inside quotes.
+bool scriptWords(std::string_view line, std::vector<ScriptWord> &out, size_t &comment) {
+    out.clear();
+    comment = line.size();
+    size_t i = 0;
+    while (i < line.size()) {
+        const char c = line[i];
+        if (c == '#') {
+            comment = i;
+            break;
+        }
+        if (std::isspace(static_cast<unsigned char>(c))) {
+            ++i;
+            continue;
+        }
+        if (c == '"') {
+            const size_t close = line.find('"', i + 1);
+            if (close == std::string_view::npos) {
+                out.push_back({i, std::string(line.substr(i))});
+                return false;
+            }
+            out.push_back({i, std::string(line.substr(i, close - i + 1))});
+            i = close + 1;
+            continue;
+        }
+        size_t end = i;
+        while (end < line.size() && !std::isspace(static_cast<unsigned char>(line[end])) && line[end] != '#')
+            ++end;
+        out.push_back({i, std::string(line.substr(i, end - i))});
+        i = end;
+    }
+    return true;
+}
+
+bool scriptName(std::string_view s) {
+    if (s.empty() || !(std::islower(static_cast<unsigned char>(s[0])) || s[0] == '_'))
+        return false;
+    for (const char c : s)
+        if (!(std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)) || c == '_'))
+            return false;
+    return true;
+}
+
+const std::vector<std::string> &scriptEvents() {
+    static const std::vector<std::string> kEvents{"start", "trigger", "enter", "killed", "every"};
+    return kEvents;
+}
+
+const std::vector<std::string> &scriptCommands() {
+    static const std::vector<std::string> kCommands{"message", "special", "set",   "add",         "wait", "sound",
+                                                    "spawn",   "give",    "light", "secret_exit", "exit", "stop"};
+    return kCommands;
+}
+
+const std::vector<std::string> &scriptComparisons() {
+    static const std::vector<std::string> kComparisons{"=", "!=", "<", ">", "<=", ">="};
+    return kComparisons;
+}
+
+std::vector<std::string> scriptActions() {
+    std::vector<std::string> out;
+    for (int a = 0; a < int(Action::kCount); ++a)
+        if (worksSectors(Action(a)))
+            out.emplace_back(actionName(Action(a)));
+    return out;
+}
+
+std::vector<std::string> scriptSounds() {
+    std::vector<std::string> out;
+    for (int i = 1; i < int(Sound::kCount); ++i)
+        out.emplace_back(soundName(Sound(i)));
+    return out;
+}
 
 bool worksSectors(Action a) {
     switch (a) {

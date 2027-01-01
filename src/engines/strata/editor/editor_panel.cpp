@@ -94,12 +94,12 @@ void Editor::drawToolbar() {
     int x = int(6 * _u);
     auto add = [&](const std::string &label, int w, std::function<void()> fn, bool on = false) {
         button(x, y, int(float(w) * _u), h, label, std::move(fn), on);
-        x += int(float(w) * _u) + int(4 * _u);
+        x += int(float(w) * _u) + int(3 * _u);
     };
-    auto gap = [&] { x += int(10 * _u); };
+    auto gap = [&] { x += int(6 * _u); };
     add("Vertices", 74, [this] { _3d = false, setMode(Mode::kVertices); }, !_3d && _mode == Mode::kVertices);
     add("Walls", 56, [this] { _3d = false, setMode(Mode::kWalls); }, !_3d && _mode == Mode::kWalls);
-    add("Sectors", 66, [this] { _3d = false, setMode(Mode::kSectors); }, !_3d && _mode == Mode::kSectors);
+    add("Sectors", 62, [this] { _3d = false, setMode(Mode::kSectors); }, !_3d && _mode == Mode::kSectors);
     add("Things", 62, [this] { _3d = false, setMode(Mode::kThings); }, !_3d && _mode == Mode::kThings);
     add("3D", 40, [this] { _3d = !_3d; }, _3d);
     gap();
@@ -115,9 +115,10 @@ void Editor::drawToolbar() {
     add("Undo", 50, [this] { undo(); });
     add("Redo", 50, [this] { redo(); });
     gap();
-    add(_dirty ? "Save*" : "Save", 54, [this] { save(); });
+    add(unsaved() ? "Save*" : "Save", 54, [this] { save(); });
+    add("Script", 58, [this] { _scripting ? closeScript() : openScript(); }, _scripting);
     add("Test", 48, [this] { testPlay(_3d); });
-    add("Checks", 64, [this] { runChecks(); });
+    add("Checks", 60, [this] { runChecks(); });
     add("Map", 44, [this] { openMapInfo(); });
     add("Project", 66, [this] {
         _popup = Popup::kMaps;
@@ -139,7 +140,10 @@ void Editor::drawStatus() {
     const int ty = y + (_statusH - _canvas.lineHeight(size)) / 2;
     std::string left = _now < _statusUntil ? _status : "";
     if (left.empty()) {
-        if (_3d)
+        if (_scripting)
+            left =
+                "Ctrl+Space offers what a word could be; Ctrl+click a tag to find it on the map; F4 back to the map.";
+        else if (_3d)
             left = "WASD move, Space and C up and down, right-drag to look, click to pick; Tab for the map.";
         else if (_tool == Tool::kPolygon)
             left = "Click each corner; the first again or Enter finishes; right-click takes one back.";
@@ -155,7 +159,7 @@ void Editor::drawStatus() {
     std::string right = (_3d ? number(_camera.pos.x) + ", " + number(_camera.pos.y) + "  z " + number(_camera.z)
                              : number(c.x) + ", " + number(c.y)) +
                         "   grid " + std::to_string(_grid) + (_snap ? "" : " (off)") + "   " + _mapName +
-                        (_dirty ? "*" : "");
+                        (unsaved() ? "*" : "");
     _canvas.text(_w - _panelW - _canvas.textWidth(right, size) - int(10 * _u) + _panelW, ty, right, size, kText);
 }
 
@@ -503,6 +507,12 @@ const std::vector<std::pair<std::string, std::string>> &editorKeys() {
         {"R", "Draw a sector as a rectangle"},
         {"N", "Draw a sector as a regular shape, dragged from its middle to a corner"},
         {"I", "Show or hide the tracing picture"},
+        {"F4", "The map's script, to edit; F4 or Escape goes back to the map"},
+        {"Script: Ctrl+Space", "What the word at the cursor could be; Up, Down and Tab or Enter pick"},
+        {"Script: Ctrl+click", "On a tag: back to the map, with what has the tag selected"},
+        {"Script: Tab, Shift+Tab", "The lines selected a step in or out"},
+        {"Script: Ctrl+C, Ctrl+X, Ctrl+V", "Copy, cut and paste, with other programs"},
+        {"Script: Ctrl+Z, Ctrl+Y", "Undo and redo in the script, apart from the map's"},
         {"M", "Measure: the length and direction of a line dragged out"},
         {"K", "Cut: a sector split in two by a line dragged from wall to wall"},
         {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
@@ -1443,7 +1453,7 @@ void Editor::drawPopup() {
                         _sys.setTextInput(false);
                         open(name);
                     };
-                    if (_dirty)
+                    if (unsaved())
                         confirm("Leave " + _mapName + " without saving its changes?", go, {});
                     else
                         go();
@@ -1463,7 +1473,7 @@ void Editor::drawPopup() {
                         _sys.setTextInput(false);
                         open(name);
                     };
-                    if (_dirty)
+                    if (unsaved())
                         confirm("Leave " + _mapName + " without saving its changes?", go, {});
                     else
                         go();
