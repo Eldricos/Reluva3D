@@ -99,8 +99,8 @@ Each ends with something that runs, committed with its tests and pages.
 8. **The game** (done): the other tutorials, played to their ends, both
    campaigns' missions, the computer player, saves, weather and effects,
    and the [launcher checklist](../../launcher-integration.md#checklist).
-   The campaigns' missions run and lead on to each other, but none has
-   been won by playing it: that's phase 10's.
+   The campaigns' missions run and lead on to each other; playing them
+   through is phase 10's.
 9. **Skirmish and multiplayer** (done): the 23 of the 31 maps that the game
    offers, up to 4 players over UDP between copies of Reluva
    ([systems/multiplayer.md](systems/multiplayer.md)). Each copy plays the same game in step, with
@@ -108,8 +108,10 @@ Each ends with something that runs, committed with its tests and pages.
    [maths](../../common/maths.md) and
    [random numbers](../../common/random.md) have to come out the same
    everywhere from phase 6 on.
-10. **Checked through** (next): both campaigns played to the end by a person
-    beside the original, and the 1.1 patch.
+10. **Checked through** (under way): the cut scenes and the scripts' last
+    commands are done, and 18 of the campaigns' 21 missions have been won by
+    a program giving orders, with help. What's left: both campaigns played
+    to the end by a person beside the original, and the 1.1 patch.
 
 ### What could go wrong
 

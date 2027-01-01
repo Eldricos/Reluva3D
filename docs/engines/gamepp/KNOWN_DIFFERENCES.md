@@ -24,10 +24,10 @@ None yet.
 
 ## Not yet as the original
 
-- **Only the tutorials have been played to their ends.** What a campaign
-  mission needs late in it may still be missing: the log names any command
-  that isn't done. What's to come, and in what order, is in
-  [PLAN.md](PLAN.md).
+- **The campaigns haven't been played by a person.** Something a mission
+  needs may still go wrong in it. Three haven't been won in any way: the
+  Empire's second and ninth, and the Rebels' first
+  ([TESTING.md](TESTING.md#last-checked)).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
 - **Chance falls otherwise.** The computer player's name in a skirmish is

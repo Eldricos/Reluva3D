@@ -16,7 +16,7 @@ files):
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
 | `gamepp.unit.input` | The mouse's event, which key does what, and both turned off by a script |
 | `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; lines against it; the sky's dome |
-| `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; what every PC of a game has, on two machines; damaged scripts run |
+| `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads and how they end, inheritance, objects made and stopped, events, operators, chance; what every PC of a game has, on two machines; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
 | `gamepp.unit.movies` | Cut scenes: when one is over, one that isn't there, the black above and below, the picture waiting for the sound |
@@ -100,6 +100,9 @@ seconds.
 - The second and third tutorials, in the same way. In the third, Dellis
   goes into the house by Shift and a right-click on it; a right-click
   alone fires at it. Dellis's death ends it with *Mission failure*.
+- Both campaigns, from a new player to the credits, each mission won, with
+  its cut scene before it where it has one. Nobody has done this. In the
+  Rebels' first, Brenn takes the Empire's transport by Shift and a right-click on it.
 - In a mission: Esc's menu, its four screens of options, help,
   objectives, and a game saved and loaded.
 - A skirmish against the computer, to a win or a defeat and the score.
@@ -124,3 +127,4 @@ seconds.
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The first tutorial in Reluva, from the menus through its orders and all its lessons to *Mission success* and the score, with the mouse and keys given by a program; seen in pictures. The menus' music plays, by its loudness; nothing listened to |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The second and third tutorials in Reluva to *Mission success*, and the third to *Mission failure*, with the mouse and keys given by a program. All 24 missions started and ran; the campaigns led from one to the next as far as the credits with each win called for, not earned. The options' screens, help, objectives, saving and loading from a mission's menu. Dust, the land and the Empire's briefing room beside the hosted game's, by eye. Not by a person, nothing listened to, no controller, no real graphics card |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The seven skirmish maps against the computer with an idle player for 7,000 frames or more: lost on three of them, with the computer still at it on the others. One won with the makers' own message that destroys a team, and followed to the score and the menus. One saved and loaded, which went on the same. Two to four copies of Reluva through the game's own screens, on all 23 maps between people, on a network in memory and over UDP on one PC, found by searching and by address ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)). The mouse and keys given by a program. Not between two PCs, and not by a person |
+| 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | 18 of the campaigns' 21 missions won through their own scripts by a program giving their units orders through the scripts' own messages: all but the Empire's second and ninth and the Rebels' first, which weren't won. With help: no unit of the player's could be killed in any, and the enemy's could by a single hit in 13 (all but the Empire's first, sixth and seventh, and the Rebels' eighth and eleventh). The opening's movies, *View Introduction* and the first campaign's first movie looked at in pictures. Not by a person, nothing listened to |

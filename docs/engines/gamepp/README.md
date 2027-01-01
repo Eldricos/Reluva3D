@@ -10,7 +10,7 @@ its program calls Ronin's engine, which runs the game from its own scripts
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials and skirmishes play to their end, and up to 4 people can play each other; its campaigns' missions start but none has been played through |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials and skirmishes play to their end, and up to 4 people can play each other; 18 of its campaigns' 21 missions have been won by a program with help, none yet by a person |
 
 ## Where it stands
 
@@ -26,11 +26,11 @@ settings, the credits, and the cut scenes
 ([systems/cut-scenes.md](systems/cut-scenes.md)). The three tutorials can be
 played from their briefings to their scores. Every mission of both
 campaigns starts, its units fight, and it saves and loads; each leads to
-the next when its win is called for, as far as the credits. None of them
-has been won by playing it. Skirmishes against the computer play to
+the next as far as the credits. 18 of the 21 have been won by giving their
+units orders, with units that can't be killed; no person has played one
+through yet ([TESTING.md](TESTING.md#last-checked)). Skirmishes against the computer play to
 their end, and up to four people can play each other over a network
-([systems/multiplayer.md](systems/multiplayer.md)). The opening movies
-aren't shown.
+([systems/multiplayer.md](systems/multiplayer.md)).
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
 they hold: models, animations, landscapes, fonts, texts, pictures, sounds
