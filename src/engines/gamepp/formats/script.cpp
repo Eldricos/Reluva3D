@@ -61,7 +61,7 @@ public:
         list(out.arrays, [this](Script::Array &a) {
             version(0);
             a.sizeName = _f.u32();
-            a.unknown = _f.u32();
+            a.value = _f.u32();
             a.flag = _f.flag();
             readData(a.data);
         });

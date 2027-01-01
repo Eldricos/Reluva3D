@@ -85,7 +85,7 @@ private:
     friend class ScriptTemplates;
 
     void inherit(const ScriptTemplate &parent);
-    void placeArray(uint32_t kind, const Script::Data &data, uint32_t sizeName, uint32_t words);
+    void placeArray(uint32_t kind, const Script::Data &data, uint32_t sizeName, uint32_t words, uint32_t value);
     void addData(const std::vector<int32_t> &references);
     void addRoutines();
     void addFlags();

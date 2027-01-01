@@ -58,7 +58,7 @@ struct Script {
     };
     struct Array {
         uint32_t sizeName = 0; ///< Which name is the Int's that holds how many there are.
-        uint32_t unknown = 0;
+        uint32_t value = 0;    ///< What each starts as.
         bool flag = false;
         Data data;
     };

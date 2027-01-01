@@ -140,35 +140,40 @@ uint32_t ScriptTemplate::place(uint32_t kind, const Script::Data &data, uint32_t
     return offset;
 }
 
-void ScriptTemplate::placeArray(uint32_t kind, const Script::Data &data, uint32_t sizeName, uint32_t words) {
+void ScriptTemplate::placeArray(uint32_t kind, const Script::Data &data, uint32_t sizeName, uint32_t words,
+                                uint32_t value) {
     // As many as the variable of that name starts with.
     const std::vector<Script::Name> &names = _script.names;
     const ScriptSlot *size = sizeName < names.size() ? slot(kVariable, kInt, names[sizeName].name) : nullptr;
     const uint32_t count = size ? std::min(_data[size->offset], kMostDataWords / words) : 0;
     const uint32_t at = place(kind, data, count * words + 1);
     _data[at] = count;
+    std::fill_n(_data.begin() + ptrdiff_t(at) + 1, count * words, value);
 }
 
 void ScriptTemplate::addData(const std::vector<int32_t> &references) {
+    // An ObjectID's says which template it's for, and it starts as no object.
+    const auto starts = [&](uint32_t type, uint32_t value) {
+        if (type == kTemplateID)
+            return value < references.size() ? templateIdFrom(uint32_t(references[value]), _id) : 0;
+        return type == kObjectID ? 0 : value;
+    };
     for (const auto &v : _script.variables)
         if (v) {
             // One declared again by a child has a value of its own, in the same place.
             const ScriptSlot *inherited = slot(kVariable, v->data.type, v->data.name);
             const uint32_t at = inherited ? inherited->offset : place(kVariable, v->data, 1);
-            // An ObjectID's says which template it's for, and it starts as no object.
-            _data[at] = v->data.type == kObjectID ? 0 : v->value;
-            if (v->data.type == kTemplateID)
-                _data[at] = v->value < references.size() ? templateIdFrom(uint32_t(references[v->value]), _id) : 0;
+            _data[at] = starts(v->data.type, v->value);
         }
     for (const auto &s : _script.structures)
         if (s && !slot(kStructure, s->data.type, s->data.name))
             place(kStructure, s->data, std::max(s->words, wordsOf(s->data.type)));
     for (const auto &a : _script.arrays)
         if (a)
-            placeArray(kArray, a->data, a->sizeName, 1);
+            placeArray(kArray, a->data, a->sizeName, 1, starts(a->data.type, a->value));
     for (const auto &s : _script.structureArrays)
         if (s)
-            placeArray(kStructureArray, s->data, s->words, wordsOf(s->data.type));
+            placeArray(kStructureArray, s->data, s->words, wordsOf(s->data.type), 0);
 }
 
 ScriptRoutine ScriptTemplate::routine(const Script::Section &section) const {

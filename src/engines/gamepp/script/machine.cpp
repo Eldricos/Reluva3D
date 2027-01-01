@@ -598,19 +598,25 @@ void ScriptMachine::runMessage(ScriptFrame &frame, std::span<const uint32_t> w) 
 }
 
 const ScriptTemplate *ScriptMachine::templateOf(const ScriptFrame &frame, std::span<const uint32_t> w) const {
-    // An ObjectID variable's first value says which template it's for: the
-    // number of one of its script's references.
-    if (w.empty() || (w[0] & 0xfff) != kVariable)
-        return nullptr;
+    // The first value of an ObjectID variable, or an array of them, says which
+    // template it's for: the number of one of its script's references.
+    const uint32_t kind = w.empty() ? 0 : w[0] & 0xfff;
     const std::string name = nameAt(frame, w[0] >> 16);
-    for (const ScriptTemplate *t = frame.object->is; t; t = t->parent())
-        for (const auto &v : t->script().variables)
-            if (v && v->data.name == name && v->data.type == kObjectID) {
-                const std::vector<int32_t> &references = t->script().references;
-                return v->value < references.size()
-                           ? _templates.find(templateIdFrom(uint32_t(references[v->value]), t->id()))
-                           : nullptr;
-            }
+    const auto valueIn = [&name](const auto &all) -> std::optional<uint32_t> {
+        for (const auto &v : all)
+            if (v && v->data.name == name && v->data.type == kObjectID)
+                return v->value;
+        return std::nullopt;
+    };
+    for (const ScriptTemplate *t = frame.object->is; t; t = t->parent()) {
+        const std::optional<uint32_t> value = kind == kVariable ? valueIn(t->script().variables)
+                                              : kind == kArray  ? valueIn(t->script().arrays)
+                                                                : std::nullopt;
+        const std::vector<int32_t> &references = t->script().references;
+        if (value)
+            return *value < references.size() ? _templates.find(templateIdFrom(uint32_t(references[*value]), t->id()))
+                                              : nullptr;
+    }
     return nullptr;
 }
 
@@ -831,7 +837,10 @@ uint32_t *ScriptMachine::part(const ScriptFrame &frame, std::span<const uint32_t
     default:
         break;
     }
-    addUnsupported(text::format("part %x %x.%u", library, which, w[1] >> 16));
+    const std::vector<Script::Name> &names = frame.routine->owner->script().names;
+    addUnsupported(text::format("part %x %s.%u, which %s hasn't", library,
+                                which < names.size() ? names[which].name.c_str() : "?", w[1] >> 16,
+                                frame.object->is->name().c_str()));
     return out;
 }
 

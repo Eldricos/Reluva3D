@@ -249,6 +249,7 @@ struct MadeUpScript {
         std::string name;
         int64_t type = 0;
         int64_t sizeName = 0; ///< Which name is the Int's that says how many.
+        int64_t value = 0;    ///< What each starts as.
     };
     struct Resource {
         std::string name;
@@ -336,7 +337,7 @@ inline Bytes makeScript(const MadeUpScript &s) {
     f.u32({1});
     count(s.arrays.size());
     for (size_t i = 0; i < s.arrays.size(); ++i) {
-        f.u32({int64_t(i), 0, s.arrays[i].sizeName, 0}).u8({0});
+        f.u32({int64_t(i), 0, s.arrays[i].sizeName, s.arrays[i].value}).u8({0});
         data(s.arrays[i].name, s.arrays[i].type);
     }
     f.u32({1, 0, 1});

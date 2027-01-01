@@ -43,7 +43,7 @@ nothing after it, then the record.
 | Variable | 0 | Its first value; a flag |
 | Structure | 0 | How many words it takes |
 | Array of structures | 0 | As an array's first |
-| Array | 0 | Which name is that of the Int with its size; a number; a flag |
+| Array | 0 | Which name is that of the Int with its size; what each in it starts as; a flag |
 | Resource | 1 | A number; its file and folder (strings); an id |
 
 All have then: version (0); type, the library of it; offset; a number; an

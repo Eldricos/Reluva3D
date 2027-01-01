@@ -54,7 +54,7 @@ enum : uint32_t {
     kWithin = 0x8e,
     kLimitTo = 0x91,
     kLimitBetween = 0x93,
-    kLimitToArray = 0x94,
+    kLimitToPositive = 0x94, ///< A limit below 0 is as 0.
     kApproach = 0x96,
     kApproachDirectly = 0x98,
     kSmoothApproach = 0x9b,
@@ -294,6 +294,10 @@ const uint32_t *Operation::workNumber() {
     case kLimitTo: {
         const Number most = of(rest());
         return store(within(here(), 0, most));
+    }
+    case kLimitToPositive: {
+        const Number most = of(rest());
+        return store(most > 0 ? within(here(), 0, most) : 0);
     }
     case kLimitBetween:
         return store(within(here(), of(given(0)), of(given(1))));
@@ -845,7 +849,7 @@ const uint32_t *Operation::workTransformation() {
     switch (which) {
     case kIdentity: {
         const ScriptValue one = *constantOf(kTransformation, 1);
-        std::copy(one.begin(), one.end(), to);
+        std::copy_n(one.begin(), wordsOf(kTransformation), to);
         return to;
     }
     case kFromPlaceAndAngles: {

@@ -23,7 +23,10 @@ project's file (`project.gam`) names. The first object is
 
 Its data starts as its parent's, then has its own. An item declared again
 under the same name, kind and type is the same item with a first value of
-its own. Lines find items, messages and states by name in the object that
+its own. An array has one first value for all it holds; an ObjectID's, in an
+array too, says which template it's for, and it starts as no object. In the
+game's files 85 of the 91 arrays of ObjectIDs have one, and each is a template
+that's there. Lines find items, messages and states by name in the object that
 runs them, so a parent's line uses a child's. A message or an event of
 the child's replaces its parent's, which its Call Parent line runs
 (0x5d4d00). At most 16 templates inherit one from another (0x6c5e90).

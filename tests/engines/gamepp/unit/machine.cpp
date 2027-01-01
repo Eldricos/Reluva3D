@@ -459,6 +459,37 @@ void testScaledPoints(const std::filesystem::path &dir) {
     CHECK(std::bit_cast<float>(w.value(o, "Speed", kFloat)) == -20);
 }
 
+void testFirstValues(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({});
+    s.names.push_back({"Turned", kStructure, kTransformation}); // 4
+    s.names.push_back({"After", kStructure, kVector});          // 5
+    s.names.push_back({"Least", kVariable, kFloat});            // 6
+    s.names.push_back({"Some", kVariable, kInt});               // 7
+    s.names.push_back({"Shares", kArray, kFloat});              // 8
+    s.structures = {{"Turned", kTransformation}, {"After", kVector}};
+    s.variables.push_back({"Least", kFloat, std::bit_cast<uint32_t>(5.0f)});
+    s.variables.push_back({"Some", kInt, 3});
+    s.arrays = {{"Shares", kFloat, 7, std::bit_cast<uint32_t>(0.5f)}};
+    s.messages = {{{},
+                   {"Go",
+                    {{kSet, join({structure(5), operation(kVector, 0x10b), number(1.0f), number(2.0f), number(3.0f)})},
+                     // Only as long as it is: what comes after it stays.
+                     {kSet, join({structure(4), operation(kTransformation, 0x10a)})},
+                     // A limit below 0 is as 0.
+                     {kSet, join({variable(6), operation(kFloat, 0x94), number(-2.0f)})}}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+    CHECK(w.machine->call(o, "Go") && w.machine->unsupported().empty());
+    const auto at = [&](const char *name, uint32_t type, uint32_t kind, uint32_t word) {
+        return std::bit_cast<float>(w.value(o, name, type, kind, word));
+    };
+    CHECK(at("Turned", kTransformation, kStructure, 0) == 1 && at("Turned", kTransformation, kStructure, 1) == 0);
+    CHECK(at("After", kVector, kStructure, 0) == 1 && at("After", kVector, kStructure, 2) == 3);
+    CHECK(at("Least", kFloat, kVariable, 0) == 0);
+    CHECK(w.value(o, "Shares", kFloat, kArray, 0) == 3 && at("Shares", kFloat, kArray, 1) == 0.5f &&
+          at("Shares", kFloat, kArray, 3) == 0.5f);
+}
+
 void testText(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({});
     s.names.push_back({"Word", kStructure, kString}); // 4
@@ -559,6 +590,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"flags", testFlags},
                                                                 {"find marked", testFindMarked},
                                                                 {"positions", testPositions},
+                                                                {"first values", testFirstValues},
                                                                 {"scaled points", testScaledPoints},
                                                                 {"text", testText},
                                                                 {"angles", testAngles},
