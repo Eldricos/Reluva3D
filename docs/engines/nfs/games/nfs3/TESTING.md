@@ -67,7 +67,8 @@ per engine, this engine's in `<the window's folder>/nfs/`
 with **Make my baseline**, before making the changes it's to check.
 
 **Mod profiles with the real game** (`reluva-tool nfs content-check
-<install> [scratch folder] [instructions]`; [content-system.md](../../../../common/content-system.md),
+<install> [scratch folder] [instructions] [-package <file> <name>]...`;
+[content-system.md](../../../../common/content-system.md),
 P5.6): a content system of its own in the scratch folder, profiles
 started as the launcher starts them. Every file the game's own Windows
 functions list and read on C:, with an empty profile and with a test mod
@@ -86,7 +87,11 @@ any message the game shows, a run that ends before the clock does
 counted as the game stopping; every
 write in the profile's folder; and the install, CD and mods unchanged. The program runs only with a copy of the CD
 beside the install, as it asks for its CD; without one the run is left
-out. It is the game-files test's `content` step.
+out. It is the game-files test's `content` step. Each `-package` is a
+player's own package, a car's .zip or installer, imported as *Add Mod
+Package* does and laid out as the car `<name>`, enabled above the test
+mod: its files are listed, let through the comparison, and the run must
+read its `car.viv` from it.
 
 ### What the automated checks don't cover
 
@@ -175,6 +180,7 @@ asks to be seen working, and what has been
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 1 January 2027 | Classics (`27, 2.0`), with the CD, T65 | Linux | `reluva-tool nfs content-check -package kitt2.zip kitt -package 456g_e.exe 456g`: a fan's KITT from its .zip and EA's Ferrari 456M GT from its installer, each laid out as a new car and enabled, both `car.viv` read by the game at its start; 0 problems. Not raced |
 | 28 December 2026 | Classics (`27, 2.0`), with the CD | Linux | After the second merge of main: `content` stops at its instruction limit at `0x0051117e`, not `0x00510b48`, the same 130 files opened, 3 of them the mod's; main's emulator changes since (natives' writes found by how they take the memory, among others) change where the same number of instructions ends. Its record made again; `translation` as recorded |
 | 27 December 2026 | Classics (`27, 2.0`), with the CD, T31 | Linux | The new `translation` step passed, its record made: 2,465 lines in 3 tables, the English as a pack 0 problems, the made-up pack's 2,238 lines with letters Windows-1252 lacks (by design), 5 fonts written and a titles' alphabet of 26 letters. With made-up packs in Cyrillic and Greek and DejaVu Sans as their `font.ttf` (not committed), the main menu read in each script ([translation.md](../../../../common/translation.md#the-need-for-speeds)). The other steps weren't run again |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | The window title's version, in `reluva`; Verify Game Files' music and movies; a downloaded car refused by Add Expansion |

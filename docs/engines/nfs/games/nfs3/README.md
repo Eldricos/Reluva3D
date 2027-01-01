@@ -105,8 +105,12 @@ and movie too. The cars and tracks once offered as downloads for the game aren't
 offered as an expansion: they were single cars and tracks, not a release Reluva
 can recognise, and *Add Expansion...* says a car's folder isn't one it knows. The
 game reads every car folder in `GameData/CarModel` itself
-([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), Added cars), but a car added
-there hasn't been tried in Reluva.
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), Added cars), so a car comes
+in as a mod: *Add Mod Package* takes a car's .zip, or EA's own installer of a
+downloaded car ([ea-car-installer.md](../../../../common/ea-car-installer.md)),
+and asks for the car's folder's name. A fan's car (KITT) and EA's Ferrari 456M
+GT were read by the game that way under a profile
+([T65](../../../../common/translation.md#t65-a-real-mod-2027-01-01)).
 
 ### H-pattern shifters and clutch
 

@@ -26,6 +26,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -175,9 +176,28 @@ bool within(const std::filesystem::path &file, const std::filesystem::path &fold
     return !relative.empty() && *relative.begin() != "..";
 }
 
+// A player's package given to the check, and the name of the car or track it adds.
+struct GivenPackage {
+    std::filesystem::path file;
+    std::string slot;
+};
+
 int cmdContentCheck(int argc, char **argv) {
+    std::vector<char *> args;
+    std::vector<GivenPackage> given;
+    for (int i = 0; i < argc; ++i) {
+        if (std::string_view(argv[i]) == "-package" && i + 2 < argc) {
+            given.push_back({argv[i + 1], argv[i + 2]});
+            i += 2;
+        } else {
+            args.push_back(argv[i]);
+        }
+    }
+    argc = static_cast<int>(args.size());
+    argv = args.data();
     if (argc < 3 || argc > 5) {
-        std::fprintf(stderr, "usage: reluva-tool nfs content-check <game folder> [scratch folder] [instructions]\n");
+        std::fprintf(stderr, "usage: reluva-tool nfs content-check <game folder> [scratch folder] [instructions] "
+                             "[-package <file> <name>]...\n");
         return 2;
     }
     const std::filesystem::path scratch =
@@ -350,6 +370,23 @@ int cmdContentCheck(int argc, char **argv) {
         (err = rivalTrack.empty() ? Error::success() : check.choose(rivalTrack, "")) ||
         (err = check.addMod("unused", {{"readme.txt", marker}}, false)))
         return fail(err);
+    // The player's own packages, above the test mod, each its own car or track.
+    const ContentLayout layout = nfs::nfs3ContentLayout(folders.install);
+    std::vector<std::string> packageNames;
+    std::vector<std::string> packageFiles;
+    for (const GivenPackage &package : given) {
+        const std::string name = "package-" + package.slot;
+        if (second)
+            return fail(Error::fail("A package is checked with Need for Speed III only"));
+        if (Error err = check.addPackageFile(name, package.file, true, layout, package.slot))
+            return fail(err);
+        packageNames.push_back(name);
+        std::printf("a package, %s, as %s:\n", package.file.filename().string().c_str(), package.slot.c_str());
+        for (const auto &[file, digest] : tool::digestFiles(check.modFolder(name))) {
+            std::printf("  %s\n", file.c_str());
+            packageFiles.push_back(lowerAscii(file));
+        }
+    }
     const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
         GameTarget target;
@@ -388,6 +425,7 @@ int cmdContentCheck(int argc, char **argv) {
             "reluva.mod.lua", "reluva-script.txt", kAddedCar,         "reluva-rival.txt"};
         if (second)
             changed.insert(changed.end(), {track, rebuilt});
+        changed.insert(changed.end(), packageFiles.begin(), packageFiles.end());
         for (size_t i = 0, n = changed.size(); i < n; ++i)
             changed.push_back(std::string(kCd) + "/" + changed[i]);
         problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
@@ -469,6 +507,7 @@ int cmdContentCheck(int argc, char **argv) {
         int opened = 0;
         std::set<std::string> fromMod;
         std::set<std::string> fromCache;
+        std::map<std::string, std::set<std::string>> fromPackage;
         host.process().fileOpened = [&](const std::string &path, bool found) {
             if (!found)
                 return;
@@ -476,6 +515,10 @@ int cmdContentCheck(int argc, char **argv) {
             const auto file = host.process().hostPath(path, false);
             if (within(file, check.modFolder("test")))
                 fromMod.insert(lowerAscii(file.lexically_relative(check.modFolder("test")).generic_string()));
+            for (const std::string &name : packageNames)
+                if (within(file, check.modFolder(name)))
+                    fromPackage[name].insert(
+                        lowerAscii(file.lexically_relative(check.modFolder(name)).generic_string()));
             // <cache>/<key>/<name>
             const auto cached = file.lexically_relative(target.savePath / "cache");
             if (!cached.empty() && *cached.begin() != ".." && std::distance(cached.begin(), cached.end()) > 1)
@@ -536,6 +579,15 @@ int cmdContentCheck(int argc, char **argv) {
             std::printf("  the car the mod adds wasn't read\n");
             ++problems;
         }
+        for (size_t i = 0; i < packageNames.size(); ++i) {
+            for (const std::string &name : fromPackage[packageNames[i]])
+                std::printf("  from %s: %s\n", given[i].file.filename().string().c_str(), name.c_str());
+            const std::string car = "gamedata/carmodel/" + lowerAscii(given[i].slot) + "/car.viv";
+            if (fromPackage[packageNames[i]].count(car) == 0) {
+                std::printf("  %s's car wasn't read\n", given[i].file.filename().string().c_str());
+                ++problems;
+            }
+        }
         if (second && fromMod.count(track) == 0) {
             std::printf("  the CD's track wasn't read from the mod\n");
             ++problems;
@@ -595,7 +647,7 @@ int cmdCaptureCheck(int argc, char **argv) {
 
 const tool::Commands
     kCommands("nfs", {
-                         {"content-check", "<game folder> [scratch folder] [instructions]",
+                         {"content-check", "<game folder> [scratch folder] [instructions] [-package <file> <name>]...",
                           "Need for Speed III or II SE under mod profiles of a scratch content "
                           "system, started as the launcher starts them: the files its own Windows "
                           "functions find on C: and D: with an empty profile and a test mod (with "
@@ -603,7 +655,8 @@ const tool::Commands
                           "patch to each program and a script) against none, its "
                           "program run with the mod (3,000,000,000 instructions unless told, NFS II SE's into a race "
                           "with 9,000,000,000), and "
-                          "the install, CD and mods unchanged after",
+                          "the install, CD and mods unchanged after; each -package a player's car package, "
+                          "laid out as the car <name>, whose car.viv the run must read",
                           cmdContentCheck},
                          {"capture-check", "<release folder> <changed copy> [scratch folder]",
                           "a copy of Need for Speed III or II SE changed outside Reluva against a "

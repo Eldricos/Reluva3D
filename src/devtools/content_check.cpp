@@ -114,6 +114,29 @@ Error ContentCheck::addPackage(const std::string &name, const std::map<std::stri
     return used ? _manager.setEnabled(_modded, id, true) : Error::success();
 }
 
+Error ContentCheck::addPackageFile(const std::string &name, const std::filesystem::path &package, bool used,
+                                   const ContentLayout &layout, const std::string &slot) {
+    ContentPackageInfo info;
+    if (Error err = inspectContentPackage(package, {}, info))
+        return err;
+    const ContentLayoutCheck check = checkContentLayout(layout, info.names);
+    std::vector<ContentLayoutChoice> choices;
+    // Of other ways to lay it out, the first.
+    for (const ContentLayoutGroup &group : check.groups)
+        choices.push_back({!check.alternatives || choices.empty(), group.slots < 0       ? std::string()
+                                                                   : group.named.empty() ? slot
+                                                                                         : group.named});
+    std::map<std::string, std::string> placed;
+    if (Error err = placeContentPackage(layout, check, choices, placed))
+        return err;
+    std::string id;
+    std::vector<std::string> warnings;
+    if (Error err = _manager.importPackage(package, id, warnings, {}, &placed))
+        return err;
+    _ids[name] = id;
+    return used ? _manager.setEnabled(_modded, id, true) : Error::success();
+}
+
 Error ContentCheck::use(const std::string &name, bool used) {
     const auto it = _ids.find(name);
     if (it == _ids.end())
@@ -145,7 +168,7 @@ Error ContentCheck::shareFirst() {
     ContentDedupReport report;
     if (Error err = _manager.shareIdenticalFiles(report))
         return err;
-    std::ofstream out(std::filesystem::u8path(file), std::ios::binary | std::ios::app);
+    std::ofstream out(std::filesystem::path(file), std::ios::binary | std::ios::app);
     out << _game.target << ": " << report.files << " files looked at, " << report.shared << " shared (" << report.bytes
         << " bytes), " << report.unsupported << " on a disk that can't share, " << report.problems.size()
         << " problems\n";

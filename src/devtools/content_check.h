@@ -48,6 +48,13 @@ public:
     Error addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used,
                      const ContentLayout *layout = nullptr);
     /**
+     * A player's own package file, imported as Add Mod Package does it and
+     * laid out by `layout`: each part taken, a car or track that the
+     * player would name named `slot`, else its folder's own name.
+     */
+    Error addPackageFile(const std::string &name, const std::filesystem::path &package, bool used,
+                         const ContentLayout &layout, const std::string &slot);
+    /**
      * Have the modded profile take `resource` (the game's name for it) from
      * the mod added as `name`, whatever the order; empty for the game's own
      * release.

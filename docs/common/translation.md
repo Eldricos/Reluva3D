@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T64 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T65 done.
 
 ## What it is
 
@@ -4797,7 +4797,9 @@ says what the game does, with the cause recorded.
     has one to hand: from the owner's files, or one its author
     publishes for free. Its files found, kept as a mod, played under a
     profile with the game's content step. If none is to be had, T59
-    says so and this round is left for the owner.
+    says so and this round is left for the owner. Done:
+    [T65](#t65-a-real-mod-2027-01-01), with two of Need for Speed III's
+    cars.
 66. **T66, acceptance with the real games**: every game's steps rerun,
     the check's counts for each made-up pack per game, and shots of the
     places T60 to T63 measure, with a line too long for its room
@@ -5117,6 +5119,49 @@ show only that a start which shares first plays as it did.
 
 Not done: Windows' ReFS, still not asked; the Clue and NFS III add-ons
 have one layer each, so they make no twins.
+
+#### T65: a real mod (2027-01-01)
+
+The owner gave two of Need for Speed III's car mods, kept outside the
+folder as the games are:
+
+- `kitt2.zip` (908,663 bytes): a fan's KITT, by Creepyboy40, a
+  `car.viv` and a readme saying to put it in `gamedata\carmodel\kitt`;
+- `456g_e.exe` (1,732,459 bytes): EA's Ferrari 456M GT, one of the
+  game's downloadable cars, in EA's own self-extracting installer,
+  which Reluva couldn't read.
+
+**EA's installer** was worked out from its own program, which is
+small: a table at 0xf600 of what it installs, the car's serial number
+and its files' sizes and names, then the files, as they are, end to
+end, which it copies into a new folder of `gamedata\carmodel`, or into
+the folder of the car with that serial number ([ea-car-installer.md](ea-car-installer.md),
+from the code). Reluva now reads it as a package (`common/ea_car_installer.*`):
+found by that table, right after the program's sections, its sizes
+coming to the file's end; its bytes checked against their SHA-256 when
+unpacked; a showcase's installer refused with a message, as which car
+it adds to is told only by that number. The Ferrari's has three
+files, `car.viv`, `CAR3D.BNK` and `ocar3D.bnk`, and serial number 25,
+which its `car.viv`'s `fedata.eng` has too.
+
+**End to end.** `reluva-tool nfs content-check` now takes a player's
+packages (`-package <file> <name>`), imported as *Add Mod Package*
+does, laid out by the game's layout as a new car named `<name>`, and
+enabled in the modded profile above its test mod. With the Classics
+install and its CD, and both: KITT became `GameData/CarModel/kitt`,
+its readme kept in the mod's `Readme` folder; the Ferrari
+`GameData/CarModel/456g`, its three files. The game, run under the
+profile to its instruction limit at its menus, read both `car.viv`
+files from their mods, among the test mod's files, with no message
+(KITT's serial number is 4, the Ferrari's 25, none of the game's
+own); the install, CD and mods unchanged; 0 problems. Neither car was
+raced or shown in the car list here: the game reads every car's
+archive at its start, and that's what was checked. The content
+step's record is unchanged, as it runs without packages.
+
+Tests: `common.unit.ea_car_installer`, with installers made as EA's
+are; each check was shown to fail with the code it guards broken.
+Not done: the showcases, and EA's other cars' installers, not to hand.
 
 ### Decisions
 
