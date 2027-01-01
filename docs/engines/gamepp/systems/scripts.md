@@ -79,7 +79,8 @@ handlers of each:
 | Line | |
 |---|---|
 | If, ElseIf, While, Wait If, Until | The And and Or lines after it count from the first down: Or ends it if it's true so far, And is passed over if it's false |
-| Loop, Loop Var | Counts from 0, for each depth of nesting |
+| Loop | Counts from 0, for each depth of nesting (0x5d0f80) |
+| Loop Var | Counts from 0 in the variable itself, so a script that sets it goes round again or ends the loop (0x5d15d0) |
 | For | Goes round once whatever its end, then adds its step until it's past the end |
 | Case Range | Both ends are in it, either way round |
 | Wait | So many frames; 0 goes on at once |

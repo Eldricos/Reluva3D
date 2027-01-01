@@ -55,8 +55,8 @@ struct ScriptCursor {
     bool waiting = false;
     bool finished = false;
     int32_t waited = 0;
-    uint32_t switched = 0;           ///< What the last Switch is of.
-    std::array<int32_t, 16> loops{}; ///< How often each has gone round, by how deep it's nested.
+    uint32_t switched = 0;            ///< What the last Switch is of.
+    std::array<uint32_t, 16> loops{}; ///< How often each has gone round, by how deep it's nested.
     void keep(Snapshot &s) { s(line, came, waiting, finished, waited, switched, loops); }
 };
 

@@ -102,6 +102,9 @@ void testLoops(const std::filesystem::path &dir) {
     const MadeUpLine addCounter = setInt(variable(2), kPlus, variable(0));
     CHECK(gone(dir, {command(kLoopVar, {{4}, variable(0), number(4)}), addOne, addCounter, command(kEndLoop, {{0}})}) ==
           4006000);
+    // Setting what it counts in ends it.
+    CHECK(gone(dir, {command(kLoopVar, {{4}, variable(0), number(4)}), addOne, setInt(variable(0), kPut, number(4)),
+                     command(kEndLoop, {{0}})}) == 1000000);
     CHECK(gone(dir, {command(kLoop, {{3}, number(5)}), addOne, command(kEndLoop, {{0}})}) == 5000000);
     // From 10 down to 4 by 3; a For goes round once whatever its end.
     CHECK(gone(dir, {command(kFor, {{4}, variable(0), number(10), number(4), number(-3)}), addOne, addCounter,

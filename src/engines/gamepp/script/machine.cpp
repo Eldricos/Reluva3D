@@ -496,12 +496,11 @@ void ScriptMachine::loop(ScriptFrame &frame, ScriptCursor &cursor, const ScriptL
         next(frame, cursor);
         return;
     }
-    int32_t &round = cursor.loops[line.indent % cursor.loops.size()];
-    round = cursor.came ? round + 1 : 0;
+    // One with a variable counts in it, and a script ends a loop by setting it (0x5d15d0).
     const bool counted = line.library == kLoopVar;
-    if (counted)
-        *part(frame, w.subspan(before)) = uint32_t(round);
-    if (round >= int32_t(*evaluate(frame, w.subspan(before + (counted ? kPartWords : 0)))))
+    uint32_t &round = counted ? *part(frame, w.subspan(before)) : cursor.loops[line.indent % cursor.loops.size()];
+    round = cursor.came ? round + 1 : 0;
+    if (int32_t(round) >= int32_t(*evaluate(frame, w.subspan(before + (counted ? kPartWords : 0)))))
         jump(frame, cursor, w[0]);
     else
         next(frame, cursor);
