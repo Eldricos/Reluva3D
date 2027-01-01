@@ -36,11 +36,12 @@ Model::Vec3 unit(const Model::Vec3 &v) {
     return length > 0 ? Model::Vec3{v[0] / length, v[1] / length, v[2] / length} : v;
 }
 
-float turnedTo(const Model::Vec3 &a, const Model::Vec3 &b, const Model::Vec3 &c) {
+float turnedTo(const Model::Vec3 &a, const Model::Vec3 &b, const Model::Vec3 &c, bool flat) {
     // Below 0 for a triangle seen the way round the original leaves out.
     const Model::Vec3 u = less(b, a);
     const Model::Vec3 v = less(c, a);
-    return dot(a, {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]});
+    return dot(flat ? Model::Vec3{0, 0, 1} : a,
+               {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]});
 }
 
 template<typename T>
@@ -118,13 +119,14 @@ struct Scene::Shown {
     float distance = 0;
 
     /** Those of the triangles that are seen from their front. */
-    void add(const std::vector<SceneVertex> &vertices, const std::vector<uint16_t> &triangles, bool bothSides) {
+    void add(const std::vector<SceneVertex> &vertices, const std::vector<uint16_t> &triangles, bool bothSides,
+             bool flat) {
         for (size_t t = 0; t + 2 < triangles.size(); t += 3) {
             if (std::max({triangles[t], triangles[t + 1], triangles[t + 2]}) >= vertices.size())
                 continue;
             const std::array<const SceneVertex *, 3> corner = {&vertices[triangles[t]], &vertices[triangles[t + 1]],
                                                                &vertices[triangles[t + 2]]};
-            if (!bothSides && turnedTo(corner[0]->place, corner[1]->place, corner[2]->place) > 0)
+            if (!bothSides && turnedTo(corner[0]->place, corner[1]->place, corner[2]->place, flat) > 0)
                 continue;
             for (const SceneVertex *v : corner)
                 batch.vertices.push_back(*v);
@@ -392,13 +394,13 @@ Placed Scene::mountOf(const Instance &instance, uint32_t mount) const {
     return out;
 }
 
-void Scene::addModel(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const {
+void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const {
     const Model *near = modelOf(instance);
     if (!near)
         return;
     const Object *object = numbered(_objects, instance.object);
     const Model *shows = near;
-    const Model::Vec3 away = less(instance.placed.place, camera.place);
+    const Model::Vec3 away = less(instance.placed.place, seen.camera.place);
     for (const Instance::Further &f : instance.further)
         if (const Model *m = this->model(f.model);
             m && dot(away, away) >= f.squared && m->joints.size() == near->joints.size())
@@ -439,18 +441,18 @@ void Scene::addModel(const Instance &instance, const Placed &camera, std::vector
         std::vector<SceneVertex> vertices(placed.size());
         for (size_t v = 0; v < placed.size(); ++v) {
             const Model::Vec3 at = instance.placed.at(placed[v].place);
-            vertices[v].place = camera.seen(at);
+            vertices[v].place = seen.camera.seen(at);
             vertices[v].uv = list.vertices[v].uv;
             vertices[v].colour = colour;
             if (list.hasNormals)
                 vertices[v].colour = lit(instance, colour, instead, at, unit(instance.placed.turned(placed[v].normal)));
         }
-        shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides);
+        shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides, seen.flat);
         shown.addTo(out);
     }
 }
 
-void Scene::addObject(const Instance &instance, const Object &object, const Placed &camera,
+void Scene::addObject(const Instance &instance, const Object &object, const Stage &seen,
                       std::vector<Shown> &out) const {
     for (const Object::Part &part : object.parts) {
         if (part.corners >= object.corners.size() || part.lines >= object.lines.size())
@@ -472,7 +474,7 @@ void Scene::addObject(const Instance &instance, const Object &object, const Plac
         for (size_t v = 0; v < vertices.size(); ++v) {
             SceneVertex &vertex = vertices[v];
             const Model::Vec3 at = instance.placed.at(corners.places[v]);
-            vertex.place = camera.seen(at);
+            vertex.place = seen.camera.seen(at);
             if (!corners.uvs.empty())
                 vertex.uv = corners.uvs[std::min(v, corners.uvs.size() - 1)];
             if (!corners.colours.empty())
@@ -485,7 +487,7 @@ void Scene::addObject(const Instance &instance, const Object &object, const Plac
             }
             vertex.colour[3] *= instance.fade;
         }
-        shown.add(vertices, lines.triangles, material && material->bothSides);
+        shown.add(vertices, lines.triangles, material && material->bothSides, seen.flat);
         for (size_t i = 0; i + 1 < lines.lines.size(); i += 2)
             if (lines.lines[i] < vertices.size() && lines.lines[i + 1] < vertices.size())
                 shown.addLine(vertices[lines.lines[i]], vertices[lines.lines[i + 1]]);
@@ -613,9 +615,9 @@ std::vector<SceneView> Scene::views() const {
             if (i.flat && i.flat <= _flats.size())
                 addFlat(i, seen.camera, shown);
             else if (const Object *object = numbered(_objects, i.object); object && !object->model)
-                addObject(i, *object, seen.camera, shown);
+                addObject(i, *object, seen, shown);
             else
-                addModel(i, seen.camera, shown);
+                addModel(i, seen, shown);
         }
         // What's solid first, then what's seen through from the furthest.
         std::stable_sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) {

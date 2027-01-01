@@ -233,8 +233,8 @@ public:
 
 private:
     struct Shown;
-    void addModel(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;
-    void addObject(const Instance &instance, const Object &object, const Placed &camera, std::vector<Shown> &out) const;
+    void addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
+    void addObject(const Instance &instance, const Object &object, const Stage &seen, std::vector<Shown> &out) const;
     void addFlat(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;
     void addGroup(const Instance &instance, const Group &group, float depth, const Placed &camera,
                   std::vector<Shown> &out) const;

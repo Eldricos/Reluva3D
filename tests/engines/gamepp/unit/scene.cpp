@@ -156,6 +156,19 @@ void testShapes(const std::filesystem::path &) {
         }
     }
     CHECK(vertices == 9 && left == 0 && right == 2);
+    // Without perspective, which way a triangle faces is the same behind the camera.
+    scene.material(1)->bothSides = false;
+    const auto facing = [&](float z, bool flat) {
+        scene.stage(1).flat = flat;
+        for (Model::Vec3 &p : scene.object(i.object)->corners[0].places)
+            p[2] = z;
+        size_t count = 0;
+        for (const SceneBatch &b : scene.views()[0].batches)
+            count += b.vertices.size();
+        return count;
+    };
+    CHECK(facing(5, false) != facing(-5, false));
+    CHECK(facing(5, true) == facing(5, false) && facing(-5, true) == facing(5, true));
     // What an instance shows stays while it does.
     scene.keepOnly({.instances = {number}});
     CHECK(!scene.object(i.object)->parts.empty());
