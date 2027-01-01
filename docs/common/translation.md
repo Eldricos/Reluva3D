@@ -5262,7 +5262,7 @@ only where the run says what the game does, with the cause recorded.
     SE's screen edges, Clue's centred labels with no box); and each of
     Reluva's own lines, with the room it's drawn in and its fill-ins
     (`%1` to `%9`) at their longest. A second reader checks every
-    count.
+    count. Done: [T67](#t67-the-audit-2027-01-01).
 68. **T68, the Need for Speeds**: NFS III's three text boxes held
     against their widths in `instcar.mnu`, and NFS II SE's lines
     against the screen's edge from `text.eng`'s x, style and font; the
@@ -5287,6 +5287,135 @@ right-to-left and two-byte scripts, which the owner left for later;
 the parts of games the engines don't play yet. The made-up padding
 past a page in Birth of the Federation and New Worlds is a fault of
 the padding, a third longer than English, and the checks report it.
+
+#### T67: the audit (2027-01-01)
+
+Three readers read each game's adapter, drawing code, tools and
+records; a fourth checked their 35 claims against the code. 33 held,
+two were corrected (line numbers only: Midtown Madness 2's own table
+runs to `own_text.h`'s line 182; the Mummy's play verbs are parsed in
+`move()`), and none was refuted. What's here is from the code unless
+it says otherwise. T59's table of what each check measures is as it
+was then, and T61 to T63 and T66 have added to most of its rows. This
+is where each game stands now.
+
+**Measured and not seen.** Each place the check measures that no
+record shows on screen with a made-up pack, and what reaches it:
+
+| Game | Measured, never seen | What reaches it |
+| --- | --- | --- |
+| Orient Express | the item bar's 74 over-tall lines; the scrapbook's pages; the exits, which Reluva never draws, so can't be seen | `awe game-run -play` with `key` and `point` lines in the playthrough: `point` over an item gives the bar |
+| And Then There Were None | the 6 item descriptions past 265; journal entries and sub-headings | the same, along the found route |
+| Clue | How to Play, the credits, the network dialogs' labels | nothing: `clue game-run` plays one fixed script; it needs a file of clicks |
+| Generations | the bridge's subtitles (632, the first row drawn); scans since T63; the other ending | `stgenerations play` with `--click`, `--key` and `--shot`; the scan button's place and the other ending's story are still to find |
+| Harbinger | the load and delete questions and the autosave names | nothing: the `shots` tool makes no save and reaches no load menu |
+| Jedi Knight | the cut scenes since T63 (seen before it) | `sith host -keys` as the `new_game` step, with `fullsubtitles 1` |
+| Mysteries of the Sith | the same | the same, with Jedi Knight's CD 2 beside its own |
+| Elite Force | nothing over a byte limit, as no width is measured | `holomatch ui-run`, `sp-menus` |
+| Midtown Madness 2 | the records table's race names (11 too long); unlock messages | `run-copy -keysfile`; an unlock needs a driver's save a race short of one, not made yet |
+| Ultimate Yahtzee | the 4 combo lines in the players' dialog; the About box | `yahtzee retail-check … translation` shows the players' dialog |
+| The Mystery of the Mummy | questions, item labels, tips; messages past the frame (13, 24 and 52 in T51) | `phoenixvr play` with `shot`, `hold`, `pointer` and `screen` in a playthrough; none has shots yet |
+| The Crystal Key | the two lines of 3 rows in a field of 2 | `ishell play` with `shot` lines added to its playthrough |
+| SimAnt | every dialog past its control | Save As is `save.txt`; Load is `quit.txt`, which `translation-play` doesn't run |
+| Birth of the Federation | game setup and Empire Selection (5 descriptions of 17 to 19 rows where 14 fit) | `run-copy -keysfile`, with a key file not yet written; `botf screens` takes no pictures |
+| New Worlds | COMMAND's objective rows (244 by 42); a message or sender past its room | nothing yet: `game-run` clicks the panels at random, and COMMAND opens only from COMMUNICATIONS' MISSION |
+| Scooby-Doo | a word too wide for the subtitles' band (0 in the made-up pack, which has no English to pad) | `scoobydoo play` with a pack line holding one |
+
+The Fallen's one measure, a spoken line opening with `[`, can't be met
+by a made-up pack: its marks are `""` and `]`, and English lines
+opening with `[` are left out. NFS III's title letters and Alpha
+Team's `[` were seen (T32, T35).
+
+**Known room, not held.** Places the code or the game's data gives a
+room for, which the check doesn't hold:
+
+- *Orient Express*: the combine messages, in the item bar's 420 by 48
+  in font 6; the map's labels, in font 6 between its bar's ends (75,
+  250, 422, 595, 771, 950, 1024); the fingerprint card, font 12 in 115
+  by 136; the clippings (the date in font 11, 352 by 16; the headline
+  in 9 or 10, 372 by 56; the sub-headline in 10, 200 by 82; the
+  caption in 11, 136 by 40); the placard, centred on `placard.tga`'s
+  width (0x415511), which the game's page calls untraced; the options'
+  labels, centred over `sliderbar.jpg`, and its check boxes' labels.
+- *And Then There Were None*: the journal's tabs (the shown one in
+  font 5, the others in 4, in boxes 76, 66, 64 and 61 wide); a tab's
+  name as the page's title, font 5 centred in 200; the contents'
+  sub-headings, font 4 on one row from x 115; the options' labels, font
+  7 centred in 200 from 512, and the box labels right-aligned to 645;
+  the yes-or-no question in font 8.
+- *Harbinger*: the reply labels in pixels, beside the speaker's
+  hotspot or left of it, clamped at 0, so known per conversation.
+- *Midtown Madness 2*: the results' names (30 letters, with
+  `mmlang.dll`'s "Opponent" strings 13 to 20); the lobby's car (19
+  letters with teams, 29 without) and team (9); the chat and notices
+  (58); the network message box (38 by 4); replay names (24); the
+  sessions list (16 and 15); the drivers table's name (26) and "who"
+  (12) columns; the CD display (12).
+- *SimAnt*: the dialogs' captions, against the template's width, and
+  controls of other classes than statics and push buttons.
+- *The Mystery of the Mummy*: the notebook, where each message is
+  written again after a "[m/d/y h:m] " stamp on a page of 200 by 400
+  (25 letters by 28 rows); one that fits the frame probably fits here
+  (inferred).
+- *Birth of the Federation*: the save screen's description, made of
+  the empires' names, the galaxy's size and shape and *Galaxy*, in
+  `loadsave.wdf`'s box; Save Game needs a game being played, which
+  Reluva doesn't yet reach.
+- *New Worlds*: the 50 missions' titles in the front end's list, in
+  `fe8pt`, the dialog's width less 2 (less 16 with a scroll bar); the
+  title on COMMAND from x + 55 in a panel of 320.
+- *NFS III*: the three text boxes of `instcar.mnu`, read in the real
+  install: 300 by 32 with 2 rows at (220, 178), and two of 160 by 75
+  with 5 rows at (394, 230) and (187, 328), each `nLines=3`. Their
+  words are `text.eng`'s, which get only the title's letters checked.
+  `hud.mnu` has two widths of 320, and `loadsave.mnu` one of 180 in a
+  `[Rect]`, not text boxes. The race text, `textsim.eng`, isn't checked
+  at all.
+- *NFS II SE*: every line of `text.eng` against the screen's edge
+  from its x, style and font (13, 14, 16, 18 or 36; size 24, 5 records,
+  picks none); the check returns before it, as it looks for NFS III's
+  path.
+
+Not known, as before: Jedi Knight's and Mysteries of the Sith's menus,
+HUD and credits, and the latter's `cogstrings` subtitles' bottom;
+Elite Force's fields; Alpha Team's windows; Yahtzee's string tables,
+placed at run time; The Fallen's, set by the HUD's scripts as it
+draws; the Crystal Key's fields the game resizes.
+
+**Reluva's own lines.**
+
+| Game | Lines | Where drawn | Fill-ins | Measured |
+| --- | --- | --- | --- | --- |
+| Clue | 28 | controls of the dialogs (11, 12, 13, 27) and seats, whose boxes the data gives | a player's name (to the field's length, up to 255 bytes from another player); the host's game name (255 bytes); an address (21 letters); the port (always 23398); a digit; the system's error text (no bound) | letters only |
+| Midtown Madness 2 | 145, 34 with fill-ins, and 17 help labels | the chat (58), the message box (38 by 4), menus | a network name (31 typed, 40 sent), a driver (20), a replay (40), a server or host (31) | tabs and line ends only |
+| Ultimate Yahtzee | 31: the Save and Load dialog's 11, the help's 3, the viewer's 17 | the dialog of 394 by 222: title 374, labels 370, buttons 78 | none | tabs and line ends only |
+| Harbinger | 2 | the confirm box | none | against 358 |
+| The Mystery of the Mummy | 13 tips, the program's English | one row | none | against 640 |
+| New Worlds | 602 (20 senders, 582 messages) | COMMUNICATIONS | `{a}`, `{b}` as 000; `{site:}` as `<000:000>`; `{1}`, a script's name for a side or a unit in English | yes, but `{1}` as its three letters |
+| Birth of the Federation | the save description, of lexicon words | the save screen | the empires, the galaxy | no, and not reached |
+
+Elite Force's start page, The Fallen's play line and objectives, and
+NFS's and the Sith games' pages have English of Reluva's no pack can
+change, as no table holds it. So do two of Clue's: *… has left the
+game.* on the ticker, built of the name and the words, and *The Saved
+Game|Is Damaged*. Four of Midtown Madness 2's own English lines are
+past the chat's 58 letters before any fill-in: *The host plays other
+files…* (84), *%1 plays other files…* (76), *%1: for players on the
+Internet…* (73), *The router passes…* (63); the chat cuts each
+(inferred from the cut at `net_menus.cpp`'s line 1131; not seen).
+
+**What it means for the phase.** T68 takes NFS III's three boxes,
+`textsim.eng`, and NFS II SE's lines. T69 takes the own lines above,
+with their fill-ins at their longest, the lines no table holds, and
+Clue's centred labels. T70's list is the first table's, with what has
+to be written first: a file of clicks for `clue game-run`, a key file
+for Birth of the Federation, a way to COMMAND in New Worlds' run, a
+save for Harbinger's load menu and for Midtown Madness 2's unlock,
+and shots in the Mummy's, the Crystal Key's and Orient Express's
+playthroughs. The other known rooms above (Orient Express's and And
+Then There Were None's interfaces, Harbinger's labels, Midtown Madness
+2's columns, SimAnt's captions, the Mummy's notebook, New Worlds'
+titles) are in no item of this phase's plan.
 
 ### Decisions
 
