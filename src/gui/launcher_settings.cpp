@@ -8,6 +8,7 @@
 #include "common/developer.h"
 #include "common/frame_pacer.h"
 #include "common/settings.h"
+#include "common/shortcuts.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
@@ -934,6 +935,12 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     drawSetting(section, engineId,
                 {settings::kShortcutAspect, "Next Aspect Shortcut",
                  "Switch between square pixels, auto and 4:3 in the game, until it ends.", true, chords});
+    drawSetting(section, engineId,
+                {settings::kShortcutSlower, "Slower Shortcut",
+                 "Game Speed a step slower, in a game that offers it, until it ends.", true, chords});
+    drawSetting(section, engineId,
+                {settings::kShortcutFaster, "Faster Shortcut",
+                 "Game Speed a step faster, in a game that offers it, until it ends.", true, chords});
     GameOption output{settings::kAudioDevice,
                       "Playback Device",
                       "Applied at game startup. Missing or unavailable devices fall back to the system default.",
@@ -970,6 +977,20 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                      "Suspend gameplay only when the engine permits it.",
                      false,
                      {}});
+    if (capabilities->gameSpeed) {
+        GameOption speed{settings::kGameSpeed,
+                         "Game Speed",
+                         "Slow motion or fast-forward: the game's clock, its sound and its frames' cap at this share "
+                         "of real time. The sound's pitch moves with it. A game that keeps its own pace by the "
+                         "display's refresh isn't changed by it.",
+                         true,
+                         {}};
+        for (const int step : shortcuts::kSpeedSteps)
+            speed.choices.emplace_back(std::to_string(step), std::to_string(step) + "%");
+        std::stable_partition(speed.choices.begin(), speed.choices.end(),
+                              [](const auto &choice) { return choice.first == "100"; });
+        drawSetting(section, engineId, speed);
+    }
     if (capabilities->maximumSafeFps >= 15) {
         GameOption fps{settings::kFpsLimit,
                        "Maximum FPS",

@@ -80,6 +80,21 @@ calls.
 
   Each would need a hook the runner doesn't have yet.
 
+- **Game Speed** (`setSpeed`, from `System::gameSpeed`): the program's
+  clock at a share of real time, for slow motion and fast-forward.
+  `Win32Process::setSpeed` runs its default clock (`GetTickCount`,
+  `timeGetTime`, `QueryPerformanceCounter` with `useFineCounter`) through
+  a `RateClock` under its pause clock, so the time goes on from where it
+  was when the speed changes, never back. Sleeps, waits, timers and
+  DirectSound's play position are due by that clock, so they follow it.
+  `Options::framesPerSecond`'s cap is scaled by it too, for a game whose
+  pace is its frames. The speed is kept for the next program hosted, and
+  given back to the one before as a `Hosting` ends. The system plays the
+  sound at it (SDL's audio frequency ratio), so the mixer is asked for
+  the game's sound as fast as the game makes it; its pitch moves with it.
+  A game that paces itself by the display's refresh alone (vertical
+  sync), or a host that gives its own `milliseconds`, isn't changed.
+
 ## How it works
 
 One mutex guards what both threads touch: the queued events, the newest
@@ -114,10 +129,17 @@ signals at each frame and as it ends.
   25 to 40 seconds by a check not kept in the tests. Each showed frames,
   took clicks and keys, paused, and stopped; Jedi Knight ended on its
   close in 11 ms.
+- `tests/common/game_speed.cpp` (`common.unit.game_speed`): the rate
+  clock from a change on, never back; a process's tick count at twice and
+  a quarter of real time; a hosted program's clock at the speed set before
+  it was hosted and while it ran, and its frame cap at half speed taking
+  twice as long; the setting's range, the steps and the shortcuts.
+  Not checked: a game run at another speed, by eye and ear.
 
 ## Used by
 
 - `src/engines/legoisland/host/player.cpp`,
   `src/engines/netimmerse/alphateam/player.cpp`,
   `src/engines/sith/host/player.cpp`; the generic Windows engine
-  ([E15](../../expansion-plan.md)) is to run its games on it.
+  (`src/engines/windows/windows.cpp`), the only one that follows Game
+  Speed.

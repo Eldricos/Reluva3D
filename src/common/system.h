@@ -59,6 +59,7 @@ struct DisplayOptions {
     int fpsLowest = 0;
     bool confineMouse = false; ///< Confine the visible pointer while the game has focus.
     bool manualPause = false;  ///< Opt in only after the engine has verified safe pause behaviour.
+    int gameSpeed = 100;       ///< percent of real time, 25 to 400, where the engine offers it (offerGameSpeed)
     std::string audioDevice;   ///< Preferred playback device name, empty means system default.
     bool fullscreen = false;   // start in full screen (Alt+Enter still switches)
     int windowScale = 0;       // the window as a multiple of the game's size; 0: as it is;
@@ -391,6 +392,14 @@ public:
      * A failed request leaves gameplay running. Clear before destroying the worker.
      */
     virtual void setPauseHandshake(const std::function<bool(bool)> &handshake) { (void)handshake; }
+    /**
+     * Whether the engine follows the player's Game Speed (gameSpeed): the
+     * Slower and Faster shortcuts change it, and the sound plays at it.
+     * Off again before the engine's done.
+     */
+    virtual void offerGameSpeed(bool offered) { (void)offered; }
+    /** The Game Speed, a factor on real time; 1 while not offered. Any thread. */
+    virtual double gameSpeed() const { return 1; }
 
     /** Engines may release ordinary cursor confinement during menus or dialogs. */
     virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }

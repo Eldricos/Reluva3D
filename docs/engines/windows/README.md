@@ -45,7 +45,11 @@ is told it runs on: its processor, clock, release of Windows and memory
 chosen, it gets its record's release of Windows. *Graphics* has
 *Texture Filtering* and *Texture Detail* (`texture_filtering`,
 `lod_bias`), for the game's mipmapped Direct3D and OpenGL textures
-([directx.md](../../common/x86/directx.md#texture-detail)).
+([directx.md](../../common/x86/directx.md#texture-detail)). *Game
+Speed* (`game_speed`, Game Settings) runs the game in slow motion or
+fast-forward, from 25% to 400%, and the *Slower* and *Faster* shortcuts,
+once bound, move it a step while it runs
+([hosted-program.md](../../common/x86/hosted-program.md)).
 
 ## How it runs
 

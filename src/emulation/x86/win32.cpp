@@ -896,7 +896,12 @@ uint64_t Win32Process::elapsedGuestMillis() const {
 }
 
 uint64_t Win32Process::elapsedGuestMicros() const {
-    return _guestClock.time(steadyUs()) - _startUs;
+    return _guestClock.time(_speed.time(steadyUs())) - _startUs;
+}
+
+void Win32Process::setSpeed(double rate) {
+    if (rate != _speed.rate())
+        _speed.setRate(steadyUs(), rate);
 }
 
 void Win32Process::useFineCounter() {
@@ -906,7 +911,8 @@ void Win32Process::useFineCounter() {
 void Win32Process::suspensionCheckpoint() {
     if (_pauseGate->requested() && beforeSuspension)
         beforeSuspension();
-    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyUs()); }, [this] { _guestClock.resume(steadyUs()); });
+    _pauseGate->checkpoint([this] { _guestClock.suspend(_speed.time(steadyUs())); },
+                           [this] { _guestClock.resume(_speed.time(steadyUs())); });
 }
 
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {

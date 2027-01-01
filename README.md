@@ -364,6 +364,9 @@ In a game:
 - **Next Pixels** and **Next Aspect** shortcuts, none unless chosen in the
   game's settings (Ctrl+F9 to Ctrl+F11), switch those display settings
   until the game ends.
+- **Slower** and **Faster** shortcuts, none unless chosen likewise, move
+  *Game Speed* a step, from 25% to 400%, in a game that offers it (the
+  windows engine's): slow motion or fast-forward, its sound with it.
 
 Each is Reluva's only with exactly its modifiers held: with Ctrl, F12 is
 the game's. A word at the window's top left says what a shortcut did.

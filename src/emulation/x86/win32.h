@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/pause_clock.h"
+#include "common/rate_clock.h"
 #include "emulation/x86/pause_gate.h"
 
 #include "common/pe.h"
@@ -353,6 +354,13 @@ public:
      * the default milliseconds(), whose clock it is.
      */
     void useFineCounter();
+    /**
+     * The default clock (milliseconds, elapsedGuestMicros) runs at `rate`
+     * of real time from now: the player's Game Speed. Sleeps, waits and
+     * timers, which are due by that clock, follow it; a clock the host
+     * gave in milliseconds' place doesn't. Any thread.
+     */
+    void setSpeed(double rate);
     /** Request cooperative suspension of guest execution (controller thread).
      * Only valid after the worker starts; resume or close before joining it.
      */
@@ -1232,7 +1240,8 @@ private:
     uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
     uint32_t _unwindGuard = 0;
     uint64_t _startUs = 0;
-    PauseClock _guestClock;
+    PauseClock _guestClock; // on _speed's time
+    RateClock _speed;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
     // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp,

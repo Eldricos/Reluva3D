@@ -166,6 +166,12 @@ public:
      * @return Whether it stopped, or went on; a program not running counts as gone on, never as stopped.
      */
     bool pause(bool suspend);
+    /**
+     * The program's clock at `rate` of real time (System::gameSpeed), this
+     * program's and the next hosted: Win32Process::setSpeed, with
+     * Options::framesPerSecond's cap by as much. Any thread.
+     */
+    void setSpeed(double rate);
 
 private:
     void presented(const DirectX::Frame &f);
@@ -182,6 +188,7 @@ private:
     Win32Process *_process = nullptr; // while hosted
     Cpu *_cpu = nullptr;
     Joysticks *_joysticks = nullptr;
+    double _speed = 1; // under _mutex
     std::deque<Event> _events;
     Frame _frame;
     uint64_t _frameNumber = 0;

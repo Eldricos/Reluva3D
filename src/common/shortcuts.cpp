@@ -140,7 +140,22 @@ Table Table::fromSettings(const std::map<std::string, std::string> &settings) {
     apply(settings::kScreenshotKey, Action::kScreenshot);
     apply(settings::kShortcutPixels, Action::kNextPixels);
     apply(settings::kShortcutAspect, Action::kNextAspect);
+    apply(settings::kShortcutSlower, Action::kSlower);
+    apply(settings::kShortcutFaster, Action::kFaster);
     return t;
+}
+
+int nextSpeed(int percent, bool faster) {
+    if (faster) {
+        for (const int step : kSpeedSteps)
+            if (step > percent)
+                return step;
+        return kSpeedSteps.back();
+    }
+    for (auto it = kSpeedSteps.rbegin(); it != kSpeedSteps.rend(); ++it)
+        if (*it < percent)
+            return *it;
+    return kSpeedSteps.front();
 }
 
 void Toast::show(std::string text, uint64_t now) {

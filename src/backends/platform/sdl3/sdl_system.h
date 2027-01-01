@@ -217,6 +217,8 @@ public:
             _framePacer.reset();
         }
     }
+    void offerGameSpeed(bool offered) override;
+    double gameSpeed() const override;
     void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _pauseHandshake = handshake; }
     uint64_t getMillis() const override;
     /** How long games have been paused in all, which getMillis() leaves out. */
@@ -368,11 +370,16 @@ private:
     // Brightness, contrast and colour vision on the processor, where
     // there's no post stage to do them; none where there is.
     PictureAdjustment _adjustment;
+    // Game Speed: the setting's, then the shortcuts'; followed only while
+    // the engine offers it. The engine's threads read it.
+    std::atomic<bool> _speedOffered{false};
+    std::atomic<int> _speedPercent{100};
     std::vector<uint32_t> _convertBuffer;        // CLUT8 -> RGBA32 staging
     std::unique_ptr<SdlIndexedPicture> _indexed; // with palette_on_gpu, what fills _gameTexture
     bool _indexedFailed = false;
     void releaseGameTexture();
     void adjustOnProcessor(); // _adjustment from _display, and the palette through it
+    void applyGameSpeed();    // the sound's pace to _speedPercent, where it's offered
     bool _quitRequested = false;
 
     std::optional<Cursor> _cursor;    // the game's, as it gave it

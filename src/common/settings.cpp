@@ -787,6 +787,8 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
     }
     d.confineMouse = flag(s, kConfineMouse, false);
     d.manualPause = flag(s, kManualPause, false);
+    if (const std::string *v = find(s, kGameSpeed))
+        d.gameSpeed = std::clamp(std::atoi(v->c_str()), 25, 400);
     if (const auto *v = find(s, kAudioDevice))
         d.audioDevice = *v;
     if (const std::string *v = find(s, kWindowScale))

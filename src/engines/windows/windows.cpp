@@ -60,6 +60,12 @@ private:
             }
         } pauseScope{_sys, program};
         _sys.setPauseHandshake([&program](bool suspend) { return program.pause(suspend); });
+        // The player's Game Speed, followed while it runs.
+        struct SpeedScope {
+            System &sys;
+            ~SpeedScope() { sys.offerGameSpeed(false); }
+        } speedScope{_sys};
+        _sys.offerGameSpeed(true);
         int width = 640;
         int height = 480;
         Surface screen;
@@ -81,6 +87,7 @@ private:
                 }
                 program.input(ev);
             }
+            program.setSpeed(_sys.gameSpeed());
             if (program.frame(frame)) {
                 if (frame.width != width || frame.height != height) {
                     width = frame.width;
@@ -219,6 +226,7 @@ public:
         caps.fpsRestriction = r->fpsRestriction;
         // midiOut, MCI's sequencer and DirectMusic, whichever the game uses.
         caps.midiSynth = audio::midi_choice::kGeneral;
+        caps.gameSpeed = true;
         return caps;
     }
 

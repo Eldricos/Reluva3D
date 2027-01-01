@@ -322,6 +322,9 @@ void SdlSystem::resetForLauncher() {
     if (!(_display == DisplayOptions{}))
         SDL_SetRenderVSync(_renderer, 1);
     _display = DisplayOptions{};
+    _speedOffered = false;
+    _speedPercent = 100;
+    applyGameSpeed();
     _graphics = GraphicsOptions{};
     _presenter = SdlPresenter{};
     _presenter.setPost(_post.get());
@@ -476,6 +479,8 @@ void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
     _presenter.setOptions(options);
     adjustOnProcessor();
+    _speedPercent = options.gameSpeed;
+    applyGameSpeed();
     _framePacer.reset();
     refreshMouseConfinement();
     applyVsync();
@@ -657,6 +662,17 @@ bool SdlSystem::runShortcut(shortcuts::Action action) {
         presentAgain();
         return true;
     }
+    case Action::kSlower:
+    case Action::kFaster:
+        if (!_speedOffered) {
+            _toast.show("Game Speed: not offered for this game", now);
+        } else {
+            _speedPercent = shortcuts::nextSpeed(_speedPercent, action == Action::kFaster);
+            applyGameSpeed();
+            _toast.show("Game Speed: " + std::to_string(_speedPercent.load()) + "%", now);
+        }
+        presentAgain();
+        return true;
     default:
         // Returning to the launcher and pausing are the event loop's.
         return false;
@@ -1744,8 +1760,25 @@ Error SdlSystem::startAudioChannels(int channels, AudioCallback callback) {
         _audioCallback = nullptr;
         return Error::fail(std::string("Cannot open audio: ") + SDL_GetError());
     }
+    applyGameSpeed();
     SDL_ResumeAudioStreamDevice(_audioStream);
     return Error::success();
+}
+
+void SdlSystem::offerGameSpeed(bool offered) {
+    _speedOffered = offered;
+    applyGameSpeed();
+}
+
+double SdlSystem::gameSpeed() const {
+    return _speedOffered ? double(_speedPercent) / 100.0 : 1.0;
+}
+
+void SdlSystem::applyGameSpeed() {
+    // The mixer's asked for the sound as the game's clock runs, so what
+    // the game plays keeps to it; its pitch moves with it.
+    if (_audioStream && !SDL_SetAudioStreamFrequencyRatio(_audioStream, float(gameSpeed())))
+        SDL_Log("Game Speed: the sound's pace can't be set: %s", SDL_GetError());
 }
 
 void SdlSystem::stopAudio() {

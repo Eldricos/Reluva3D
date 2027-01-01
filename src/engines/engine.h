@@ -131,6 +131,7 @@ struct GameplayCapabilities {
     NativeControls nativeControls = NativeControls::kUnreviewed;
     std::string nativeControlsNotice; ///< kLimited: what the game's own controls still change.
     bool manualPause = false;
+    bool gameSpeed = false;  ///< The engine follows System::gameSpeed: Game Settings offers it.
     int maximumSafeFps = 0;  ///< Zero: do not expose a shared FPS override yet.
     int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.
     JoystickEventMode joystickEventMode = JoystickEventMode::kUnspecified;

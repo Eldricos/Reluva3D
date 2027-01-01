@@ -77,6 +77,8 @@ HostedProgram::Hosting::~Hosting() {
         h._process->closeSuspension();
         h._exited = h._process->exited.has_value();
         h._process = _before;
+        if (h._process)
+            h._process->setSpeed(h._speed); // changed while the other ran
         h._cpu = _cpuBefore;
         h._joysticks = _joysticksBefore;
         // Stopped while the one after it ran: this one stops too.
@@ -117,6 +119,7 @@ HostedProgram::Hosting HostedProgram::host(Win32Process &process, Cpu &cpu, Dire
     process.beforeSuspension = [this] { drain(); };
     std::lock_guard<std::mutex> lock(_mutex);
     Hosting hosting(this, _process, _cpu, _joysticks);
+    process.setSpeed(_speed);
     _process = &process;
     _cpu = &cpu;
     _joysticks = joysticks;
@@ -129,8 +132,16 @@ void HostedProgram::presented(const DirectX::Frame &f) {
     if (_options.pace) {
         _options.pace();
     } else if (_options.framesPerSecond) {
-        // A late frame doesn't make the next ones hurry.
-        const FrameRate rate = FrameRate::whole(_options.framesPerSecond);
+        // A late frame doesn't make the next ones hurry. A game whose pace
+        // is its frames' keeps to the speed by the cap's.
+        double speed = 1;
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            speed = _speed;
+        }
+        const FrameRate rate = speed == 1
+                                   ? FrameRate::whole(_options.framesPerSecond)
+                                   : FrameRate{uint32_t(std::lround(_options.framesPerSecond * speed * 100)), 100};
         if (const uint64_t wait = _pacer.wait(ticks(), rate))
             std::this_thread::sleep_for(std::chrono::nanoseconds(wait));
         _pacer.submitted(ticks(), rate);
@@ -189,6 +200,15 @@ std::string HostedProgram::takeOutput() {
     std::string out;
     out.swap(_output);
     return out;
+}
+
+void HostedProgram::setSpeed(double rate) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (rate == _speed)
+        return;
+    _speed = rate;
+    if (_process)
+        _process->setSpeed(rate);
 }
 
 bool HostedProgram::pause(bool suspend) {

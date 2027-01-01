@@ -20,6 +20,8 @@ enum class Action {
     kPause, ///< with manual_pause alone
     kNextPixels,
     kNextAspect,
+    kSlower, ///< where the engine offers Game Speed
+    kFaster,
     kCount
 };
 
@@ -57,7 +59,7 @@ public:
     std::optional<Action> match(uint32_t key, uint16_t mods) const;
     /**
      * The defaults with the player's settings (screenshot_key,
-     * shortcut_pixels, shortcut_aspect); one naming another's chord is
+     * shortcut_pixels, shortcut_aspect, shortcut_slower, shortcut_faster); one naming another's chord is
      * left out, and "off" or one not understood unbinds it.
      */
     static Table fromSettings(const std::map<std::string, std::string> &settings);
@@ -65,6 +67,14 @@ public:
 private:
     std::array<Chord, static_cast<size_t>(Action::kCount)> _chords{};
 };
+
+/** Game Speed's steps, percent, that Slower and Faster move through. */
+inline constexpr std::array<int, 8> kSpeedSteps{25, 50, 75, 100, 150, 200, 300, 400};
+/**
+ * The step after `percent` one way (`faster`) or the other; at the end,
+ * the end. A speed between steps goes to the next one that way.
+ */
+int nextSpeed(int percent, bool faster);
 
 /** What a shortcut did, shown over the game's picture for a moment. */
 class Toast {

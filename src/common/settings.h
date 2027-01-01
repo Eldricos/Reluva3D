@@ -283,12 +283,18 @@ constexpr const char *kFullscreenMode = "fullscreen_mode";
 constexpr const char *kFpsLimit = "fps_limit";
 constexpr const char *kConfineMouse = "confine_mouse";
 constexpr const char *kManualPause = "manual_pause";
+// "100" (default), "25" to "400": percent of real time, where the engine
+// offers it (GameplayCapabilities::gameSpeed)
+constexpr const char *kGameSpeed = "game_speed";
 constexpr const char *kAudioDevice = "audio_device";
 constexpr const char *kScreenshotKey = "screenshot_key"; // a shortcut (shortcuts.h): "F12" (default), "off"...
 // In-game shortcuts to change a display setting until the game ends, as
 // "Ctrl+F9": none by default.
 constexpr const char *kShortcutPixels = "shortcut_pixels";
 constexpr const char *kShortcutAspect = "shortcut_aspect";
+// Game Speed's next step down and up (shortcuts::kSpeedSteps); none by default
+constexpr const char *kShortcutSlower = "shortcut_slower";
+constexpr const char *kShortcutFaster = "shortcut_faster";
 constexpr const char *kRememberGameWindow = "remember_game_window";
 // The display modes a hosted game is offered, for the engines whose games
 // choose from them (x86::MediaLibraries::Machine::displayModes):
