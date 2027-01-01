@@ -64,6 +64,7 @@ struct ScriptCursor {
 struct ScriptThread {
     const ScriptRoutine *state = nullptr;
     ScriptCursor cursor;
+    /** Whether its state can change, but it can't be run: so until it's stopped, its end reached or not (0x6bf8c3). */
     bool running = false;
     uint32_t starts = 0; ///< How often it's been started, or its state changed.
 };

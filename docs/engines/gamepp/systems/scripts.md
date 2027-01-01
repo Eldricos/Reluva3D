@@ -84,8 +84,9 @@ handlers of each:
 | For | Goes round once whatever its end, then adds its step until it's past the end |
 | Case Range | Both ends are in it, either way round |
 | Wait | So many frames; 0 goes on at once |
-| Run Thread | Nothing if it's running (0x6c0190) |
-| Change State | The thread starts at the state's first line, at once if it's its own |
+| Run Thread | Nothing if the thread's been run and not stopped since, even one that has reached its end (0x6c0190) |
+| Stop Thread | One that stops itself does no more lines (0x5c5420) |
+| Change State | The thread starts at the state's first line, at once if it's its own, and also after its end; nothing if it's been stopped (0x6c0360) |
 | Boot Object Message | The new object's number is stored, then its message called |
 
 ### Working things out

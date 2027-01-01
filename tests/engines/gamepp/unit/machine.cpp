@@ -189,6 +189,40 @@ void testThreads(const std::filesystem::path &dir) {
     CHECK(w.value(o, "C") == 1);
 }
 
+// A thread past its end can change its state but not be run; one that's stopped, the other way round.
+void testEndedThreads(const std::filesystem::path &dir) {
+    const auto world = [&](const Lines &first) {
+        MadeUpScript s = withGo({command(kRun, {{0, 5}})});
+        s.names.push_back({"Main", kRun, 0, 5});    // 4: a thread, and its first state's name
+        s.names.push_back({"Begin", kState, 0, 4}); // 5: a state, and its thread's
+        s.names.push_back({"Again", kState, 0, 4});
+        s.messages.push_back({{}, {"Change", {command(kRun, {{0xa, 6}})}}});
+        s.threads = {{"Main", {{"Begin", first}, {"Again", {setInt(variable(1), kPlus, number(1))}}}}};
+        return ScriptWorld(dir, {{"One", property("id", "0 0 1") + property("bootThread", "4"), s}});
+    };
+    const auto after = [](ScriptWorld &w, ScriptObject &o, const char *message) {
+        w.machine->call(o, message, {});
+        for (int i = 0; i < ScriptMachine::kStepsAFrame; ++i)
+            w.machine->step();
+        return int(w.value(o, "A") * 100 + w.value(o, "B") * 10 + w.value(o, "C"));
+    };
+    const MadeUpLine addOne = setInt(variable(0), kPlus, number(1));
+    {
+        ScriptWorld w = world({addOne});
+        ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+        CHECK(after(w, o, "") == 100 && after(w, o, "Go") == 100);
+        CHECK(after(w, o, "Change") == 110 && after(w, o, "Change") == 120);
+    }
+    {
+        // It stops itself, and does no more lines.
+        ScriptWorld w =
+            world({addOne, command(kRun, {{5, 4}}), command(kRun, {{0xa, 6}}), setInt(variable(2), kPlus, number(1))});
+        ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+        CHECK(after(w, o, "") == 100 && after(w, o, "Change") == 100);
+        CHECK(after(w, o, "Go") == 200);
+    }
+}
+
 // A machine put back in the middle of a wait goes on from there, without the objects that aren't saved.
 void testKept(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({{kObjectID, join({{0x43}, number(2)})}});
@@ -718,6 +752,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"kept", testKept},
                                                                 {"inherited", testInherited},
                                                                 {"objects", testObjects},
+                                                                {"ended_threads", testEndedThreads},
                                                                 {"shared", testShared},
                                                                 {"events", testEvents},
                                                                 {"commands", testCommands},

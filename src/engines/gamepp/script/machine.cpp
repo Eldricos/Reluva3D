@@ -283,15 +283,13 @@ void ScriptMachine::step() {
         if (int((o->id & ~ScriptObject::kShared) % kStepsAFrame) != inFrame || o->asleep || !isRunning(*o))
             continue;
         for (ScriptThread &thread : o->threads) {
-            if (!thread.running || o->stopped)
+            if (!thread.running || thread.cursor.finished || o->stopped)
                 continue;
             ScriptFrame frame;
             frame.object = o;
             frame.routine = thread.state;
             frame.thread = &thread;
             run(frame, thread.cursor);
-            if (thread.cursor.finished)
-                thread.running = false;
         }
     }
     clearStopped();
@@ -520,7 +518,8 @@ void ScriptMachine::runLine(ScriptFrame &frame, ScriptCursor &cursor, const Scri
         frame.routine = frame.thread->state;
         return;
     }
-    next(frame, cursor);
+    if (!cursor.finished) // a thread that has just stopped itself (0x5c5420)
+        next(frame, cursor);
 }
 
 void ScriptMachine::loop(ScriptFrame &frame, ScriptCursor &cursor, const ScriptLine &line) {
@@ -721,15 +720,15 @@ void ScriptMachine::runThreads(ScriptFrame &frame, std::span<const uint32_t> w) 
             addUnsupported("a state that " + self.is->name() + " hasn't: " + nameAt(frame, name));
             return;
         }
-        // One that's running isn't started again (0x6c0190).
-        if (w[0] == kChangeState || !threadOf(self, state->thread)->running)
+        // One that's running isn't started again (0x6c0190), and only such a one's state can change (0x6c0360).
+        if (threadOf(self, state->thread)->running == (w[0] == kChangeState))
             start(self, *state);
         return;
     }
     case kStopThread: {
         if (ScriptThread *t = threadOf(self, nameAt(frame, name))) {
             t->running = false;
-            t->cursor.finished = true;
+            t->cursor.finished |= t == frame.thread;
         }
         return;
     }
