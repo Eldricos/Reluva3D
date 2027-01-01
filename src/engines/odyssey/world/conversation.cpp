@@ -157,6 +157,11 @@ void World::enterLine(size_t entry) {
         if (condition(link.active, _conversation->owner))
             _conversation->replies.push_back(link.index);
     const size_t offered = _conversation->replies.size();
+    // The replies are sent as a line of their own, by the first's shot
+    // (inferred: the recording shows the player's face over replies at 1).
+    if (offered > 0)
+        _conversation->replyAngle =
+            _conversation->shots.next(_conversation->dialog->replies()[_conversation->replies[0]].cameraAngle);
     _log.push_back("conversation: entry " + std::to_string(entry) + ", text " + std::to_string(line.text.strRef) +
                    ", " + std::to_string(offered) + (offered == 1 ? " reply" : " replies"));
 }
@@ -171,7 +176,6 @@ void World::chooseReply(size_t index) {
     const size_t r = _conversation->replies[index];
     const DialogNode &reply = _conversation->dialog->replies()[r];
     _log.push_back("conversation: reply " + std::to_string(r) + ", text " + std::to_string(reply.text.strRef));
-    _conversation->shots.next(reply.cameraAngle);
     setJournalState(reply.quest, reply.questEntry);
     playLineAnimations(reply);
     runScript(reply.script, _conversation->owner);

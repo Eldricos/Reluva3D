@@ -286,7 +286,7 @@ private:
     Area::Placed *cutPlaced(ObjectId id);
     // Looks through the camera the conversation's line asks for, if it's one that's made.
     void lineCamera();
-    void startShot(const Conversation &c, const DialogNode &entry);
+    void startShot(uint32_t angle, ObjectId speaker, ObjectId listener, const DialogNode &node);
     std::optional<gfx::Vec3> cameraHook(ObjectId id);
     void showAnimations();
     void startWalks();

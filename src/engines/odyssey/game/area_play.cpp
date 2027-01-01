@@ -1083,7 +1083,7 @@ void AreaPlay::showConversation(float seconds) {
         if (!_cut && c->dialog->animatedCut())
             startCut(*c);
         const float cut = _cut ? cutLine(entry) : 0;
-        startShot(*c, entry);
+        startShot(c->angle, c->speaker, c->listener, entry);
         if (entry.delay != 0xffffffff)
             _lineLeft = float(entry.delay);
         else if (voice > 0 || cut > 0)
@@ -1151,8 +1151,7 @@ std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
 // a placed camera (0x62a889). Angle 1 pulls back by the speaker's
 // animation's cu_pb_range, by its number less 10000, Talk_Normal's if
 // the line gives it none (0x6297b6).
-void AreaPlay::startShot(const Conversation &c, const DialogNode &entry) {
-    const uint32_t angle = c.angle;
+void AreaPlay::startShot(uint32_t angle, ObjectId speaker, ObjectId listener, const DialogNode &node) {
     if (_dialog && _dialog->computer()) {
         _shot.reset();
         return;
@@ -1165,15 +1164,15 @@ void AreaPlay::startShot(const Conversation &c, const DialogNode &entry) {
     }
     Shot shot;
     shot.angle = angle;
-    shot.speaker = c.speaker;
-    shot.listener = c.listener;
+    shot.speaker = speaker;
+    shot.listener = listener;
     shot.eye = _camera.eye;
-    shot.camHeight = entry.camHeightOffset;
-    shot.targetHeight = entry.tarHeightOffset;
+    shot.camHeight = node.camHeightOffset;
+    shot.targetHeight = node.tarHeightOffset;
     if (angle == 1) {
         int number = 10038;
-        for (const DialogAnimation &a : entry.animations)
-            if (_world->participant(a.participant) == c.speaker)
+        for (const DialogAnimation &a : node.animations)
+            if (_world->participant(a.participant) == speaker)
                 number = a.animation;
         const std::string range = _area->cell("dialoganimations", number - 10000, "cu_pb_range");
         const float value = range.empty() ? 0 : std::strtof(range.c_str(), nullptr);
@@ -1392,8 +1391,11 @@ void AreaPlay::skipLine() {
         _world->endConversation();
     else if (c->replies.size() == 1 && talkText(c->dialog->replies()[c->replies[0]].text).empty())
         _world->chooseReply(0);
-    else
+    else {
+        // The player says the replies, to the line's speaker.
         _dialog->showReplies();
+        startShot(c->replyAngle, c->with, c->speaker, c->dialog->replies()[c->replies[0]]);
+    }
 }
 
 // Each feedback's string, its <CUSTOM0> the item's or the member's name:

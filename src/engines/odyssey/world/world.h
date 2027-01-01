@@ -87,9 +87,10 @@ struct Conversation {
     /** Into dialog->replies(), those the entry's links offer now, in order; none if it ends here. */
     std::vector<size_t> replies;
     ShotWalk shots;
-    uint32_t angle = 0;  ///< The entry's CameraAngle, or for 0 the one the walk chose
-    uint64_t lines = 0;  ///< How many entries it has been on, so a new one can be told from the last
-    bool paused = false; ///< By ActionPauseConversation, until ActionResumeConversation
+    uint32_t angle = 0;      ///< The entry's CameraAngle, or for 0 the one the walk chose
+    uint32_t replyAngle = 0; ///< The same for the replies offered, by the first's
+    uint64_t lines = 0;      ///< How many entries it has been on, so a new one can be told from the last
+    bool paused = false;     ///< By ActionPauseConversation, until ActionResumeConversation
 };
 
 struct GameObject;

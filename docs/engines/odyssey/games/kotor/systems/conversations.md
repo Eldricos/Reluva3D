@@ -186,8 +186,12 @@ or 3 for it as it sends the line (0x5a1471) *(from the code)*:
   its characters, the i-th times 10 to the i plus 1, summed in 32 bits;
   the sum's remainder by 19 is the place, its lowest bit the direction,
   forward if set, and its remainder by 5, plus 1, the step.
-- **The player's replies** move the walk too. The program's path for
-  them isn't traced; counted so, Trask's first conversation, whose
+- **The player's replies** move the walk too, as if sent as a line of
+  their own, and are shot while they're listed: with the player as
+  speaker and the line's speaker as listener, at the first reply's
+  angle, as the recording shows the player's face over replies whose
+  angle is 1 *(inferred)*. The program's path for them isn't traced;
+  counted so, Trask's first conversation, whose
   resref `end_trask01` starts the walk at 9, forward, by 1, is shot as
   a recording of the game shows: "We've been ambushed" over the
   player's shoulder, "Now hurry up" from the side, and "Bastila's the
@@ -341,7 +345,10 @@ skills in the `_VAL` labels, isn't traced.
   them, between the speaker's and listener's camera hooks, each frame,
   or without one a creature's head or appearance's height, or 1.6 m
   above a door or a placeable. Angle 0 takes 1, 2 or 3 from the
-  conversation's walk, each entry and reply moving it. Angle 4 stands
+  conversation's walk, each entry and its replies moving it. The
+  replies, while listed, are shot with the player speaking to the
+  line's speaker, at the first's angle *(inferred)*. Nobody turns to
+  face whom they speak to, as in the game they do. Angle 4 stands
   where the last line's camera stood, where the program stands at the
   last placed camera's eye; the two agree after a line of angle 6
   *(guessed)*. A 5, and a 3 after a 3,
