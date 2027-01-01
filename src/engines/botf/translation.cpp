@@ -9,10 +9,12 @@
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/formats/window_layout.h"
 #include "engines/botf/game_files.h"
+#include "engines/botf/ui/load_save_screen.h"
 #include "graphics/text_letters.h"
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstring>
 #include <fstream>
 #include <set>
@@ -35,6 +37,9 @@ constexpr const char *kVersionFont = "human15.fnt";
 // Options' title, the one line drawn in it, is its only use; its small
 // letters' cells are blank.
 constexpr const char *kTitleFont = "human28.fnt";
+// The first slot's description field on loadsave.wdf (LoadSaveScreen's).
+constexpr int32_t kSaveDescriptionBox = 9530;
+constexpr size_t kSaveDescriptionLetters = LoadSaveScreen::kMaxDescription;
 
 // Where the screens Reluva plays draw a lexicon entry (src/engines/botf/ui),
 // in the text box of a layout's widget, in its first font. A level is
@@ -322,7 +327,7 @@ public:
     // Each entry against the box each screen draws it in, in the box's font,
     // as LayoutScreen::drawTextAt draws it: one line, or wrapped to the box's
     // width and cut at its height.
-    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
         std::map<std::string, WindowLayout> layouts;
@@ -332,27 +337,35 @@ public:
         TranslatedLetters letters{codePage(), true, nullptr};
         (void)lettersFont(*this, letters.made); // unreadable: measured without its letters
 
-        for (const TextPlace &place : textPlaces()) {
-            auto [layout, added] = layouts.try_emplace(place.layout);
+        // A layout's box and its first font, with the pack's letters; none
+        // where the game's files lack either.
+        auto boxIn = [&](const char *name, int32_t id) -> std::pair<const Widget *, const Font *> {
+            auto [layout, added] = layouts.try_emplace(name);
             std::vector<uint8_t> bytes;
-            if (added && (files.read(place.layout, bytes) || layout->second.load(bytes)))
-                continue;
-            const WindowLayout::Placed *box = nullptr;
-            const std::vector<WindowLayout::Placed> placed = layout->second.placed();
-            for (const WindowLayout::Placed &p : placed)
-                if (p.widget->id == place.box)
-                    box = &p;
-            if (!box || box->widget->fonts.empty())
-                continue;
-            const std::string fontName = normalizeArchiveName(box->widget->fonts[0].file);
+            if (added && (files.read(name, bytes) || layout->second.load(bytes)))
+                return {};
+            const Widget *box = nullptr;
+            for (const WindowLayout::Placed &p : layout->second.placed())
+                if (p.widget->id == id)
+                    box = p.widget;
+            if (!box || box->fonts.empty())
+                return {};
+            const std::string fontName = normalizeArchiveName(box->fonts[0].file);
             auto [font, newFont] = fonts.try_emplace(fontName);
             if (newFont && (files.read(fontName, bytes) || font->second.load(bytes))) {
                 fonts.erase(font);
-                continue;
+                return {};
             }
             if (newFont)
                 addPackLetters(font->second, letters);
-            const Widget &w = *box->widget;
+            return {box, &font->second};
+        };
+
+        for (const TextPlace &place : textPlaces()) {
+            const auto [box, boxFont] = boxIn(place.layout, place.box);
+            if (!box)
+                continue;
+            const Widget &w = *box;
             for (const int entry : place.entries) {
                 const TranslationKey key{kLexiconFile, std::to_string(entry), ""};
                 const auto found = applied.find(key);
@@ -363,7 +376,7 @@ public:
                     for (char &c : shown)
                         if (c >= 'a' && c <= 'z')
                             c = char(c - 'a' + 'A');
-                const Font &f = font->second;
+                const Font &f = *boxFont;
                 const std::string where = std::string(place.layout) + "'s box " + std::to_string(place.box);
                 if (place.lineGap < 0) {
                     if (const int width = f.measure(shown); width > w.textW) {
@@ -386,6 +399,68 @@ public:
                 }
             }
         }
+
+        // Save Game's description of a game, as saveDescription puts it
+        // together at the first turn, in a slot's description field: one
+        // line, and the save's 50 letters. At its widest, each entry of it
+        // the pack changes told. (Save Game is dimmed until a game can be
+        // played, so no step shows it yet.)
+        const auto [field, fieldFont] = boxIn("loadsave.wdf", kSaveDescriptionBox);
+        std::map<int, std::string> english;
+        for (const TranslatableText &t : text)
+            if (t.key.file == kLexiconFile)
+                if (int entry = 0;
+                    std::from_chars(t.key.key.data(), t.key.key.data() + t.key.key.size(), entry).ec == std::errc())
+                    english[entry] = t.english;
+        auto word = [&](int entry) -> std::pair<std::string, bool> {
+            const auto found = applied.find({kLexiconFile, std::to_string(entry), ""});
+            if (found != applied.end())
+                return {found->second, true};
+            return {english[entry], false};
+        };
+        static constexpr std::array kEmpires = {lex::kCardassians, lex::kFederation, lex::kFerengi, lex::kKlingons,
+                                                lex::kRomulans};
+        static constexpr std::array kSizes = {lex::kSmall, lex::kMedium, lex::kLarge};
+        static constexpr std::array kShapes = {lex::kIrregular, lex::kElliptical, lex::kRing, lex::kSpiral};
+        auto letterCount = [](std::string_view shown) {
+            size_t n = 0;
+            for (size_t i = 0; i < shown.size(); ++n)
+                text::nextUtf8(shown, i);
+            return n;
+        };
+        struct Widest {
+            int size = -1;
+            std::string shown;
+            std::array<int, 4> entries{};
+        };
+        Widest pixels;
+        Widest count;
+        for (const int e : kEmpires)
+            for (const int s : kSizes)
+                for (const int sh : kShapes) {
+                    const std::string shown =
+                        word(e).first + " 0 " + word(s).first + " " + word(sh).first + " " + word(lex::kGalaxy).first;
+                    const std::array<int, 4> entries = {e, s, sh, lex::kGalaxy};
+                    if (const int w = fieldFont ? fieldFont->measure(shown) : 0; w > pixels.size)
+                        pixels = {w, shown, entries};
+                    if (const int n = int(letterCount(shown)); n > count.size)
+                        count = {n, shown, entries};
+                }
+        auto tellEach = [&](const Widest &at, const std::string &detail) {
+            for (const int entry : at.entries) {
+                const TranslationKey key{kLexiconFile, std::to_string(entry), ""};
+                if (!word(entry).second || told.contains(key))
+                    continue;
+                out.push_back({key, detail + ", as \"" + at.shown + "\""});
+                told.insert(key);
+            }
+        };
+        if (field && pixels.size > field->textW)
+            tellEach(pixels, std::to_string(pixels.size) + " pixels wide in a saved game's description, which has " +
+                                 std::to_string(field->textW));
+        if (count.size > int(kSaveDescriptionLetters))
+            tellEach(count, std::to_string(count.size) + " letters in a saved game's description, which keeps " +
+                                std::to_string(kSaveDescriptionLetters));
         return out;
     }
 

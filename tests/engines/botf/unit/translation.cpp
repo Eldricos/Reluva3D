@@ -150,6 +150,29 @@ void testOverlong() {
     CHECK(adapter->overlong(files, {}, {{beginning, "AA"}}).empty());
     CHECK(adapter->overlong(files, {}, {{beginning, "AAA"}}).size() == 1);
     CHECK(adapter->overlong(files, {}, {{{"lexicon.dic", "5", ""}, std::string(80, 'A')}}).empty());
+
+    // Save Game's description: "Ferengi 0 Medium Ring Galaxy" at its
+    // widest, against its field's width and the save's 50 letters; each
+    // entry the pack gave it told, the English ones not.
+    const std::vector<TranslatableText> english = {{{"lexicon.dic", std::to_string(lex::kFerengi), ""}, "AAAAAAA", {}},
+                                                   {{"lexicon.dic", std::to_string(lex::kMedium), ""}, "AAAAAA", {}},
+                                                   {{"lexicon.dic", std::to_string(lex::kRing), ""}, "AAAA", {}},
+                                                   {{"lexicon.dic", std::to_string(lex::kGalaxy), ""}, "AAAAAA", {}}};
+    const TranslationKey ferengi{"lexicon.dic", std::to_string(lex::kFerengi), ""};
+    const std::string shown = "AAAAAAA 0 AAAAAA AAAA AAAAAA";
+    files.files["loadsave.wdf"] = textBoxLayout(9530, uint32_t(font.measure(shown)), 20);
+    CHECK(adapter->overlong(files, english, {{ferengi, "AAAAAAA"}}).empty());
+    const auto saved = adapter->overlong(files, english, {{ferengi, "AAAAAAAA"}});
+    CHECK(saved.size() == 1 && saved[0].key == ferengi &&
+          saved[0].detail == std::to_string(font.measure(shown + "A")) +
+                                 " pixels wide in a saved game's description, which has " +
+                                 std::to_string(font.measure(shown)) + ", as \"AAAAAAAA 0 AAAAAA AAAA AAAAAA\"");
+    files.files["loadsave.wdf"] = textBoxLayout(9530, 10000, 20);
+    // 50 letters fit: 29 of the empire's and 21 of the rest.
+    CHECK(adapter->overlong(files, english, {{ferengi, std::string(29, 'A')}}).empty());
+    const auto letters = adapter->overlong(files, english, {{ferengi, std::string(30, 'A')}});
+    CHECK(letters.size() == 1 &&
+          letters[0].detail.starts_with("51 letters in a saved game's description, which keeps 50"));
 }
 
 void testTranslateFiles(const stdfs::path &dir) {
