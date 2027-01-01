@@ -8,6 +8,7 @@
 #include "engines/gamepp/commands/pictures.h"
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
+#include "engines/gamepp/commands/units.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
@@ -71,6 +72,7 @@ private:
     std::unique_ptr<ModelCommands> _models;
     std::unique_ptr<Landscapes> _landscapes;
     std::unique_ptr<LandscapeCommands> _landscape;
+    std::unique_ptr<UnitCommands> _units;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<uint32_t, 2> _point{};
     std::array<uint32_t, 2> _buttons{};

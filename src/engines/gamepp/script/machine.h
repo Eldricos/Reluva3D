@@ -33,7 +33,7 @@ enum ScriptEvent : int32_t {
     kEventKey = 4,
     kEventUpdate = 5, ///< Once a frame.
     kEventPostCamera = 8,
-    kEventMove = 9,
+    kEventMove = 9, ///< Once a frame, after the updates.
     kEventCollide = 10,
     kEventFire = 11,
     kEventLoad = 26,
@@ -192,6 +192,8 @@ public:
     uint32_t *part(const ScriptFrame &frame, std::span<const uint32_t> words);
     /** Its type; 0 if that can't be told. */
     uint32_t typeOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
+    /** The template an object's part says the object has; nullptr if it doesn't. */
+    const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
     /** A whole expression's value. */
     const uint32_t *evaluate(const ScriptFrame &frame, std::span<const uint32_t> words);
     /** Somewhere for a value, good until many more are asked for. */
@@ -239,7 +241,6 @@ private:
     std::string nameAt(const ScriptFrame &frame, uint32_t index) const;
     const ScriptSlot *slotOf(const ScriptFrame &frame, uint32_t name) const;
     const Links &linksOf(const ScriptTemplate &code, const ScriptTemplate &object) const;
-    const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
     const uint32_t *operate(const ScriptFrame &frame, std::span<const uint32_t> words);
     void clearStopped();
     void addContextCommands();

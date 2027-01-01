@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/formats/script_libraries.h"
 #include "engines/gamepp/script/angles.h"
+#include "engines/gamepp/script/easing.h"
 #include "engines/gamepp/script/machine.h"
 
 #include "common/random.h"
@@ -139,11 +140,8 @@ private:
     std::string joined();
     template<typename Number>
     Number randomBetween(Number low, Number high);
-    // Two ways a number goes towards another by no more than a step.
     template<typename Number>
     static Number approach(Number from, Number to, Number step);
-    static float smoothly(float from, float to, float step);
-    static int32_t smoothly(int32_t from, int32_t to, int32_t step);
 
     ScriptMachine &_machine;
     const ScriptFrame &_frame;
@@ -171,28 +169,6 @@ Number Operation::approach(Number from, Number to, Number step) {
     step = std::abs(step);
     if (step >= std::abs(to - from))
         return to;
-    return to > from ? from + step : from - step;
-}
-
-// No faster than half of what's left (0x6033b0).
-float Operation::smoothly(float from, float to, float step) {
-    const float left = to - from;
-    step = std::abs(step);
-    if (step * 0.001f > std::abs(left))
-        return to;
-    if (std::abs(left * 0.5f) <= step)
-        return left * 0.5f + from;
-    return left > 0 ? from + step : from - step;
-}
-
-// The same of whole numbers, half rounded away from zero (0x60c370).
-int32_t Operation::smoothly(int32_t from, int32_t to, int32_t step) {
-    if (from == to)
-        return from;
-    const int32_t half = (to - from + (to > from ? 1 : -1)) / 2;
-    step = std::abs(step);
-    if (step >= std::abs(half))
-        return from + half;
     return to > from ? from + step : from - step;
 }
 
@@ -324,7 +300,7 @@ const uint32_t *Operation::workNumber() {
     case kApproach:
         return store(approach(here(), of(given(0)), of(given(1))));
     case kSmoothApproach:
-        return store(smoothly(here(), of(given(0)), of(given(1))));
+        return store(moveSmoothly(here(), of(given(0)), of(given(1))));
     case kIsZero:
         return is(here() == 0);
     case kIsNotZero:
@@ -769,15 +745,15 @@ const uint32_t *Operation::workVector() {
         const Three steps = scaled(normal(each(end, here, minus)), asFloat(*given(1)));
         Three out;
         for (size_t i = 0; i < 3; ++i)
-            out[i] =
-                which == kApproachDirectly ? approach(here[i], end[i], steps[i]) : smoothly(here[i], end[i], steps[i]);
+            out[i] = which == kApproachDirectly ? approach(here[i], end[i], steps[i])
+                                                : moveSmoothly(here[i], end[i], steps[i]);
         return keep(to, out);
     }
     case kSmoothApproach: {
         const Three steps = of(given(1));
         const Three end = of(given(0));
-        return keep(to, {smoothly(here[0], end[0], steps[0]), smoothly(here[1], end[1], steps[1]),
-                         smoothly(here[2], end[2], steps[2])});
+        return keep(to, {moveSmoothly(here[0], end[0], steps[0]), moveSmoothly(here[1], end[1], steps[1]),
+                         moveSmoothly(here[2], end[2], steps[2])});
     }
     case kRandomEitherSide: {
         const Three most = of(rest());
@@ -1128,7 +1104,7 @@ const uint32_t *Operation::workColor() {
         const uint32_t by = *given(1);
         *to = four(*to, *given(0), [&](int32_t a, int32_t b, size_t i) {
             const int32_t step = int32_t(by >> (i * 8) & 0xff);
-            return which == kApproach ? approach(a, b, step) : smoothly(a, b, step);
+            return which == kApproach ? approach(a, b, step) : moveSmoothly(a, b, step);
         });
         return to;
     }

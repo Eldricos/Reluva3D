@@ -17,13 +17,13 @@ constexpr double kPi = 3.141592; // to as many places as the tables were made wi
 constexpr int32_t kQuarter = 0x4000;
 constexpr int32_t kHalf = 0x8000;
 
-// 0x85b72c: a turn's sines, to six places. 48 of the program's are a
-// millionth off these.
+// 0x85b72c: a turn's sines as floats, to six places, and 0 past the end.
 const std::array<float, kSines + 1> &sines() {
     static const std::array<float, kSines + 1> kTable = [] {
         std::array<float, kSines + 1> t;
         for (int i = 0; i <= kSines; ++i)
-            t[size_t(i)] = float(std::round(maths::sin(i * 2 * kPi / kSines) * 1e6) / 1e6);
+            t[size_t(i)] = float(std::round(double(float(maths::sin(i * 2 * kPi / kSines))) * 1e6) / 1e6);
+        t.back() = 0;
         return t;
     }();
     return kTable;
@@ -46,16 +46,16 @@ int32_t angleOfTangent(float tangent) {
     if (!(at >= 0 && at <= kTangents))
         return 0;
     const size_t i = size_t(at);
-    const double past = double(at) - double(i);
-    return int32_t(tangents()[i] * (1 - past) + tangents()[i + 1] * past);
+    const float past = at - float(i);
+    return int32_t(float(tangents()[i]) * (1 - past) + float(tangents()[i + 1]) * past);
 }
 
 } // namespace
 
 float sineOf(int32_t angle) {
-    const double past = (angle & 15) * 0.0625;
+    const float past = float(angle & 15) * 0.0625f;
     const size_t i = size_t(angle >> 4 & (kSines - 1));
-    return float((1 - past) * double(sines()[i]) + past * double(sines()[i + 1]));
+    return (1 - past) * sines()[i] + past * sines()[i + 1];
 }
 
 float cosineOf(int32_t angle) {

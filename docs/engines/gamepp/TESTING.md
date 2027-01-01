@@ -14,6 +14,7 @@ files):
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
+| `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; the sky's dome |
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
@@ -21,6 +22,7 @@ files):
 | `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |
 | `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |
 | `gamepp.unit.text` | Fonts, texts and properties read, and damaged ones |
+| `gamepp.unit.units` | Units registered and found by team and marks, what's seen and jammed; ways round a wall, walking them, stopped by it, going round another unit, a group's places; the scripts' commands for it |
 
 `gui.unit.library_maintenance` checks the game's details, name, icon,
 documents and the reasons it gives for what isn't offered.

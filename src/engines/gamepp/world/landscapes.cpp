@@ -19,7 +19,7 @@ constexpr float kPastEdge = 0.01f; // how far inside the last point a fold start
 /** Where along `points` a place is, folded back at both ends. */
 float along(float at, float least, float most, uint32_t points) {
     const auto size = float(points);
-    float out = (at - least) * (size - 1) / (most - least);
+    float out = (at - least) * ((size - 1) / (most - least));
     if (out < 0)
         out = -out;
     if (out >= size)
@@ -56,9 +56,9 @@ float groundHeight(const HeightMap &map, float x, float z) {
         d = c ? c : b;
     const float across = column - float(left);
     const float down = row - float(top);
-    const float above = float(a) + (float(b) - float(a)) * across;
-    const float below = float(c) + (float(d) - float(c)) * across;
-    return map.bounds.least[1] + (above + (below - above) * down) * map.step();
+    const float above = (float(b) - float(a)) * across + float(a);
+    const float below = (float(d) - float(c)) * across + float(c);
+    return ((below - above) * down + above) * map.step() + map.bounds.least[1];
 }
 
 std::array<int32_t, 2> cellOf(const PassabilityMap &map, float x, float z) {
@@ -102,6 +102,9 @@ const GradeMap *Landscapes::grades(const std::string &path) {
 }
 const PassabilityMap *Landscapes::ways(const std::string &path) {
     return read(_ways, path, readPassabilityMap);
+}
+const VisibleMap *Landscapes::views(const std::string &path) {
+    return read(_views, path, readVisibleMap);
 }
 
 } // namespace reluva::gamepp

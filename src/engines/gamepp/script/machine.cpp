@@ -215,7 +215,8 @@ void ScriptMachine::step() {
     _paused = _pausing;
     const int inFrame = int(steps() % kStepsAFrame);
     if (!inFrame)
-        event(kEventUpdate);
+        for (const int32_t e : {kEventUpdate, kEventMove})
+            event(e);
     // Those sent while these are given wait for the next step (0x6b8390).
     std::vector<Waiting> sent;
     sent.swap(_sent);

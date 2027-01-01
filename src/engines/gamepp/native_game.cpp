@@ -48,6 +48,7 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _models = std::make_unique<ModelCommands>(*_machine, *_scene);
     _landscapes = std::make_unique<Landscapes>(_files);
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
+    _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
     _machine->boot(*first);
     return Error::success();
 }
@@ -64,6 +65,7 @@ void NativeGame::step() {
     _session->update();
     _machine->step();
     _pictures->clearUnused();
+    _units->clean();
 }
 
 void NativeGame::draw() {

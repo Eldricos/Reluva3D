@@ -37,6 +37,7 @@ public:
     const HeightMap *heights(const std::string &path);
     const GradeMap *grades(const std::string &path);
     const PassabilityMap *ways(const std::string &path);
+    const VisibleMap *views(const std::string &path);
     ///@}
 
 private:
@@ -47,6 +48,7 @@ private:
     std::map<std::string, std::unique_ptr<HeightMap>> _heights;
     std::map<std::string, std::unique_ptr<GradeMap>> _grades;
     std::map<std::string, std::unique_ptr<PassabilityMap>> _ways;
+    std::map<std::string, std::unique_ptr<VisibleMap>> _views;
 };
 
 } // namespace reluva::gamepp
