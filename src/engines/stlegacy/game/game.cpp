@@ -521,6 +521,10 @@ void Game::carryOut(const Command &c) {
     case Command::Kind::kUse:
         use(c.type, c.target);
         break;
+    case Command::Kind::kFire:
+        if (ship && !ship->dead)
+            ship->combat.firingPhasers = true;
+        break;
     case Command::Kind::kWarp:
         // The warp key orders the player's craft to warp to a point ahead
         // of it as it is when the order is given (0x540530), whatever it
@@ -589,12 +593,15 @@ void Game::interfaceStep(float dt) {
             _pointerKnown = true;
             break;
         case Input::Kind::kButton:
-            // In flight the left button holds the phasers on, at the
+            // In flight the left button's press fires the phasers at the
             // ship's target (input.map's fire_primary_mouse: FirePrimary
-            // as it goes down, CeasePrimary as it comes up).
-            if (_flight && p && !_objectives && !_targetKey.menu())
-                if (GameObject *ship = _world.find(p->id))
-                    ship->combat.firingPhasers = in.down && !ship->dead;
+            // as it goes down), the next cycle, as the warp key's (STL12's
+            // 4,154 on 1.0, of its press taken at 4,153); they are held
+            // while their energy lasts (World::fire). What CeasePrimary,
+            // as it comes up, does to them isn't traced: the hosted run's
+            // beams are spent first.
+            if (_flight && p && !_objectives && !_targetKey.menu() && in.down)
+                send(Command::Kind::kFire, 0, 0, 1);
             if (in.down || !_pointerKnown)
                 break;
             // A click is taken as the button is let go.

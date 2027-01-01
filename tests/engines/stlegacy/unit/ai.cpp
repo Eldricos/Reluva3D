@@ -13,6 +13,7 @@
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/missions/interface_trace.h"
 
+#include "tests/engines/stlegacy/fixtures.h"
 #include "tests/engines/stlegacy/mission_dlls.h"
 #include "tests/support/test.h"
 
@@ -289,8 +290,11 @@ void testWorld(const std::filesystem::path &tmp) {
 }
 
 // A craft of two beams' banks and one beam at once, its weapons' level
-// 1000 weighed 0.5: one beam held, each hit 0.75 of the beam's, 4 * 2 *
-// (1 + 0.5) at a quarter of its range, 9.
+// 1000 weighed 0.5: one beam held, hitting in the pass it is fired for
+// 0.4 of its 4 * 2 * (1 + 0.5), its target a twenty-fifth of its reach
+// squared away (250: 200 by cfg_weaponRange 2.5 at half the level),
+// by the level's 0.75: 3.6. Its energy goes from 1 to 0.75, 0.5 of a
+// second by g_weaponsDiminish's 0.5.
 void testFiring(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeText(game / "config.cfg", "cfg_weaponDamageWeight = 0.5\r\n");
@@ -323,11 +327,20 @@ void testFiring(const std::filesystem::path &tmp) {
     g->combat.firingPhotons = true;
     const std::vector<SolPath> paths;
     w.step(0.5f, paths);
-    CHECK(g->combat.shots.size() == 1 && g->combat.shots[0].kind == WeaponKind::kPhaser);
+    CHECK(g->combat.shots.size() == 1 && g->combat.shots[0].kind == WeaponKind::kPhaser &&
+          g->combat.shots[0].weapon == 1 && g->combat.beamsFiring);
+    CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 3.6f));
+    CHECK(near(g->combat.weaponsEnergy, 0.75f));
     // Its weapons chosen, the next choice between half a second and two.
     CHECK(g->combat.weaponTimer >= 0.5f && g->combat.weaponTimer <= 2);
+    // Chosen again with its energy at 0.75, no more than the AI's
+    // threshold, its beam is let go without a hit, and the energy restored
+    // by a third of the rate 1, 0.5 of a second.
+    g->combat.weaponTimer = 0;
+    g->combat.attacking = true;
     w.step(0.5f, paths);
-    CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 9));
+    CHECK(g->combat.shots.empty() && !g->combat.beamsFiring && w.hitsTaken().empty());
+    CHECK(near(g->combat.weaponsEnergy, 0.75f + 0.5f / 3));
 }
 
 // A pulse cannon's: reach 40 (range 40 by cfg_weaponRange 1, at the full
@@ -338,7 +351,8 @@ void testPulses(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeText(game / "config.cfg", "cfg_weaponRange = 1\r\ncfg_weaponDamageWeight = 0.5\r\n");
     writeText(game / "odf" / "ships" / "pulser.odf",
-              "classLabel = \"Craft\"\r\nhasHull = 1\r\nweaponsLevel = 2000\r\nweapon1 = \"blaster\"\r\n");
+              "classLabel = \"Craft\"\r\nhasHull = 1\r\nweaponsLevel = 2000\r\nenergyPerPulsePhaser = 0.05\r\n"
+              "weapon1 = \"blaster\"\r\n");
     writeText(game / "odf" / "ships" / "mark.odf", "classLabel = \"Craft\"\r\nhasHull = 1\r\n");
     writeText(game / "odf" / "other" / "blaster.odf",
               "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 40\r\nweaponDamage = 2\r\n"
@@ -368,6 +382,8 @@ void testPulses(const std::filesystem::path &tmp) {
     w.step(0.1f, paths);
     CHECK(g->combat.shots.size() == 1 && g->combat.pulsesFiring);
     CHECK(g->combat.cooldown[0] > 0.19f && g->combat.cooldown[0] < 0.22f);
+    // Its shot spends energyPerPulsePhaser, 0.05.
+    CHECK(near(g->combat.weaponsEnergy, 0.95f, 1e-5f));
     // Not chosen again, it fires on: the shot meets its target, which
     // it passes in the pass, for all its damage; its wait runs down.
     w.step(0.1f, paths);
@@ -381,6 +397,91 @@ void testPulses(const std::filesystem::path &tmp) {
     m->transform[11] = 50;
     w.step(0.1f, paths);
     CHECK(!g->combat.pulsesFiring && g->combat.shots.empty() && g->combat.weaponTimer > 0);
+    // Chosen with its energy no more than a pulse's, nothing fires.
+    g->combat.weaponsEnergy = 0.05f;
+    g->combat.weaponTimer = 0;
+    g->combat.attacking = true;
+    w.step(0.1f, paths);
+    CHECK(!g->combat.pulsesFiring && g->combat.shots.empty() && g->combat.weaponTimer > 0);
+}
+
+// A craft's beams by their hardpoints, in a model of its own: "aft"
+// 2 behind its origin and turned to face back, "ahead" facing its way.
+// The first bank fires from "aft" only, at the quarter arc of 90, 45
+// degrees; the second from one the model hasn't, so never; the third
+// from "ahead" at its own arc of none: any way.
+void testHardpoints(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    writeText(game / "odf" / "ships" / "gunner.odf",
+              "classLabel = \"Craft\"\r\nbaseName = \"gunship\"\r\nscaleM3D = 2\r\nhasHull = 1\r\n"
+              "numberOfPhaserBeams = 1\r\nweapon1 = \"bank\"\r\nweaponHardpoints1 = \"aft\"\r\n"
+              "weapon2 = \"bank\"\r\nweaponHardpoints2 = \"nowhere\"\r\nweapon3 = \"bank\"\r\n"
+              "weaponHardpoints3 = \"ahead,0\" \"aft\"\r\n");
+    writeText(game / "odf" / "ships" / "mark.odf", "classLabel = \"Craft\"\r\nhasHull = 1\r\n");
+    writeText(game / "odf" / "other" / "bank.odf",
+              "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 200\r\nweaponDamage = 4\r\n"
+              "fireArc = 90\r\nlifeSpan = 2\r\nshotDelay = 1\r\n");
+    put(game / "M3D" / "gunship.m3d",
+        makeModel(2.06f, 0,
+                  {{"hardpoints", 10, 1}, {"aft", 11, 10, {-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -2}}, {"ahead", 12, 10}})
+            .data);
+    GameFiles files;
+    CHECK(!files.open(game));
+    World w;
+    w.spawn(files, SolMap{});
+    const GameObject *a = w.spawnObject(files, "gunner", 1, {0, 0, 0});
+    const int32_t gunner = a ? a->id : 0;
+    const GameObject *b = w.spawnObject(files, "mark", 2, {0, 0, -50});
+    const int32_t mark = b ? b->id : 0;
+    CHECK(gunner && mark);
+    if (!gunner || !mark)
+        return;
+    GameObject *g = w.find(gunner);
+    const std::vector<WeaponDefinition> &weapons = g->combatDefinition.weapons;
+    CHECK(weapons.size() == 3 && weapons[0].placed && weapons[1].placed);
+    if (weapons.size() != 3)
+        return;
+    // At the model's scale, 2: "aft" 4 behind, its z axis back.
+    CHECK(weapons[0].hardpoints.size() == 1 && near3(weapons[0].hardpoints[0].at, 0, 0, -4) &&
+          near3(weapons[0].hardpoints[0].axis, 0, 0, -1) && near(weapons[0].hardpoints[0].halfArc, 0.7854f));
+    CHECK(weapons[1].hardpoints.empty());
+    CHECK(weapons[2].hardpoints.size() == 2 && weapons[2].hardpoints[0].halfArc == 0);
+    // Facing its way, +z, its target behind it: the first bank reaches
+    // it, the last to first taken and the third holding to its arc of
+    // none, the third's beam held.
+    faceAlong(g->transform, {0, 0, 1});
+    g->combat.target = mark;
+    g->combat.attacking = true;
+    const std::vector<SolPath> paths;
+    w.step(0.1f, paths);
+    CHECK(g->combat.shots.size() == 1 && g->combat.shots[0].weapon == 2);
+    // The third's arc of none taken away: now the first's, from "aft".
+    g->combatDefinition.weapons[2].hardpoints = {weapons[0].hardpoints[0]};
+    g->combat.shots.clear();
+    g->combat.beamsFiring = false;
+    g->combat.weaponsEnergy = 1;
+    g->combat.weaponTimer = 0;
+    g->combat.attacking = true;
+    w.step(0.1f, paths);
+    CHECK(g->combat.shots.size() == 1 && g->combat.shots[0].weapon == 2);
+    // Faced aside, 90 degrees from the way to it: none reaches.
+    faceAlong(g->transform, {1, 0, 0});
+    g->combat.shots.clear();
+    g->combat.beamsFiring = false;
+    g->combat.weaponsEnergy = 1;
+    g->combat.weaponTimer = 0;
+    g->combat.attacking = true;
+    w.step(0.1f, paths);
+    CHECK(g->combat.shots.empty() && !g->combat.beamsFiring);
+}
+
+// The angle from a hardpoint's axis: the way's cosine by its size and the
+// dot product's sign; none for a way of nothing.
+void testHardpointAngle(const std::filesystem::path &) {
+    CHECK(std::fabs(hardpointAngle({0, 0, 1}, {0, 3, 3}) - 0.785398) < 1e-6);
+    CHECK(std::fabs(hardpointAngle({0, 0, 2}, {0, 3, -3}) - 2.356194) < 1e-6);
+    CHECK(hardpointAngle({0, 0, 1}, {0, 0, 0}) == 0 && hardpointAngle({0, 0, 1}, {0, 0, 5}) == 0);
+    CHECK(std::fabs(hardpointAngle({0, 0, 1}, {0, 0, -5}) - 3.1415927) < 1e-6);
 }
 
 } // namespace
@@ -394,4 +495,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.ai", {
                                                                 {"an attack in the world", testWorld},
                                                                 {"firing", testFiring},
                                                                 {"pulses", testPulses},
+                                                                {"hardpoints", testHardpoints},
+                                                                {"a hardpoint's angle", testHardpointAngle},
                                                             });

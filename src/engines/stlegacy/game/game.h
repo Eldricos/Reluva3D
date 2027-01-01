@@ -258,7 +258,7 @@ private:
         bool down = false;
     };
     struct Command {
-        enum class Kind { kOrder, kUse, kWarp } kind = Kind::kOrder;
+        enum class Kind { kOrder, kUse, kWarp, kFire } kind = Kind::kOrder;
         uint64_t due = 0;
         int32_t target = 0;
         size_t type = 0;

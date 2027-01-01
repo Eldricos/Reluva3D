@@ -208,9 +208,45 @@ void testWeapons(const std::filesystem::path &tmp) {
     WeaponDefinition w;
     w.range = 100;
     w.weaponDamage = 5;
-    CHECK(near(beamDamage(w, 0, 100, s), 10) && near(beamDamage(w, 1, 100, s), 20));
-    CHECK(near(beamDamage(w, 0, 2500, s), 7.5f) && near(beamDamage(w, 0, 5000, s), 5));
-    CHECK(near(beamDamage(w, 0, 9000, s), 2.5f));
+    // By its reach, 100, here its range: a hundredth of it squared is the
+    // full damage, a little over a quarter and a half the three-quarter's
+    // and the half's, and each bound itself the quarter's.
+    CHECK(near(beamDamage(w, 0, 100, 100, s), 10) && near(beamDamage(w, 1, 100, 100, s), 20));
+    CHECK(near(beamDamage(w, 0, 2600, 100, s), 7.5f) && near(beamDamage(w, 0, 5100, 100, s), 5));
+    CHECK(near(beamDamage(w, 0, 2500, 100, s), 2.5f) && near(beamDamage(w, 0, 5000, 100, s), 2.5f));
+    CHECK(near(beamDamage(w, 0, 9000, 100, s), 2.5f) && near(beamDamage(w, 0, 100, 10, s), 2.5f));
+    // The weapons system's energy: beams held drain 0.5 by poolDiminish 2
+    // a second, so 0.5 a half second; to nothing, they and the pulses stop.
+    CombatDefinition pool;
+    pool.poolDiminish = 2;
+    pool.energyReplenish = 1.5f;
+    CraftCombat e;
+    e.weaponsEnergy = 0.8f;
+    e.beamsFiring = true;
+    e.pulsesFiring = true;
+    CHECK(stepWeaponsEnergy(e, pool, 0.5f, s) && near(e.weaponsEnergy, 0.3f) && e.beamsFiring);
+    CHECK(!stepWeaponsEnergy(e, pool, 0.5f, s) && e.weaponsEnergy == 0 && !e.beamsFiring && !e.pulsesFiring);
+    // Restored, not held, by 1.5 at a third of the craft's power, its
+    // system whole: 0.25 a half second, to 1 at most.
+    e.weapons.present = true;
+    e.weapons.max = e.weapons.current = 10;
+    CHECK(stepWeaponsEnergy(e, pool, 0.5f, s) && near(e.weaponsEnergy, 0.25f));
+    e.weaponsEnergy = 0.9f;
+    CHECK(stepWeaponsEnergy(e, pool, 0.5f, s) && e.weaponsEnergy == 1);
+    // Half its health: its performance 0.5, so 0.125.
+    e.weapons.current = 5;
+    e.weaponsEnergy = 0;
+    CHECK(stepWeaponsEnergy(e, pool, 0.5f, s) && near(e.weaponsEnergy, 0.125f));
+    e.weapons.disabled = true;
+    CHECK(!stepWeaponsEnergy(e, pool, 0.5f, s) && e.weaponsEnergy == 0);
+    // The AI's beams need over 0.75 and 0.2, the player's over 0.2; the
+    // pulses over energyPerPulsePhaser, with a beam to hold.
+    CHECK(beamsMayFire(0.8f, true, s) && !beamsMayFire(0.75f, true, s) && beamsMayFire(0.75f, false, s));
+    CHECK(!beamsMayFire(0.2f, false, s) && beamsMayFire(0.21f, false, s));
+    pool.energyPerPulse = 0.06f;
+    CHECK(!pulsesMayFire(0.06f, pool) && pulsesMayFire(0.07f, pool));
+    pool.phaserBeams = 0;
+    CHECK(!pulsesMayFire(0.07f, pool));
     // A way from (0, 0, 0) to (0, 0, 100) passes (3, 4, 50) 5 away, and
     // (3, 4, 120) 20 from its end.
     CHECK(passesWithin({0, 0, 0}, {0, 0, 100}, {3, 4, 50}, 5) &&
@@ -235,7 +271,8 @@ void testWeapons(const std::filesystem::path &tmp) {
     writeText(game / "odf" / "ships" / "duelist.odf",
               "classLabel = \"Craft\"\r\nhasHull = 1\r\nhasShields = 1\r\nhullLevel = 400\r\n"
               "shieldsLevel = 800\r\nshieldRechargeRateModifier = 0.5\r\nrepairRate = 2\r\n"
-              "hasHullPlating = 1\r\nreceivesRandomSystemDamage = 0\r\nweapon1 = \"beam\"\r\n"
+              "hasHullPlating = 1\r\nreceivesRandomSystemDamage = 0\r\nweaponsEnergyReplenishRate = 0.7\r\n"
+              "weaponPoolDiminishRate = 1.6\r\nenergyPerPulsePhaser = 0.05\r\nweapon1 = \"beam\"\r\n"
               "weapon2 = \"pulse\"\r\nweapon3 = \"tube\"\r\nweapon4 = \"warp\"\r\nweapon5 = \"none\"\r\n");
     writeText(game / "odf" / "other" / "beam.odf",
               "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 200\r\nweaponDamage = 4\r\n"
@@ -247,7 +284,8 @@ void testWeapons(const std::filesystem::path &tmp) {
               "classLabel = \"launcher\"\r\nweaponType = photon\r\nweaponDamage = 50\r\nshotSpeed = 300\r\n"
               "lifeSpan = 6\r\n");
     writeText(game / "odf" / "other" / "warp.odf", "classLabel = \"Warp\"\r\n");
-    writeText(game / "config.cfg", "cfg_baseHullHitPoints = 300\r\ncfg_HARD_DAMAGE = 3\r\n");
+    writeText(game / "config.cfg", "cfg_baseHullHitPoints = 300\r\ncfg_HARD_DAMAGE = 3\r\ng_weaponsDiminish = 0.3\r\n"
+                                   "g_AiEnergyThreshold = 0.6\r\ncfg_minWeaponEnergyToFirePhasers = 0.15\r\n");
     GameFiles files;
     CHECK(!files.open(game));
     OdfObject o;
@@ -255,6 +293,7 @@ void testWeapons(const std::filesystem::path &tmp) {
     const CombatDefinition d = readCombatDefinition(files, o);
     CHECK(d.hasHull && d.hasShields && !d.hasEngines && d.hullLevel == 400 && d.shieldsLevel == 800);
     CHECK(d.shieldRechargeRateModifier == 0.5f && d.repairRate == 2 && d.hullPlating && !d.randomSystemDamage);
+    CHECK(near(d.energyReplenish, 0.7f) && near(d.poolDiminish, 1.6f) && near(d.energyPerPulse, 0.05f));
     CHECK(d.weapons.size() == 3);
     if (d.weapons.size() == 3) {
         const WeaponDefinition &beam = d.weapons[0];
@@ -265,14 +304,16 @@ void testWeapons(const std::filesystem::path &tmp) {
     }
     const CombatSettings read = readCombatSettings(files);
     CHECK(read.baseHullHitPoints == 300 && read.hardDamage == 3 && read.easyDamage == 0.5f);
+    CHECK(near(read.weaponsDiminish, 0.3f) && near(read.aiEnergyThreshold, 0.6f) &&
+          near(read.minWeaponEnergyToFirePhasers, 0.15f));
     const CraftCombat c = makeCombat(d, read);
     CHECK(near(c.hull.max, 60) && near(c.shields.system.max, 60 * 0.13f) && near(c.shields.maxHitPoints, 200));
 }
 
 // Two made-up crafts 50 apart, facing each other: the first's beam, its
-// weapons at the most level, 2000, on the second, whose hull it ends in its third cycle; the second begins dying
-// the cycle after, is removed once its three seconds are gone, and gone the
-// cycle after that.
+// weapons at the most level, 2000, on the second, whose hull it ends in
+// its third cycle; the second begins dying the cycle after, is removed
+// once its three seconds are gone, and gone the cycle after that.
 void testDuel(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeText(game / "odf" / "ships" / "hunter.odf",
@@ -280,7 +321,7 @@ void testDuel(const std::filesystem::path &tmp) {
     writeText(game / "odf" / "ships" / "prey.odf",
               "classLabel = \"Craft\"\r\nhasHull = 1\r\nhullLevel = 100\r\nreceivesRandomSystemDamage = 0\r\n");
     writeText(game / "odf" / "other" / "lance.odf",
-              "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 100\r\nweaponDamage = 5\r\n"
+              "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 100\r\nweaponDamage = 10\r\n"
               "fireArc = 90\r\nlifeSpan = 2\r\nshotDelay = 1\r\n");
     GameFiles files;
     CHECK(!files.open(game));
@@ -299,17 +340,18 @@ void testDuel(const std::filesystem::path &tmp) {
     faceAlong(h->transform, {0, 0, 1});
     faceAlong(p->transform, {0, 0, -1});
     CHECK(near(p->combat.hull.max, 25));
-    // The player's, its beam fired by its keys.
+    // The player's, its beam fired by its key, to shoot the next cycle.
     world.playerCraft = hunter;
     h->combat.target = prey;
     h->combat.firingPhasers = true;
     const std::vector<SolPath> paths;
-    // The beam made the first cycle; then 5 * 2 * (1 + its age) * 0.75 a
-    // cycle, a quarter of its range squared away: 11.25, then 15.
+    // Then 0.4 of 10 * 2 * (1 + its seconds held) a cycle, a
+    // twenty-fifth of its reach squared away (250): 12, then 16.
     world.step(0.5f, paths);
-    CHECK(world.hitsTaken().empty() && h->combat.shots.size() == 1);
+    CHECK(world.hitsTaken().empty() && h->combat.shots.empty() && h->combat.beamsFiring && !h->combat.firingPhasers);
     world.step(0.5f, paths);
-    CHECK(world.hitsTaken().size() == 1 && near(world.hitsTaken()[0].result.hullTook, 11.25f));
+    CHECK(world.hitsTaken().size() == 1 && near(world.hitsTaken()[0].result.hullTook, 12));
+    CHECK(near(h->combat.weaponsEnergy, 0.75f));
     world.step(0.5f, paths);
     CHECK(world.hitsTaken().size() == 1 && world.hitsTaken()[0].result.killed);
     p = world.find(prey);
@@ -342,11 +384,19 @@ void testDuel(const std::filesystem::path &tmp) {
         return;
     GameObject *qa = quiet.find(quietHunter);
     faceAlong(qa->transform, {0, 0, 1});
+    quiet.playerCraft = quietHunter;
     qa->combat.target = quietPrey;
     qa->combat.firingPhasers = true;
     for (int i = 0; i < 4; ++i)
         quiet.step(0.5f, paths);
     CHECK(quiet.hitsTaken().empty() && quiet.find(quietPrey)->combat.hull.current == 25);
+    CHECK(qa->combat.shots.size() == 1 && near(qa->combat.weaponsEnergy, 0.25f));
+    // Its energy gone the next cycle, its beam is let go; then restored
+    // by a third of the rate 1, 0.5 of a second.
+    quiet.step(0.5f, paths);
+    CHECK(qa->combat.shots.empty() && !qa->combat.beamsFiring && qa->combat.weaponsEnergy == 0);
+    quiet.step(0.5f, paths);
+    CHECK(near(qa->combat.weaponsEnergy, 0.5f / 3));
 }
 
 // The fight's lines in a trace, read back and compared: the hits in

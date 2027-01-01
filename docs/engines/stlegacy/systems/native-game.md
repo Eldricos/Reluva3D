@@ -1366,9 +1366,11 @@ draws one frame on SDL's offscreen driver.
   9 units over STL12's first 350 passes, and some craft with no orders
   by up to 1.2, and stay here; the rest of the world's part (0x4749a0,
   0x5a4e00) is the later slices'.
-- **The weapons fire by Reluva's own rules**, though a hit is taken as
-  the program takes it, and only the player's ship fires, the computer's
-  crafts having no AI yet ([combat.md](combat.md#in-reluva)).
+- **The torpedoes fire by Reluva's own rules**: the beams and pulses
+  fire as the program's, the AI's as it chooses and the player's once a
+  press of the left button, the cycle after the interface takes it, and
+  a hit is taken as the program takes it
+  ([combat.md](combat.md#in-reluva)).
 - **The player's keys are Reluva's own**: the program's go through its
   interface's events, which Reluva doesn't have
   ([The player's keys](#the-players-keys)). The pointer, F and Q are

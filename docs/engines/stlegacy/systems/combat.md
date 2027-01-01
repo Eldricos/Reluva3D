@@ -246,8 +246,25 @@ A weapon fires only at a target it reaches (vfunc +0x30, 0x6368f0 into
 0x635270): the distance squared under its reach (vfunc +0x34, the AI's
 reckoning, [ai.md](ai.md): a pulse's of range 400 reaches 1,100 at
 STL12's settings), its craft's sphere's radius and its target's
-together, squared; within its hardpoint's arc (0x635120) and not blocked
-(vfunc +0x54).
+together, squared, from its craft's centre; from any of its hardpoints
+(+0xc, +0x10 of them, 8 bytes each: the node and its half arc), within
+that half arc of the way the hardpoint's z axis points (0x635120: from
+the node's place in the world, 0x570d30, to the target's centre; the
+angle by 0x439c30, its cosine's size the dot product squared over both
+lengths squared, rooted, with the dot product's sign, then `acos`; a
+way or an axis of nothing an angle of none), any way if the half arc is
+none or less (0x6353e4); and not blocked (vfunc +0x54). The hardpoints
+are the craft's definition's `weaponHardpoints<n>` for its `weapon<n>`
+(0x637238): each a node under the model's `hardpoints` (0x55fb40), its
+half arc `fireArc` (+0x338) times pi over 360 (a double, 0x6eaf40),
+unless the name has its own arc in degrees after a comma (0x637275);
+one the model hasn't is left out, with a message (0x6372e7). Traced on
+1.0 at 4,209 and 4,278: the Enterprise's banks' two hardpoints each, at
+a quarter of their arc of 90, pi over 4; its aft banks' (`hp13`, `hp14`,
+`hp15`, `hp16`) facing back, its side ones' (`hp19`, `hp20`) aside; the
+ambushers' torpedo's pi over 6. At 4,278 every one of the Enterprise's
+is within reach of its target and none within its arc, so the press
+fires nothing.
 
 A pulse cannon's wait (+0x34, 0x635042): each pass, if more than
 nothing, less the pass's seconds (times one and `weaponRateBoost`,
@@ -292,19 +309,68 @@ vfunc +0x18), so they fire on
 until none reaches its target. While beams fire the energy falls by
 `g_weaponsDiminish` ([0x73851c], 0.5; 0.2 in config.cfg) times the
 definition's `weaponPoolDiminishRate` (+0x60, 1) a second, and at
-nothing they stop (0x493b02); else it is restored, to 1 at most
-(0x492600, not read). Torpedoes (0x492670) fire from the fore and aft
-launchers (+0x40, +0x44) on their own timers (+0x94, +0x98).
+nothing they stop, and its pulses with them (0x493b02); else, under 1,
+it is restored by 0x492600's rate times the pass's seconds, to 1 at
+most: the weapons system's performance (vfunc +0x10) times its share of
+the craft's power ([+0x1bc]+0x10, a third in STL12's ambush) times the
+definition's `weaponsEnergyReplenishRate` (+0x44, 1), kept at +0x88.
+While the system is disabled or damaged out (+0x18, +0x20, +0x21) its
+energy is nothing. Each pulse's shot spends `energyPerPulsePhaser`
+(0x636670 into 0x4927c0). Torpedoes (0x492670) fire from the fore and
+aft launchers (+0x40, +0x44) on their own timers (+0x94, +0x98), each
+spending `energyPerPhoton` (+0x64, 0.2). It is full, 1, as a craft is
+made (traced). At 1.1 these are 0x493b60, 0x494020, 0x4938f0 and
+0x492720; at 1.2 0x494180, 0x494640, 0x493f10 and 0x492d50.
+
+The player's fire key (FirePrimary as it goes down) asks its craft to
+fire its phasers once (0x493e60 from 0x4a7064, in the craft's vfunc
++0x13c, 0x4a6c30), two passes after the press, after the weapons'
+steps, so its beams shoot at the next pass; held, the key does nothing
+more. Traced on 1.0 (passes 4,140 to 4,420): presses at 4,152, 4,207,
+4,276, 4,339 and 4,398, the phasers fired at 4,154, 4,209, 4,278,
+4,341 and 4,400, beams made at 4,155, 4,210, 4,342 and 4,401 (none
+reached at 4,278). The Enterprise's energy fell 0.48 a second while its
+beam was held (0.2 times its 2.4) and rose 0.5 (a third of 1.5) after;
+the ambushers' rose a sixth (0.5 by a third), and fell 0.06 with each
+pulse, 0.8 to 0.16 in 40 passes from 4,030. What the key does as it
+comes up (CeasePrimary) isn't traced.
+
+A beam (the `Phaser` ordnance, vtable 0x6e0d54; made at the weapon's
+shot, 0x5e0a70: its intensity 1, +0x168, its seconds held, +0x170,
+nothing) is stepped after the weapons (0x5e0670): once its weapons
+system's beams stop (+0x9c, read at 0x5d32c0) it is let go (+0x2b),
+its intensity falling 4 a second ([0x74a388]) to nothing, with no more
+hits; else, its craft alive and its target there, it hits every pass,
+from the one it is made, wherever the target is (no reach or arc is
+looked at while it is held, nor its `lifeSpan`: 1.6 seconds for the
+Enterprise's, held two). Its damage (0x5e0b50): the weapon's
+`weaponDamage` (+0x340) times `cfg_phaserDamageMultiplier`
+([0x74a384]), its seconds held, with this pass's, times
+`cfg_phaserIntensityDamageModifier` ([0x74a370], 10 in config.cfg) and
+one; then by the distance squared over the weapon's reach squared (the
+AI's reckoning, vfunc +0x34; 1,656.25 for the Enterprise's banks):
+under 0.25 `cfg_damageDistance` full ([0x74a374]), between it and 0.5
+three-quarter, between 0.5 and 0.75 half, else, or at one of the
+bounds themselves, quarter; then weighed by the weapons' level
+(0x5d78f0). On a target that isn't a planet (vfunc +0x18, 0x4076f0 for a
+craft, 0x4bbfe0 for a planet) it is 0.4 of that ([0x748a24], 0x5d36f3)
+at a point on its hull (0x4a3bc0), dealt by vfunc +0x70 (0x5d95b0). The
+pass its energy runs out, the damage is worked out but no hit dealt
+(traced: 15 at 4,155 to 4,169, 14 hits to 4,168). At 4,155 the
+Enterprise's first hit: 2.7 times (1 + 0.172 times 10), at the full
+distance, by its level 650, 0.6625: 4.865, of which 0.4, 1.946. At 1.1
+these are 0x5e0880, 0x5e0d60 and 0x5d39a3; at 1.2 0x5e0bb0, 0x5e1090
+and 0x5d3c93. `BEAM_MISS_LIFETIME` ([0x748a40], 0.1) is the miss's
+life (+0x10c, 0x5d2d99), which a cannon's shot never is.
 
 Traced on 1.0 (passes 4,300 to 4,700): the ambushers' pulse cannons
 fired (0x634990, 222 times, all but 6 from the weapons system's step)
 and shot (0x631450, 117 times) at these rules' passes, one cannon's wait
 0.165 the pass after a shot.
 
-How often a beam hits and how long it is held (the `Phaser` ordnance,
-0x5e0670, and `BEAM_MISS_LIFETIME`, [0x748a40]), how a torpedo flies and
-is aimed, where a pulse aims (0x635a00 leads its target) and how it meets
-its target (0x5d4d80, 0x5d76f0) aren't read.
+How a torpedo flies and is aimed, where a pulse aims (0x635a00 leads
+its target) and how it meets its target (0x5d4d80, 0x5d76f0) aren't
+read.
 
 ### The slots
 
@@ -333,23 +399,35 @@ its target (0x5d4d80, 0x5d76f0) aren't read.
   craft's part (dying, the shields and repair, its weapons) before its
   flight, then the hits its weapons dealt. `Game` counts the strengths
   and answers the slots above.
-- **The weapons are partly the program's**: a craft fires at its target
+- **The weapons are mostly the program's**: a craft fires at its target
   (`CraftCombat::target`: the player's from F on an enemy's craft, as
   `+0x5e4` gives it; an AI's craft's what it attacks, [ai.md](ai.md)).
-  The player's beams and pulses fire while the left button holds them
-  (`fire_primary_mouse`); the AI's beams and pulses as it chooses its
-  weapons, its time drawn as the program draws it, and its pulses on
-  each pass while any reaches its target; the torpedoes, the AI's not
-  chosen, whenever they can. A pulse cannon fires at a target within its
-  reach and the two radii, and shoots when its wait is done, the wait
-  drawn as the program's (`withinReach`, `pulseWait`, `pulseDelay`);
-  its shot flies straight at its speed and hits for its whole damage if
-  its way in a pass comes within the target's sphere (`passesWithin`).
-  The beams and torpedoes are Reluva's: each in its arc and range when
-  its delay is gone, no more beams than `numberOfPhaserBeams`, hitting
-  by its hit chance from Reluva's own random numbers; a beam hits every
-  cycle it's held. The special weapons aren't fired; each hit is weighed
-  by the weapons' level. The weapons system's energy isn't kept.
+  The player's phasers fire once at each press of the left button
+  (`fire_primary_mouse`), the cycle after it is taken, after the
+  weapons' steps (`Command::Kind::kFire`); the AI's as it chooses its
+  weapons, its time drawn as the program draws it; its pulses on each
+  pass while any reaches its target; the torpedoes, the AI's not
+  chosen, whenever they can. `World::fire` keeps the program's order:
+  the choice, the weapons system's energy (`stepWeaponsEnergy`:
+  drained by the beams held, restored, a pulse's shot's spent), each
+  weapon's step, the beams, then the player's key. The AI's beams and
+  any pulses need the energy the program's do (`beamsMayFire`,
+  `pulsesMayFire`). A weapon reaches a target within its reach and the
+  two radii, and from one of its hardpoints within its half arc
+  (`WeaponDefinition::hardpoints`, placed from the model's nodes at its
+  scale, `hardpointAngle`); a craft without a model's takes its centre
+  and forward for them. A pulse cannon shoots when its wait is done,
+  the wait drawn as the program's (`withinReach`, `pulseWait`,
+  `pulseDelay`); its shot flies straight at its speed and hits for its
+  whole damage if its way in a pass comes within the target's sphere
+  (`passesWithin`). A beam, one to a bank, is held while the weapons
+  system's beams are, hitting each pass from the one it is made for
+  0.4 of `beamDamage` (`kBeamOnCraft`), by its seconds held and its
+  target's distance over its reach, wherever the target is. The
+  torpedoes are Reluva's: each in its arc and range when its delay is
+  gone, hitting by its hit chance from Reluva's own random numbers, and
+  spending no energy. The special weapons aren't fired; each hit is
+  weighed by the weapons' level.
 - `reluva-tool stlegacy play -hosted-hits` gives the native crafts the
   hosted trace's hits instead, each at its pass after the world's step,
   drawing from the program's state as it was; the native weapons deal
@@ -392,9 +470,10 @@ The ambushers' hits on the Enterprise wear its hull to 2,632 of
 two (`+0x370`, at 7,335 on 1.0) as they retreat.
 Fought by the native AI and its own weapons instead, see
 [ai.md](ai.md#stl12s-ambush): with the AI's and the weapons' draws
-given the program's states, the ambusher dies at 5,157 on 1.0 of 805
-native hits; with its own draws, the ambushers' pulses hit 697 times
-and the Enterprise nothing.
+given the program's states, the ambusher dies at 6,315 on 1.0 of 1,324
+native hits, the Enterprise's first beam the program's to the pass and
+hit; with its own draws, the ambushers' pulses hit 600 times and the
+Enterprise nothing.
 
 ## Sources and checks
 
@@ -406,27 +485,40 @@ and the Enterprise nothing.
   generator's state at each hit, the systems' fields each pass, the
   death's and removal's calls; through passes 4,300 to 4,800 of the
   ambush the weapons system's and the weapons' calls (the choice, the
-  firing, each weapon's step, its fields, its shots) and the hits.
+  firing, each weapon's step, its fields, its shots) and the hits;
+  through passes 3,775 to 4,420 the weapons system's energy and flags
+  each pass, the player's and the AI's phasers fired, the beams' making,
+  steps and damage (0x5e0a70, 0x5e0670, 0x5e0b50, 0x5d32c0), and at
+  4,150 to 4,212 and 4,276 to 4,279 each hardpoint's entry and place at
+  the reach's checks (0x63529f, 0x6353f1, 0x63540a). 1.1's and 1.2's
+  weapons system's and beam's functions found by their code (above).
 - **How it was checked:** the hosted trace's hits given the native
   crafts on 1.0, 1.1 and 1.2 (above, and in TESTING.md);
   `stlegacy.unit.combat` works each part by hand from made-up inputs:
   the generator's steps, a system's damage and repair, hits with their
-  draws, the recharge, the repair, the beams' damage, a pulse cannon's
+  draws, the recharge, the repair, the beams' damage by their reach and
+  at its bounds, the weapons system's energy drained, emptied, restored
+  and disabled, the beams' and pulses' energy to fire, a pulse cannon's
   reach, wait and delay, a shot's way meeting a sphere, a duel to its
-  death and removal, and the trace's lines; `stlegacy.unit.game` the
-  slots and strengths.
+  death and removal, a beam let go as its energy runs out, and the
+  trace's lines; `stlegacy.unit.ai` a beam's and a pulse's energy in
+  the world, the hardpoints placed and their arcs, and the angle;
+  `stlegacy.unit.game` the slots and strengths.
 
 ## Open questions
 
 - What +0x43c is: it spares a hull its damage and leaves a craft out of
   the strengths, and the native game takes it for the keys' direct
   control.
-- The weapons in flight: a beam's hits' rate and how long it is held,
-  the torpedoes' flight and aim, a pulse's aim and how it meets its
-  target, and where 0x5e2c70's weighing of a pulse is used.
-- The AI's choice of torpedoes (0x492a10's chance, 0x48f940), the
-  weapons system's energy restored (0x492600), and when 0x445240 lets
-  the AI fire.
+- The weapons in flight: the torpedoes' flight and aim, a pulse's aim
+  and how it meets its target, and where 0x5e2c70's weighing of a pulse
+  is used; whether a bank holding a beam fires another, what the fire
+  key does as it comes up (CeasePrimary), and a blocked shot (vfunc
+  +0x54).
+- The AI's choice of torpedoes (0x492a10's chance, 0x48f940), a
+  launcher's hit draw (0x634530), and the torpedoes' energy (+0x64,
+  +0x9d, +0x9e), which may be why two of the program's beams on 1.0
+  (6,134 and 7,046) are held half as long.
 - The multiplayer game's team modifiers, the Borg's boost, the systems'
   segments, a craft's energy other than a third, and docking's effect
   on repair: none is in STL12's fight.

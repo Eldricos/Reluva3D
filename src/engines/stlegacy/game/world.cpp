@@ -52,6 +52,8 @@ struct ModelBox {
      * every point (0x4c7ee0): in the model's own units.
      */
     float reach = 0;
+    /** The hardpoints, the children of the node `hardpoints` (0x6d9848), by their names in lower case. */
+    std::map<std::string, Xform> hardpoints;
 };
 
 // How far out of the box's ellipsoid its furthest point is, squared
@@ -104,11 +106,43 @@ ModelBox modelBox(const GameFiles &files, const std::string &name) {
     }
     if (box.found)
         box.reach = ellipsoidReach(box, all);
+    for (size_t n = 0; n < model.nodes.size(); ++n) {
+        const int parent = model.nodes[n].parent;
+        if (parent >= 0 && size_t(parent) < model.nodes.size() &&
+            text::toLower(model.nodes[size_t(parent)].name) == "hardpoints")
+            box.hardpoints.emplace(text::toLower(model.nodes[n].name), placed[n]);
+    }
     return box;
 }
 
-// The centre and scale of an object's model, by its definition.
-void placeModel(const GameFiles &files, const OdfObject &def, GameObject &g, std::map<std::string, ModelBox> &boxes) {
+// A craft's weapons' hardpoints, by their nodes in its model, at its
+// scale (0x55fb40 finds each, 0x570d30 places it). One the model hasn't
+// is left out, as the program leaves it (0x6372e7); without a model
+// they stand at the craft's centre, facing its way.
+void placeHardpoints(const ModelBox &box, GameObject &g) {
+    if (!box.found)
+        return;
+    for (WeaponDefinition &w : g.combatDefinition.weapons) {
+        std::vector<WeaponDefinition::Hardpoint> found;
+        for (WeaponDefinition::Hardpoint h : w.hardpoints) {
+            const auto it = box.hardpoints.find(text::toLower(h.name));
+            if (it == box.hardpoints.end())
+                continue;
+            const std::array<float, 12> &m = it->second.m;
+            for (size_t k = 0; k < 3; ++k) {
+                h.at[k] = m[9 + k] * g.modelScale;
+                h.axis[k] = m[6 + k];
+            }
+            found.push_back(h);
+        }
+        w.hardpoints = std::move(found);
+        w.placed = true;
+    }
+}
+
+// The centre and scale of an object's model, by its definition; the model's box.
+const ModelBox &placeModel(const GameFiles &files, const OdfObject &def, GameObject &g,
+                           std::map<std::string, ModelBox> &boxes) {
     std::string name = g.odf;
     if (const std::string *base = def.table.find("baseName"))
         name = odfQuoted(*base).value_or(*base);
@@ -129,13 +163,14 @@ void placeModel(const GameFiles &files, const OdfObject &def, GameObject &g, std
         g.modelScale = odfReal(*scale);
     }
     if (!box.found)
-        return;
+        return box;
     // The node's sphere is the ellipsoid's biggest half-axis with the
     // shield's pad added (0x4c857b, 0x4c85cb).
     const std::string *pad = def.table.find("shieldPad");
     g.radius = box.reach * g.modelScale + (pad ? odfReal(*pad) : kShieldPad);
     for (size_t k = 0; k < 3; ++k)
         g.centre[k] = (box.lo[k] + box.hi[k]) * 0.5f * g.modelScale;
+    return box;
 }
 
 float length3(const std::array<float, 3> &v) {
@@ -287,11 +322,13 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
     g.odf = odf;
     g.classLabel = *label;
     g.type = objectClassNamed(*label);
-    placeModel(files, def, g, boxes);
+    const ModelBox &box = placeModel(files, def, g, boxes);
     if (g.type == ObjectClass::kCraft)
         g.flightDefinition = readFlightDefinition(files, def);
-    if (g.craft())
+    if (g.craft()) {
         g.combatDefinition = readCombatDefinition(files, def);
+        placeHardpoints(box, g);
+    }
     if (g.craft())
         g.attackDefinition = readAttackDefinition(def);
     // A planet's sphere is half as big again as its definition's
@@ -1073,7 +1110,8 @@ void World::stepFight(GameObject &o, float dt) {
 
 void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     CraftCombat &c = o.combat;
-    const std::vector<WeaponDefinition> &weapons = o.combatDefinition.weapons;
+    const CombatDefinition &def = o.combatDefinition;
+    const std::vector<WeaponDefinition> &weapons = def.weapons;
     const std::array<float, 3> at = o.position();
     // The weapons system's level weighs every shot as it is made
     // (0x5d78f0, of its craft's +0x1d0): out of 2000, by
@@ -1086,22 +1124,22 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
         const float dz = b[2] - a[2];
         return dx * dx + dy * dy + dz * dz;
     };
-    // The shots under way: a beam held while its target is in range, a
-    // pulse or torpedo flying straight until it meets its target's
-    // sphere or its life runs out.
+    const auto reachOf = [&](const WeaponDefinition &w) {
+        return weaponReach(w, o.attackDefinition.weaponsLevel, 1, _attackSettings);
+    };
+    // The pulses and torpedoes under way, flying straight until they meet
+    // their target's sphere or their life runs out.
     for (auto it = c.shots.begin(); it != c.shots.end();) {
         Shot &shot = *it;
+        if (shot.kind == WeaponKind::kPhaser) {
+            ++it;
+            continue;
+        }
         const WeaponDefinition &w = weapons[shot.weapon];
         const GameObject *t = liveCraft(shot.target);
         shot.age += dt;
         bool done = !t || shot.age > w.lifeSpan;
-        if (!done && shot.kind == WeaponKind::kPhaser) {
-            const float d2 = squared(at, t->position());
-            if (d2 > w.range * w.range)
-                done = true;
-            else
-                hits.push_back({t->id, beamDamage(w, shot.age, d2, _combatSettings) * byLevel, 0, 0, o.id, 1});
-        } else if (!done) {
+        if (!done) {
             // Its way in the pass, not only where it ends: a pulse of 2100
             // a second goes 210 in a pass of STL12's ambush, 0.1 seconds,
             // more than a craft's sphere. How the program meets its target
@@ -1125,83 +1163,157 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     const bool player = o.id == playerCraft;
     const GameObject *t = liveCraft(c.target);
     const bool aimed = t && t != &o;
-    // The player's beams and pulses fire by its keys. The AI's pulses,
-    // once fired, fire each pass while any can (the weapons system's
-    // step, 0x493ce9); its beams and pulses are fired anew each time it
-    // chooses its weapons (0x4a6a40, 0x493e60). Its torpedoes, which that
-    // choice would weigh by their stock, their chance and the target's
-    // shields (0x4a6ad4 on), aren't chosen: they fire whenever they can.
-    bool beams = c.firingPhasers;
-    bool pulses = player ? c.firingPhasers : c.pulsesFiring;
+    const float d2 = aimed ? squared(at, t->position()) : 0;
+    const float d = std::sqrt(d2);
+    const std::array<float, 3> forward = {o.transform[6], o.transform[7], o.transform[8]};
+    // Whether a weapon reaches the target (vfunc +0x30, 0x6368f0 into
+    // 0x635270): within the AI's reckoning of its reach and the two
+    // radii, and from any of its hardpoints within its half arc of the
+    // hardpoint's z axis (0x635120); an arc of none or less is any way
+    // (0x6353e4).
+    const auto inArc = [&](const WeaponDefinition &w) {
+        const std::array<float, 3> to = t->position();
+        if (!w.placed) {
+            const float along =
+                (forward[0] * (to[0] - at[0]) + forward[1] * (to[1] - at[1]) + forward[2] * (to[2] - at[2])) / d;
+            return along >= float(maths::cos(double(w.fireArc) * (0.5 * 3.14159265358979 / 180)));
+        }
+        const std::array<float, 12> &t0 = o.transform;
+        for (const WeaponDefinition::Hardpoint &h : w.hardpoints) {
+            if (!(h.halfArc > 0))
+                return true;
+            std::array<float, 3> from{};
+            std::array<float, 3> axis{};
+            for (size_t k = 0; k < 3; ++k) {
+                from[k] = t0[9 + k] + h.at[0] * t0[k] + h.at[1] * t0[3 + k] + h.at[2] * t0[6 + k];
+                axis[k] = h.axis[0] * t0[k] + h.axis[1] * t0[3 + k] + h.axis[2] * t0[6 + k];
+            }
+            if (hardpointAngle(axis, {to[0] - from[0], to[1] - from[1], to[2] - from[2]}) < double(h.halfArc))
+                return true;
+        }
+        return false;
+    };
+    const auto reaches = [&](const WeaponDefinition &w) {
+        return aimed && d != 0 && !w.special && withinReach(reachOf(w), o.radius, t->radius, d2) && inArc(w);
+    };
+    // Its pulse cannons fired at the target (0x4937a0), any that reaches
+    // keeping them firing.
+    const auto firePulses = [&] {
+        c.pulsesFiring = false;
+        if (!pulsesMayFire(c.weaponsEnergy, def))
+            return;
+        for (size_t i = weapons.size(); i-- > 0;)
+            if (weapons[i].kind == WeaponKind::kPulse && reaches(weapons[i])) {
+                c.fired[i] = 1;
+                c.pulsesFiring = true;
+            }
+    };
+    // Its phasers fired (0x493e60): its beams, last to first, each that
+    // reaches, no more than its definition holds at once, while its
+    // energy lets them; then its pulses.
+    const auto firePhasers = [&](bool ai) {
+        c.beamsFiring = false;
+        c.pulsesFiring = false;
+        if (beamsMayFire(c.weaponsEnergy, ai, _combatSettings)) {
+            int32_t n = 0;
+            for (size_t i = weapons.size(); i-- > 0 && n < def.phaserBeams;)
+                if (weapons[i].kind == WeaponKind::kPhaser && reaches(weapons[i])) {
+                    c.fired[i] = 1;
+                    c.beamsFiring = true;
+                    ++n;
+                }
+        }
+        firePulses();
+    };
+    // The AI's choice, in its step before the weapons system's (0x443850
+    // into 0x4a6a40): its phasers fired each time its time is out, its
+    // time drawn anew. Its torpedoes, which that choice would weigh by
+    // their stock, their chance and the target's shields (0x4a6ad4 on),
+    // aren't chosen: they fire whenever they can.
     if (!player) {
         // The choice's time runs down in the craft's step (0x4ac494), to nothing at least.
         c.weaponTimer = float(double(c.weaponTimer) - double(dt));
         if (!(c.weaponTimer > 0))
             c.weaponTimer = 0;
-        beams = false;
         if (c.attacking && aimed && c.weaponTimer <= 0) {
             c.weaponTimer = nextWeaponTimer(aiRandom(AiDraw::kWeapons), _attackSettings);
-            beams = true;
-            pulses = true;
+            firePhasers(true);
         }
         c.attacking = false;
     }
-    c.pulsesFiring = false;
-    if (!aimed || (!beams && !pulses && !c.firingPhotons))
-        return;
-    const std::array<float, 3> to = t->position();
-    const float d2 = squared(at, to);
-    const float d = std::sqrt(d2);
-    const std::array<float, 3> forward = {o.transform[6], o.transform[7], o.transform[8]};
-    // No more beams at once than the craft's definition gives; which of
-    // its banks the program picks for them isn't read: here the first free.
-    auto held = int32_t(
-        std::count_if(c.shots.begin(), c.shots.end(), [](const Shot &s) { return s.kind == WeaponKind::kPhaser; }));
+    // The weapons system's own step (0x4939a0): its energy, and its
+    // pulses fired again while they were (0x493ce9).
+    if (stepWeaponsEnergy(c, def, dt, _combatSettings) && c.pulsesFiring)
+        firePulses();
+    // Each weapon's step (0x637b50): one fired shoots if it is ready, a
+    // cannon's shot always at its target (0x6311e0).
     for (size_t i = 0; i < weapons.size(); ++i) {
         const WeaponDefinition &w = weapons[i];
-        if (w.special || d == 0)
-            continue;
-        const bool pulse = w.kind == WeaponKind::kPulse;
         const bool photon = w.kind == WeaponKind::kPhoton;
-        if (pulse ? !pulses : photon ? !c.firingPhotons : !beams || held >= o.combatDefinition.phaserBeams)
+        const bool fired = c.fired[i] != 0;
+        c.fired[i] = 0;
+        if (w.special || !aimed || d == 0 || !(photon ? c.firingPhotons && d2 <= w.range * w.range : fired))
             continue;
-        // A pulse cannon's reach is the AI's (0x635270); the beams' and
-        // torpedoes' here their range, which isn't read.
-        const bool within = pulse ? withinReach(weaponReach(w, o.attackDefinition.weaponsLevel, 1, _attackSettings),
-                                                o.radius, t->radius, d2)
-                                  : d2 <= w.range * w.range;
-        if (!within)
+        if (c.cooldown[i] > 0)
             continue;
-        // Within half its arc either side of the craft's forward.
-        const float along =
-            (forward[0] * (to[0] - at[0]) + forward[1] * (to[1] - at[1]) + forward[2] * (to[2] - at[2])) / d;
-        if (along < float(maths::cos(double(w.fireArc) * (0.5 * 3.14159265358979 / 180))))
-            continue;
-        if (pulse) {
-            // Fired, it shoots once its wait is done (0x637b50), always
-            // at its target (0x6311e0), and waits again.
-            c.pulsesFiring = true;
-            if (c.cooldown[i] > 0)
-                continue;
-            c.cooldown[i] += pulseDelay(w, aiRandom(AiDraw::kShot));
-        } else {
-            if (c.cooldown[i] > 0)
-                continue;
-            // A beam is held its life, then waits its delay.
-            c.cooldown[i] = w.shotDelay + (photon ? 0.0f : w.lifeSpan);
-            if (!photon)
-                ++held;
-            if (random::unit(_random) >= w.hitChance)
-                continue;
-        }
         Shot shot;
         shot.kind = w.kind;
         shot.target = t->id;
         shot.weapon = i;
         shot.at = at;
+        if (w.kind == WeaponKind::kPhaser) {
+            // A beam, held while the weapons system's beams are (0x5d33a5);
+            // one a bank. Whether a bank holding one may be fired again isn't traced.
+            if (std::any_of(c.shots.begin(), c.shots.end(),
+                            [&](const Shot &s) { return s.kind == WeaponKind::kPhaser && s.weapon == i; }))
+                continue;
+            c.shots.push_back(shot);
+            continue;
+        }
+        if (w.kind == WeaponKind::kPulse) {
+            // Its wait drawn again, and its energy spent (0x636600, 0x636670).
+            c.cooldown[i] += pulseDelay(w, aiRandom(AiDraw::kShot));
+            c.weaponsEnergy -= def.energyPerPulse;
+        } else {
+            // A torpedo's, Reluva's own: within its range and arc, at its hit chance.
+            if (!inArc(w))
+                continue;
+            c.cooldown[i] = w.shotDelay;
+            if (random::unit(_random) >= w.hitChance)
+                continue;
+        }
+        const std::array<float, 3> to = t->position();
         for (size_t k = 0; k < 3; ++k)
             shot.velocity[k] = (to[k] - at[k]) / d * w.shotSpeed;
         c.shots.push_back(shot);
+    }
+    // The beams held (0x5e0670): once the weapons system's beams stop,
+    // let go without a hit; else a hit each pass, grown by its seconds
+    // held, and by how far its target is over its reach, not its range
+    // (0x5e0b50), wherever the target is.
+    for (auto it = c.shots.begin(); it != c.shots.end();) {
+        Shot &shot = *it;
+        if (shot.kind != WeaponKind::kPhaser) {
+            ++it;
+            continue;
+        }
+        const GameObject *target = liveCraft(shot.target);
+        if (!c.beamsFiring || !target) {
+            it = c.shots.erase(it);
+            continue;
+        }
+        const WeaponDefinition &w = weapons[shot.weapon];
+        shot.age += dt;
+        const float damage =
+            beamDamage(w, shot.age, squared(at, target->position()), reachOf(w), _combatSettings) * byLevel;
+        hits.push_back({target->id, damage * kBeamOnCraft, 0, 0, o.id, 1});
+        ++it;
+    }
+    // The player's fire key, taken after the weapons' steps (0x4a6c30):
+    // its beams shoot at their next.
+    if (player && c.firingPhasers) {
+        c.firingPhasers = false;
+        firePhasers(false);
     }
 }
 

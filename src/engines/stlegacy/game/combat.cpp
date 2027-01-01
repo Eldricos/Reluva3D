@@ -3,12 +3,14 @@
 
 #include "engines/stlegacy/game/combat.h"
 
+#include "common/maths.h"
 #include "common/text.h"
 #include "engines/stlegacy/formats/config.h"
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/game_files.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,6 +66,9 @@ CombatSettings readCombatSettings(const GameFiles &files) {
         take("cfg_HARD_DAMAGE", s.hardDamage);
         take("cfg_phaserDamageMultiplier", s.phaserDamageMultiplier);
         take("cfg_phaserIntensityDamageModifier", s.phaserIntensityDamageModifier);
+        take("g_weaponsDiminish", s.weaponsDiminish);
+        take("g_AiEnergyThreshold", s.aiEnergyThreshold);
+        take("cfg_minWeaponEnergyToFirePhasers", s.minWeaponEnergyToFirePhasers);
         take("cfg_weaponDamageWeight", s.weaponDamageWeight);
         take("cfg_damageDistanceFull", s.damageDistanceFull);
         take("cfg_damageDistance3quarter", s.damageDistance3quarter);
@@ -191,6 +196,33 @@ std::optional<WeaponDefinition> readWeapon(const GameFiles &files, const std::st
     return w;
 }
 
+// A weapon's hardpoints, the names its value lists, each maybe with its
+// own arc in degrees after a comma (0x637238 to 0x637285).
+std::vector<WeaponDefinition::Hardpoint> readHardpoints(std::string_view value, float fireArc) {
+    // Degrees to half their radians, as a double (0x6eaf40).
+    constexpr double kHalfDegree = 0.008726646192371845;
+    std::vector<WeaponDefinition::Hardpoint> out;
+    size_t i = 0;
+    while (i < value.size()) {
+        while (i < value.size() && (value[i] == ' ' || value[i] == '\t' || value[i] == '"'))
+            ++i;
+        size_t j = i;
+        while (j < value.size() && value[j] != ' ' && value[j] != '\t' && value[j] != '"')
+            ++j;
+        if (j > i) {
+            const std::string_view token = value.substr(i, j - i);
+            WeaponDefinition::Hardpoint h;
+            const size_t comma = token.find(',');
+            h.name = std::string(token.substr(0, comma));
+            h.halfArc = comma == std::string_view::npos ? float(double(fireArc) * kHalfDegree)
+                                                        : float(double(odfReal(token.substr(comma + 1))) * kHalfDegree);
+            out.push_back(h);
+        }
+        i = j;
+    }
+    return out;
+}
+
 } // namespace
 
 CombatDefinition readCombatDefinition(const GameFiles &files, const OdfObject &craft) {
@@ -213,6 +245,9 @@ CombatDefinition readCombatDefinition(const GameFiles &files, const OdfObject &c
     d.starbase = flag(craft, "is_starbase", false);
     if (const std::string *v = craft.table.find("numberOfPhaserBeams"))
         d.phaserBeams = odfInteger(*v);
+    d.energyReplenish = real(craft, "weaponsEnergyReplenishRate", d.energyReplenish);
+    d.poolDiminish = real(craft, "weaponPoolDiminishRate", d.poolDiminish);
+    d.energyPerPulse = real(craft, "energyPerPulsePhaser", d.energyPerPulse);
     for (int n = 1;; ++n) {
         const std::optional<std::string> name = quoted(craft, "weapon" + std::to_string(n));
         if (!craft.table.find("weapon" + std::to_string(n)))
@@ -222,8 +257,11 @@ CombatDefinition readCombatDefinition(const GameFiles &files, const OdfObject &c
         if (OdfObject o; !files.readOdf(*name, o) && !o.files.empty() &&
                          text::toLower(quoted(o, "classLabel").value_or("")) == "cloakingdevice")
             d.cloak = true;
-        if (std::optional<WeaponDefinition> w = readWeapon(files, *name))
+        if (std::optional<WeaponDefinition> w = readWeapon(files, *name)) {
+            if (const std::string *hp = craft.table.find("weaponHardpoints" + std::to_string(n)))
+                w->hardpoints = readHardpoints(*hp, w->fireArc);
             d.weapons.push_back(*w);
+        }
     }
     return d;
 }
@@ -252,6 +290,7 @@ CraftCombat makeCombat(const CombatDefinition &d, const CombatSettings &s) {
         c.shields.disableTime = d.shieldDisableTime >= 0 ? d.shieldDisableTime : s.timeShieldsDown;
     }
     c.cooldown.assign(d.weapons.size(), 0);
+    c.fired.assign(d.weapons.size(), 0);
     return c;
 }
 
@@ -441,17 +480,69 @@ void repairSystems(CraftCombat &c, const CombatDefinition &d, float dt, const Co
             sys->repair(m / lacking * amount, s);
 }
 
-float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, const CombatSettings &s) {
+float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, float reach, const CombatSettings &s) {
     float damage = w.weaponDamage * s.phaserDamageMultiplier;
     damage = (held * s.phaserIntensityDamageModifier + 1) * damage;
-    const float over = distanceSquared / (w.range * w.range);
+    // Each bound is passed over at its own value (0x5e0cad, 0x5e0ce9),
+    // so one met exactly falls to the quarter's.
+    const float over = distanceSquared / (reach * reach);
     if (over < 0.25f)
         return s.damageDistanceFull * damage;
-    if (over < 0.5f)
+    if (over > 0.25f && over < 0.5f)
         return s.damageDistance3quarter * damage;
-    if (over < 0.75f)
+    if (over > 0.5f && over < 0.75f)
         return s.damageDistanceHalf * damage;
     return s.damageDistanceQuarter * damage;
+}
+
+bool stepWeaponsEnergy(CraftCombat &c, const CombatDefinition &d, float dt, const CombatSettings &s) {
+    if (c.weapons.disabled) {
+        c.weaponsEnergy = 0;
+        return false;
+    }
+    if (c.beamsFiring) {
+        c.weaponsEnergy -= s.weaponsDiminish * d.poolDiminish * dt;
+        if (!(c.weaponsEnergy > 0)) {
+            c.beamsFiring = false;
+            c.pulsesFiring = false;
+            c.weaponsEnergy = 0;
+            return false;
+        }
+        return true;
+    }
+    if (c.weaponsEnergy < 1) {
+        // Its performance (vfunc +0x10), its share of the craft's power
+        // ([+0x1bc]+0x10, a third as STL12's crafts keep it) and the rate.
+        const float performance = c.weapons.present ? c.weapons.performance(s) : 1;
+        c.weaponsEnergy += performance * c.energy * d.energyReplenish * dt;
+        if (c.weaponsEnergy > 1)
+            c.weaponsEnergy = 1;
+    }
+    return true;
+}
+
+bool beamsMayFire(float energy, bool ai, const CombatSettings &s) {
+    return (!ai || energy > s.aiEnergyThreshold) && energy > s.minWeaponEnergyToFirePhasers;
+}
+
+double hardpointAngle(const std::array<float, 3> &axis, const std::array<float, 3> &way) {
+    const auto none = [](const std::array<float, 3> &v) { return v[0] == 0 && v[1] == 0 && v[2] == 0; };
+    if (none(way) || none(axis))
+        return 0;
+    const auto dot = float(double(way[0]) * axis[0] + double(way[2]) * axis[2] + double(way[1]) * axis[1]);
+    const double wayLength = double(way[0]) * way[0] + double(way[1]) * way[1] + double(way[2]) * way[2];
+    const double axisLength = double(axis[0]) * axis[0] + double(axis[1]) * axis[1] + double(axis[2]) * axis[2];
+    const auto size = float(std::sqrt(double(dot) * dot / (axisLength * wayLength)));
+    const float cosine = (dot < 0 ? -1.0f : 1.0f) * size;
+    if (cosine <= -1)
+        return 3.1415927410125732; // a float's pi (0x6ad428)
+    if (cosine < 1)
+        return maths::acos(double(cosine));
+    return 0;
+}
+
+bool pulsesMayFire(float energy, const CombatDefinition &d) {
+    return energy > d.energyPerPulse && d.phaserBeams > 0;
 }
 
 bool withinReach(float reach, float ownRadius, float targetRadius, float distanceSquared) {

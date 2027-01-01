@@ -190,14 +190,19 @@ What Reluva does that hasn't been checked against the running original.
   2.62, not 3, so the flag changes something not worked out. Settled by
   tracing the director's sum (0x620720) for that shot
   ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
-- **How often a beam hits.** STL12's Enterprise's beam dealt 704 hits
-  on its ambusher on 1.0 in the 3,100 passes the button held it, in
-  bursts of about 1.9 seconds every 6.5, its damage growing with the
-  seconds held; what times them (the `Phaser` ordnance, 0x5e0670,
-  `BEAM_MISS_LIFETIME`, the weapons system's energy) isn't traced, so the
-  native beam hits every cycle and another bank fires as one lets go:
-  its ambusher dies at 5,157 natively, not 7,253. Settled by tracing the
-  beam's update (0x5e0670, 0x5d32c0) ([systems/combat.md](systems/combat.md#firing)).
+- **The crafts' flight in STL12's ambush** (January 2027): with the
+  program's draws given, the Enterprise's beams are the program's where
+  the crafts are where the program's are, but the flight drifts: on 1.0
+  its press at 4,278 reaches natively, its target 6.8 degrees off an aft
+  bank's axis, where the program's is 46.5 degrees off every bank's, and
+  some of the program's presses reach where the native's don't. Settled
+  by the player's ship's attack flight and the ambushers' flyby and
+  cloverleaf flown as the program's, pass for pass
+  ([systems/ai.md](systems/ai.md#stl12s-ambush)).
+- **The flyby's pause** (January 2027): on 1.0 the program's flyby
+  ambusher hardly fires from 4,600 to 5,400 (5 hits), the native's does
+  (93); 0x445240 was traced only to 4,420. Settled by tracing 0x445240
+  and 0x443850 there ([systems/ai.md](systems/ai.md#stl12s-ambush)).
 - **The AI's torpedoes** (January 2027): the program's choice between
   its phasers and its torpedoes (0x4a6a40 past 0x4a6ad4) weighs their
   stock, a chance of a hit (0x492a10) and the target's shields; the
@@ -206,11 +211,20 @@ What Reluva does that hasn't been checked against the running original.
 - **When the AI may fire** (January 2027): 0x445240's byte, which lets
   the attack fire, is cleared by the target's +0x13c mask for the
   attacker's team and three paths not followed; the native AI fires
-  every pass it attacks. STL12's flyby ambusher hits twice as often
-  natively as the program's, its firing runs 100 passes where the
-  program's are 30, which its flight may explain as well. Settled by
-  following 0x445240's paths and the flyby's flight
-  ([systems/ai.md](systems/ai.md#the-order-to-attack)).
+  every pass it attacks. Traced 1 every pass of 4,140 to 4,420 on 1.0
+  for the three ambushers and the Enterprise. Settled by following
+  0x445240's paths ([systems/ai.md](systems/ai.md#the-order-to-attack)).
+- **The torpedoes' energy** (January 2027): each torpedo fired spends
+  the weapons system's `energyPerPhoton` (+0x64, by +0x9d and +0x9e in
+  0x4939a0); natively the torpedoes, Reluva's, spend none. Two of the
+  program's beams on 1.0 (6,134 and 7,046) are held 9 passes where the
+  others are 14 to 21, which it may explain. Settled by tracing the
+  launchers' shots there ([systems/combat.md](systems/combat.md#firing)).
+- **A bank holding a beam** (January 2027): natively a bank fires no
+  second beam while it holds one; the program's presses came after its
+  beams were let go, so what it does isn't traced. Nor is the fire key's
+  CeasePrimary, as it comes up, nor a shot blocked (vfunc +0x54), which
+  the native game never is ([systems/combat.md](systems/combat.md#firing)).
 
 ## Inferred
 
@@ -223,9 +237,10 @@ What Reluva does that hasn't been checked against the running original.
   if its way in a pass comes within its target's sphere, flying straight
   at where the target was. The program leads its target (0x635a00) and
   meets it by 0x5d76f0, neither read.
-- **The pulses' arc** (January 2027): natively within half the weapon's
-  `fireArc` of the craft's forward; the program's is its hardpoint's
-  (0x635120), not read.
+- **A craft without a model's hardpoints** (January 2027): natively its
+  weapons reach within half their `fireArc` of its forward, from its
+  centre; every craft of STL12 has its model, and its weapons reach
+  from their hardpoints as the program's do.
 - **The circle's manoeuvre number** (December 2026): the attack's draw
   under the circle's chance gives a manoeuvre by a path in 0x4429c0 not
   followed; the native game flies it, and the chase (8), as a flyby.
@@ -599,6 +614,14 @@ What Reluva does that hasn't been checked against the running original.
   system's level over 2000 as `cfg_weaponDamageWeight` weighs it, beams
   and pulses and torpedoes alike; read on 1.0, which the ambushers'
   traced 1.1 and 16.5 agree with.
+- **How often a beam hits** (January 2027): a beam is held while the
+  weapons system's energy lasts, hitting each pass from the one it is
+  made for 0.4 of its damage on a craft, the player's key firing it once
+  a press, and a weapon reaching only from its hardpoints within their
+  arcs; read on 1.0, traced through passes 4,140 to 4,420 of STL12's
+  ambush: the Enterprise's first beam natively is the program's, pass
+  for pass and hit for hit, on all three releases
+  ([systems/combat.md](systems/combat.md#firing)).
 - **How the AI fires** (January 2027): its attack asks its craft
   (0x443850, vfunc +0x13c) to choose its weapons on a drawn time
   (0x4a6a40), the phasers' beams and pulses fired by 0x493e60 and the

@@ -65,6 +65,13 @@ struct CombatSettings {
     float hardDamage = 2;                             // cfg_HARD_DAMAGE (0x7395f8)
     float phaserDamageMultiplier = 2;                 // 0x74a384
     float phaserIntensityDamageModifier = 1;          // 0x74a370
+    /** The weapons system's energy (+0x8c): what beams drain of it a second, by the definition's rate (0x493b05). */
+    float weaponsDiminish = 0.5f; // g_weaponsDiminish (0x73851c)
+    /** What the energy must be over for the AI's beams (0x493ebe), and for any craft's (0x493ed5, 0x493efb). */
+    ///@{
+    float aiEnergyThreshold = 0.75f;           // g_AiEnergyThreshold (0x738538)
+    float minWeaponEnergyToFirePhasers = 0.2f; // 0x738534
+    ///@}
     /**
      * cfg_weaponDamageWeight: how far the weapons system's level weighs a
      * weapon's damage, as cfg_weaponRangeWeight weighs its reach; where the
@@ -164,6 +171,22 @@ struct WeaponDefinition {
     float lifeSpan = 0;     // a shot's or a beam's seconds
     /** weaponType `special` (+0x31c 2, 0x63afdd), as a tractor beam's: not fired by Reluva. */
     bool special = false;
+    /**
+     * One of the craft's hardpoints it fires from (weaponHardpoints<n>,
+     * 0x637238): its node in the craft's model, where it is and the way
+     * its z axis points, at the model's scale in the craft's own axes.
+     */
+    struct Hardpoint {
+        std::string name;
+        /** Half the arc, in radians: the name's own after a comma, else fireArc's (0x637275). */
+        float halfArc = 0;
+        std::array<float, 3> at = {0, 0, 0};
+        std::array<float, 3> axis = {0, 0, 1};
+    };
+    /** Those found in the model; the names alone until the world places them. */
+    std::vector<Hardpoint> hardpoints;
+    /** Whether they were looked for in a model: else its craft's centre and forward stand for them. */
+    bool placed = false;
 };
 
 /** What a craft's definition says of its systems and how it takes damage. */
@@ -187,13 +210,23 @@ struct CombatDefinition {
     bool starbase = false;               // is_starbase (+0x279): left out of the teams' strengths
     bool cloak = false;                  // a weapon of classLabel `cloakingdevice` (+0x144)
     int32_t phaserBeams = 1;             // numberOfPhaserBeams (+0x4c, 0x494871): the beams it holds at once
+    /** The weapons system's energy (0x4948b3 to 0x494910): what restores it and what its weapons take. */
+    ///@{
+    float energyReplenish = 1;     // weaponsEnergyReplenishRate (+0x44): a second, by performance and power
+    float poolDiminish = 1;        // weaponPoolDiminishRate (+0x60): the beams' drain's share
+    float energyPerPulse = 0.001f; // energyPerPulsePhaser (+0x68): each pulse's shot
+    ///@}
     std::vector<WeaponDefinition> weapons;
 };
 
 /** A craft's definition read for damage; its weapons from `weapon1` on, those that are weapons. */
 CombatDefinition readCombatDefinition(const GameFiles &files, const OdfObject &craft);
 
-/** A shot under way: a torpedo flying, or a beam held on its target. */
+/**
+ * A shot under way: a torpedo or pulse flying, or a beam held on its
+ * target (the Phaser ordnance, vtable 0x6e0d54), its `age` the seconds
+ * it has been held (+0x170).
+ */
 struct Shot {
     WeaponKind kind = WeaponKind::kPhoton;
     int32_t target = 0;
@@ -219,9 +252,10 @@ struct CraftCombat {
     bool dying = false;
     float dyingTimer = 0;
     /**
-     * What fires, and at what: the player's fire keys and the target its
-     * commands give, or an attack's (World::stepCraft). For the AI's
-     * crafts, the phasers' is its choice of weapons (World::fire).
+     * What fires, and at what: the player's fire key's press, which asks
+     * its phasers to fire once (0x4a6c30 into 0x493e60), and the target
+     * its commands give; or an attack's (World::stepCraft), the AI's
+     * phasers fired by its choice of weapons (World::fire).
      */
     bool firingPhasers = false;
     bool firingPhotons = false;
@@ -232,6 +266,12 @@ struct CraftCombat {
     float weaponTimer = 0;
     /** Its pulses fired last pass, which keeps them firing (the weapons system's +0xac). */
     bool pulsesFiring = false;
+    /** Its beams held (the weapons system's +0x9c), while its energy lasts. */
+    bool beamsFiring = false;
+    /** The weapons system's energy (+0x8c), 0 to 1; full as it is made (traced). */
+    float weaponsEnergy = 1;
+    /** A weapon fired (0x634990's +0x44), to shoot at its next step (0x637b50). */
+    std::vector<uint8_t> fired;
     /** Its cloaking device engaged (the device's +0x68, by +0x2a4 and +0x2ac). */
     bool cloaked = false;
     std::vector<float> cooldown; // a weapon's seconds before it may fire again (a pulse's +0x34)
@@ -312,11 +352,43 @@ void repairSystems(CraftCombat &c, const CombatDefinition &d, float dt, const Co
  * How much a beam's hit takes (0x5e0b50): the weapon's damage times
  * cfg_phaserDamageMultiplier and one more than its seconds held times
  * cfg_phaserIntensityDamageModifier, by how far its target is over its
- * range: within a half, 0.707 and 0.866 of it its full, three-quarter and
- * half damage's settings, beyond that the quarter's.
+ * reach: within a half, 0.707 and 0.866 of it its full, three-quarter and
+ * half damage's settings, beyond that, or at one of them, the quarter's.
+ * @param held its seconds held, this pass's with them
  * @param distanceSquared from the beam's craft to its target, squared
+ * @param reach the weapon's, as the AI reckons it (vfunc +0x34)
  */
-float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, const CombatSettings &s);
+float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, float reach, const CombatSettings &s);
+/**
+ * What of a beam's damage a craft is hit for (0x5d36f3, [0x748a24]): a
+ * planet (vfunc +0x18) takes the whole.
+ */
+constexpr float kBeamOnCraft = 0.4f;
+
+/**
+ * The weapons system's energy each pass (0x4939a0): none while the
+ * system is disabled; while its beams are held, less cfg's
+ * g_weaponsDiminish times poolDiminish a second, the beams and pulses
+ * stopped once it is gone; else restored by energyReplenish times the
+ * system's performance and the craft's power (0x492600), to 1 at most.
+ * @return Whether its pulses may fire on this pass: not once the energy is gone.
+ */
+bool stepWeaponsEnergy(CraftCombat &c, const CombatDefinition &d, float dt, const CombatSettings &s);
+/**
+ * Whether a craft's beams may be fired, by its energy (0x493e60): over
+ * g_AiEnergyThreshold and cfg_minWeaponEnergyToFirePhasers for the AI's,
+ * over the latter for the player's.
+ */
+bool beamsMayFire(float energy, bool ai, const CombatSettings &s);
+/**
+ * The angle, in radians, between a hardpoint's axis and the way to its
+ * target (0x439c30): the cosine's size worked out from the dot product
+ * squared over both lengths squared, its sign the dot product's; none if
+ * either is nothing.
+ */
+double hardpointAngle(const std::array<float, 3> &axis, const std::array<float, 3> &way);
+/** Whether its pulses may be fired (0x4937a0): the energy over energyPerPulse, and numberOfPhaserBeams over none. */
+bool pulsesMayFire(float energy, const CombatDefinition &d);
 
 /**
  * Whether a weapon reaches its target (0x635270, by vfunc +0x30): the

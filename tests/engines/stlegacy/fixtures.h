@@ -169,12 +169,23 @@ inline Map makeMap(int version, bool withMission,
     return m;
 }
 
-/** A 2.06 model: a root and a mesh with one triangle, its five textures. */
-inline Bytes makeModel(float version, uint32_t meshFlags) {
+/** A node of no more than its name and place, under another by id, for makeModel. */
+struct ModelNode {
+    std::string name;
+    uint32_t id = 0;
+    uint32_t parent = 0;
+    std::array<float, 12> transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+};
+
+/**
+ * A 2.06 model: a root and a mesh with one triangle, its five textures;
+ * `extra` nodes after its sprite node.
+ */
+inline Bytes makeModel(float version, uint32_t meshFlags, const std::vector<ModelNode> &extra = {}) {
     Bytes b;
     b.raw(std::string("Mad3D_SW\0\0", 10)).f32(version);
     b.u16(1).str("1 - Default").floats({0.5f, 0.5f, 0.5f, 1, 1, 1, 0, 0, 0, 10}).u32(2).u32(0x21);
-    b.u16(3);
+    b.u16(uint16_t(3 + extra.size()));
     b.str("scene root").u32(1).u16(kM3dNode).u32(0).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
     b.str("hull").u32(2).u16(kM3dMeshNode).u32(1).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6});
     b.u32(meshFlags).u16(0).u16(3).u16(3).u16(3).u16(1);
@@ -195,6 +206,11 @@ inline Bytes makeModel(float version, uint32_t meshFlags) {
     b.u8(1);
     b.str("whitestrobe_2").u32(3).u16(kM3dSprite).u32(1).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
     b.str("lintensity_.5;");
+    for (const ModelNode &n : extra) {
+        b.str(n.name).u32(n.id).u16(kM3dNode).u32(n.parent);
+        for (const float f : n.transform)
+            b.f32(f);
+    }
     b.u16(1).str("spin").u32(9).u16(2).f32(1).u8(5).u8(1).floats({0, 1}).floats({0, 1});
     b.u32(4);
     b.u16(1).u8(4).str("hull").str("tex4x4").u32(0);

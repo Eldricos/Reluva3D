@@ -187,10 +187,12 @@ choice (1.1: 1,079, 1,258, 22; 1.2: 1,299, 1,573, 23).
 - A craft of the AI's that attacks fires at its target every pass it
   may (`CraftCombat::attacking`), choosing its weapons as the program
   does when its time is out (`nextWeaponTimer`, the time drawn, and
-  `World::fire`): its beams and pulses then, its pulses on while any
-  reaches its target; the torpedoes, whose choice isn't followed,
-  whenever they can ([combat.md](combat.md#in-reluva)). The player's
-  fire by its keys. No more beams are held at once than its
+  `World::fire`): its beams then if the weapons system's energy is over
+  `g_AiEnergyThreshold`, and its pulses while it is over a pulse's, its
+  pulses on while any reaches its target from one of its hardpoints;
+  the torpedoes, whose choice isn't followed, whenever they can
+  ([combat.md](combat.md#in-reluva)). The player's phasers fire at each
+  press of its key. No more beams are held at once than its
   `numberOfPhaserBeams` (1 unless given, 0x494871), and its special
   weapons (a tractor beam's) aren't fired.
 - The AI's draws come from the world's `ProgramRandom`, which the hits
@@ -212,29 +214,38 @@ not (`own-damage`), against the hosted run:
 |---|---|---|---|
 | Hits hosted | 1,704 | 1,984 | 2,395 |
 | of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 704, 311, 688 | 777, 494, 712 | 886, 461, 1,047 |
-| Hits native, the draws given | 805 | 1,577 | 1,740 |
-| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 231, 294, 280 | 371, 655, 551 | 393, 665, 682 |
-| at the program's pass, on its craft, by its attacker | 2 | 3 | 0 |
+| Hits native, the draws given | 1,324 | 1,343 | 1,576 |
+| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 602, 353, 369 | 552, 324, 467 | 621, 424, 531 |
+| at the program's pass, on its craft, by its attacker | 6 | 8 | 1 |
 | The ambusher's death, hosted | 7,253 | 7,233 | 8,132 |
-| natively, the draws given | 5,157 | 6,084 | 6,974 |
-| Hulls' furthest apart, the draws given | 602 (pass 5,000) | 351 (6,100) | 489 (4,600) |
-| Hits native, its own draws | 697 | 424 | 539 |
+| natively, the draws given | 6,315 | 5,460 | 6,277 |
+| Hulls' furthest apart, the draws given | 310 (pass 5,700) | 515 (5,450) | 510 (6,300) |
+| Hits native, its own draws | 600 | 340 | 497 |
+| Hulls' furthest apart, its own draws | 874 (7,250) | 880 (7,250) | 880 (8,150) |
 
 With the draws given the ambushers' manoeuvres are the program's and
-they choose and fire their pulses on its draws. Up to the native
-ambusher's death the cloverleaves hit about as often as the program's
-(140 and 120 against 96 and 119 on 1.0; 270 and 245 against 183 and
-283 on 1.1; 328 and 266 against 376 and 352 on 1.2), now that a pulse
-reaches 1,100 and the two radii; the flyby twice as often (294 against
-111 on 1.0), its bursts 100 passes long where the program's are 30,
-which its flight or 0x445240 may explain. The Enterprise's beam, the
-player's by Reluva's rules, hits about as often as the program's but
-for more (14 a hit against 8): its ambusher dies 1,100 to 2,100 passes
-early, and the hits end there. Hardly any hit lands at the program's
-pass: the draws are given in order, but the shots' passes drift with
-the crafts' flight. With Reluva's own draws the third ambusher draws a
-cloverleaf too, the F key finds no ambusher and the Enterprise fires
-nothing; the ambushers' pulses still hit it.
+they choose and fire their pulses on its draws, now spending their
+weapons system's energy: up to 4,600 on 1.0 the flyby hits about as
+often as the program's (45, 44 and 37 hits in each 200 passes from
+4,000, against 43, 32 and 31), where 0x445240 was 1 every pass traced;
+from 4,600 to 5,400 the program's hardly fires (5 hits) and the
+native's does (93), which isn't explained. The Enterprise's beams are
+the program's: on all three releases its first is held the program's
+passes, from its pass, hit for hit (14 on 1.0, 1.946 to 15.40), and
+those of the presses that reach alike: on 1.0 the program's first 13
+beams are made at its passes natively, 12 of them for as many hits,
+and one more at 4,279. As the crafts' flight
+drifts from the program's, some presses reach natively that don't in
+the program (at 4,278 its target is 46.5 degrees off its banks'), and
+some that reach in it don't natively: the beams come oftener, the
+ambusher's shields rest less between them (not back to 300 on 1.0 as
+the program's at 5,600), and it dies 900 to 1,850 passes early, of
+4,916 of the Enterprise's damage on 1.0 where the program's takes
+5,666. Hardly any hit lands at the program's pass: the draws are given
+in order, but the shots' passes drift with the crafts' flight. With
+Reluva's own draws the third ambusher draws a cloverleaf too, the F key
+finds no ambusher and the Enterprise fires nothing; the ambushers'
+pulses still hit it.
 
 ## Sources and checks
 
@@ -250,19 +261,26 @@ nothing; the ambushers' pulses still hit it.
   (0x493e60, 0x4937a0), each weapon's step, shots and wait (0x637b50,
   0x631450, 0x634990) and the hits. 1.1's and 1.2's weapons' draws'
   sites found by their code (0x4a6b16, 0x4a6c7e, 0x6386e1; 0x4a7126,
-  0x4a728e, 0x638861).
+  0x4a728e, 0x638861). Through passes 4,140 to 4,420 on 1.0, 0x445240's
+  answer (at 0x445ba1) and 0x443850's calls each pass for the three
+  ambushers and the Enterprise; the weapons system's energy from the
+  ambushers' spawn ([combat.md](combat.md#firing)).
 - **How it was checked:** the comparisons above, on 1.0, 1.1 and 1.2;
   `stlegacy.unit.ai` works each part by hand from made-up figures: the
   reaches, the manoeuvre's draw, the flyby's goal and its letting go,
   the cloverleaf's loops and steering, the settings and the trace's
   draws, an attack in the world with a draw given, the beams' limit
-  and the level's weighing of the hits, the choice's time, and a pulse
-  cannon fired, shooting, waiting and stopped out of its reach.
+  and the level's weighing of the hits, the choice's time, a beam's
+  first hit and its energy's threshold, a pulse cannon fired, shooting,
+  spending its energy, waiting and stopped out of its reach or energy,
+  and the hardpoints' places and arcs.
 
 ## Open questions
 
-- When 0x445240 lets the attack fire, past the target's +0x13c mask,
-  and the AI's choice of its torpedoes (0x492a10, 0x48f940).
+- When 0x445240 lets the attack fire, past the target's +0x13c mask
+  (1 every pass of 4,140 to 4,420 on 1.0), and the AI's choice of its
+  torpedoes (0x492a10, 0x48f940).
+- Why the F key finds no ambusher on Reluva's own draws.
 - The circle's and the chase's flight (0x443020, 0x4428a0, 0x448330),
   and what 0x4423b0 asks.
 - The AI's other modes: waiting and finding targets (0x447a60,
