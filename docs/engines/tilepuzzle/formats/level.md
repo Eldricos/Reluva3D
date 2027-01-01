@@ -86,6 +86,7 @@ solution: R50
 | `D` | Secret door | `i` | Invisible wall |
 | `z` | Brazier | `0` | Goal square |
 | `q` | Thief | `e` | Lever |
+| `8` `6` `2` `4` | Pipes, by the way their water goes on a number pad: up, right, down, left | `5` | Broken pipe |
 | `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours

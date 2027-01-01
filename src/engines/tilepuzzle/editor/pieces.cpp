@@ -29,6 +29,8 @@ Ground placed(Ground ground, const Placing &placing) {
         return Ground(int(Ground::kRollerUp) + int(placed(d, placing)));
     if (const Direction d = oneWayDirection(ground); d != Direction::kNone)
         return Ground(int(Ground::kOneWayUp) + int(placed(d, placing)));
+    if (const Direction d = pipeDirection(ground); d != Direction::kNone)
+        return Ground(int(Ground::kPipeUp) + int(placed(d, placing)));
     if (const int corner = iceCorner(ground); corner >= 0)
         return Ground(int(Ground::kIceCornerUpLeft) +
                       (((placing.mirrored ? corner ^ 1 : corner) + placing.quarters) & 3));

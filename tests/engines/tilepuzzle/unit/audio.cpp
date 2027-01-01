@@ -178,7 +178,7 @@ void testSounds(const stdfs::path &tmp) {
     audio::Mixer mixer(kRate);
     int written = 0;
     write(tmp / "sounds" / "GEM.wav", flatWav(1234, 200));
-    CHECK(!Sounds::writeOwn(tmp, written) && written == 24);
+    CHECK(!Sounds::writeOwn(tmp, written) && written == 25);
     CHECK(Sounds::problems(tmp).empty());
     CHECK(!Sounds::writeOwn(tmp, written) && written == 0);
     Sounds sounds(mixer, tmp);
@@ -209,7 +209,7 @@ void testSounds(const stdfs::path &tmp) {
     CHECK(!isLevel(heard(mixer, 150), 0));
     // One of a designer's own is never written over: not among very many, nor in a folder named in another case.
     write(tmp / "many" / "Sounds" / "gem.wav", flatWav(1234, 200));
-    CHECK(!Sounds::writeOwn(tmp / "many", written) && written == 24);
+    CHECK(!Sounds::writeOwn(tmp / "many", written) && written == 25);
     for (int i = 0; i < 2000; ++i)
         write(tmp / "many" / "Sounds" / ("a" + std::to_string(i) + ".wav"), {});
     CHECK(!Sounds::writeOwn(tmp / "many", written) && written == 0);

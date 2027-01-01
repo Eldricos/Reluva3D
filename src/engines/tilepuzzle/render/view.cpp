@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -38,7 +39,7 @@ bool second(int clock, int ticks) {
 void drawGround(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
     const Ground g = world.looksLike(x, y);
     if (const Direction way = rollerDirection(g); way != Direction::kNone) {
-        art.drawRolling(out, way, clock / 6 % 8, px, py);
+        art.drawRolling(out, Tile::kRollerUp, way, clock / 6 % 8, px, py);
         return;
     }
     Tile tile = Art::groundTile(g);
@@ -89,6 +90,12 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         art.draw(out, tile, px, py);
 }
 
+// What's over the ground in a cell, and under what moves: running water.
+void drawFlow(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
+    if (const Direction way = world.flow(x, y); way != Direction::kNone)
+        art.drawRolling(out, Tile::kFlowUp, way, clock / 2 % kTileSize, px, py);
+}
+
 Tile playerTile(const Mover &p) {
     // A foot forward for the first half of each step, the other every second cell.
     const bool stride = p.left > p.total / 2;
@@ -129,6 +136,7 @@ namespace {
 void drawAll(Surface &out, const Art &art, const World &world, const View &view, int clock, bool map) {
     eachCell(view, world.width(), world.height(), [&](int x, int y, int px, int py) {
         drawGround(out, art, world, x, y, px, py, clock);
+        drawFlow(out, art, world, x, y, px, py, clock);
         const ThingKind item = world.item(x, y);
         if (item == ThingKind::kGem && second(clock + (x + y) * 7, 30))
             art.draw(out, Tile::kGem2, px, py);
@@ -146,7 +154,8 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
     const Tile player = world.status() == Status::kDied ? Tile::kPlayerDead : playerTile(p);
     // Under water from the waist down, in the cell that's drawn nearest.
     const bool halfway = p.left * 2 > p.total;
-    if (world.ground(halfway ? p.fromX : p.x, halfway ? p.fromY : p.y) == Ground::kWater &&
+    const Point near = halfway ? Point{p.fromX, p.fromY} : Point{p.x, p.y};
+    if ((world.ground(near.x, near.y) == Ground::kWater || world.flow(near.x, near.y) != Direction::kNone) &&
         world.wears(ThingKind::kFlippers))
         art.drawSunk(out, player, 11, view.origin.x + at.x, view.origin.y + at.y);
     else if (world.death() != Death::kDrowned && world.death() != Death::kFell)
@@ -311,6 +320,8 @@ void drawMap(Surface &out, const Art &art, const World &world, const Rect &area,
             if (!world.hasSeen(x, y))
                 return ega::kBlack;
             const Ground g = world.looksLike(x, y);
+            if (world.flow(x, y) != Direction::kNone)
+                return ega::kBlue;
             return isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
         });
     if (scale < kTileSize / 2) {
@@ -371,13 +382,31 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
     }
 }
 
+namespace {
+
+bool hasPipe(const Level &level) {
+    for (int y = 0; y < level.height(); ++y)
+        for (int x = 0; x < level.width(); ++x)
+            if (pipeDirection(level.ground(x, y)) != Direction::kNone)
+                return true;
+    return false;
+}
+
+} // namespace
+
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
+    std::optional<World> start; // for where its water runs
+    if (hasPipe(level))
+        start.emplace(level);
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
         if (level.ground(x, y) == Ground::kGemGate)
             drawSmallNumber(out, level.gateGems(x, y), px + kTileSize / 2, py + kGateNumberY, ega::kWhite);
         else if (level.ground(x, y) == Ground::kLever)
             drawSmallNumber(out, level.leverTurn(x, y), px + kTileSize / 2, py + kTurnY, ega::kWhite);
+        if (start) {
+            drawFlow(out, art, *start, x, y, px, py, 0);
+        }
         const Thing t = level.thing(x, y);
         if (t.kind == ThingKind::kBoulder && level.ground(x, y) == Ground::kGoal)
             art.draw(out, Tile::kBoulderPlaced, px, py);

@@ -41,6 +41,7 @@ inside `sounds/` aren't heard.
 | `light` | A brazier lights a dark level |
 | `treasure` | A treasure is found |
 | `goal` | A boulder comes to rest on a goal square |
+| `pipe` | A pipe breaks |
 | `lever` | A lever is pulled in its turn |
 | `gem` | A gem is picked up |
 | `key` | A key, a lantern or something to wear is picked up |

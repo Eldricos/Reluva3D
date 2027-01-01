@@ -85,6 +85,11 @@ enum class Ground : uint8_t {
     kTrapSet,
     kTrapOpen,
     kLever,
+    kPipeUp, // named for where its water goes
+    kPipeRight,
+    kPipeDown,
+    kPipeLeft,
+    kPipeBroken,
     kSign,
     kThief,
     kExit,
@@ -167,6 +172,10 @@ constexpr bool isCreature(ThingKind kind) {
 constexpr bool isShooter(ThingKind kind) {
     return kind == ThingKind::kSnake || kind == ThingKind::kStatue;
 }
+/** Whether it's a creature of stone, which water doesn't move. */
+constexpr bool isStone(ThingKind kind) {
+    return kind == ThingKind::kStatue || kind == ThingKind::kGolem;
+}
 /** Whether it's picked up by walking over it. */
 constexpr bool isItem(ThingKind kind) {
     return kind >= ThingKind::kGem && kind <= ThingKind::kLantern;
@@ -180,11 +189,12 @@ constexpr bool isPushed(ThingKind kind) {
     return kind == ThingKind::kBoulder || kind == ThingKind::kKeg;
 }
 /**
- * The walls, whatever they look like, and what's built into them: levers. A secret door
+ * The walls, whatever they look like, and what's built into them: levers and pipes. A secret door
  * is one until it's opened, a fake wall isn't.
  */
 constexpr bool isWall(Ground ground) {
-    return (ground >= Ground::kWall && ground <= Ground::kInvisibleWall) || ground == Ground::kLever;
+    return (ground >= Ground::kWall && ground <= Ground::kInvisibleWall) ||
+           (ground >= Ground::kLever && ground <= Ground::kPipeBroken);
 }
 /** Whether it's drawn as something else in the game: only the editor shows it for what it is. */
 constexpr bool isHidden(Ground ground) {
@@ -228,6 +238,11 @@ constexpr Direction oneWayDirection(Ground ground) {
     return ground >= Ground::kOneWayUp && ground <= Ground::kOneWayLeft
                ? Direction(int(ground) - int(Ground::kOneWayUp))
                : Direction::kNone;
+}
+/** The way a pipe's water goes, if it isn't broken; kNone for other ground. */
+constexpr Direction pipeDirection(Ground ground) {
+    return ground >= Ground::kPipeUp && ground <= Ground::kPipeLeft ? Direction(int(ground) - int(Ground::kPipeUp))
+                                                                    : Direction::kNone;
 }
 /** Whether it's a hole in the wall for creatures. */
 constexpr bool isBurrow(Ground ground) {

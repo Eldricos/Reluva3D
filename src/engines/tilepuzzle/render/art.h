@@ -179,6 +179,15 @@ enum class Tile : uint8_t {
     kBoulderPlaced,
     kLever,
     kLeverPulled,
+    kPipeUp,
+    kPipeRight,
+    kPipeDown,
+    kPipeLeft,
+    kPipeBroken,
+    kFlowUp,
+    kFlowRight,
+    kFlowDown,
+    kFlowLeft,
     kCount
 };
 
@@ -236,8 +245,8 @@ public:
     void setSymbols(bool symbols) { _symbols = symbols; }
     bool hasSymbols() const { return _symbols; }
     ///@}
-    /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
-    void drawRolling(Surface &out, Direction way, int shift, int x, int y) const;
+    /** Draws a roller's tile, or running water's, moved on by `shift` pixels the way it goes; `up` is the one for up. */
+    void drawRolling(Surface &out, Tile up, Direction way, int shift, int x, int y) const;
 
     /** Draws what a level has in a cell, in its link colour if it's linked. */
     ///@{

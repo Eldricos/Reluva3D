@@ -272,11 +272,12 @@ void testSolver() {
 
     CHECK(solve(levelOf({"#####", "#@~X#", "#####"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"######", "#@O.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
-    // It pulls levers in their turns.
+    // It pulls levers in their turns, and breaks a pipe whose water is in the way.
     Level levers = levelOf({"#eee###", "#@..|X#", "#######"});
     levers.setLeverTurn(1, 0, 2);
     levers.setLeverTurn(2, 0, 3);
     CHECK(beaten(levers));
+    CHECK(beaten(levelOf({"#######", "#..2.X#", "#@....#", "#######"})));
     // A boulder in a corner can't be got to its goal square.
     CHECK(solve(levelOf({"######", "#O@.X#", "#..0.#", "######"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"#######", "#@....#", "#.O.O.#", "#.0..0#", "#...X.#", "#######"}), 50000).outcome ==

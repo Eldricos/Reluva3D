@@ -1010,6 +1010,64 @@ void testLevers() {
     CHECK(same.worked(0) && same.worked(1));
 }
 
+void testPipes() {
+    // Water runs over what's flat as far as it can, and drowns who stops in it, but for a swimmer.
+    World world(levelOf({"########", "#6..*..#", "#..@...#", "########"}));
+    CHECK(world.flow(2, 1) == kRight && world.flow(6, 1) == kRight && world.flow(1, 1) == kStill);
+    hold(world, kUp, kWalkTicks - 1);
+    CHECK(world.status() == Status::kPlaying);
+    world.tick(kUp);
+    CHECK(world.death() == Death::kDrowned && (world.happened() & happening::kSplash) != 0);
+    World swimmer(levelOf({"#######", "#@F.###", "###.###", "#6...##", "#######"}));
+    walk(swimmer, kRight, 2);
+    walk(swimmer, kDown, 2);
+    CHECK(swimmer.status() == Status::kPlaying && playerAt(swimmer, 3, 3));
+
+    // Walked into, it breaks, and the floor is dry at once.
+    World broken(levelOf({"######", "#6...#", "#@...#", "######"}));
+    broken.tick(kUp);
+    CHECK(broken.happened() == happening::kPipe && broken.ground(1, 1) == Ground::kPipeBroken && broken.moves() == 0);
+    CHECK(broken.flow(2, 1) == kStill);
+    walk(broken, kUp);
+    CHECK(playerAt(broken, 1, 2));
+
+    // A boulder stops it, and lets it on once it's gone; so does a shut gate. A pit takes it in.
+    World boulder(levelOf({"#######", "#6....#", "#..O..#", "#..@..#", "#######"}));
+    walk(boulder, kUp);
+    CHECK(boulder.flow(2, 1) == kRight && boulder.flow(3, 1) == kStill && boulder.flow(4, 1) == kStill);
+    CHECK(World(levelOf({"#####", "#6|.#", "#@..#", "#####"})).flow(3, 1) == kStill);
+    CHECK(World(levelOf({"#####", "#6/.#", "#@..#", "#####"})).flow(3, 1) == kRight);
+    CHECK(World(levelOf({"#####", "#6_.#", "#@..#", "#####"})).flow(3, 1) == kStill);
+
+    // It puts out fire for good, and jets while it runs over them.
+    World fire(levelOf({"######", "#6Jf.#", "#@...#", "######"}));
+    CHECK(fire.ground(3, 1) == Ground::kFloor && !fire.burning(2, 1) && fire.flow(4, 1) == kRight);
+    fire.tick(kUp);
+    CHECK(fire.burning(2, 1) && !fire.burning(3, 1));
+
+    // Creatures stay out of it, and are washed away by it, but for those of stone.
+    World beetle(levelOf({"######", "#E..8#", "######", "#@...#", "######"}));
+    hold(beetle, kStill, kBeetleTicks);
+    CHECK(!beetle.movers()[0].gone);
+    World dry(levelOf({"#######", "#E.6..#", "#@....#", "#######"}));
+    hold(dry, kStill, 10 * kBeetleTicks);
+    CHECK(!dry.movers()[0].gone);
+    World stops(levelOf({"#######", "#6.Z..#", "#...@.#", "#######"}));
+    CHECK(stops.flow(2, 1) == kRight && stops.flow(4, 1) == kStill);
+    World washed(levelOf({"######", "#6s..#", "#.O.E#", "#.@..#", "######"}));
+    CHECK(washed.flow(3, 1) == kRight);
+    World caught(levelOf({"#####", "#6.E#", "#@..#", "#####"}));
+    caught.tick(kStill);
+    CHECK(caught.movers()[0].gone);
+
+    // A blast breaks it, too.
+    World keg(levelOf({"########", "#6.....#", "##K@...#", "########"}));
+    keg.tick(kLeft);
+    walk(keg, kRight, 3);
+    hold(keg, kStill, kFuseTicks);
+    CHECK(keg.ground(1, 1) == Ground::kPipeBroken && keg.status() == Status::kPlaying);
+}
+
 void testNoPlayer() {
     World world(levelOf({"###", "#.#", "###"}));
     hold(world, kRight, 50);
@@ -1055,6 +1113,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"goals", [](const auto &) { testGoals(); }},
                                             {"thief", [](const auto &) { testThief(); }},
                                             {"levers", [](const auto &) { testLevers(); }},
+                                            {"pipes", [](const auto &) { testPipes(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

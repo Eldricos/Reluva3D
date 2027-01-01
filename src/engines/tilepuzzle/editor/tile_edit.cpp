@@ -149,6 +149,15 @@ constexpr const char *kNames[] = {
     "Boulder on a goal square",
     "Lever",
     "Lever, pulled",
+    "Pipe up",
+    "Pipe right",
+    "Pipe down",
+    "Pipe left",
+    "Broken pipe",
+    "Running water going up",
+    "Running water going right",
+    "Running water going down",
+    "Running water going left",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -184,7 +193,7 @@ bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2) ||
            isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft) || isIn(tile, Tile::kGoal, Tile::kThief) ||
-           isIn(tile, Tile::kLever, Tile::kLeverPulled);
+           isIn(tile, Tile::kLever, Tile::kPipeBroken);
 }
 
 Tile otherFrame(Tile tile) {
@@ -204,7 +213,8 @@ Tile otherFrame(Tile tile) {
 
 std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &picture) {
     // Those seen from above, or that lie on the floor: up, right, down and left.
-    for (const Tile up : {Tile::kRollerUp, Tile::kScorpionUp, Tile::kBeetleUp, Tile::kOneWayUp, Tile::kDartUp}) {
+    for (const Tile up : {Tile::kRollerUp, Tile::kScorpionUp, Tile::kBeetleUp, Tile::kOneWayUp, Tile::kDartUp,
+                          Tile::kPipeUp, Tile::kFlowUp}) {
         const int way = int(tile) - int(up);
         if (way < 0 || way > 3)
             continue;

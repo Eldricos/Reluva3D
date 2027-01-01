@@ -34,6 +34,8 @@ which is that of the picture the command writes.
 - A gem gate has two pictures: shut and open. Its number is drawn over the lower
   half of the shut one.
 - The four ice corners are one picture, turned.
+- Running water is drawn over the ground, moved along the way it goes, so its
+  edges have to meet.
 - A lever's turn is drawn over it in the editor alone.
 - A brazier has three pictures: with embers, and two alight.
 - Creatures have a picture for each way they face, or for each foot.

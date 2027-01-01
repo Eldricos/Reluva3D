@@ -61,6 +61,8 @@ World::World(const Level &level)
                 _goals.push_back(i);
             if (_ground[i] == Ground::kLever)
                 _levers.push_back({i, level.leverTurn(x, y)});
+            if (pipeDirection(_ground[i]) != Direction::kNone)
+                _pipes.push_back(i);
             int toX = 0;
             int toY = 0;
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
@@ -89,9 +91,12 @@ World::World(const Level &level)
         }
     if (_dark)
         _seen.resize(_ground.size());
+    if (!_pipes.empty())
+        _flow.resize(_ground.size(), Direction::kNone);
     look();
     updateGates();
     updateGoals();
+    updateFlow();
     _happened = 0;
 }
 
@@ -217,7 +222,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     const int x = creature.x + stepX(d);
     const int y = creature.y + stepY(d);
     if (!inside(x, y) || holds(creature.x, creature.y) || occupant(x, y) || item(x, y) != ThingKind::kNone ||
-        walledOff(x, y, d))
+        walledOff(x, y, d) || flow(x, y) != Direction::kNone)
         return false;
     switch (ground(x, y)) {
     case Ground::kFloor:
@@ -251,7 +256,11 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
 }
 
 bool World::shotPasses(int x, int y, Direction d) const {
-    if (!inside(x, y) || occupant(x, y) || walledOff(x, y, d))
+    return inside(x, y) && !occupant(x, y) && isClear(x, y, d);
+}
+
+bool World::isClear(int x, int y, Direction d) const {
+    if (walledOff(x, y, d))
         return false;
     const Ground g = ground(x, y);
     if (isGate(g))
@@ -311,8 +320,11 @@ void World::tick(Direction held) {
         moveShots();
     updateGates();
     updateGoals();
+    updateFlow();
     if (exitOpen() && !wasOpen)
         _happened |= happening::kExitOpened;
+    if (_status == Status::kPlaying)
+        washAway();
     if (_status == Status::kPlaying)
         burn();
     if (_status == Status::kPlaying)
@@ -388,6 +400,8 @@ void World::touch(int x, int y) {
         _happened |= happening::kDoor;
     } else if (g == Ground::kInvisibleWall) {
         g = nearest(x, y, Ground::kWall, Ground::kBrick);
+    } else if (pipeDirection(g) != Direction::kNone) {
+        breakPipe(index(x, y));
     }
 }
 
@@ -421,6 +435,12 @@ void World::pull(size_t cell) {
     for (Lever &l : _levers)
         if (_colors[l.cell] == color)
             l.isPulled = false;
+}
+
+void World::breakPipe(size_t cell) {
+    _ground[cell] = Ground::kPipeBroken;
+    std::erase(_pipes, cell);
+    _happened |= happening::kPipe;
 }
 
 void World::pickUp() {
@@ -594,6 +614,8 @@ void World::blowUp(Mover &keg) {
             if (Ground &g = _ground[index(x, y)];
                 g == Ground::kCrackedWall || g == Ground::kFire || g == Ground::kMine || g == Ground::kDirt)
                 g = Ground::kFloor;
+            else if (pipeDirection(g) != Direction::kNone)
+                breakPipe(index(x, y));
             Mover *m = occupant(x, y);
             if (m && isCreature(m->kind))
                 remove(*m);
@@ -703,6 +725,42 @@ void World::moveShots() {
     std::erase_if(_shots, [](const Mover &v) { return v.gone; });
 }
 
+// Water runs on until something solid stops it, or a pit or other water takes it in.
+void World::updateFlow() {
+    std::fill(_flow.begin(), _flow.end(), Direction::kNone);
+    for (const size_t pipe : _pipes) {
+        const Direction d = pipeDirection(_ground[pipe]);
+        int x = int(pipe % size_t(_width)) + stepX(d);
+        int y = int(pipe / size_t(_width)) + stepY(d);
+        for (; inside(x, y) && isClear(x, y, d); x += stepX(d), y += stepY(d)) {
+            Ground &g = _ground[index(x, y)];
+            const Mover *m = occupant(x, y);
+            if (g == Ground::kWater || g == Ground::kPit || (m && (isPushed(m->kind) || isStone(m->kind))))
+                break;
+            if (g == Ground::kFire) {
+                g = Ground::kFloor;
+                _happened |= happening::kBurn;
+            }
+            if (Direction &flow = _flow[index(x, y)]; flow == Direction::kNone)
+                flow = d;
+        }
+    }
+}
+
+void World::washAway() {
+    if (_flow.empty())
+        return;
+    if (_player.left == 0 && flow(_player.x, _player.y) != Direction::kNone && !wears(ThingKind::kFlippers)) {
+        _happened |= happening::kSplash;
+        return die(Death::kDrowned);
+    }
+    for (Mover &m : _movers)
+        if (!m.gone && m.left == 0 && isCreature(m.kind) && !isStone(m.kind) && flow(m.x, m.y) != Direction::kNone) {
+            remove(m);
+            _happened |= happening::kSplash;
+        }
+}
+
 void World::updateGates() {
     uint8_t held = 0;
     for (const size_t i : _plates)
@@ -792,8 +850,9 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_goals) + bytes(_levers) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) +
-           bytes(_disguises) + bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
+           bytes(_goals) + bytes(_pipes) + bytes(_levers) + bytes(_flow) + bytes(_teleports) + bytes(_gemGates) +
+           bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) +
+           _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

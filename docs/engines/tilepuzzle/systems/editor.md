@@ -37,6 +37,7 @@ its ground.
 - A click with the sign tile, on floor or on a sign, asks what the sign says;
   with the level door, which level it leads to; with the gem gate, how many
   gems it takes; with a lever, when its turn is.
+- Running water is shown as it is when the level starts.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.

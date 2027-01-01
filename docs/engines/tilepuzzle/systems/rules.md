@@ -32,8 +32,9 @@ the next, and is in the new cell from the moment it sets off.
 
 The player moves first in a tick, then boulders and creatures from the level's
 top left to its bottom right, then venom and darts, then the gates, jets and
-traps, then what fire burns, then what comes out of burrows. A creature out of
-a burrow moves in the place of one that's gone, or after all the others.
+traps, then running water, then what water washes away and fire burns, then
+what comes out of burrows. A creature out of a burrow moves in the place of one
+that's gone, or after all the others.
 
 A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
 nothing else.
@@ -50,6 +51,7 @@ nothing else.
 | Invisible wall | No | No | No | No |
 | Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
 | Fire, lit jets | Burns, without fireproof boots | A boulder puts a fire out, leaving floor, but not jets; a keg is lit | No | Yes |
+| Running water | Drowns, without flippers | Stops it | No, and it washes them away, but for statues and golems | Yes |
 | Jets, off | Yes | Yes | Yes | Yes |
 | Mine | Dies | Blows up, and is gone; a keg goes off at once | Blow up, and are gone | Yes |
 | Trap | Held while it's set | Held while it's set | Held while it's set | Yes |
@@ -67,6 +69,8 @@ nothing else.
 | Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Lever | Pulls it | No | No | No |
+| Pipe | Breaks it, which leaves a broken pipe | No | No | No |
+| Broken pipe | No | No | No | No |
 | Sign | Yes, and reads it | No | No | No |
 | Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
@@ -87,6 +91,12 @@ nothing else.
 - **The thief** takes boots, flippers and the lantern, all at once, and leaves
   gems, treasures and keys. He takes from everyone who comes by, as often as
   they do.
+- **A pipe** has water running from it in a straight line, until something solid
+  stops it: a wall, a shut gate, a boulder, a keg, a statue or a
+  golem. A pit or standing water takes it in. It puts out fires for good, and
+  jets for as long as it runs over them. Walking into the pipe from any side
+  breaks it for good, as a keg's blast does, and the floor is dry at once. That
+  isn't a move.
 - **A brazier** is plain floor, but the player's step on it lights a
   [dark level](#the-dark).
 - **Rollers** carry the player even against what's held. If their end is

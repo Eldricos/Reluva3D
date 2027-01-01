@@ -461,7 +461,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 6 * 4 * 3 + 10 * 2);
+    CHECK(sets == 8 * 4 * 3 + 10 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

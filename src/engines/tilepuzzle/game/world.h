@@ -79,6 +79,7 @@ constexpr uint32_t kPlaced = 1 << 20; // a boulder on a goal square
 constexpr uint32_t kRobbed = 1 << 21;
 constexpr uint32_t kLever = 1 << 22;      // pulled, in its turn
 constexpr uint32_t kSprungBack = 1 << 23; // levers, for one out of turn
+constexpr uint32_t kPipe = 1 << 24;       // broken
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -190,8 +191,11 @@ public:
     /** Whether there's fire in that cell now, from jets or without. */
     bool burning(int x, int y) const {
         const Ground g = ground(x, y);
-        return g == Ground::kFire || (isJets(g) && (g == Ground::kJetsOn) != worked(linkColor(x, y)));
+        return g == Ground::kFire ||
+               (isJets(g) && (g == Ground::kJetsOn) != worked(linkColor(x, y)) && flow(x, y) == Direction::kNone);
     }
+    /** The way a pipe's water runs over that cell; kNone for a dry one, and for water that stands. */
+    Direction flow(int x, int y) const { return _flow.empty() ? Direction::kNone : _flow[index(x, y)]; }
     /** Whether the lever in that cell is pulled. */
     bool pulled(int x, int y) const;
     /** Whether there's a trap in that cell that lets nothing out now. */
@@ -282,6 +286,8 @@ private:
     bool boulderCanGo(const Mover &boulder, Direction d) const;
     bool creatureCanGo(const Mover &creature, Direction d) const;
     bool shotPasses(int x, int y, Direction d) const;
+    // Whether the ground lets a shot on into (x, y), whoever is there.
+    bool isClear(int x, int y, Direction d) const;
 
     void setOff(Mover &mover, Direction d, int ticks);
     void movePlayer(Direction held);
@@ -308,8 +314,12 @@ private:
     // Something has stepped on a switch.
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void pull(size_t cell);
+    void breakPipe(size_t cell);
     void updateGates();
     void updateGoals();
+    void updateFlow();
+    // What running water does to whatever rests in it.
+    void washAway();
     void updateBurrows();
     // What fire does to whatever rests in it.
     void burn();
@@ -323,7 +333,9 @@ private:
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<size_t> _goals;
+    std::vector<size_t> _pipes; // not the broken
     std::vector<Lever> _levers;
+    std::vector<Direction> _flow;                          // of each cell, if there are pipes
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
     std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell

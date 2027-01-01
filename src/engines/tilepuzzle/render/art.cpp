@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace reluva::tilepuzzle {
 
@@ -228,6 +229,14 @@ Art::Art() {
     const TilePixels lever = read(pic::kLever);
     set(Tile::kLever, lever);
     set(Tile::kLeverPulled, mirrored(lever));
+    set(Tile::kPipeBroken, read(pic::kPipeBroken));
+    for (const auto &[first, half] : {std::pair(Tile::kPipeUp, pic::kPipeUpHalf), {Tile::kFlowUp, pic::kFlowUpHalf}}) {
+        TilePixels turning = readHalf(half);
+        for (int d = 0; d < 4; ++d) {
+            set(Tile(int(first) + d), turning);
+            turning = rotated(turning);
+        }
+    }
     set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
     set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
     set(Tile::kGem1, read(pic::kGem1));
@@ -409,8 +418,8 @@ void Art::drawSymbol(Surface &out, int color, int x, int y) const {
         drawColorSymbol(out, color, x + kTileSize - kColorSymbolSize, y);
 }
 
-void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) const {
-    const TilePixels &p = _tiles[size_t(Tile::kRollerUp) + size_t(way)];
+void Art::drawRolling(Surface &out, Tile up, Direction way, int shift, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(up) + size_t(way)];
     for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
         for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u) {
             const int fromX = (u - stepX(way) * shift) & (kTileSize - 1);
@@ -538,6 +547,11 @@ Tile Art::groundTile(Ground ground) {
         Tile::kTrapSet,
         Tile::kTrapOpen,
         Tile::kLever,
+        Tile::kPipeUp,
+        Tile::kPipeRight,
+        Tile::kPipeDown,
+        Tile::kPipeLeft,
+        Tile::kPipeBroken,
         Tile::kSign,
         Tile::kThief,
         Tile::kExitShut,
