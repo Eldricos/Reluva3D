@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/resample.h"
 #include "audio/sound.h"
 #include "audio/stream.h"
 #include "common/system.h"
@@ -12,6 +13,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,6 +90,12 @@ public:
      * frames a second. Runs on the audio thread.
      */
     virtual void read(int16_t *out, int frames, int rate) = 0;
+    /**
+     * How the player chose to hear sounds between their samples
+     * (Mixer::setResampling), given on the audio thread before each read;
+     * none: the stream's own way.
+     */
+    virtual void resample(std::optional<Resampling> kind) { (void)kind; }
 };
 
 /**
@@ -127,6 +135,7 @@ public:
     size_t queued() const;
     ///@}
     void read(int16_t *out, int frames, int rate) override;
+    void resample(std::optional<Resampling> kind) override;
 
 private:
     struct Entry {
@@ -139,8 +148,9 @@ private:
 
     mutable std::mutex _mutex;
     std::deque<Entry> _queue;
-    size_t _at = 0;          // the one playing: the first, but in a loop
-    double _position = 0;    // in its frames
+    size_t _at = 0;       // the one playing: the first, but in a loop
+    double _position = 0; // in its frames
+    Resampling _resampling = Resampling::kLinear;
     uint32_t _timesLeft = 0; // of the loop playing, this time among them; 0 outside one
     uint64_t _finished = 0;  // frames of the sounds played to their ends
 };
@@ -279,6 +289,15 @@ public:
     void setPlayerVolume(SoundType type, int volume);
     int playerVolume(SoundType type) const;
     ///@}
+    /**
+     * How every sound is heard between its samples, as the player chose
+     * (settings::kResampling), the emulated sound cards' mixes among them;
+     * none (the default): linear, and each card as it mixes.
+     */
+    ///@{
+    void setResampling(std::optional<Resampling> kind);
+    std::optional<Resampling> resampling() const;
+    ///@}
     /** Every sound's volume, 0 to kMaxBoostVolume (kMaxVolume by default). */
     ///@{
     void setMasterVolume(int volume);
@@ -318,6 +337,10 @@ private:
         // A stream's: the frames either side of `position`, and the next.
         int16_t cur[2] = {0, 0};
         int16_t next[2] = {0, 0};
+        int16_t before[2] = {0, 0}; // cur's, for cubic
+        int16_t after[2] = {0, 0};  // next's, for cubic, once read
+        bool afterRead = false;
+        bool afterEnded = false; // the stream had none: `after` holds next
         bool primed = false;
         // A SoundStream's (playStream), instead of a sound or a stream.
         std::shared_ptr<SoundStream> queue = nullptr;
@@ -374,6 +397,7 @@ private:
     SoundHandle _nextHandle = 1;
     int _typeVolume[kSoundTypes] = {kMaxVolume, kMaxVolume, kMaxVolume};
     int _playerVolume[kSoundTypes] = {kMaxVolume, kMaxVolume, kMaxVolume};
+    std::optional<Resampling> _resampling;
     int _masterVolume = kMaxVolume;
     int _balance = 0;
     bool _allPaused = false;

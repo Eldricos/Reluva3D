@@ -8,6 +8,7 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
+#include "audio/resample.h"
 #include "emulation/x86/directx/dsound.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -780,12 +782,40 @@ void testStale24() {
     }
 }
 
+// Between a buffer's samples, as the player chose: the nearest unless
+// they did, a line or a curve when they do.
+void testResampling() {
+    for (const std::optional<audio::Resampling> kind :
+         {std::optional<audio::Resampling>(), std::optional(audio::Resampling::kNearest),
+          std::optional(audio::Resampling::kLinear), std::optional(audio::Resampling::kCubic)}) {
+        Sounds p;
+        const uint32_t looped = p.buffer(0, 200); // 100 frames: 0, 1000, 0, 1000...
+        const uint32_t pieces = p.memory(16);
+        CHECK(p.call(looped, "Lock", {0, 200, pieces, pieces + 4, pieces + 8, pieces + 12, 0}) == 0);
+        for (uint32_t i = 0; i < 100; ++i)
+            p.cpu.write16(p.cpu.read32(pieces) + 2 * i, uint16_t(i % 2 ? 1000 : 0));
+        CHECK(p.call(looped, "Unlock", {p.cpu.read32(pieces), 200, 0, 0}) == 0);
+        CHECK(p.call(looped, "Play", {0, 0, 1}) == 0);
+        // Twice the buffer's rate: each second output frame halfway between two.
+        const std::shared_ptr<audio::OutputStream> output = p.sound.output();
+        output->resample(kind);
+        int16_t frames[16];
+        output->read(frames, 8, 2000);
+        const bool nearest = !kind || *kind == audio::Resampling::kNearest;
+        for (int i = 0; i < 8; ++i) {
+            const int expected = i % 2 ? (nearest ? (i % 4 == 1 ? 0 : 1000) : 500) : (i % 4 ? 1000 : 0);
+            CHECK(frames[2 * i] == expected && frames[2 * i + 1] == expected);
+        }
+    }
+}
+
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
                           plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
                           plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1),
                           plain("device ids", testDeviceIds), plain("speakers", testSpeakers),
-                          plain("formats 8", testFormats8), plain("stale 24 bits", testStale24)});
+                          plain("formats 8", testFormats8), plain("stale 24 bits", testStale24),
+                          plain("resampling", testResampling)});
 
 } // namespace

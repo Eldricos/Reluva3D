@@ -183,7 +183,10 @@ The card's output (`DirectSound::output`) is an `audio::OutputStream` the
 engine plays with `Mixer::playOutput`. On the mixer's thread it reads each
 playing buffer from the program's memory at its own steady pace, kept to
 the play position: within a tenth of a second it keeps its pace, beyond
-that it jumps to the position. The buffers' state is shared with the
+that it jumps to the position. Between a buffer's samples it takes the
+one before, unless the player chose a line or a curve
+([mixer.md](../audio/mixer.md): *Resampling*); a looping buffer's
+neighbours go round it, another's ends are held. The buffers' state is shared with the
 program's thread under a lock. Once the `DirectSound` object is gone the
 output is silent.
 

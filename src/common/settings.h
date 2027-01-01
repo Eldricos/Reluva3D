@@ -316,6 +316,9 @@ constexpr const char *kSpeechVolume = "speech_volume";
 constexpr const char *kEffectsVolume = "effects_volume";
 // "off" (default), "prologic", "passive", "headphones" (audio::surroundFromSetting)
 constexpr const char *kSurround = "surround";
+// "default": each sound as it plays between samples; "nearest", "linear",
+// "cubic" (audio::resamplingFromSetting)
+constexpr const char *kResampling = "resampling";
 // The DOS machine, for every game of the dos engine (engines/dos/machine_settings.h):
 constexpr const char *kDosCpuSpeed = "dos_cpu_speed";       // "max" (default): as fast as the host runs it;
                                                             // "pentium", "486", "386": held to one's pace

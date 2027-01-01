@@ -88,6 +88,14 @@ void testVolumes() {
     Device plain;
     audio::GameAudio full(plain, {});
     CHECK(heardOf(plain, full, audio::SoundType::kSpeech) == 1000);
+    // The player's resampling, or each sound's own where it's the default.
+    CHECK(!full.mixer().resampling());
+    Device cubic;
+    audio::GameAudio smooth(cubic, {{settings::kResampling, "cubic"}});
+    CHECK(smooth.mixer().resampling() == audio::Resampling::kCubic);
+    Device chosenDefault;
+    audio::GameAudio asMade(chosenDefault, {{settings::kResampling, "default"}});
+    CHECK(!asMade.mixer().resampling());
 }
 
 // Stopped once, before the mixer goes: by stop(), or as it's destroyed.

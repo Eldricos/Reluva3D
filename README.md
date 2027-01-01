@@ -325,6 +325,7 @@ changes. The settings every engine has:
 | Master volume | 0% to 200% | 100% |
 | Music, speech and effects volume | 0% to 200% each, a share of the game's own volume of that kind, where its menus set one | 100% |
 | Surround (Advanced) | off; Pro Logic, to a 4.0 or 5.1 device; passive matrix; headphones, folded back to stereo | off |
+| Resampling (Advanced) | default: each sound as it plays between its samples; nearest sample; linear; cubic ([mixer.md](docs/common/audio/mixer.md)) | default |
 
 Pixels On the GPU, Palette On the GPU, Brightness, Contrast, Convergence,
 Curvature, Rounded Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need

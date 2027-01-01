@@ -389,6 +389,9 @@ struct DirectSound::State {
     Rolloff rolloff = Rolloff::kInverse;
     bool listenerPending = false; // listenerDeferred holds settings to commit
     int32_t masterVolume = 0;
+    // Between a buffer's samples: the nearest, as this mixer has always
+    // heard them, unless the player chose (audio::Mixer::setResampling).
+    audio::Resampling resampling = audio::Resampling::kNearest;
     // The program mixes into the primary buffer itself (SetCooperativeLevel):
     // the other buffers are lost and not heard.
     bool writePrimary = false;
@@ -1434,6 +1437,10 @@ class Output : public audio::OutputStream {
 public:
     explicit Output(std::shared_ptr<DirectSound::State> s) : _s(std::move(s)) {}
     void read(int16_t *out, int frames, int rate) override { _s->read(out, frames, rate); }
+    void resample(std::optional<audio::Resampling> kind) override {
+        std::lock_guard<std::mutex> lock(_s->mutex);
+        _s->resampling = kind.value_or(audio::Resampling::kNearest);
+    }
 
 private:
     std::shared_ptr<DirectSound::State> _s;
@@ -1513,6 +1520,28 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         auto sample = [&](uint32_t frame, int channel) {
             return format.sample(data + frame * block + uint32_t(channel) * width);
         };
+        // A frame's two sides, through the downmix where it has more.
+        auto sides = [&](uint32_t frame, double &l, double &r) {
+            l = 0;
+            r = 0;
+            if (down.used) {
+                for (int ch = 0; ch < channels; ++ch) {
+                    const double v = sample(frame, ch);
+                    l += v * down.left[size_t(ch)];
+                    r += v * down.right[size_t(ch)];
+                }
+            } else {
+                l = sample(frame, 0);
+                r = channels > 1 ? sample(frame, 1) : l;
+            }
+        };
+        // A looping buffer's neighbours go round; another's ends are held.
+        auto neighbour = [&](uint32_t frame, int by) {
+            const int64_t n = int64_t(frame) + by;
+            if (b->looping)
+                return uint32_t((n % int64_t(count) + int64_t(count)) % int64_t(count));
+            return uint32_t(std::clamp<int64_t>(n, 0, int64_t(count) - 1));
+        };
         for (int i = 0; i < frames; ++i) {
             if (b->outCursor >= double(count)) {
                 if (!b->looping)
@@ -1527,15 +1556,20 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             }
             double l = 0;
             double r = 0;
-            if (down.used) {
-                for (int ch = 0; ch < channels; ++ch) {
-                    const double v = sample(f, ch);
-                    l += v * down.left[size_t(ch)];
-                    r += v * down.right[size_t(ch)];
+            sides(f, l, r);
+            if (resampling != audio::Resampling::kNearest) {
+                const double t = b->outCursor - double(f);
+                double nl[3];
+                double nr[3];
+                sides(neighbour(f, 1), nl[1], nr[1]);
+                if (resampling == audio::Resampling::kCubic) {
+                    sides(neighbour(f, -1), nl[0], nr[0]);
+                    sides(neighbour(f, 2), nl[2], nr[2]);
+                } else {
+                    nl[0] = nl[2] = nr[0] = nr[2] = 0;
                 }
-            } else {
-                l = sample(f, 0);
-                r = channels > 1 ? sample(f, 1) : l;
+                l = audio::interpolate(resampling, nl[0], l, nl[1], nl[2], t);
+                r = audio::interpolate(resampling, nr[0], r, nr[1], nr[2], t);
             }
             if (toRoom > 0)
                 reflecting[size_t(i)] += toRoom * (b->roomLow += (1 - roomPole) * ((l + r) / 2 - b->roomLow));

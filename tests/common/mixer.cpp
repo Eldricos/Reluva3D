@@ -9,7 +9,9 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
+#include "audio/resample.h"
 #include "audio/sound.h"
+#include "audio/stream.h"
 #include "common/maths.h"
 #include "tests/support/test.h"
 
@@ -17,8 +19,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <vector>
 
 using namespace reluva;
@@ -435,6 +439,51 @@ void testEnvironmentSizes() {
     CHECK(environmentOf(simple).room == -10000);
 }
 
+// Between samples, by the player's choice: the curve through four, exact
+// for a parabola, the line through two, or the sample before; in sounds,
+// streams and queues alike, and a line where none was chosen.
+void testResampling() {
+    using namespace reluva::audio;
+    CHECK(interpolate(Resampling::kNearest, 0, 1, 4, 9, 0.5) == 1);
+    CHECK(interpolate(Resampling::kLinear, 0, 1, 4, 9, 0.5) == 2.5);
+    CHECK(interpolate(Resampling::kCubic, 0, 1, 4, 9, 0.5) == 2.25);
+    CHECK(interpolate(Resampling::kCubic, 0, 1, 4, 9, 0) == 1 && interpolate(Resampling::kCubic, 0, 1, 4, 9, 1) == 4);
+    CHECK(resamplingFromSetting("cubic") == Resampling::kCubic &&
+          resamplingFromSetting("nearest") == Resampling::kNearest);
+    CHECK(resamplingFromSetting("linear") == Resampling::kLinear && !resamplingFromSetting("default") &&
+          !resamplingFromSetting(""));
+    const std::vector<int16_t> squares = {0, 100, 400, 900, 1600, 2500, 3600};
+    // At half the output's rate the fourth frame is halfway from 100 to 400.
+    const std::optional<Resampling> kinds[] = {std::nullopt, Resampling::kNearest, Resampling::kLinear,
+                                               Resampling::kCubic};
+    const int16_t expected[] = {250, 100, 250, 225};
+    for (size_t k = 0; k < 4; ++k) {
+        Mixer m(22050);
+        m.setResampling(kinds[k]);
+        CHECK(m.resampling() == kinds[k]);
+        std::vector<int16_t> out(16);
+        m.play(mono(11025, squares), SoundType::kEffects);
+        m.mix(out.data(), 8);
+        CHECK(out[6] == expected[k] && out[7] == expected[k] && out[4] == 100);
+        // A stream of the same.
+        std::vector<uint8_t> bytes(squares.size() * 2);
+        std::memcpy(bytes.data(), squares.data(), bytes.size());
+        Mixer streamed(22050);
+        streamed.setResampling(kinds[k]);
+        streamed.play(std::make_shared<RawStream>(bytes, RawStream::Format::kS16LE, 11025), SoundType::kMusic);
+        streamed.mix(out.data(), 8);
+        CHECK(out[6] == expected[k] && out[4] == 100);
+        // A queue, told by the mixer as it reads.
+        auto q = std::make_shared<SoundQueue>();
+        q->push(mono(11025, squares), 1);
+        Mixer queued(22050);
+        queued.setResampling(kinds[k]);
+        queued.playOutput(q, SoundType::kMusic);
+        queued.mix(out.data(), 8);
+        CHECK(out[6] == expected[k] && out[4] == 100);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -448,4 +497,5 @@ static const reluva::test::Suite
                {"environments", [](const std::filesystem::path &) { testEnvironments(); }},
                {"environment sources", [](const std::filesystem::path &) { testEnvironmentSources(); }},
                {"environment sizes", [](const std::filesystem::path &) { testEnvironmentSizes(); }},
+               {"resampling", [](const std::filesystem::path &) { testResampling(); }},
            });

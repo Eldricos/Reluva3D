@@ -13,6 +13,9 @@ GameAudio::GameAudio(System &sys, const std::map<std::string, std::string> &sett
     _mixer.setPlayerVolume(SoundType::kMusic, settings::volume(settings, settings::kMusicVolume));
     _mixer.setPlayerVolume(SoundType::kSpeech, settings::volume(settings, settings::kSpeechVolume));
     _mixer.setPlayerVolume(SoundType::kEffects, settings::volume(settings, settings::kEffectsVolume));
+    const auto resampling = settings.find(settings::kResampling);
+    if (resampling != settings.end())
+        _mixer.setResampling(resamplingFromSetting(resampling->second));
     const auto surround = settings.find(settings::kSurround);
     _error = startMixerOutput(sys, _mixer,
                               surroundFromSetting(surround == settings.end() ? std::string() : surround->second));

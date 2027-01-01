@@ -172,6 +172,7 @@ void Mixer::setRate(SoundHandle handle, double factor) {
 
 void Mixer::mixOutput(Channel &c, int frames, int64_t gain) {
     _outputBuffer.assign(size_t(frames) * 2, 0);
+    c.output->resample(_resampling);
     c.output->read(_outputBuffer.data(), frames, _outputRate);
     const int64_t gainL = c.pan > 0 ? gain * (kMaxPan - c.pan) / kMaxPan : gain;
     const int64_t gainR = c.pan < 0 ? gain * (kMaxPan + c.pan) / kMaxPan : gain;
@@ -312,6 +313,16 @@ int Mixer::playerVolume(SoundType type) const {
     return _playerVolume[int(type)];
 }
 
+void Mixer::setResampling(std::optional<Resampling> kind) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _resampling = kind;
+}
+
+std::optional<Resampling> Mixer::resampling() const {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _resampling;
+}
+
 void Mixer::setMasterVolume(int volume) {
     std::lock_guard<std::mutex> lock(_mutex);
     _masterVolume = std::clamp(volume, 0, kMaxBoostVolume);
@@ -343,6 +354,7 @@ void Mixer::mixSound(Channel &c, int frames, int64_t gain) {
     const double scaleL = double(gainL) / 65536.0;
     const double scaleR = double(gainR) / 65536.0;
     auto sample = [&](size_t frame, size_t channel) { return double(s.samples[frame * ch + channel]); };
+    const Resampling kind = _resampling.value_or(Resampling::kLinear);
     // Muffled: a one-pole low-pass, its cutoff from the full band down to
     // about 1 kHz (k = 1 - e^(-2 pi fc / rate)).
     const bool muffled = c.muffle > 0;
@@ -366,16 +378,28 @@ void Mixer::mixSound(Channel &c, int frames, int64_t gain) {
                 c.position = double(loopStart) + std::fmod(c.position - double(loopStart), double(end - loopStart));
             }
         }
-        // Linear interpolation towards the next frame (the loop's first,
-        // when looping past its end; else the last holds).
+        // Between this frame and the next (the loop's first, when looping
+        // past its end; else the last holds); cubic's outer two likewise,
+        // the first held before the start.
         double l = 0;
         double r = 0;
         if (!silent) {
             const size_t f = size_t(c.position);
             const size_t g = f + 1 < end ? f + 1 : (c.loop ? loopStart : f);
             const double t = c.position - double(f);
-            l = sample(f, 0) * (1 - t) + sample(g, 0) * t;
-            r = ch > 1 ? sample(f, 1) * (1 - t) + sample(g, 1) * t : l;
+            if (kind == Resampling::kLinear) {
+                l = sample(f, 0) * (1 - t) + sample(g, 0) * t;
+                r = ch > 1 ? sample(f, 1) * (1 - t) + sample(g, 1) * t : l;
+            } else {
+                const size_t e = c.loop && f == loopStart ? end - 1 : (f ? f - 1 : 0);
+                const size_t h = g + 1 < end ? g + 1 : (c.loop ? loopStart : g);
+                auto at = [&](size_t channel) {
+                    return interpolate(kind, sample(e, channel), sample(f, channel), sample(g, channel),
+                                       sample(h, channel), t);
+                };
+                l = at(0);
+                r = ch > 1 ? at(1) : l;
+            }
         }
         if (muffled) { // one pole: each output moves part way to the input
             c.lowL += k * (l - c.lowL);
@@ -451,23 +475,47 @@ void Mixer::mixStream(Channel &c, int frames, int64_t gain) {
     const int64_t gainR = c.pan < 0 ? gain * (kMaxPan + c.pan) / kMaxPan : gain;
     if (!c.primed) {
         c.done = !readFrame(s, c.cur) || !readFrame(s, c.next);
+        std::copy(c.cur, c.cur + 2, c.before);
         c.primed = true;
     }
     uint32_t frac = uint32_t(std::lround((c.position - std::floor(c.position)) * 65536.0)) & 0xffff;
     double whole = std::floor(c.position);
+    const Resampling kind = _resampling.value_or(Resampling::kLinear);
     for (int i = 0; i < frames && !c.done; ++i) {
-        const int32_t l = c.cur[0] + int32_t((int64_t(c.next[0]) - c.cur[0]) * frac >> 16);
-        const int32_t r = c.cur[1] + int32_t((int64_t(c.next[1]) - c.cur[1]) * frac >> 16);
+        int32_t l = c.cur[0];
+        int32_t r = c.cur[1];
+        if (kind == Resampling::kLinear) {
+            l += int32_t((int64_t(c.next[0]) - c.cur[0]) * frac >> 16);
+            r += int32_t((int64_t(c.next[1]) - c.cur[1]) * frac >> 16);
+        } else if (kind == Resampling::kCubic) {
+            // The frame after next, read ahead; held once the stream has none.
+            if (!c.afterRead) {
+                c.afterEnded = !readFrame(s, c.after);
+                if (c.afterEnded)
+                    std::copy(c.next, c.next + 2, c.after);
+                c.afterRead = true;
+            }
+            const double t = double(frac) / 65536.0;
+            for (int side = 0; side < 2; ++side) {
+                const double v = interpolate(kind, c.before[side], c.cur[side], c.next[side], c.after[side], t);
+                (side ? r : l) = int32_t(std::clamp(std::lround(v), -32768L, 32767L));
+            }
+        }
         _accumulator[size_t(i) * 2] += int32_t(l * gainL >> 16);
         _accumulator[size_t(i) * 2 + 1] += int32_t(r * gainR >> 16);
         frac += step;
         while (frac >= 0x10000 && !c.done) {
             frac -= 0x10000;
             whole += 1;
-            c.cur[0] = c.next[0];
-            c.cur[1] = c.next[1];
-            if (!readFrame(s, c.next))
+            std::copy(c.cur, c.cur + 2, c.before);
+            std::copy(c.next, c.next + 2, c.cur);
+            if (c.afterRead) {
+                std::copy(c.after, c.after + 2, c.next);
+                c.afterRead = false;
+                c.done = c.afterEnded;
+            } else if (!readFrame(s, c.next)) {
                 c.done = true;
+            }
         }
     }
     c.position = whole + double(frac) / 65536.0;
@@ -488,6 +536,7 @@ void Mixer::mixQueue(Channel &c, int frames, int64_t gain) {
         c.waiting = false;
     }
     const double step = double(s._rate) / double(_outputRate);
+    const Resampling kind = _resampling.value_or(Resampling::kLinear);
     const int16_t *base = s._samples.data() + s._read;
     auto sample = [&](size_t frame, size_t channel) { // the last frame held, once the stream has ended
         return double(base[std::min(frame, available - 1) * ch + channel]);
@@ -502,8 +551,21 @@ void Mixer::mixQueue(Channel &c, int frames, int64_t gain) {
             break;
         }
         const double t = c.position - double(f);
-        const double l = sample(f, 0) * (1 - t) + sample(f + 1, 0) * t;
-        const double r = ch > 1 ? sample(f, 1) * (1 - t) + sample(f + 1, 1) * t : l;
+        double l = 0;
+        double r = 0;
+        if (kind == Resampling::kLinear) {
+            l = sample(f, 0) * (1 - t) + sample(f + 1, 0) * t;
+            r = ch > 1 ? sample(f, 1) * (1 - t) + sample(f + 1, 1) * t : l;
+        } else {
+            // The frame before what's left is gone: cubic's first outer one
+            // is the start held, at each read.
+            auto at = [&](size_t channel) {
+                return interpolate(kind, sample(f ? f - 1 : 0, channel), sample(f, channel), sample(f + 1, channel),
+                                   sample(f + 2, channel), t);
+            };
+            l = at(0);
+            r = ch > 1 ? at(1) : l;
+        }
         _accumulator[size_t(i) * 2] += int32_t(std::lround(l * double(gainL) / 65536.0));
         _accumulator[size_t(i) * 2 + 1] += int32_t(std::lround(r * double(gainR) / 65536.0));
         c.position += step;
@@ -550,6 +612,16 @@ void Mixer::mix(int16_t *out, int frames) {
 
 Error startMixerOutput(System &sys, Mixer &mixer) {
     return sys.startAudio([&mixer](int16_t *out, int frames) { mixer.mix(out, frames); });
+}
+
+std::optional<Resampling> resamplingFromSetting(const std::string &value) {
+    if (value == "nearest")
+        return Resampling::kNearest;
+    if (value == "linear")
+        return Resampling::kLinear;
+    if (value == "cubic")
+        return Resampling::kCubic;
+    return std::nullopt;
 }
 
 Surround surroundFromSetting(const std::string &value) {
@@ -633,6 +705,10 @@ void SoundQueue::advance() {
     _at = 0;
     _timesLeft = 0;
 }
+void SoundQueue::resample(std::optional<Resampling> kind) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _resampling = kind.value_or(Resampling::kLinear);
+}
 int SoundQueue::playing() const {
     std::lock_guard<std::mutex> lock(_mutex);
     return _at < _queue.size() ? _queue[_at].tag : -1;
@@ -676,9 +752,16 @@ void SoundQueue::read(int16_t *out, int frames, int rate) {
                 g = f;
             }
         }
+        // Cubic's outer two: this sound's frame before (the first held),
+        // and the one after g in its sound (its last held).
+        const size_t e = f ? f - 1 : 0;
+        const size_t h = g + 1 < after->frames() ? g + 1 : g;
         for (size_t c = 0; c < 2; ++c) {
             const size_t k = std::min(c, ch - 1);
-            const double v = s.samples[f * ch + k] * (1 - t) + after->samples[g * ch + k] * t;
+            const double v = _resampling == Resampling::kLinear
+                                 ? s.samples[f * ch + k] * (1 - t) + after->samples[g * ch + k] * t
+                                 : interpolate(_resampling, s.samples[e * ch + k], s.samples[f * ch + k],
+                                               after->samples[g * ch + k], after->samples[h * ch + k], t);
             out[2 * size_t(i) + c] = static_cast<int16_t>(std::clamp<long>(std::lround(v), -32768L, 32767L));
         }
         _position += double(s.rate) / double(rate);

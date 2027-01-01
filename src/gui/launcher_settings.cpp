@@ -294,6 +294,17 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                              {"headphones", "Headphones"}}};
         surround.advanced = true;
         v.push_back(std::move(surround));
+        GameOption resampling{
+            settings::kResampling,
+            "Resampling",
+            "How sounds are heard between their samples, played at another rate than they were "
+            "made at. By default, the game's sounds on a line between each two, and an emulated "
+            "sound card's as it mixed them. Nearest Sample is harsher, as cheaper cards were; "
+            "Cubic is smoother, with less of the high ringing of the others.",
+            true,
+            {{"default", "Default"}, {"nearest", "Nearest Sample"}, {"linear", "Linear"}, {"cubic", "Cubic"}}};
+        resampling.advanced = true;
+        v.push_back(std::move(resampling));
         return v;
     }();
     return kList;
