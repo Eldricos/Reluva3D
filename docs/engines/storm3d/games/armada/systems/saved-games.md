@@ -1364,9 +1364,9 @@ fields, and there was no saved game of the program's to check one on.
   - The program's frames there are 12 ms apart, with 0.15 of the push
     each, so it sinks about 12 a second.
 
-  In Reluva it's `attack_force1_3` that turns, east round its partner
-  from 95.65. Sized by their boxes, the two need 103 clear and are 93
-  apart; the program's spheres, 44.46 each, need 97.8. Braking for its
+  Kept to its way to the last, Reluva's `attack_force1_3` is the one
+  that turns, east round its partner from 95.65. Sized by their boxes,
+  the two need 103 clear and are 93 apart; the program's spheres, 44.46 each, need 97.8. Braking for its
   end while its partner keeps at 80, it's out of the push at 28.5 by
   95.9, and it stops at (1342, 32, 2584). From there it goes to
   (732, 3358), not (923, 3371). At about 222 s it leaves for
@@ -1380,8 +1380,33 @@ fields, and there was no saved game of the program's to check one on.
   that turn: Call to Power, Assimilation and A Line in the Sand score
   44, 19 and 175, against 26, 24 and 170. Sizing them by their spheres
   too, it turns less, to 1303, but still turns, and they score 60, 16
-  and 196 *(confirmed)*. What's left is how Reluva reads where the
-  partner is going *(inferred)*.
+  and 196 *(confirmed)*. What decides it is where each steers: within
+  400 of its end a ship flies straight at it
+  ([movement](movement.md)), and so does Reluva's, whose
+  `attack_force1_3` then stops at (1248, 2557). Call to Power,
+  Assimilation and A Line in the Sand score 23, 25 and 191
+  *(confirmed)*.
+
+  A Line in the Sand's later saves part by the third force,
+  `attack_force3_1` and `_2` (battleships) and `attack_force3_3` (a
+  special ship). In both games it's sent at (5523, 40, 3596) when the
+  sensor at (5008, 2933) dies: at 135.75 in the program, a second
+  sooner in Reluva. The special ship reaches its battleships, stopping
+  either side of its way, about 1.4 seconds sooner than the program's.
+  The program's have stopped by 152.5. It turns left between them and
+  stops at (5262, 3567), 461 from `fturret17` at (5716, 3484), whose
+  reach is 300. Scored by Reluva's avoidance from the program's memory
+  at 152.5, the program's turn is Reluva's best way too. Reluva's
+  battleship 100 is still moving north-east at 54, so Reluva's turns
+  right, behind it. It stops at (5450, 3356), 294 from the turret,
+  which fires at it from 159. So the script sends the force to hunt
+  the turret at 181 and on to (4283, 4158) at 200. The program's
+  force stands to 478, when it's hunting `fturret17`, and is at that
+  point by 522. So Reluva's force comes at the player's guards about
+  500, the program's from 566. Reluva's kills `guard4`, where the
+  program's never touches it. The program's Borg take the player's
+  cruisers by crew: `mobile_defense2` is derelict by 788, and
+  `mobile_defense3` is theirs by 965 *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
