@@ -893,6 +893,14 @@ void Editor::key3D(const Event &e) {
     case key::kReturn:
         testPlay(true);
         return;
+    case 'e':
+        if (!shift(e)) {
+            setOff(_pick);
+        } else if (_moving) {
+            stopMoving();
+            status("The map is back as it is.");
+        }
+        return;
     default:
         break;
     }
@@ -1096,7 +1104,81 @@ void Editor::update(uint64_t millis) {
     _lastMillis = millis;
     if (_3d)
         move3D(dt);
+    if (_moving && !_3d)
+        _moving.reset();
+    if (_moving) {
+        const uint64_t due = (_now - _moving->since) * uint64_t(kTicRate) / 1000;
+        // A second's ticks at most in a frame: after a longer stall, the time missed is dropped, not caught up.
+        const uint64_t most = _moving->ticks + uint64_t(kTicRate);
+        for (; _moving->ticks < std::min(due, most); ++_moving->ticks)
+            _moving->world->tickMoving();
+        if (due > _moving->ticks)
+            _moving->since += (due - _moving->ticks) * 1000 / uint64_t(kTicRate);
+    }
     backUp();
+}
+
+void Editor::stopMoving() {
+    _moving.reset();
+}
+
+void Editor::setOff(const Pick &p) {
+    const bool onWall = p.kind == Pick::kUpper || p.kind == Pick::kMiddle || p.kind == Pick::kLower;
+    if (!onWall && p.kind != Pick::kFloor && p.kind != Pick::kCeiling) {
+        status("Look at a wall with a special, or at a door, lift or other sector one moves, and press E.");
+        return;
+    }
+    const auto begin = [&] {
+        if (_moving)
+            return false;
+        _moving = std::make_unique<Moving>();
+        _moving->level = _level;
+        _moving->level.rebuild();
+        _moving->world =
+            std::make_unique<World>(_moving->level, _content.things, _content.textures, _testSkill, Inventory{}, 1);
+        _moving->since = _now;
+        return true;
+    };
+    if (onWall && _level.walls[size_t(p.index)].special) {
+        const int wall = p.index;
+        const Wall &w = _level.walls[size_t(wall)];
+        if (!worksSectors(w.special.action) && w.special.action != Action::kPush) {
+            status(std::string("A ") + actionLabel(w.special.action) +
+                   " special doesn't show in the editor: Enter plays from the camera, to try it.");
+            return;
+        }
+        const std::string what = "the " + specialLabel(w.special) + " of wall " + std::to_string(wall);
+        // A push wall slides from its front, whichever side it's seen from.
+        const int side = w.special.action == Action::kPush ? w.front : p.sector;
+        const bool fresh = begin();
+        if (_moving->world->preview(wall, side)) {
+            status("Set off " + what + ". Shift+E puts the map back as it is.");
+            return;
+        }
+        if (fresh)
+            _moving.reset();
+        status("Set off now, " + what + " moves nothing.");
+        return;
+    }
+    // What's looked at has no special of its own: one that moves its sector, or the sector beyond a step.
+    int target = p.index;
+    if (onWall) {
+        const Wall &w = _level.walls[size_t(p.index)];
+        const int other = w.twoSided() ? w.other(p.sector) : kNone;
+        target = other != kNone && p.kind != Pick::kMiddle ? other : p.sector;
+    }
+    const bool fresh = begin();
+    bool found = false;
+    const int wall = _moving->world->previewSector(target, found);
+    if (wall != kNone) {
+        status("Set off the " + specialLabel(_level.walls[size_t(wall)].special) + " of wall " + std::to_string(wall) +
+               ", which moves sector " + std::to_string(target) + ". Shift+E puts the map back as it is.");
+        return;
+    }
+    if (fresh)
+        _moving.reset();
+    status(found ? "Set off now, what moves sector " + std::to_string(target) + " moves nothing."
+                 : "No special moves sector " + std::to_string(target) + ".");
 }
 
 } // namespace reluva::strata

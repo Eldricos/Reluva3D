@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -58,6 +59,11 @@ public:
     /** The map for test play, its name, where to start it (from the 3D view's camera, or its start) and the skill. */
     ///@{
     const Level &level() const { return _level; }
+    /**
+     * The map as the 3D view shows it while doors and lifts set off there
+     * (E) move: a copy, never saved; nullptr when nothing's been set off.
+     */
+    const Level *movingLevel() const { return _moving ? &_moving->level : nullptr; }
     const std::string &mapName() const { return _mapName; }
     std::optional<Camera> testFrom() const { return _testFrom; }
     int testSkill() const { return _testSkill; }
@@ -249,6 +255,10 @@ private:
     void mouseMove(const Event &e);
     void keyDown(const Event &e);
     void key3D(const Event &e);
+    /** Sets off in the 3D view what moves what's picked: its wall's special, or a special that works its sector. */
+    void setOff(const Pick &p);
+    /** Puts the 3D view's map back as it is, nothing moving. */
+    void stopMoving();
     void popupKey(const Event &e);
     Vec2 toMap(float sx, float sy) const;
     /** `p` on the vertex near it, or else the grid; a vertex of `skip` (those being dragged) is never the one. */
@@ -346,6 +356,15 @@ private:
     Mode _mode = Mode::kSectors;
     Tool _tool = Tool::kSelect;
     bool _3d = false;
+    // What the 3D view's doors and lifts move in: a copy of the map, with a game's world to move them as play
+    // would, dropped at any change to the map, undo or leaving 3D.
+    struct Moving {
+        Level level;
+        std::unique_ptr<World> world; // on `level`, which stays where it is for it
+        uint64_t since = 0;           // _now when its first was set off
+        uint64_t ticks = 0;           // the world's ticks since then
+    };
+    std::unique_ptr<Moving> _moving;
     std::set<int> _selection;
     std::vector<int> _clickOrder; // what select() was given, in order: some may since have been unselected
     std::vector<Vec2> _polygon;   // the corners of the sector being drawn

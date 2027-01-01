@@ -414,6 +414,51 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     return true;
 }
 
+bool World::preview(int wall, int side) {
+    const Special &sp = _level.walls[size_t(wall)].special;
+    if (!sp || !(worksSectors(sp.action) || sp.action == Action::kPush) || _players.empty())
+        return false;
+    _players[0].keys.fill(true);
+    return activate(wall, 0, sp.trigger, side);
+}
+
+int World::previewSector(int sector, bool &found) {
+    found = false;
+    const int tag = _level.sectors[size_t(sector)].tag;
+    for (const bool tagged : {false, true})
+        for (size_t i = 0; i < _level.walls.size(); ++i) {
+            const Wall &w = _level.walls[i];
+            if (!worksSectors(w.special.action))
+                continue;
+            int side = kNone;
+            if (!tagged && w.tag == 0 && w.twoSided() && (w.front == sector || w.back == sector)) {
+                side = w.other(sector);
+                // Used from a door that's closed, a door special works the door, not the room beyond.
+                if (isDoorAction(w.special.action) && doorBeyond(side, sector) != sector)
+                    continue;
+            } else if (tagged && w.tag != 0 && w.tag == tag) {
+                side = w.front;
+            } else {
+                continue;
+            }
+            found = true;
+            if (preview(int(i), side))
+                return int(i);
+        }
+    return kNone;
+}
+
+void World::tickMoving() {
+    ++_time;
+    tickMovers();
+    tickPushes();
+}
+
+bool World::moving() const {
+    return !_pushes.empty() ||
+           std::any_of(_movers.begin(), _movers.end(), [](const Mover &m) { return !m.done && !m.paused; });
+}
+
 void World::fireDeaths() {
     // Set off for the living: by the first player alive, so a dead one doesn't hold it back.
     int by = 0;

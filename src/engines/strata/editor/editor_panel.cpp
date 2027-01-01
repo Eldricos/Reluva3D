@@ -144,7 +144,9 @@ void Editor::drawStatus() {
             left =
                 "Ctrl+Space offers what a word could be; Ctrl+click a tag to find it on the map; F4 back to the map.";
         else if (_3d)
-            left = "WASD move, Space and C up and down, right-drag to look, click to pick; Tab for the map.";
+            left =
+                "WASD move, Space and C up and down, right-drag to look, click to pick, E to see a door or lift move; "
+                "Tab for the map.";
         else if (_tool == Tool::kPolygon)
             left = "Click each corner; the first again or Enter finishes; right-click takes one back.";
         else if (_tool == Tool::kMeasure)
@@ -544,6 +546,8 @@ const std::vector<std::pair<std::string, std::string>> &editorKeys() {
         {"3D: R", "Replace the texture across the map"},
         {"3D: Ctrl+C, Ctrl+V", "Copy and paste a surface's texture"},
         {"3D: Ctrl+Shift+C", "Copy the sectors selected"},
+        {"3D: E", "Set off the special of what's under the mouse, or what moves its sector, and see it move"},
+        {"3D: Shift+E", "Put back the map as it is, after E"},
         {"3D: Enter", "Test from here"},
         {"3D: Tab, Escape", "Back to the map"},
     };

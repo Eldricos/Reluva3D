@@ -497,19 +497,21 @@ void Editor::draw3D() {
     if (_frame.w != fw || _frame.h != fh)
         _frame.create(fw, fh, 0);
 
+    // Doors and lifts set off move in a copy of the map, drawn in its place: its things are the map's.
+    const Level &shownLevel = _moving ? _moving->level : _level;
     std::vector<SpriteInstance> sprites;
     _thingSectors.resize(_level.things.size(), kNone);
     for (size_t i = 0; i < _level.things.size(); ++i) {
         const Thing &t = _level.things[i];
         const int def = _content.things.find(t.type);
-        const int sector = _thingSectors[i] = _level.sectorAt(t.pos, _thingSectors[i]);
+        const int sector = _thingSectors[i] = shownLevel.sectorAt(t.pos, _thingSectors[i]);
         if (sector == kNone || !shown(t))
             continue;
         SpriteInstance s;
         s.pos = t.pos;
         s.sector = sector;
         s.id = uint32_t(i + 1);
-        const Sector &sec = _level.sectors[size_t(sector)];
+        const Sector &sec = shownLevel.sectors[size_t(sector)];
         if (def != kNone) {
             const ThingDef &d = _content.things[def];
             s.frame = &_content.sprites.view(d.editorFrame, viewFrom(t.pos, radians(t.angle), _camera.pos), s.flip);
@@ -522,8 +524,8 @@ void Editor::draw3D() {
         }
         sprites.push_back(s);
     }
-    _camera.sector = _level.sectorAt(_camera.pos, _camera.sector);
-    _renderer.render(_level, _camera, sprites, uint32_t(_now * 60 / 1000), _frame);
+    _camera.sector = shownLevel.sectorAt(_camera.pos, _camera.sector);
+    _renderer.render(shownLevel, _camera, sprites, uint32_t(_now * 60 / 1000), _frame);
     c.picture(_frame, _content.palette, 0, _toolbarH, scale, {0, 0, 0, 0});
 
     // What the mouse (or, looking about, the middle) is over.
@@ -550,6 +552,11 @@ void Editor::draw3D() {
     if (_camera.sector == kNone)
         c.shadowed(int(12 * _u), _toolbarH + int(54 * _u), "The camera is outside the map.", 16 * _u,
                    {255, 120, 100, 255});
+    if (_moving)
+        c.shadowed(int(12 * _u), _toolbarH + vh - int(28 * _u),
+                   std::string(_moving->world->moving() ? "Moving" : "Moved") +
+                       " as in play: Shift+E puts the map back as it is, and so does any change.",
+                   16 * _u, {140, 230, 255, 255});
 }
 
 } // namespace reluva::strata

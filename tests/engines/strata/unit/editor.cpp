@@ -1885,6 +1885,86 @@ void testScriptLinks(const std::filesystem::path &tmp) {
     CHECK(k.editor->unsaved());
 }
 
+// E in 3D sets off what moves the floor looked at, as play would, in a copy of the map: a platform made a lift goes
+// down and comes back up by itself, the map's own floor where it was and nothing to save. Shift+E puts it back, and
+// so do a change, undo and leaving 3D; a ceiling nothing moves says so.
+void testMoving3D(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {144, 32});
+    k.mouse(EventType::kMouseDown, {144, 32});
+    k.mouse(EventType::kMouseMove, {336, 208});
+    k.mouse(EventType::kMouseUp, {336, 208});
+    const int platform = int(k.editor->level().sectors.size()) - 1;
+    k.key(key::kTab);
+    k.click(470, 760);
+    for (int i = 0; i < 4; ++i)
+        k.key(key::kPageUp);
+    const float top = k.editor->level().sectors[size_t(platform)].floorZ;
+    k.key(key::kTab);
+    k.key('3');
+    k.mouse(EventType::kMouseDown, {240, 120});
+    k.mouse(EventType::kMouseUp, {240, 120});
+    CHECK(k.editor->selection() == std::set<int>({platform}));
+    k.key('j');
+    k.key('s', keymod::kCtrl);
+    CHECK(!k.editor->unsaved());
+
+    k.key(key::kTab);
+    k.click(470, 760);
+    k.key('e');
+    CHECK(k.editor->movingLevel() != nullptr);
+    CHECK(k.editor->statusText().starts_with("Set off the "));
+    const auto floor = [&] { return k.editor->movingLevel()->sectors[size_t(platform)].floorZ; };
+    k.sys.delayMillis(400);
+    k.frame();
+    CHECK(floor() < top && k.editor->level().sectors[size_t(platform)].floorZ == top && !k.editor->unsaved());
+    for (int i = 0; i < 16; ++i) {
+        k.sys.delayMillis(500);
+        k.frame();
+    }
+    CHECK(floor() == top);
+    k.key('e', keymod::kShift);
+    CHECK(k.editor->movingLevel() == nullptr && k.editor->statusText() == "The map is back as it is.");
+
+    // Dropped by a change, by undo and by leaving 3D.
+    k.key('e');
+    CHECK(k.editor->movingLevel() != nullptr);
+    k.key(key::kPageUp);
+    CHECK(k.editor->movingLevel() == nullptr && k.editor->level().sectors[size_t(platform)].floorZ == top + 8);
+    k.key('e');
+    CHECK(k.editor->movingLevel() != nullptr);
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->movingLevel() == nullptr && k.editor->level().sectors[size_t(platform)].floorZ == top);
+    k.key('e');
+    CHECK(k.editor->movingLevel() != nullptr);
+    k.key(key::kTab);
+    CHECK(k.editor->movingLevel() == nullptr);
+
+    // A wall of the room, which nothing moves, though a door beside the room has a special.
+    k.key(key::kTab);
+    Event move;
+    move.type = EventType::kMouseMove;
+    move.mouseX = 470;
+    move.mouseY = 300;
+    k.send(move);
+    k.key('e');
+    CHECK(k.editor->movingLevel() == nullptr && k.editor->statusText() == "No special moves sector 0.");
+    // The door's face, to the right: that door, and no other, opens in the copy.
+    move.mouseX = 900;
+    k.send(move);
+    k.key('e');
+    CHECK(k.editor->movingLevel() != nullptr && k.editor->statusText().starts_with("Set off the Door (Use) of wall "));
+    k.sys.delayMillis(1000);
+    k.frame();
+    int opened = 0;
+    for (size_t i = 0; i < k.editor->level().sectors.size(); ++i) {
+        const Sector &s = k.editor->level().sectors[i];
+        opened += s.ceilZ == s.floorZ && k.editor->movingLevel()->sectors[i].ceilZ > s.ceilZ + 32 ? 1 : 0;
+    }
+    CHECK(opened == 1);
+}
+
 static const reluva::test::Suite
     kSuite("strata.unit.editor",
            {
@@ -1899,6 +1979,7 @@ static const reluva::test::Suite
                {"script page", [](const std::filesystem::path &tmp) { testScriptPage(tmp); }},
                {"script completion", [](const std::filesystem::path &tmp) { testScriptCompletion(tmp); }},
                {"script links", [](const std::filesystem::path &tmp) { testScriptLinks(tmp); }},
+               {"moving in 3D", [](const std::filesystem::path &tmp) { testMoving3D(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
                {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},

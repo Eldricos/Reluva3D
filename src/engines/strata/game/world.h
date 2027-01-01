@@ -311,6 +311,26 @@ public:
     /** One tick of play, player `i` doing `inputs[i]`: those past its end do nothing. */
     void tick(const std::vector<TickInput> &inputs);
 
+    /**
+     * For the editor's preview: wall `wall`'s special set off as the
+     * first player standing in sector `side` would, however it's set off
+     * and whatever key it asks for. Only what works sectors or slides a
+     * push wall, which show without play; whether it did anything.
+     */
+    bool preview(int wall, int side);
+    /**
+     * For the editor's preview: the first special that would move sector
+     * `sector` set off, as preview() does: a wall beside it with no tag,
+     * used from the sector across, then a wall with its tag, from the
+     * wall's front. The wall set off, or kNone; `found` says whether any
+     * would move it, though none did now.
+     */
+    int previewSector(int sector, bool &found);
+    /** One tick of only what moves by itself, for the preview: floors, ceilings and push walls. */
+    void tickMoving();
+    /** Whether a floor, ceiling or push wall is going or waiting to go on: an endless lift or crusher always is. */
+    bool moving() const;
+
     /** The map. */
     ///@{
     Level &level() { return _level; }

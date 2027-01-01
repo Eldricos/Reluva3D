@@ -231,6 +231,50 @@ void testKeyDoor(const std::filesystem::path &) {
     CHECK(p.sector(256, 1160).ceilZ > p.sector(256, 1160).floorZ + rules::kPlayerHeight);
 }
 
+// The editor's preview: the blue door opened with no keycard, from the hall, with nothing else of play going on
+// (the player and monsters stay where they are), then closing by itself; a wall with no special, or one whose
+// special doesn't work sectors, sets off nothing. Looked for by the sector it moves, the door is found from its
+// own sector, and nothing from the hall's.
+void testPreview(const std::filesystem::path &) {
+    Play p("map02");
+    const int door = p.sectorAt(256, 1160);
+    const int hall = p.sectorAt(256, 1120);
+    int wall = kNone;
+    int plain = kNone;
+    int other = kNone;
+    for (size_t i = 0; i < p.level.walls.size(); ++i) {
+        const Wall &w = p.level.walls[i];
+        if (w.special.key == KeyColor::kBlue && (w.front == door || w.back == door) &&
+            (w.front == hall || w.back == hall))
+            wall = int(i);
+        else if (!w.special && plain == kNone)
+            plain = int(i);
+        else if (w.special && !worksSectors(w.special.action) && w.special.action != Action::kPush && other == kNone)
+            other = int(i);
+    }
+    CHECK(wall != kNone && plain != kNone && other != kNone);
+    const std::vector<Actor> before(p.world->actors().begin(), p.world->actors().end());
+    CHECK(!p.world->preview(plain, hall) && !p.world->preview(other, p.level.walls[size_t(other)].front));
+    CHECK(!p.world->moving());
+    CHECK(p.world->preview(wall, hall) && p.world->moving());
+    for (int i = 0; i < 120; ++i)
+        p.world->tickMoving();
+    CHECK(p.sector(256, 1160).ceilZ > p.sector(256, 1160).floorZ + rules::kPlayerHeight);
+    for (size_t i = 0; i < before.size(); ++i)
+        CHECK(p.world->actors()[i].pos == before[i].pos);
+    for (int i = 0; i < rules::kDoorWait + 300 && p.world->moving(); ++i)
+        p.world->tickMoving();
+    CHECK(!p.world->moving() && p.sector(256, 1160).ceilZ == p.sector(256, 1160).floorZ);
+
+    // Found from the sector it moves: the door's own, not the hall beside it, which no special moves.
+    Play q("map02");
+    bool found = false;
+    CHECK(q.world->previewSector(hall, found) == kNone && !found && !q.world->moving());
+    const int set = q.world->previewSector(door, found);
+    CHECK(found && set != kNone && q.level.walls[size_t(set)].special.action == Action::kDoor);
+    CHECK(q.world->moving());
+}
+
 // The courtyard's lift comes down when used, and goes back up.
 void testLift(const std::filesystem::path &) {
     Play p("map01");
@@ -1761,6 +1805,7 @@ static const reluva::test::Suite
                {"door from inside", [](const std::filesystem::path &tmp) { testDoorFromInside(tmp); }},
                {"key door", [](const std::filesystem::path &tmp) { testKeyDoor(tmp); }},
                {"lift", [](const std::filesystem::path &tmp) { testLift(tmp); }},
+               {"preview", [](const std::filesystem::path &tmp) { testPreview(tmp); }},
                {"exit switch", [](const std::filesystem::path &tmp) { testExit(tmp); }},
                {"bridge", [](const std::filesystem::path &tmp) { testBridge(tmp); }},
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},

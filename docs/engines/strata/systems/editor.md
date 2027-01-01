@@ -495,6 +495,47 @@ runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
 paste a surface's texture, Ctrl+Shift+C copies the sectors selected,
 and Enter plays from the camera. Tab or Escape goes back to the map.
 
+#### Doors and lifts moving
+
+E sets off what's under the mouse (or, looking about, the middle), as
+the game would, and the view shows it moving: a door opening, waiting
+and closing, a lift going down and back up, a floor or ceiling raised or
+lowered, stairs building, a crusher, an elevator, lights going on or off,
+and a push wall sliding. It's the game's own movers that move it, at
+their speed and wait, so what's seen is what play does
+([gameplay.md](gameplay.md#specials)).
+
+- **What's set off:** looked at, a wall with a special sets off that
+  special, as used from the side it's seen from (a push wall from its
+  front, whichever). A floor, ceiling or wall with none sets off the
+  first special that would move its sector (on a wall, the sector
+  beyond the step looked at): a wall beside it with no tag, used from
+  the sector across, then a wall with the sector's tag, from the wall's
+  front. A door special beside a room, which would work the door and not
+  the room, doesn't count for the room. So looking at a door, a lift or
+  a crushing ceiling and pressing E sets off what moves it; a plain wall
+  of a room says "No special moves sector N."
+- **However it's set off, whatever key:** a special walked over, shot or
+  set off by monsters dying goes off as if used, and a door that wants a
+  keycard opens without it.
+- **Only what moves:** teleports, exits, messages and script triggers
+  don't show without play, and say so: Enter plays from the camera to
+  try them. Monsters, the player and pickups stay where they are; what
+  stands on a lift's floor is drawn on it as it moves. A special that
+  goes once goes once, until the map's put back; one set off again while
+  it moves does what the game does then.
+- **A copy:** it moves in a copy of the map, drawn in the map's place
+  with a line at the foot of the view, and the map itself isn't
+  changed, nor marked as changed. Shift+E puts the view back to the map
+  as it is; so does any change to the map (the copy is dropped, and the
+  change made to the map as it is), undo and redo, opening a map, and
+  leaving the 3D view. Several can be set off, one after another, in the
+  same copy.
+- **Not shown:** sounds (the editor has none), light effects (flicker,
+  strobe, glow) and scrolling textures, which the 3D view shows still,
+  as it always has; and a switch's texture, which stays as the map has
+  it.
+
 ### The script page
 
 F4, or **Script** on the toolbar, shows the open map's script

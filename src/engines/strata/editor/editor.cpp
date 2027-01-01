@@ -74,6 +74,7 @@ void Editor::open(const std::string &name) {
     _mapName = name;
     _dirty = false;
     _changedAt.reset();
+    _moving.reset();
     _undo.clear();
     _redo.clear();
     _redoDropped.clear();
@@ -148,6 +149,7 @@ Error Editor::save() {
 }
 
 void Editor::change(const std::string &nudge) {
+    _moving.reset();
     std::string what = nudge.empty() ? _wheelField : nudge;
     if (!what.empty()) {
         what += "|" + std::to_string(int(_mode));
@@ -258,6 +260,7 @@ Editor::Step Editor::current() {
 }
 
 void Editor::restore(Step s) {
+    _moving.reset();
     _lastNudge.clear();
     _level = std::move(s.level);
     _level.rebuild();
