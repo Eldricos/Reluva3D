@@ -116,6 +116,11 @@ nothing to do: a saved game has it as it is
   angles, the pictures, the colours' bytes, and both rows of chance after
   each frame. The places, speeds and sizes were within a thousandth. That's
   5.4 million numbers, with 164,306 particles drawn.
+- The blown sand of the third tutorial, beside the original in the host: 79
+  or 80 clouds at a time in both, of the same size. Over the dark hills,
+  which are black without it, nine pictures of each are as light on
+  average: 6.6, 4.3 and 1.9 of 255 in Reluva, 5.5, 3.9 and 0.3 in the
+  original, which draws with 16-bit colours.
 - How many come, and how they're spread along the way, is from the code
   alone.
 - The weather is from the code alone.
@@ -124,5 +129,5 @@ nothing to do: a saved game has it as it is
 
 ## Open questions
 
-- **How they look beside the original's.** The first 90 seconds of the
-  first tutorial emit none, so no picture has been compared yet.
+- **How the others look beside the original's.** Only the blown sand has
+  been compared. Smoke, explosions, snow and rain haven't.

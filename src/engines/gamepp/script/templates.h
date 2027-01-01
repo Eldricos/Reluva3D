@@ -115,6 +115,7 @@ struct ScriptResource {
     std::string folder; ///< The template's.
     std::string file;
     uint32_t type = 0;
+    uint32_t drawn = 0; ///< The number of the one that particles show when they're given this.
 
     std::string path() const { return folder + "/" + file; }
 };
@@ -132,6 +133,8 @@ public:
     const ScriptTemplate *find(const std::string &folder);
     /** The file a Resource in an object's data is: a number counted from 1, 0 being none. */
     const ScriptResource *resource(uint32_t number) const;
+    /** The picture that particles show when they're given a resource, which can be another of its template's. */
+    const ScriptResource *drawnBy(uint32_t number) const;
     /** That number, for a file. */
     uint32_t numberOf(const ScriptResource &resource);
     /** Which have been read, in order: the numbers of their files go by it. Loading is for none read yet. */

@@ -217,15 +217,23 @@ void testCommands(const std::filesystem::path &dir) {
     constexpr uint32_t kEmitter = 0x1ca;
     const GameFiles files;
     Scene scene(files);
+    constexpr uint32_t kPicture = 0x31b;
     MadeUpScript s;
-    s.names = {{"Smoke", kStructure, kEmitter}, {"Place", kStructure, kVector}};
-    s.structures = {{"Smoke", kEmitter}, {"Place", kVector}};
+    s.names = {{"Smoke", kStructure, kEmitter},
+               {"Place", kStructure, kVector},
+               {"Black", kResource, kPicture},
+               {"Whole", kStructure, kRect}};
+    s.structures = {{"Smoke", kEmitter}, {"Place", kVector}, {"Whole", kRect}};
+    // Black's offset is White's place.
+    s.resources = {{"White", kPicture, "white.tga", 1}, {"Black", kPicture, "black.tga", 0}};
     const auto command = [](uint32_t which, std::initializer_list<Words> words) {
         return MadeUpLine{kEmitter, join({operation(0, which), structure(0), join(words)})};
     };
     s.messages = {{{},
                    {"Begin",
                     {{kSet, join({structure(0), operation(kEmitter, 0x10a), number(24.0f), operation(kEmitter, 0xa)})},
+                     command(0xa, {part(kResource, 2), structure(3)}),
+                     command(0x14, {number(kStage)}),
                      command(0x32, {number(0), number(-1), number(2), number(0), number(1)})}}},
                   {{}, {"Emit", {command(0x69, {number(0), structure(1)})}}},
                   {{}, {"Update", {{kSet, join({structure(0), operation(kEmitter, 0x114)})}}}}};
@@ -235,6 +243,8 @@ void testCommands(const std::filesystem::path &dir) {
     // 24 a second are 3 a frame.
     CHECK(w.machine->call(o, "Begin") && w.machine->call(o, "Emit") && particles.count() == 3);
     particles.clearUnused();
+    particles.draw();
+    CHECK(scene.stage(kStage).drawn.size() == 1 && scene.stage(kStage).drawn[0].texture == "white.tga");
     CHECK(w.machine->call(o, "Update") && particles.count() == 3);
     CHECK(w.machine->call(o, "Update") && particles.count() == 0);
     CHECK(w.machine->call(o, "Emit") && particles.count() == 3 && w.machine->unsupported().empty());

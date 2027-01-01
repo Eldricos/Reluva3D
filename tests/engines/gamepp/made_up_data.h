@@ -255,6 +255,7 @@ struct MadeUpScript {
         std::string name;
         int64_t type = 0;
         std::string file;
+        int64_t offset = 0;
     };
     struct Argument {
         std::string name;
@@ -288,8 +289,8 @@ struct MadeUpScript {
 inline Bytes makeScript(const MadeUpScript &s) {
     Maker f;
     const auto count = [&](size_t n) { f.u32({int64_t(n)}); };
-    const auto data = [&](const std::string &name, int64_t type) {
-        f.u32({0, type, 0, 0, 1, 0}).u8({0, 0}).string(name);
+    const auto data = [&](const std::string &name, int64_t type, int64_t offset = 0) {
+        f.u32({0, type, offset, 0, 1, 0}).u8({0, 0}).string(name);
     };
     const auto section = [&](const MadeUpSection &part) {
         f.u32({0, 0, 0, 0}).string(part.name).u32({1});
@@ -344,7 +345,7 @@ inline Bytes makeScript(const MadeUpScript &s) {
     count(s.resources.size());
     for (size_t i = 0; i < s.resources.size(); ++i) {
         f.u32({int64_t(i), 1, 0}).string(s.resources[i].file).string("").u32({1});
-        data(s.resources[i].name, s.resources[i].type);
+        data(s.resources[i].name, s.resources[i].type, s.resources[i].offset);
     }
     f.u32({1});
     count(s.events.size());

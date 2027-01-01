@@ -292,6 +292,16 @@ const ScriptTemplate *ScriptTemplates::find(uint32_t id) {
             const uint32_t number = numberOf({files.folder, r->file, r->data.type});
             t->_slots[{kResource << 16 | r->data.type, r->data.name}] = {kResource, r->data.type, number};
         }
+    // Particles keep a picture's offset, and look it up by its place in the list (0x581252, 0x6cb520).
+    const auto &listed = t->_script.resources;
+    for (const auto &r : listed) {
+        if (!r || r->file.empty() || r->data.offset >= listed.size())
+            continue;
+        const auto &other = listed[r->data.offset];
+        if (other && other->data.type == r->data.type)
+            _resources[numberOf({files.folder, r->file, r->data.type}) - 1].drawn =
+                numberOf({files.folder, other->file, other->data.type});
+    }
     if (t->_data.size() > kMostDataWords) {
         log::warning("%s: its data is too large to be right", files.folder.c_str());
         return nullptr;
@@ -321,6 +331,11 @@ void ScriptTemplates::keep(Snapshot &s) {
 
 const ScriptResource *ScriptTemplates::resource(uint32_t number) const {
     return number && number <= _resources.size() ? &_resources[number - 1] : nullptr;
+}
+
+const ScriptResource *ScriptTemplates::drawnBy(uint32_t number) const {
+    const ScriptResource *given = resource(number);
+    return given ? resource(given->drawn) : nullptr;
 }
 
 uint32_t ScriptTemplates::numberOf(const ScriptResource &resource) {

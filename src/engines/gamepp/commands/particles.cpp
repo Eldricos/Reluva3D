@@ -64,7 +64,7 @@ void ParticleCommands::addEmitters() {
     };
     command(0xa, [this](ScriptCall &c, Emitter &e) {
         constexpr float kWhole = 1000; // of a picture's width or height
-        const ScriptResource *picture = _machine.templates().resource(c.bits(kPart));
+        const ScriptResource *picture = _machine.templates().drawnBy(c.bits(kPart));
         const uint32_t *part = c.at(2 * kPart);
         std::array<float, 4> of{};
         for (size_t i = 0; i < of.size(); ++i)
@@ -143,7 +143,7 @@ void ParticleCommands::addWeather() {
         _machine.setCommand(kWeather, which, [this, does](ScriptCall &c) { does(c, weather(c.at(0))); });
     };
     command(0xa, [this](ScriptCall &c, Weather &w) {
-        if (const ScriptResource *picture = _machine.templates().resource(c.bits(kPart)))
+        if (const ScriptResource *picture = _machine.templates().drawnBy(c.bits(kPart)))
             w.setPicture(picture->file);
     });
     command(0x14, [](ScriptCall &c, Weather &w) { w.setStage(c.integer(kPart)); });
