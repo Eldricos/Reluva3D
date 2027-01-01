@@ -168,6 +168,15 @@ Each phase ends with something that runs, is tested and is committed.
      `m4_infiltrate05` from 31.0 to 50.1
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-2)).
      Next: the gate again on the reference machine.
+     **Again on the reference machine:** `m1_austria01` 27.9 frames a
+     second, `m4_infiltrate05` 53.1; without pixel shaders 30.3 and
+     58.8, over the line, but with a worst frame over 50 ms on each,
+     the autosave's file calls and the music's start, and
+     `m7_island03`'s load 38.5 seconds; so still between a go and a
+     no-go
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-2)).
+     Next: Reluva's file calls on Windows, the music's thread, then the
+     loads.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
