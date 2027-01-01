@@ -227,6 +227,31 @@ void testShapes(const std::filesystem::path &) {
     CHECK(scene.object(i.object)->parts.empty() && scene.views()[0].batches.empty());
 }
 
+// Of two at the same depth the later one is seen, as on a graphics card.
+void testSameDepth(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    Scene::Stage &stage = scene.stage(1);
+    stage.active = true;
+    for (const size_t k : {size_t(0), size_t(1)}) {
+        SceneBatch b;
+        for (const Model::Vec3 &at : {Model::Vec3{-9, -9, 5}, Model::Vec3{0, 9, 5}, Model::Vec3{9, -9, 5}}) {
+            SceneVertex v;
+            v.place = at;
+            v.colour = {0, 0, 0, 1};
+            v.colour[k] = 1;
+            b.vertices.push_back(v);
+        }
+        stage.drawn.push_back(b);
+    }
+    Surface screen;
+    screen.create(64, 48, PixelFormat::kRGBA32);
+    TextureStore textures(files);
+    paint(screen, scene.views(), textures);
+    const uint8_t *p = &screen.pixels[size_t(24 * 64 + 32) * 4];
+    CHECK(p[0] == 0 && p[1] == 255);
+}
+
 // A line is as wide as a pixel of the original, whatever the lens.
 void testLines(const std::filesystem::path &) {
     const GameFiles files;
@@ -504,6 +529,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText}
                                                               {"far", testFar},
                                                               {"sprites", testSprites},
                                                               {"shapes", testShapes},
+                                                              {"same depth", testSameDepth},
                                                               {"lines", testLines},
                                                               {"ribbons", testRibbons},
                                                               {"backs", testBacks},

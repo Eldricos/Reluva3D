@@ -36,9 +36,14 @@ struct ScreenVertex {
  */
 class Rasterizer {
 public:
-    /** Starts drawing into `target`, which must outlive the drawing, with the depth buffer cleared. */
-    void begin(Surface &target) {
+    /**
+     * Starts drawing into `target`, which must outlive the drawing, with
+     * the depth buffer cleared. Of two at the same depth the first stays,
+     * or with `laterWins` the second, as on a graphics card.
+     */
+    void begin(Surface &target, bool laterWins = false) {
         _target = &target;
+        _laterWins = laterWins;
         _depth.assign(size_t(target.w) * size_t(target.h), 0.0f);
     }
 
@@ -88,7 +93,7 @@ public:
                 const float b1 = w1 * inv;
                 const float b2 = w2 * inv;
                 const float invZ = b0 * v0->invZ + b1 * v1->invZ + b2 * v2->invZ;
-                if (invZ <= depthRow[x])
+                if (_laterWins ? invZ < depthRow[x] : invZ <= depthRow[x])
                     continue;
                 const float u = (b0 * v0->u * v0->invZ + b1 * v1->u * v1->invZ + b2 * v2->u * v2->invZ) / invZ;
                 const float v = (b0 * v0->v * v0->invZ + b1 * v1->v * v1->invZ + b2 * v2->v * v2->invZ) / invZ;
@@ -131,6 +136,7 @@ private:
 
     Surface *_target = nullptr;
     std::vector<float> _depth;
+    bool _laterWins = false;
 };
 
 } // namespace reluva::soft3d

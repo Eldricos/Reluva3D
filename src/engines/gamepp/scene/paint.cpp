@@ -54,7 +54,7 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
     const float halfH = float(screen.h) / 2;
     soft3d::Rasterizer raster;
     for (const SceneView &view : views) {
-        raster.begin(screen);
+        raster.begin(screen, true);
         const float across = halfW * 2 / view.width;
         const float down = halfH * 2 * Scene::kAspect / view.width;
         const auto project = [&](const soft3d::ViewVertex &p) {

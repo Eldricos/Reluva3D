@@ -1,7 +1,7 @@
 main: 3b25272199d2328a | 25 objects after 60 frames, 0 things not done
-main.shown: 525325327bfc1887
+main.shown: a6095f0674d92c57
 player: dbfca0ee93658a1f | 25 objects after 145 frames, 0 things not done
-player.shown: 83e07ac8b144302c
+player.shown: 2f2904d1e556d608
 player.saved: 20669dfa76bdb6b6
 skirmish: 49ed917b8cd54af2 | 25 objects after 260 frames, 0 things not done
-skirmish.shown: 900a37ad55023987
+skirmish.shown: f861e982122895f4
