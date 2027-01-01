@@ -13,6 +13,33 @@
 
 namespace reluva::odyssey {
 
+// Each character times the whole part of 10 to its place, plus 1, in 32
+// bits (0x59ed6c); a resref's 16 characters keep the power within the
+// 64 bits the program takes it to.
+ShotWalk::ShotWalk(const std::string &resref) {
+    uint32_t hash = 0;
+    uint64_t power = 1;
+    for (const char ch : text::toLower(resref)) {
+        hash += uint32_t(int32_t(static_cast<signed char>(ch))) * (uint32_t(power) + 1);
+        power *= 10;
+    }
+    _at = hash % 19;
+    _forward = (hash & 1) != 0;
+    _step = hash % 5 + 1;
+}
+
+// The place is read before the step, and wraps to the other end past
+// either (0x5a1450).
+uint32_t ShotWalk::next(uint32_t angle) {
+    static constexpr std::array<uint32_t, 19> kAngles = {1, 3, 1, 3, 2, 2, 1, 3, 1, 2, 1, 2, 1, 3, 2, 3, 1, 1, 1};
+    const uint32_t walked = kAngles[_at];
+    const int32_t at = int32_t(_at) + (_forward ? int32_t(_step) : -int32_t(_step));
+    _at = at >= 19 ? 0 : at < 0 ? 18 : uint32_t(at);
+    const bool first = _first;
+    _first = false;
+    return angle != 0 ? angle : first ? 2 : walked;
+}
+
 // A link with no script is always taken, and so is one whose script can't
 // be had (guessed: the program's choice for a missing one isn't traced).
 bool World::condition(const std::string &resref, ObjectId self) {
@@ -96,6 +123,7 @@ bool World::startConversation(ObjectId owner, ObjectId with, const std::string &
         _conversation->dialog = dialog;
         _conversation->owner = owner;
         _conversation->with = with;
+        _conversation->shots = ShotWalk(name);
         _log.push_back("conversation: " + name + " started by " + describe(o));
         enterLine(start.index);
         return true;
@@ -115,6 +143,7 @@ void World::enterLine(size_t entry) {
     c.speaker = byTag(line.speaker, c.owner);
     c.listener = byTag(line.listener, c.with);
     c.lines = ++_conversationLines;
+    c.angle = c.shots.next(line.cameraAngle);
     c.replies.clear();
     // A line's quest is put at its entry as it's said (published: the
     // Aurora conversation format's Quest and QuestEntry), as a script's
@@ -142,6 +171,7 @@ void World::chooseReply(size_t index) {
     const size_t r = _conversation->replies[index];
     const DialogNode &reply = _conversation->dialog->replies()[r];
     _log.push_back("conversation: reply " + std::to_string(r) + ", text " + std::to_string(reply.text.strRef));
+    _conversation->shots.next(reply.cameraAngle);
     setJournalState(reply.quest, reply.questEntry);
     playLineAnimations(reply);
     runScript(reply.script, _conversation->owner);

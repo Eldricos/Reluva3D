@@ -163,15 +163,36 @@ the angle (0x6b5c5d, 0x6b668e).
 | 1, the face | 0.2 m in front of S toward L, 0.04 m lower | 0.5 m back from there, plus the pull back, toward L turned 30°, at that height |
 | 2, the shoulder | 30% of the way from L to S, with S lowered 0.1 d and L 0.05 d first | 0.8 times S − L turned 30° back from there, and 0.15 m further |
 | 3, the two | Midway, 0.2 d lower | 1.5 times S − L turned 90° back from there, 0.3 d higher |
-| 0 and 4 | At S | Where it stands already (0x6b6682) |
+| 4 | At S | Where it stands already (0x6b6682) |
 
 Angle 1 looks a fifth of its pull back lower, so a bow is seen a little
 from above. `TarHeightOffset` raises where any shot looks, and
 `CamHeightOffset` where it stands. With S and L at one point, L is taken
 as 1.5 m off on both flat axes and 0.1 m up, and the face's shot used
 without its pull back. Only a placed camera sets where the camera
-stands (0x6b58f0, called only for angle 6), so angles 0 and 4 look from
-the last placed camera's eye *(from the code)*.
+stands (0x6b58f0, called only for angle 6), so angle 4 looks from the
+last placed camera's eye *(from the code)*.
+
+A line at angle 0 never reaches the shot as 0: the server chooses 1, 2
+or 3 for it as it sends the line (0x5a1471) *(from the code)*:
+
+- **The first line** of a conversation takes 2, by a flag its start
+  sets (0x5a25ed) and every line sent clears (0x5a14a3).
+- **The others** take the next of a table of 19 the conversation keeps
+  at +0xa8: 1, 3, 1, 3, 2, 2, 1, 3, 1, 2, 1, 2, 1, 3, 2, 3, 1, 1, 1
+  (0x5a0a54). The place is read, then moved by the step, forward or
+  back, and past either end goes on from the other (0x5a141b).
+- **The walk** starts where the conversation's resref says (0x59ecf0):
+  its characters, the i-th times 10 to the i plus 1, summed in 32 bits;
+  the sum's remainder by 19 is the place, its lowest bit the direction,
+  forward if set, and its remainder by 5, plus 1, the step.
+- **The player's replies** move the walk too. The program's path for
+  them isn't traced; counted so, Trask's first conversation, whose
+  resref `end_trask01` starts the walk at 9, forward, by 1, is shot as
+  a recording of the game shows: "We've been ambushed" over the
+  player's shoulder, "Now hurry up" from the side, and "Bastila's the
+  commanding officer" and the line after at his face *(confirmed)*. That
+  the resref is what's hashed is inferred the same way.
 
 The Endar Spire's lines: `end_trask01` has 53 entries at angle 0, 19 at
 1 and 2 at 6; `end_room3`'s entry 4, "These Sith must be the advance
@@ -319,9 +340,11 @@ skills in the `_VAL` labels, isn't traced.
   camera's view angle. Angles 0 to 4 are shot as the program shoots
   them, between the speaker's and listener's camera hooks, each frame,
   or without one a creature's head or appearance's height, or 1.6 m
-  above a door or a placeable. Angles 0 and 4 stand where the last line's camera stood,
-  where the program stands at the last placed camera's eye; the two
-  agree after a line of angle 6 *(guessed)*. A 5, and a 3 after a 3,
+  above a door or a placeable. Angle 0 takes 1, 2 or 3 from the
+  conversation's walk, each entry and reply moving it. Angle 4 stands
+  where the last line's camera stood, where the program stands at the
+  last placed camera's eye; the two agree after a line of angle 6
+  *(guessed)*. A 5, and a 3 after a 3,
   keep the last shot. A computer's screen takes only placed cameras.
   The camera stands on the second of its two
   sides, as the program does with nothing in the way; nothing is

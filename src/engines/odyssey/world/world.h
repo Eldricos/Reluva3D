@@ -56,6 +56,26 @@ struct QueuedAction {
  * A conversation going on (systems/conversations.md): the line it's on,
  * who says it to whom, and the replies the player may give.
  */
+/**
+ * How the program chooses a shot for a line whose CameraAngle is 0: from a
+ * table of 19, walked from a place, in a direction and by a step its
+ * resref's hash gives (0x59ecf0), one place for every entry and reply sent
+ * (0x5a141b); its first line takes 2 (0x5a1481).
+ */
+class ShotWalk {
+public:
+    ShotWalk() = default;
+    explicit ShotWalk(const std::string &resref);
+    /** The angle a line is shot from, given its own, and the walk's next place. */
+    uint32_t next(uint32_t angle);
+
+private:
+    uint32_t _at = 0;
+    uint32_t _step = 1;
+    bool _forward = false;
+    bool _first = true;
+};
+
 struct Conversation {
     std::string resref;
     std::shared_ptr<const Dialog> dialog;
@@ -66,6 +86,8 @@ struct Conversation {
     ObjectId listener = kInvalidObject;
     /** Into dialog->replies(), those the entry's links offer now, in order; none if it ends here. */
     std::vector<size_t> replies;
+    ShotWalk shots;
+    uint32_t angle = 0;  ///< The entry's CameraAngle, or for 0 the one the walk chose
     uint64_t lines = 0;  ///< How many entries it has been on, so a new one can be told from the last
     bool paused = false; ///< By ActionPauseConversation, until ActionResumeConversation
 };

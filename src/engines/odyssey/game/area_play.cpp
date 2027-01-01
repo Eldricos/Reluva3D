@@ -1152,7 +1152,7 @@ std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
 // animation's cu_pb_range, by its number less 10000, Talk_Normal's if
 // the line gives it none (0x6297b6).
 void AreaPlay::startShot(const Conversation &c, const DialogNode &entry) {
-    const uint32_t angle = entry.cameraAngle;
+    const uint32_t angle = c.angle;
     if (_dialog && _dialog->computer()) {
         _shot.reset();
         return;

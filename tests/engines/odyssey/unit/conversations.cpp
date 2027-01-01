@@ -18,6 +18,7 @@
 #include "tests/engines/odyssey/code.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -440,9 +441,24 @@ void testShots() {
     // From the side of both, at the middle of them.
     s = dialogShot(3, speaker, listener, eye, 0, 0, 0);
     CHECK(near(s.eye, 1, -3, 1.9f) && near(s.forward, 0, 0.9806f, -0.1961f));
-    // 0 stays where it is, raised by CamHeightOffset, and turns to the speaker.
-    s = dialogShot(0, speaker, listener, eye, 0.5f, 0, 0);
+    // 4 stays where it is, raised by CamHeightOffset, and turns to the speaker.
+    s = dialogShot(4, speaker, listener, eye, 0.5f, 0, 0);
     CHECK(near(s.eye, 5, 5, 2.5f) && near(s.forward, -0.7026f, -0.7026f, -0.1124f));
+}
+
+// Trask's first conversation, as the recording of the game shot it:
+// its hash starts the walk at 9, forwards, by 1. The first line takes 2,
+// the player's replies walk on too, and a line's own angle is kept.
+void testShotWalk() {
+    ShotWalk walk("END_TRASK01");
+    const uint32_t seen[] = {walk.next(0), walk.next(0), walk.next(0), walk.next(0),
+                             walk.next(1), walk.next(0), walk.next(0), walk.next(0)};
+    const uint32_t shot[] = {2, 1, 2, 1, 1, 2, 3, 1};
+    CHECK(std::equal(std::begin(seen), std::end(seen), std::begin(shot)));
+    // "a" starts at 4 and walks back by 5: past the first place it goes on
+    // from the last, 18, then 13.
+    ShotWalk back("a");
+    CHECK(back.next(0) == 2 && back.next(0) == 1 && back.next(0) == 3);
 }
 
 // With Subtitles off, only a line whose voice isn't heard keeps its words.
@@ -462,5 +478,6 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"journal", [](const std::filesystem::path &) { testJournal(); }},
                                             {"lips", [](const std::filesystem::path &) { testLips(); }},
                                             {"shots", [](const std::filesystem::path &) { testShots(); }},
+                                            {"walk", [](const std::filesystem::path &) { testShotWalk(); }},
                                             {"subtitles", [](const std::filesystem::path &) { testSubtitles(); }},
                                         });
