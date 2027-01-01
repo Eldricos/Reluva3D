@@ -58,10 +58,10 @@ Sound renderSpeaker(const std::vector<SpeakerStep> &steps, int rate, const Speak
         if (hz > 0) {
             const uint64_t divisor =
                 std::clamp<uint64_t>((uint64_t(kSpeakerClock) + uint64_t(hz) / 2) / uint64_t(hz), 1, 65535);
-            const uint64_t now = divisor * uint64_t(rate);
-            // The same share of the new period, so the wave doesn't jump; in doubles, as the product can pass 64 bits.
-            phase = period ? std::min(uint64_t(double(phase) * double(now) / double(period)), now - 1) : 0;
-            period = now;
+            // The same share of the new period, so the wave doesn't jump: exactly, as the periods differ by their
+            // divisors alone, and phase (under 65535 × rate) times a divisor fits 64 bits for any int rate.
+            phase = period ? phase * divisor / (period / uint64_t(rate)) : 0;
+            period = divisor * uint64_t(rate);
         }
         for (; frame < end; ++frame) {
             int target = 0;

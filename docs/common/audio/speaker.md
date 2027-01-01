@@ -45,6 +45,7 @@ counted in whole clocks times the rate, a frame moving it on by the
 clock, so the pitch is exact however the rate divides it. It's high for
 the first half of its period, low for the second, the height given each
 side of 0. When the tone changes, the wave keeps its share of the period,
+exactly, in whole numbers: its place times the new divisor over the old,
 so a sweep doesn't click at each tick; while the speaker is off it
 plays 0 and the wave holds where it was, starting again from there.
 
@@ -53,7 +54,8 @@ way to the wave, the share `1 - e^(-2π × cutoff / rate)` in 65536ths,
 worked out once with `maths::exp` and the rest in whole numbers, so a
 sound is the same on every system. It softens the wave's edges, and with
 them some of what a square wave aliases into above half the rate; it
-doesn't remove it. It never passes the wave's height.
+doesn't remove it. It never passes the wave's height. A cutoff of half
+the rate or more is none.
 
 **The voice** keeps the handle and priority of the sound it last played;
 a sound still playing in the mixer (until the mixer's next `mix()` after

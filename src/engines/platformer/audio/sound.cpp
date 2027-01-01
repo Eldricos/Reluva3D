@@ -394,6 +394,9 @@ std::array<std::vector<audio::SpeakerStep>, size_t(Sfx::kCount)> readSpeakerFile
         say("it can't be read, so the engine's own speaker sounds are played");
         return own;
     }
+    // A byte-order mark, as Windows' editors may start UTF-8 with, isn't part of the first sound's name.
+    if (text.starts_with("\xEF\xBB\xBF"))
+        text.erase(0, 3);
     const std::vector<std::string> names(std::begin(kNames), std::end(kNames));
     std::array<int, size_t(Sfx::kCount)> givenOn{};
     int line = 0;
@@ -452,7 +455,7 @@ audio::Sound makeSpeakerSound(const std::vector<audio::SpeakerStep> &steps, int 
     voicing.tickRate = kSpeakerTicks;
     // As loud as the engine's sound card sounds, which are square waves of the same height.
     voicing.amplitude = 5000;
-    // Takes the edge off the speaker's hard square wave, and some of what it aliases into at low rates.
+    // Takes the edge off the speaker's hard square wave, and some of what it aliases into (at rates over 12000 Hz).
     voicing.lowPassHz = 6000;
     return audio::renderSpeaker(steps, rate, voicing);
 }

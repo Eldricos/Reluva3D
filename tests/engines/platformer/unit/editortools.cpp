@@ -1185,6 +1185,12 @@ void testSpeakerSounds(const std::filesystem::path &tmp) {
     sounds.play(Sfx::kJump);
     mixer.mix(out.data(), 4096);
     CHECK(out == alone(makeSpeakerSound({{500, 1500, 6}}, kRate)));
+
+    // A byte-order mark, as Notepad may write, before the first line's name.
+    CHECK(!writeText(game / "Speaker.TXT", "\xEF\xBB\xBFjump = 400x2\r\nland = 90x3\r\n"));
+    problems.clear();
+    const auto marked = readSpeakerFile(game, &problems);
+    CHECK(problems.empty() && (marked[size_t(Sfx::kJump)] == std::vector<audio::SpeakerStep>{{400, 400, 2}}));
 }
 
 // Music is played as its extension says: MIDI, a tracker module played as it's heard, or a recording looped

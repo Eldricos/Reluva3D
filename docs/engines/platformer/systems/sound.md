@@ -128,7 +128,8 @@ are made into sound as the game starts at the mixer's rate, by
 each tone is the timer chip's nearest, the wave at 5000 each side of
 silence, as high as the sound card's sounds above, and softened by a
 one-pole low-pass at 6000 Hz, which takes the hard edge off the wave and
-some of what it aliases into at the mixer's rate; a speaker's own
+some of what it aliases into at the mixer's rate (none at a rate of
+12,000 Hz or less, where 6000 Hz is half of it or more); a speaker's own
 cone did much the same. Options' Sound volume still sets how loud they
 are, which a real speaker couldn't.
 
@@ -136,7 +137,8 @@ are, which a real speaker couldn't.
 
 `speaker.txt`, beside game.ini (its name in any case), gives a game's
 own speaker sounds, a line each: the sound's name, `=`, and its steps.
-A blank line or one starting `#` is passed over:
+A blank line or one starting `#` is passed over, and so is a UTF-8
+byte-order mark at the file's start; lines may end CR LF:
 
 ```text
 # Skyseed's speaker sounds
@@ -251,7 +253,8 @@ with `audio::loadInstruments` and gives it to the game and the editor.
   off again or not, and the speaker's jump as `makeSpeakerSound`'s; on the
   speaker, `die` isn't cut by `jump`, is by `life`, and once done
   `land` plays; a `speaker.txt` gives its sounds, in any case of their
-  names, with Check's four problems. `common.unit.speaker` checks the
+  names, with Check's four problems, and one starting with a byte-order
+  mark and its lines ending CR LF. `common.unit.speaker` checks the
   rendering frame for frame
   ([speaker.md](../../../common/audio/speaker.md#sources-and-checks)).
 
