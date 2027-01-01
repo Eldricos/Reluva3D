@@ -139,6 +139,11 @@ Read again, a table it writes is the same strings and places; it isn't
 byte for byte the game's, so a pack whose lines are the English leaves
 the game's own file.
 
+The translation check holds a pack's NFS II SE lines to the screen's
+edge from their record's x, style and font, and its race messages to
+the screen's width by `HUD.FSH`'s pictures (T68,
+[translation.md](../../../common/translation.md#t68-the-need-for-speeds-2027-01-01)).
+
 ## Sources and checks
 
 - **Where the facts come from:** the games' own files, and NFS II SE's `nfs2sen.exe` (its front end's records), read as each section above says, with the addresses it gives.

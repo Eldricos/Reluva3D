@@ -1049,13 +1049,24 @@ Not translated: the words in pictures (NFS III's titles' and HUD's,
 NFS II SE's 27 a language); the programs' start-up messages; the
 two-byte fonts' mode (Chinese, Japanese and Korean, later).
 
-**Not known (T63).** NFS III's `.mnu` files give no widths, but for
-three text boxes in `instcar.mnu`, and the cars' table isn't studied.
-NFS II SE's `text.eng` gives each line's x, style and font, so only the
-screen's edge is known (640 less x for a line from its left, x for one
-from its right, twice the nearer for a centred one); lines at x 0 are
-placed by code, size 24 picks no font, and whether a line is clipped
-isn't known. Neither is measured yet.
+**Where it's drawn (T68).** NFS II SE's lines of `text.eng` are held
+against the screen's edge from the x, style and font their record
+gives: 640 less x for a line from its left, x for one from its right,
+twice the nearer for a centred one, in the font the size picks
+(`swiss13`, `fixed14`, `swiss16`, `swiss18`, `swiss36`) with the
+pack's letters, as the game will have them. Its race messages are held
+to the screen's 640, each byte's picture in `HUD.FSH` moving the pen on
+by its centre's x plus its x, or 10 for a byte with none (0x467412).
+
+**Not known (T68).** 828 of NFS II SE's lines have x and y of 0 and
+are placed by the program, which isn't traced; the 5 of size 24 pick
+no font. Neither is measured: a shot of the main menu shows one of
+them, *single race* at the top right, past the screen's edge with the
+Central European pack, and cut there. Where a race message starts
+isn't traced, so it's held to the whole screen, which is more room
+than it has. NFS III's `.mnu` files give no widths, but for three text
+boxes in `instcar.mnu`, which the game never shows (T68), and the
+cars' table isn't studied.
 
 ### A translation pack
 
@@ -5266,7 +5277,8 @@ only where the run says what the game does, with the cause recorded.
 68. **T68, the Need for Speeds**: NFS III's three text boxes held
     against their widths in `instcar.mnu`, and NFS II SE's lines
     against the screen's edge from `text.eng`'s x, style and font; the
-    lines placed by code, or in size 24, named as not known.
+    lines placed by code, or in size 24, named as not known. Done:
+    [T68](#t68-the-need-for-speeds-2027-01-01).
 69. **T69, Reluva's own lines and Clue's centred labels**: each of
     Reluva's own lines held against where it's drawn, with its fill-ins
     at the longest the game gives them; a centred Clue label with no
@@ -5374,12 +5386,11 @@ room for, which the check doesn't hold:
   with 5 rows at (394, 230) and (187, 328), each `nLines=3`. Their
   words are `text.eng`'s, which get only the title's letters checked.
   `hud.mnu` has two widths of 320, and `loadsave.mnu` one of 180 in a
-  `[Rect]`, not text boxes. The race text, `textsim.eng`, isn't checked
-  at all.
+  `[Rect]`, not text boxes.
 - *NFS II SE*: every line of `text.eng` against the screen's edge
   from its x, style and font (13, 14, 16, 18 or 36; size 24, 5 records,
   picks none); the check returns before it, as it looks for NFS III's
-  path.
+  path. Its race messages, `textsim.eng`, aren't checked at all.
 
 Not known, as before: Jedi Knight's and Mysteries of the Sith's menus,
 HUD and credits, and the latter's `cogstrings` subtitles' bottom;
@@ -5422,6 +5433,62 @@ Then There Were None's interfaces, Harbinger's labels, Midtown Madness
 2's columns, SimAnt's captions, the Mummy's notebook, New Worlds'
 titles) are in no item of this phase's plan; the owner chose to add
 them to T69.
+
+#### T68: the Need for Speeds (2027-01-01)
+
+**NFS II SE.** The check now holds `text.eng`'s lines against the
+screen's edge and `textsim.eng`'s against its width, as
+[the Need for Speeds](#the-need-for-speeds) says; before, it returned
+before either, looking for NFS III's path. Of the 1,453 lines with
+words, 620 are placed by their record and measured, 828 are placed by
+the program and 5 are in size 24, which aren't. With T66's made-up
+packs and DejaVu Sans as `font.ttf`:
+
+| Pack | Too long | Front end | Race messages |
+| --- | --- | --- | --- |
+| Latin (`qps`) | 34 | 31 | 3 |
+| Central European | 34 | 31 | 3 |
+| Cyrillic | 80 | 78 | 2 |
+| Greek | 81 | 79 | 2 |
+
+The English as its own translation is 0 too long, with the game's
+fonts and with `font.ttf`, and still 0 with no floor of the English's
+own width, so the rooms are as the game draws the English. The
+game-files step's record changes with this, and only in this:
+*too long for where it's drawn* 0 to 34 for its Latin pack.
+
+A shot of the main menu with the Central European pack
+(`nfs host … -keys 6000:enter -translation`) shows the menu's items,
+right-aligned at x 168, inside the screen, as the check says; and
+*single race*, placed by the program at the top right, past the edge
+and cut there, which the check doesn't measure (above).
+
+**NFS III's three boxes.** `nfs3.exe` reads `[TextBx]` (record 0x1e,
+its methods at 0x557900) with its text, `nLines`, `width`, `height`,
+`nLinesVisible` and `nFirstVisible`, and draws it (0x455e30) in
+`arial10b`, wrapped at a space or tab to `width` less 1 (0x451cd0),
+rows 14 pixels apart, `nLinesVisible` of them from `nFirstVisible`;
+the arrows beside it scroll the rest (0x456020), so a line past the
+rows isn't lost. But `instcar.mnu`'s boxes are never shown: no menu
+names `instcar` as the next, the program has no `instcar`, and none of
+the screen's links (`DownloadSelect`, `textbx0` …) is in it. Their
+words, `kMenuINSTCARHiwithex001` to `003`, are in neither the
+program's table of names nor any `text` file, so there's no English
+for a pack to change. The download a player reaches is *Download Car*
+on the car screens, a Yes/No dialog (lines 448 to 450). Nothing is
+added to NFS III's check.
+
+T67 put `textsim.eng` under NFS III; it's NFS II SE's race messages,
+now corrected there.
+
+**Confidence.** The rooms from the records are confirmed from the
+code ([text.md](../engines/nfs/formats/text.md#nfs-ii-ses-front-end))
+and the shot; the race messages'
+width is confirmed from the code for the pictures, but not where a
+message starts; `[TextBx]`'s reading and drawing are confirmed from
+the code, its font inferred from the font's number; that the screen is
+never shown is inferred from what the program and the menus don't
+name.
 
 ### Decisions
 
