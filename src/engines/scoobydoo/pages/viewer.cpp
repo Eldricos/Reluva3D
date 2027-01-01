@@ -6,6 +6,7 @@
 // goes to the next page, Esc leaves.
 
 #include "common/settings.h"
+#include "audio/game_audio.h"
 #include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/pages/pages.h"
 #include "engines/viewer.h"
@@ -26,17 +27,9 @@ public:
         if (Error err = _sys.initGraphics(scoobydoo::kPageW, scoobydoo::kPageH, PixelFormat::kRGBA32))
             return err;
         _screen.create(scoobydoo::kPageW, scoobydoo::kPageH, PixelFormat::kRGBA32);
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         // The hosted game's saves, so that a player made in one plays on in the other.
         const std::filesystem::path saves =

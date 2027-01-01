@@ -10,6 +10,7 @@
 // encrypted by its copy protection, so nothing comes from it. See
 // CONTRIBUTING.md: never use leaked or unlicensed code.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/detection.h"
 #include "common/fs.h"
@@ -72,17 +73,9 @@ public:
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
 
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioOff { // stops the output before the mixer goes
-            System &sys;
-            bool on;
-            ~AudioOff() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioOff{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         // The opening movie (Indeo 5), as the game opens; a key or click
         // skips it. Where it can't be played the splash picture stands in,

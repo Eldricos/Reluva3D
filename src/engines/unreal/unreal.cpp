@@ -8,6 +8,7 @@
 // its .ini names to start in ([URL] LocalMap), played. The data viewer,
 // with every level and the game's files, is in pages/viewer.cpp.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/config.h"
 #include "common/native_binding_sync.h"
@@ -69,13 +70,9 @@ public:
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
 
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioOff { // stops the output before the mixer goes
-            System &sys;
-            ~AudioOff() { sys.stopAudio(); }
-        } audioOff{_sys};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         ViewContext ctx{_sys, _screen, _packages, _game, warnings, audioOut ? &mixer : nullptr};
         if (!_target.savePath.empty()) {

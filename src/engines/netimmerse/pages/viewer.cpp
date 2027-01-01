@@ -9,6 +9,7 @@
 #include "engines/viewer.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pages/viewers.h"
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
@@ -32,18 +33,8 @@ public:
     Error run() override {
         // One mixer for the pages that play sounds (sounds, models' clips);
         // without an audio device nothing plays.
-        _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
-        _mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, *_mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
-        return pages(audioOut ? _mixer.get() : nullptr);
+        audio::GameAudio sound(_sys, _target.settings);
+        return pages(sound.heard());
     }
 
 private:
@@ -128,7 +119,6 @@ private:
     GameTarget _target;
     Surface _screen;
     SearchSet _files;
-    std::unique_ptr<audio::Mixer> _mixer;
     std::map<std::string, const PacArchive *> _archives; // owned by _files
 };
 

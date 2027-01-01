@@ -5,6 +5,7 @@
 // making an Engine to run one) and its Engine, which plays the game's own
 // program in the x86 interpreter (docs/engines/legoisland/systems/running.md).
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
@@ -35,23 +36,14 @@ public:
         if (!fs::findFile(_target.path, "ISLE.EXE") || !fs::findFile(_target.path, "LEGO1.DLL"))
             return Error::fail("LEGO Island's program, ISLE.EXE and LEGO1.DLL, isn't in " + _target.path.string());
         // Without an audio device nothing is heard; the game still plays.
-        _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
-        _mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        _audioOut = !audio::startMixerOutput(_sys, *_mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, _audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        _heard = sound.heard();
         return play();
     }
 
 private:
     Error play() {
-        Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        Player player(_target.path, _target.savePath, _heard);
         const PlaySettings settings = playSettings(_target.settings);
         player.setFrameRate(settings.frameRate);
         player.setTurningByTime(settings.turningByTime);
@@ -165,8 +157,7 @@ private:
     System &_sys;
     GameTarget _target;
     Surface _screen;
-    std::unique_ptr<audio::Mixer> _mixer;
-    bool _audioOut = false;
+    audio::Mixer *_heard = nullptr; // the game's, while run() plays it and it's heard
 };
 
 /**

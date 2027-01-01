@@ -13,6 +13,7 @@
 // (pages/), in reluva-viewer.
 
 #include "common/settings.h"
+#include "audio/game_audio.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/newworlds/formats/levels.h"
@@ -80,17 +81,9 @@ public:
         const std::vector<newworlds::Level> levels = newworlds::readLevels(_target.path);
         // One mixer for the whole game, playing for as long as the engine
         // runs; without an audio device the game shows and doesn't play.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
         audio::Mixer *const output = audioOut ? &mixer : nullptr;
         // The front end, from the exe's own art: the game can't start
         // without it. game.ini, which it and the missions write, is kept in

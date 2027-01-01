@@ -5,6 +5,7 @@
 // importing them, making an Engine to run one) and its Engine, which plays
 // the game from its logos.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/developer.h"
 #include "common/log.h"
@@ -134,10 +135,10 @@ public:
         if (Error err = _sys.initGraphics(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         // Without sound the game plays on silent.
-        const bool heard = !audio::startMixerOutput(_sys, mixer);
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool heard = sound.heard() != nullptr;
         _game.setMixer(heard ? &mixer : nullptr);
         _game.setMoviePlayer([this, &mixer, heard](const std::filesystem::path &file, int track) {
             playMovie(file, track, heard ? &mixer : nullptr);
@@ -162,8 +163,7 @@ public:
         _sys.setRelativeMouse(false);
         _game.setMoviePlayer({});
         _game.setMixer(nullptr);
-        if (heard)
-            _sys.stopAudio();
+        sound.stop();
         return err;
     }
 

@@ -5,6 +5,7 @@
 // settings, rather than its own drawing code, are in Title Case
 // (gui/title_case.h); tools/check-labels.py checks the drawing code's.
 
+#include "audio/mixer.h"
 #include "engines/hosted_machine.h"
 #include "engines/registry.h"
 #include "gui/game_metadata.h"
@@ -289,17 +290,30 @@ void testSliderAndRequirement(const std::filesystem::path &) {
     CHECK(!launcher_parts::requirementOff(unsetOn, nullptr));
 }
 
-// Master Volume is a slider over settings::volume's range.
+// Master Volume, and every game's music, speech and effects volumes, are
+// sliders over settings::volume's range; Surround is a choice of
+// audio::surroundFromSetting's values, under Advanced.
 void testMasterVolume(const std::filesystem::path &) {
-    const GameOption *volume = nullptr;
-    for (const GameOption &row : launcher_parts::sharedSettings())
-        if (row.key == std::string(settings::kMasterVolume))
-            volume = &row;
-    CHECK(volume && volume->slider && volume->choices.empty());
-    if (volume && volume->slider) {
-        CHECK(volume->slider->lowest == 0 && volume->slider->highest == 200 && volume->slider->defaultValue == 100);
-        CHECK(volume->slider->unit == "%");
+    const auto find = [](const char *key) -> const GameOption * {
+        for (const GameOption &row : launcher_parts::sharedSettings())
+            if (row.key == std::string(key))
+                return &row;
+        return nullptr;
+    };
+    for (const char *key :
+         {settings::kMasterVolume, settings::kMusicVolume, settings::kSpeechVolume, settings::kEffectsVolume}) {
+        const GameOption *volume = find(key);
+        CHECK(volume && volume->slider && volume->choices.empty());
+        if (volume && volume->slider) {
+            CHECK(volume->slider->lowest == 0 && volume->slider->highest == 200 && volume->slider->defaultValue == 100);
+            CHECK(volume->slider->unit == "%");
+        }
     }
+    const GameOption *surround = find(settings::kSurround);
+    CHECK(surround && surround->advanced && surround->choices.size() == 4);
+    if (surround)
+        for (const auto &[value, label] : surround->choices)
+            CHECK((audio::surroundFromSetting(value) == audio::Surround::kOff) == (value == "off"));
 }
 
 } // namespace

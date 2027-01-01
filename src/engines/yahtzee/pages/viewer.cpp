@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "audio/decode.h"
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "audio/stream.h"
 #include "common/fs.h"
@@ -118,7 +119,7 @@ void drawPreview(Surface &screen, const image::Image &picture) {
 class YahtzeeViewer : public Engine {
 public:
     YahtzeeViewer(System &system, const GameTarget &target)
-        : _sys(system), _target(target), _mixer(system.audioRate()) {}
+        : _sys(system), _target(target), _audio(system, target.settings) {}
 
     Error run() override {
         if (Error err = collectAssets(_target.path, _assets))
@@ -127,8 +128,6 @@ public:
             return err;
         _sys.setMouseCursorVisible(true);
         _screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
-        _mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        _audioOut = !audio::startMixerOutput(_sys, _mixer);
         _sys.setWindowTitle("Ultimate Yahtzee - Asset Viewer");
         loadSelection();
         while (true) {
@@ -137,14 +136,13 @@ public:
                 if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher ||
                     (event.type == EventType::kKeyDown && event.key == key::kEscape)) {
                     stopPlayback();
-                    if (_audioOut)
-                        _sys.stopAudio();
+                    _audio.stop();
                     return Error::success();
                 }
                 handle(event);
             }
             updateMovie();
-            if (!_movieStart && _handle != audio::kNoSound && !_mixer.isPlaying(_handle)) {
+            if (!_movieStart && _handle != audio::kNoSound && !_audio.mixer().isPlaying(_handle)) {
                 _handle = audio::kNoSound;
                 _dirty = true;
             }
@@ -243,7 +241,7 @@ private:
         _movieStart.reset();
         _movieAudio.reset();
         if (_handle != audio::kNoSound)
-            _mixer.stop(_handle);
+            _audio.mixer().stop(_handle);
         _handle = audio::kNoSound;
         _dirty = true;
     }
@@ -335,20 +333,20 @@ private:
     }
 
     void togglePlayback() {
-        if (_movieStart || (_handle != audio::kNoSound && _mixer.isPlaying(_handle))) {
+        if (_movieStart || (_handle != audio::kNoSound && _audio.mixer().isPlaying(_handle))) {
             stopPlayback();
             return;
         }
-        if (_sound && _audioOut) {
-            _handle = _mixer.play(_sound, audio::SoundType::kEffects);
+        if (_sound && _audio.heard()) {
+            _handle = _audio.mixer().play(_sound, audio::SoundType::kEffects);
         } else if (_movie.isLoaded()) {
             loadSelection();
             if (!_movie.isLoaded())
                 return;
-            if (_audioOut && _movie.hasAudio()) {
+            if (_audio.heard() && _movie.hasAudio()) {
                 _movieAudio = std::make_shared<audio::QueuingStream>(_movie.audioRate(), _movie.audioStereo());
                 _movieAudio->queue(_movie.takeAudio());
-                _handle = _mixer.play(_movieAudio, audio::SoundType::kMusic);
+                _handle = _audio.mixer().play(_movieAudio, audio::SoundType::kMusic);
             }
             _movieStart = _sys.getMillis();
         }
@@ -431,14 +429,14 @@ private:
             }
             if (!_picture.rgba.empty())
                 drawPreview(_screen, _picture);
-            if (_sound && !_audioOut)
+            if (_sound && !_audio.heard())
                 font::drawText(_screen, kSidebar + 18, 151, "Audio output unavailable", kMuted);
         }
         font::drawText(_screen, 16, kHeight - 27, "Tab: Category   Up/Down: Asset   Esc: Close", kMuted, 1,
                        font::Spacing::kProportional);
-        if ((_sound && _audioOut) || _movie.isLoaded()) {
+        if ((_sound && _audio.heard()) || _movie.isLoaded()) {
             fill(_screen, kPlayback, {46, 68, 88});
-            const bool playing = _movieStart || (_handle != audio::kNoSound && _mixer.isPlaying(_handle));
+            const bool playing = _movieStart || (_handle != audio::kNoSound && _audio.mixer().isPlaying(_handle));
             font::drawText(_screen, kPlayback.left + 13, kHeight - 27, playing ? "Stop" : "Play", kText);
             font::drawText(_screen, kPlayback.right + 12, kHeight - 27, "Space", kMuted);
         }
@@ -447,7 +445,7 @@ private:
 
     System &_sys;
     GameTarget _target;
-    audio::Mixer _mixer;
+    audio::GameAudio _audio; // its output started as the viewer is made
     Assets _assets;
     Surface _screen;
     Category _category = Category::kImages;
@@ -462,7 +460,6 @@ private:
     std::shared_ptr<audio::QueuingStream> _movieAudio;
     std::shared_ptr<audio::Sound> _sound;
     audio::SoundHandle _handle = audio::kNoSound;
-    bool _audioOut = false;
     bool _dirty = true;
 };
 

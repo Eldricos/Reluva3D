@@ -129,9 +129,9 @@ changing what was there (each engine's tests and records are the same):
 - **Save names:** `<target>.s<nn>` became `stg.s<nn>`; the format is the
   same, so STG-Engine's saves load once renamed.
 - **Settings:** the menu's volumes, difficulty, subtitles, large window and
-  lookspring are kept as before (in `settings.ini`); the launcher's music,
-  effects, speech, difficulty and subtitles settings are what they start
-  as. STG-Engine's 0-255 volumes are 0-100% in the launcher. `mute` is
+  lookspring are kept as before (in `settings.ini`); the launcher's
+  starting music, effects and speech volumes, difficulty and subtitles
+  settings are what they start as. STG-Engine's 0-255 volumes are 0-100% in the launcher. `mute` is
   Reluva's master volume at 0.
 
 ### Inside

@@ -17,6 +17,7 @@
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "emulation/x86/display_modes.h"
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/detection.h"
 #include "common/fs.h"
@@ -80,22 +81,13 @@ public:
             return Error::fail("LEGO Alpha Team's program, LEGOATeam.exe, isn't in " + _target.path.string());
         // One mixer for the movie and the game; without an audio device
         // nothing plays.
-        _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
-        _mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        _audioOut = !audio::startMixerOutput(_sys, *_mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, _audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        _heard = sound.heard();
         // The CD's intro movie first, if it's been copied beside the game
         // (the installer leaves it on the CD); a key or click skips it.
         if (const auto intro = fs::findFile(_target.path, "lmiintro.avi")) {
             bool quit = false;
-            if (Error err = video::playMovie(_sys, _audioOut ? _mixer.get() : nullptr, *intro, quit))
+            if (Error err = video::playMovie(_sys, _heard, *intro, quit))
                 std::fprintf(stderr, "%s\n", err.message.c_str());
             if (quit)
                 return Error::success();
@@ -112,8 +104,8 @@ private:
             modes.more = chosen->second == "more";
         if (int w = 0, h = 0, bits = 0; modes.more && _sys.desktopMode(w, h, bits))
             modes.desktop = x86::DisplayMode{w, h, bits};
-        netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr,
-                                             std::move(modes), hostedMachine(_target.settings));
+        netimmerse::alphateam::Player player(_target.path, _target.savePath, _heard, std::move(modes),
+                                             hostedMachine(_target.settings));
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
         player.start();
         struct PauseHandshakeScope {
@@ -212,8 +204,7 @@ private:
     System &_sys;
     GameTarget _target;
     Surface _screen;
-    std::unique_ptr<audio::Mixer> _mixer;
-    bool _audioOut = false;
+    audio::Mixer *_heard = nullptr; // the game's, while run() plays it and it's heard
 };
 
 // The CD's files an install doesn't have: the intro movie, played when

@@ -5,6 +5,7 @@
 // its games, making an Engine to run one) and its Engine, which runs the
 // game's own program (host/player.h).
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/developer.h"
 #include "common/settings.h"
@@ -47,17 +48,8 @@ public:
 
     Error run() override {
         // Without an audio device nothing is heard; the game still plays.
-        _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
-        _mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        _audioOut = !audio::startMixerOutput(_sys, *_mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, _audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        _heard = sound.heard();
         // With no save folder, what the program writes goes to the game's
         // own, and so would this; nothing is set then.
         if (!_target.savePath.empty()) {
@@ -75,7 +67,7 @@ public:
 
 private:
     Error play() {
-        Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        Player player(_target.path, _target.savePath, _heard);
         player.setMachine(hostedMachine(_target.settings));
         Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
@@ -157,8 +149,7 @@ private:
 
     System &_sys;
     GameTarget _target;
-    std::unique_ptr<audio::Mixer> _mixer;
-    bool _audioOut = false;
+    audio::Mixer *_heard = nullptr; // the game's, while run() plays it and it's heard
 };
 
 /**

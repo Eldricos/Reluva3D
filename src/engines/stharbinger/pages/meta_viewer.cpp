@@ -4,6 +4,7 @@
 // Harbinger's data viewer for reluva-viewer: the scene viewer (SceneViewer),
 // or with start_mode=video in reluva.ini, one of the game's videos on its own.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "common/settings.h"
@@ -21,11 +22,7 @@ namespace reluva::stharbinger {
 
 namespace {
 
-// The game's settings the viewer uses, as stharbinger.cpp keeps them in
-// reluva.ini, and its own, start_mode.
-constexpr const char *kMusicVolume = "music_volume";
-constexpr const char *kSpeechVolume = "speech_volume";
-constexpr const char *kEffectsVolume = "effects_volume";
+// The viewer's own setting, start_mode, beside the game's start_scene.
 constexpr const char *kStartMode = "start_mode";
 constexpr const char *kStartScene = "start_scene";
 constexpr const char *kDebug = "debug";
@@ -73,16 +70,9 @@ public:
         options.startScene = setting(_target, kStartScene);
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        mixer.setTypeVolume(audio::SoundType::kMusic, settings::volume(_target.settings, kMusicVolume));
-        mixer.setTypeVolume(audio::SoundType::kSpeech, settings::volume(_target.settings, kSpeechVolume));
-        mixer.setTypeVolume(audio::SoundType::kEffects, settings::volume(_target.settings, kEffectsVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioOff { // stops the output before the mixer goes
-            System &sys;
-            ~AudioOff() { sys.stopAudio(); }
-        } audioOff{_sys};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         Platform platform(_sys, audioOut ? &mixer : nullptr, _target.savePath);
         try {

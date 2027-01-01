@@ -8,6 +8,7 @@
 // and F6 the side's.
 
 #include "common/settings.h"
+#include "audio/game_audio.h"
 #include "engines/viewer.h"
 #include "engines/newworlds/ui/cursors.h"
 #include "engines/newworlds/ui/game_folder.h"
@@ -49,17 +50,9 @@ public:
         maps.setLevels(levels);
         // One mixer for every page, playing for as long as the viewer runs;
         // without an audio device the pages show and don't play.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
         audio::Mixer *const output = audioOut ? &mixer : nullptr;
         SoundViewer sounds(_sys, _screen, _archives, output, _target.path);
         StringViewer strings(_sys, _screen, _archives);

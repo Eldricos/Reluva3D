@@ -6,6 +6,7 @@
 // textures and files (pages/viewers.h has each page's keys). Tab moves
 // between the pages, Esc leaves.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "engines/age/filesystem.h"
@@ -36,17 +37,9 @@ public:
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
 
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioOff { // stops the output before the mixer goes
-            System &sys;
-            bool on;
-            ~AudioOff() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioOff{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         ScreenContext ctx{_sys, _screen, _files, _game, warnings, audioOut ? &mixer : nullptr, _target.savePath};
         std::vector<std::unique_ptr<Page>> pages;

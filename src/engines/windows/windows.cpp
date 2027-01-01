@@ -5,6 +5,7 @@
 // each played by its record (docs/engines/windows/README.md): its
 // MetaEngine, and the Engine that shows its program's frames.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "engines/engine.h"
@@ -37,19 +38,8 @@ public:
         setup.voodoo = voodooBoard(setup.parts, _target.settings);
         setup.voodooPipeline = miniGlByPipeline(_target.settings);
         // Without an audio device nothing is heard; the game still plays.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        if (audioOut)
-            setup.mixer = &mixer;
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        setup.mixer = sound.heard();
         return play(setup);
     }
 

@@ -117,7 +117,8 @@ own car and places the others from their reports); every player needs it alike, 
 the game then leaves Hot Pursuit out of the race types.
 
 The game's Dolby Surround sound mode
-encodes sounds behind into the stereo; `surround=prologic` decodes it with a model
+encodes sounds behind into the stereo; *Surround* (every game's, under
+Advanced) at `surround=prologic` decodes it with a model
 of a Pro Logic decoder, written from the public description, and plays it on a 4.0
 or 5.1 device when the default one has that many channels (stereo, unchanged,
 otherwise). `surround=passive` uses the passive matrix alone, and
@@ -151,7 +152,7 @@ linear order. For movies, **Up/Down** pick one, **Space** pauses, **Left/Right**
 seconds and **PageUp/PageDown** step a frame.
 
 The settings with a few choices (`texturefilter`,
-`surround`, `joystick`, `forcefeedback`, `network`, `movielines`, and on
+`joystick`, `forcefeedback`, `network`, `movielines`, and on
 Glide `glideboard`, `glide_video_filter`, `glide_texture_filter`,
 `glide_dither`, `glide_gamma`, `glide_resolution`,
 `glide_supersampling` and `glide_rotated_grid`,

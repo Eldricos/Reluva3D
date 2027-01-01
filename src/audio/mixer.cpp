@@ -302,6 +302,16 @@ int Mixer::typeVolume(SoundType type) const {
     return _typeVolume[int(type)];
 }
 
+void Mixer::setPlayerVolume(SoundType type, int volume) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _playerVolume[int(type)] = std::clamp(volume, 0, kMaxBoostVolume);
+}
+
+int Mixer::playerVolume(SoundType type) const {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _playerVolume[int(type)];
+}
+
 void Mixer::setMasterVolume(int volume) {
     std::lock_guard<std::mutex> lock(_mutex);
     _masterVolume = std::clamp(volume, 0, kMaxBoostVolume);
@@ -511,9 +521,11 @@ void Mixer::mix(int16_t *out, int frames) {
     for (Channel &c : _channels) {
         if (c.done || c.paused || _allPaused)
             continue;
-        // In 1/65536ths: the sound's volume x its type's x the master
-        // volume (as recorded at their defaults).
+        // In 1/65536ths: the sound's volume x its type's x the player's
+        // for the type x the master volume (as recorded at their defaults).
         int64_t gain = int64_t(c.volume) * _typeVolume[int(c.type)];
+        if (_playerVolume[int(c.type)] != kMaxVolume)
+            gain = gain * _playerVolume[int(c.type)] / kMaxVolume;
         if (_masterVolume != kMaxVolume)
             gain = gain * _masterVolume / kMaxVolume;
         if (c.output)

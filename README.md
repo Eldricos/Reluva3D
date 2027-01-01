@@ -323,6 +323,8 @@ changes. The settings every engine has:
 | Vertical sync | on, off | on |
 | Black frame insertion (Advanced, experimental) | off; on: black refreshes between pictures on a display of 120 Hz or more, with vertical sync | off |
 | Master volume | 0% to 200% | 100% |
+| Music, speech and effects volume | 0% to 200% each, a share of the game's own volume of that kind, where its menus set one | 100% |
+| Surround (Advanced) | off; Pro Logic, to a 4.0 or 5.1 device; passive matrix; headphones, folded back to stereo | off |
 
 Pixels On the GPU, Palette On the GPU, Brightness, Contrast, Convergence,
 Curvature, Rounded Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need

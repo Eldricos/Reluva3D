@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/md5.h"
@@ -413,17 +414,9 @@ public:
             depth != _target.settings.end() && depth->second == "16")
             options.displayBits = 16;
         options.disc = discFolder(options.game);
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &system;
-            bool started;
-            ~AudioStop() {
-                if (started)
-                    system.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
         if (audioOut)
             options.mixer = &mixer;
         return runRetail(options);

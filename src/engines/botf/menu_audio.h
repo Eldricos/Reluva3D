@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/system.h"
 #include "engines/botf/formats/snd_archive.h"
@@ -13,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <string>
 
 // The main menu's music and sounds: music.snd's first piece, its segments
 // shuffled, under every screen the menu opens; sfx.snd's effects and
@@ -32,9 +34,8 @@ int nextSegment(int last, std::mt19937 &random);
 /** The main menu's music and sounds. Without an audio device, or the archives, it's silent. */
 class MenuAudio {
 public:
-    /** Starts the System's audio output, if there is one. */
-    explicit MenuAudio(System &system);
-    ~MenuAudio();
+    /** Starts the System's audio output, if there is one, at the player's volumes in `settings`. */
+    MenuAudio(System &system, const std::map<std::string, std::string> &settings);
     MenuAudio(const MenuAudio &) = delete;
     MenuAudio &operator=(const MenuAudio &) = delete;
 
@@ -48,7 +49,7 @@ public:
      */
     void setMovieVolume(const GameOptions &options);
     /** The mixer, for a movie's sound; nullptr without an audio device. */
-    audio::Mixer *mixer() { return _output ? _mixer.get() : nullptr; }
+    audio::Mixer *mixer() { return _audio.heard(); }
     /** Starts the menu's music, if it isn't playing. */
     void startMusic();
     /** Keeps the music's segments queued; call every frame. */
@@ -65,9 +66,7 @@ private:
     void effect(size_t entry, int volume = audio::kMaxVolume);
     void speech(size_t entry);
 
-    System &_sys;
-    std::unique_ptr<audio::Mixer> _mixer;
-    bool _output = false;
+    audio::GameAudio _audio;
     SndArchive _effects;
     SndArchive _speech;
     SndArchive _music;

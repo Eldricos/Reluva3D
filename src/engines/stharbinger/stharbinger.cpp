@@ -8,6 +8,7 @@
 
 #include "common/bytes.h"
 #include "common/developer.h"
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/log.h"
@@ -58,9 +59,6 @@ const std::vector<GameVariant> kVariants = {
 
 // The settings (MetaEngine::engineOptions), as kept in reluva.ini.
 constexpr const char *kOriginal = "original";
-constexpr const char *kMusicVolume = "music_volume";
-constexpr const char *kSpeechVolume = "speech_volume";
-constexpr const char *kEffectsVolume = "effects_volume";
 // Developer settings: not part of the game. A start scene (start_scene, a
 // scene's name or CC.ALL slot) has no place in the launcher: it's set in
 // reluva.ini.
@@ -70,14 +68,6 @@ constexpr const char *kStartScene = "start_scene";
 constexpr const char *kStartMode = "start_mode";
 constexpr const char *kDebug = "debug";
 constexpr const char *kDebugLevel = "debug_level";
-
-GameOption volumeOption(const char *key, const char *label, const char *tooltip) {
-    GameOption o{key, label, tooltip, true, {{"100", "100%"}}};
-    for (int p = 0; p <= 200; p += 10)
-        if (p != 100)
-            o.choices.push_back({std::to_string(p), std::to_string(p) + "%"});
-    return o;
-}
 
 std::string setting(const GameTarget &target, const char *key) {
     const auto it = target.settings.find(key);
@@ -163,16 +153,9 @@ public:
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
         // The sound: the game's three kinds at the player's volumes.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        mixer.setTypeVolume(audio::SoundType::kMusic, settings::volume(_target.settings, kMusicVolume));
-        mixer.setTypeVolume(audio::SoundType::kSpeech, settings::volume(_target.settings, kSpeechVolume));
-        mixer.setTypeVolume(audio::SoundType::kEffects, settings::volume(_target.settings, kEffectsVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioOff { // stops the output before the mixer goes
-            System &sys;
-            ~AudioOff() { sys.stopAudio(); }
-        } audioOff{_sys};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         Platform platform(_sys, audioOut ? &mixer : nullptr, _target.savePath);
         platform.configureInput(_target.settings);
@@ -358,9 +341,6 @@ public:
              "menu's own colours behind a saved game's picture.",
              false,
              {}},
-            volumeOption(kMusicVolume, "Music Volume", "The action sequences' music and the videos' soundtracks"),
-            volumeOption(kSpeechVolume, "Speech Volume", "The conversations and the action sequences' voices"),
-            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
         };
         // Developer settings (docs/engines/stharbinger/README.md): not part
         // of the game, for studying it; in developer mode only.

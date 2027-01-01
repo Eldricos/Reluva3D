@@ -258,6 +258,19 @@ static void testConfig(const std::filesystem::path &tmp) {
     CHECK(old.get("foo", settings::kPixels) == "nearest");
     for (const std::string &section : old.sections())
         CHECK(!old.has(section, settings::kOldSmooth));
+    // Generations' starting volumes, which had every game's names, move to
+    // its own; another engine's game keeps them, and a start_ key set is kept.
+    Config volumes;
+    volumes.set("gen", "engine", "stgenerations");
+    volumes.set("gen", settings::kMusicVolume, "40");
+    volumes.set("gen", settings::kSpeechVolume, "60");
+    volumes.set("gen", "start_speech_volume", "10");
+    volumes.set("harb", "engine", "stharbinger");
+    volumes.set("harb", settings::kMusicVolume, "40");
+    CHECK(settings::moveOldKeys(volumes) && !settings::moveOldKeys(volumes));
+    CHECK(volumes.get("gen", "start_music_volume") == "40" && volumes.get("gen", "start_speech_volume") == "10");
+    CHECK(!volumes.has("gen", settings::kMusicVolume) && !volumes.has("gen", settings::kSpeechVolume));
+    CHECK(volumes.get("harb", settings::kMusicVolume) == "40" && !volumes.has("harb", "start_music_volume"));
     CHECK(settings::volume({}, settings::kMasterVolume) == audio::kMaxVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "200"}}, settings::kMasterVolume) == audio::kMaxBoostVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "50"}}, settings::kMasterVolume) == audio::kMaxVolume / 2);

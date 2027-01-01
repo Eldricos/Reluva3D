@@ -3,6 +3,7 @@
 
 #include "engines/nfs/ui/page.h"
 
+#include "audio/game_audio.h"
 #include "common/settings.h"
 
 #include <algorithm>
@@ -21,17 +22,11 @@ Error runPages(System &sys, const GameTarget &target, const GameInfo &game, cons
     screen.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
 
     // One mixer for the pages' sounds; without audio output, none. The
-    // pages go before it. surround= in reluva.ini sends it through the
-    // Pro Logic decoder model, for the game's Dolby Surround mode.
-    audio::Mixer mixer(sys.audioRate());
-    const auto surround = target.settings.find("surround");
-    const bool audioOut = !audio::startMixerOutput(
-        sys, mixer, audio::surroundFromSetting(surround == target.settings.end() ? std::string() : surround->second));
-    mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
-    struct AudioOff { // stops the output before the mixer goes
-        System &sys;
-        ~AudioOff() { sys.stopAudio(); }
-    } audioOff{sys};
+    // pages go before it. Surround, the player's, is for the game's Dolby
+    // Surround mode.
+    audio::GameAudio sound(sys, target.settings);
+    audio::Mixer &mixer = sound.mixer();
+    const bool audioOut = sound.heard() != nullptr;
     auto pages = makePages(folders, audioOut ? &mixer : nullptr);
     if (pages.empty())
         return Error::fail(std::string("Nothing to show for ") + game.name);

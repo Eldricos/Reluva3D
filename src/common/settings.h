@@ -305,8 +305,14 @@ constexpr const char *kCardVideoFilter = "card_video_filter";
 // "none" (default); "voodoo1" or "voodoo2": that board as DirectDraw's second device (DirectX::offerVoodoo)
 constexpr const char *kVoodooDevice = "voodoo_device";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
-// Sound (applied by each engine to its Mixer):
+// Sound (audio::GameAudio applies them to the game's Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
+// Percent, 0..200 (default 100), of each type, times the game's own
+constexpr const char *kMusicVolume = "music_volume";
+constexpr const char *kSpeechVolume = "speech_volume";
+constexpr const char *kEffectsVolume = "effects_volume";
+// "off" (default), "prologic", "passive", "headphones" (audio::surroundFromSetting)
+constexpr const char *kSurround = "surround";
 // The DOS machine, for every game of the dos engine (engines/dos/machine_settings.h):
 constexpr const char *kDosCpuSpeed = "dos_cpu_speed";       // "max" (default): as fast as the host runs it;
                                                             // "pentium", "486", "386": held to one's pace
@@ -380,8 +386,9 @@ std::map<std::string, std::string> withDisplayProfile(std::map<std::string, std:
 
 /**
  * Moves the keys an older Reluva kept to the ones that replaced them, in
- * every section that has one: kOldSmooth to kPixels. A section that has
- * both keeps its kPixels.
+ * every section that has one: kOldSmooth to kPixels, and a Star Trek
+ * Generations game's kMusicVolume, kSpeechVolume and kEffectsVolume to its
+ * start_ ones, its own menu's. A section that has both keeps the new key.
  * @return Whether anything moved.
  */
 bool moveOldKeys(Config &config);

@@ -131,18 +131,16 @@ picture. *Play Exactly as the Original* turns these off.
 
 Set for every game (**Settings...**, *Every Game*), for all Harbinger games
 (*All Star Trek: Deep Space Nine - Harbinger games*) or for one (*This
-game's settings*). Reluva's own (display, master volume) are in the main
-[README](../../../README.md#settings). The engine's, kept in `reluva.ini` as:
+game's settings*). Reluva's own (display, the master, music, speech and
+effects volumes) are in the main [README](../../../README.md#settings): here
+the music is the action sequences' and the videos' soundtracks, the
+speech the conversations and the action sequences' voices, the effects
+every other sound, each a share of the original game's levels. The
+engine's own, kept in `reluva.ini` as:
 
 | Setting | `reluva.ini` key | Choices | Default |
 |---|---|---|---|
 | Play exactly as the original | `original` | on, off | off |
-| Music volume (action sequences' music, videos' soundtracks) | `music_volume` | 0% to 200% | 100% |
-| Speech volume (conversations, action sequences' voices) | `speech_volume` | 0% to 200% | 100% |
-| Effects volume (every other sound) | `effects_volume` | 0% to 200% | 100% |
-
-The volumes are shares of the original game's levels: 100% sounds as the
-game does.
 
 ### Developer settings
 

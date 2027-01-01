@@ -839,6 +839,18 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
 bool moveOldKeys(Config &config) {
     bool moved = false;
     for (const std::string &section : config.sections()) {
+        // Generations' starting volumes had the names every game's volumes
+        // have now.
+        if (config.get(section, "engine") == "stgenerations")
+            for (const char *key : {kMusicVolume, kSpeechVolume, kEffectsVolume}) {
+                if (!config.has(section, key))
+                    continue;
+                const std::string start = std::string("start_") + key;
+                if (!config.has(section, start))
+                    config.set(section, start, config.get(section, key));
+                config.unset(section, key);
+                moved = true;
+            }
         if (!config.has(section, kOldSmooth))
             continue;
         if (!config.has(section, kPixels))

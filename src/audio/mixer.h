@@ -264,12 +264,20 @@ public:
      */
     void seek(SoundHandle handle, double frame);
     /**
-     * A type's volume (the player's music, speech and effects settings),
-     * 0 to kMaxBoostVolume.
+     * A type's volume as the game sets it (its own menu's music, speech and
+     * effects), 0 to kMaxBoostVolume.
      */
     ///@{
     void setTypeVolume(SoundType type, int volume);
     int typeVolume(SoundType type) const;
+    ///@}
+    /**
+     * A type's volume as the player sets it (the launcher's music, speech
+     * and effects rows), 0 to kMaxBoostVolume, times the game's.
+     */
+    ///@{
+    void setPlayerVolume(SoundType type, int volume);
+    int playerVolume(SoundType type) const;
     ///@}
     /** Every sound's volume, 0 to kMaxBoostVolume (kMaxVolume by default). */
     ///@{
@@ -365,6 +373,7 @@ private:
     std::vector<Channel> _channels;
     SoundHandle _nextHandle = 1;
     int _typeVolume[kSoundTypes] = {kMaxVolume, kMaxVolume, kMaxVolume};
+    int _playerVolume[kSoundTypes] = {kMaxVolume, kMaxVolume, kMaxVolume};
     int _masterVolume = kMaxVolume;
     int _balance = 0;
     bool _allPaused = false;

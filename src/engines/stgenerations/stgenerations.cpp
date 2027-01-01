@@ -7,6 +7,7 @@
 // is Generations (game/generations.h), ported from STG-Engine; its data
 // viewer is in pages/, for reluva-viewer.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/developer.h"
 #include "common/fs.h"
@@ -53,9 +54,12 @@ const std::vector<GameVariant> kVariants = {
 // The settings (MetaEngine::engineOptions), as kept in reluva.ini. The
 // game's own menu changes the first five; what it sets is kept in the
 // game's folder and wins over these from then on.
-constexpr const char *kMusicVolume = "music_volume";
-constexpr const char *kEffectsVolume = "effects_volume";
-constexpr const char *kSpeechVolume = "speech_volume";
+// Where the game's own Settings start its volumes, till they set them; not
+// the player's, every game's, of the same three names (settings.h), which
+// settings::moveOldKeys moves these from.
+constexpr const char *kMusicVolume = "start_music_volume";
+constexpr const char *kEffectsVolume = "start_effects_volume";
+constexpr const char *kSpeechVolume = "start_speech_volume";
 constexpr const char *kDifficulty = "difficulty";
 constexpr const char *kSubtitles = "subtitles";
 // Developer settings: not part of the game. The story's section to start
@@ -250,10 +254,15 @@ public:
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
-            volumeOption(kMusicVolume, "Music Volume", "The music, and the movies' soundtracks"),
-            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
-            volumeOption(kSpeechVolume, "Speech Volume",
-                         "The crew's voices (the game's menu sets it with the effects)"),
+            volumeOption(kMusicVolume, "Starting Music Volume",
+                         "The game's own music volume, the music and the movies' soundtracks, as its Settings "
+                         "start it, until they set it; Music Volume's share of it is heard"),
+            volumeOption(kEffectsVolume, "Starting Effects Volume",
+                         "The game's own effects volume, every other sound, as its Settings start it, until "
+                         "they set it; Effects Volume's share of it is heard"),
+            volumeOption(kSpeechVolume, "Starting Speech Volume",
+                         "The game's own volume of the crew's voices (its menu sets it with the effects), "
+                         "until its Settings set it; Speech Volume's share of it is heard"),
             {kDifficulty,
              "Difficulty",
              "As the game's Settings set it, until they do",
@@ -329,12 +338,10 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
                 enableDebugChannel(text::trim(channel));
     }
 
-    audio::Mixer mixer(system.audioRate());
-    mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
     // No sound card shouldn't stop anyone playing.
-    const Error audioErr = audio::startMixerOutput(system, mixer);
-    if (audioErr)
-        log::warning("No sound: %s", audioErr.message.c_str());
+    audio::GameAudio sound(system, target.settings);
+    if (sound.error())
+        log::warning("No sound: %s", sound.error().message.c_str());
     // Two-way synchronization with the Controls screen's maps, opted into
     // per target: as play starts, then once it's over.
     auto settings = target.settings;
@@ -369,14 +376,14 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
         }
         controls.emplace_back(std::string(action.context) + "." + action.id, std::move(unmapped));
     }
-    Platform platform(system, &mixer, target.savePath);
+    Platform platform(system, &sound.mixer(), target.savePath);
     platform.configureInput(settings);
     platform.configureControls(controls);
-    platform.setSoundOutput(!audioErr);
+    platform.setSoundOutput(sound.heard() != nullptr);
     platform.setWindowCaption("Reluva - " + target.description);
     // The game goes before the mixer it plays through.
     Error result = make(&platform, std::move(options))->run();
-    system.stopAudio();
+    sound.stop();
     system.setMouseCursor(nullptr);
     if (!result)
         synchronize(false);

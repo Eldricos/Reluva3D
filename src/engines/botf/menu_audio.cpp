@@ -57,15 +57,8 @@ int nextSegment(int last, std::mt19937 &random) {
     return repeat && n >= last ? n + 1 : n;
 }
 
-MenuAudio::MenuAudio(System &system)
-    : _sys(system), _random(uint32_t(std::chrono::steady_clock::now().time_since_epoch().count())) {
-    _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
-    _output = !audio::startMixerOutput(_sys, *_mixer);
-}
-
-MenuAudio::~MenuAudio() {
-    if (_output)
-        _sys.stopAudio();
+MenuAudio::MenuAudio(System &system, const std::map<std::string, std::string> &settings)
+    : _audio(system, settings), _random(uint32_t(std::chrono::steady_clock::now().time_since_epoch().count())) {
 }
 
 void MenuAudio::open(const GameFiles &files) {
@@ -78,22 +71,22 @@ void MenuAudio::open(const GameFiles &files) {
 }
 
 void MenuAudio::setVolumes(const GameOptions &options) {
-    _mixer->setTypeVolume(audio::SoundType::kSpeech, mixerVolume(options.volume[0]));
-    _mixer->setTypeVolume(audio::SoundType::kMusic, mixerVolume(options.volume[2]));
-    _mixer->setTypeVolume(audio::SoundType::kEffects, mixerVolume(options.volume[3]));
+    _audio.mixer().setTypeVolume(audio::SoundType::kSpeech, mixerVolume(options.volume[0]));
+    _audio.mixer().setTypeVolume(audio::SoundType::kMusic, mixerVolume(options.volume[2]));
+    _audio.mixer().setTypeVolume(audio::SoundType::kEffects, mixerVolume(options.volume[3]));
     _videoVolume = mixerVolume(options.volume[1]);
 }
 
 void MenuAudio::setMovieVolume(const GameOptions &options) {
-    _mixer->setTypeVolume(audio::SoundType::kMusic, mixerVolume(options.volume[1]));
+    _audio.mixer().setTypeVolume(audio::SoundType::kMusic, mixerVolume(options.volume[1]));
 }
 
 void MenuAudio::startMusic() {
-    if (!_output || !_haveMusic || _queue)
+    if (!_audio.heard() || !_haveMusic || _queue)
         return;
     _queue = std::make_shared<audio::SoundQueue>();
     update();
-    _mixer->playOutput(_queue, audio::SoundType::kMusic);
+    _audio.mixer().playOutput(_queue, audio::SoundType::kMusic);
 }
 
 void MenuAudio::update() {
@@ -113,7 +106,7 @@ void MenuAudio::update() {
 }
 
 void MenuAudio::effect(size_t entry, int volume) {
-    if (!_output || !_haveEffects || entry >= _effects.entries().size())
+    if (!_audio.heard() || !_haveEffects || entry >= _effects.entries().size())
         return;
     auto &sound = _decoded[entry];
     if (!sound) {
@@ -122,11 +115,11 @@ void MenuAudio::effect(size_t entry, int volume) {
             return;
         sound = std::move(s);
     }
-    _mixer->play(sound, audio::SoundType::kEffects, volume);
+    _audio.mixer().play(sound, audio::SoundType::kEffects, volume);
 }
 
 void MenuAudio::speech(size_t entry) {
-    if (!_output || !_haveSpeech || entry >= _speech.entries().size())
+    if (!_audio.heard() || !_haveSpeech || entry >= _speech.entries().size())
         return;
     auto &sound = _decoded[kSpeechKeys + entry];
     if (!sound) {
@@ -135,7 +128,7 @@ void MenuAudio::speech(size_t entry) {
             return;
         sound = std::move(s);
     }
-    _mixer->play(sound, audio::SoundType::kSpeech);
+    _audio.mixer().play(sound, audio::SoundType::kSpeech);
 }
 
 void MenuAudio::play(UiSound sound) {

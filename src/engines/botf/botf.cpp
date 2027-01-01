@@ -233,7 +233,7 @@ public:
 
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
-        MenuAudio audio(_sys);
+        MenuAudio audio(_sys, _target.settings);
         audio.open(files);
         audio.setMovieVolume(_options);
         if (!playOpening(_sys, files, audio.mixer()))

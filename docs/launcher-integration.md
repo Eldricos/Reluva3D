@@ -239,7 +239,8 @@ the CD, not broken, and how to get it.
 - `options(gameId, dir)`: choices for one game that depend on its folder
   (an expansion, a mod). They make Game Settings' *Game* tab.
 - `engineOptions()`: settings for all the engine's games that each can
-  also set for itself (sound volumes, developer options). They make the
+  also set for itself (developer options, a setting of the engine's own).
+  The sound volumes and surround are every game's already. They make the
   engine's tab in Settings, and join the game's in Game Settings.
 - A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
   first the default) or a line typed in (`text`, empty by default); with
@@ -543,8 +544,12 @@ own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
   resizing and returning to the launcher.
 - **Mouse:** `System::setMouseConfinementAllowed(false)` while a menu needs
   a free cursor, true again for play.
-- **Sound:** apply the master volume to the mixer:
-  `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+- **Sound:** start it with `audio::GameAudio sound(sys, target.settings)`
+  ([the mixer](common/audio/mixer.md)): the player's master, music, speech
+  and effects volumes and surround, the output started and stopped as it
+  goes. Give the game `sound.heard()`, null without an audio device. A
+  game's own menu volumes go to `Mixer::setTypeVolume`, under the
+  player's.
 - **Screenshots:** taken from what's presented, F12 by default; check a
   game with its own way of presenting frames, and that a paused frame
   isn't captured.

@@ -5,6 +5,7 @@
 
 #include "engines/awe/games.h"
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "graphics/font.h"
@@ -35,17 +36,9 @@ Error runPages(System &sys, const GameTarget &target, const MakePages &make, con
     const Archive &files = *archive;
     Surface screen;
     screen.create(game ? game->width : kScreenW, game ? game->height : kScreenH, PixelFormat::kRGBA32);
-    audio::Mixer mixer(sys.audioRate());
-    mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
-    const bool audioOut = !audio::startMixerOutput(sys, mixer);
-    struct AudioStop { // stops the output before the mixer goes
-        System &sys;
-        bool on;
-        ~AudioStop() {
-            if (on)
-                sys.stopAudio();
-        }
-    } audioStop{sys, audioOut};
+    audio::GameAudio sound(sys, target.settings);
+    audio::Mixer &mixer = sound.mixer();
+    const bool audioOut = sound.heard() != nullptr;
     GameFonts fonts;
     const bool haveFonts = !fonts.load(files, game ? game->fonts : std::vector<GameFont>());
     ViewerContext ctx{

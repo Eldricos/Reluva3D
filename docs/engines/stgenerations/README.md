@@ -145,16 +145,18 @@ Under **Settings...** for all of the engine's games, or with the game:
 
 | Setting | What it does |
 |---|---|
-| Music, effects and speech volume | 0-100%; 75% is the original's default |
+| Starting music, effects and speech volume (`start_music_volume` and the like) | 0-100%; 75% is the original's default |
 | Difficulty | Captain, Lieutenant (the original's default) or Ensign |
 | Subtitles | The crew's words under the picture |
 
 The game's own Settings in its menu set these too, and once they have,
 theirs win: they're kept in the game's save folder of Reluva's
 (`games/<entry>/settings.ini`), as the original kept its own in its
-install folder. Reluva's master volume and display settings (full
-screen, window size, whole-multiple scaling, smoothing) apply as for every
-game.
+install folder. Reluva's volumes, every game's (master, music, speech and
+effects), are shares of what the game's own set, and they and the display
+settings (full screen, window size, whole-multiple scaling, smoothing)
+apply as for every game. An older Reluva kept the starting volumes under
+the names every game's have now; they're moved once.
 
 ### Developer settings
 

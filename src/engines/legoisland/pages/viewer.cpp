@@ -5,6 +5,7 @@
 // media, and WORLD.WDB's textures and models (see viewers.h for each
 // page's keys). Tab goes to the next page; Esc leaves.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
@@ -82,17 +83,9 @@ public:
 
         // One mixer for as long as the viewer runs; without an audio device
         // sounds are listed and not played.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         // LEGO1.DLL's tables, if it's there: the characters' looks and the
         // colours the game gives meshes by name.

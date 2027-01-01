@@ -7,6 +7,7 @@
 
 #include "engines/viewer.h"
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "engines/ishell/pages/viewers.h"
@@ -64,13 +65,8 @@ public:
     Error run() override {
         if (Error err = _sys.initGraphics(kViewerWidth, kViewerHeight, PixelFormat::kRGBA32))
             return err;
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool heard = !audio::startMixerOutput(_sys, mixer);
-        const Error result = show(heard ? &mixer : nullptr);
-        if (heard)
-            _sys.stopAudio();
-        return result;
+        audio::GameAudio sound(_sys, _target.settings);
+        return show(sound.heard());
     }
 
 private:

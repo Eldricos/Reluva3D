@@ -79,7 +79,7 @@ with two exceptions:
 | `stds9h.ini` | Reluva |
 |---|---|
 | `[audio] master_volume` | *Master Volume* (`master_volume`), one of the settings every engine has |
-| `[audio] music_volume`, `speech_volume`, `effects_volume` | The engine's volumes, the same keys and the same 0–200% |
+| `[audio] music_volume`, `speech_volume`, `effects_volume` | *Music Volume*, *Speech Volume* and *Effects Volume*, every engine's, the same keys and the same 0–200% |
 | `[display] fullscreen`, `integer_scaling`, `vsync` | *Start In*, *Scaling*, *Vertical Sync*: the same keys and values |
 | `[display] smooth` | *Pixels* (`pixels`): `smooth=1` is `pixels=smooth`, `0` is `sharp`. A `smooth` line copied in is moved to `pixels` the next time Reluva starts |
 | `[display] window_scale=0` (2× where it fits, else 1×) | `window_scale=auto`; unset, Reluva leaves the window as it is |

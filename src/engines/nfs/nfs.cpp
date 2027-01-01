@@ -515,13 +515,6 @@ public:
                    "Voodoo5's anti-aliasing did, at sample positions of Reluva's own. Near-vertical and "
                    "near-horizontal edges get more steps than from as many samples on a square grid.",
                    {{"1", "Off"}, {"2", "2 Samples"}, {"4", "4 Samples"}}),
-            choice("surround", "Dolby Surround",
-                   "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
-                   "device, the passive matrix alone, or folded back to stereo for headphones.",
-                   {{"off", "Off (Stereo as Mixed)"},
-                    {"prologic", "Pro Logic"},
-                    {"passive", "Passive"},
-                    {"headphones", "Headphones"}}),
             choice("joystick", "Game Controller", "A controller connected when the game starts, offered to it.",
                    {{"on", "Offered to the Game"}, {"off", "Left Out"}}),
             choice("forcefeedback", "Force Feedback", "The game's forces to a wheel's motor or a pad's rumble.",

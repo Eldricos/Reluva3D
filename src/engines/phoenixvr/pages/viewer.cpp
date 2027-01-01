@@ -14,6 +14,7 @@
 // Tab moves between the tabs, Up/Down through the files, Esc leaves.
 
 #include "audio/decode.h"
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "audio/stream.h"
 #include "common/fs.h"
@@ -150,7 +151,7 @@ image::Image facesGrid(const image::Image &strip) {
 class PhoenixvrViewer : public Engine {
 public:
     PhoenixvrViewer(System &system, const GameTarget &target)
-        : _sys(system), _target(target), _mixer(system.audioRate()) {}
+        : _sys(system), _target(target), _audio(system, target.settings) {}
 
     Error run() override {
         if (Error err = collectAssets(_target.path, _assets))
@@ -159,8 +160,6 @@ public:
             return err;
         _sys.setMouseCursorVisible(true);
         _screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
-        _mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        _audioOut = !audio::startMixerOutput(_sys, _mixer);
         _sys.setWindowTitle(("Reluva - " + _target.description + " - data viewer").c_str());
         // Without them, looking round draws no pointer.
         if (loadCursors(_target.path, _pointers))
@@ -172,8 +171,7 @@ public:
                 if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher ||
                     (event.type == EventType::kKeyDown && event.key == key::kEscape)) {
                     stopPlayback();
-                    if (_audioOut)
-                        _sys.stopAudio();
+                    _audio.stop();
                     return Error::success();
                 }
                 handle(event);
@@ -181,7 +179,7 @@ public:
             updateMovie();
             updateAnimation();
             updateLook();
-            if (!_movieStart && _handle != audio::kNoSound && !_mixer.isPlaying(_handle)) {
+            if (!_movieStart && _handle != audio::kNoSound && !_audio.mixer().isPlaying(_handle)) {
                 _handle = audio::kNoSound;
                 _dirty = true;
             }
@@ -338,7 +336,7 @@ private:
         _movieAudio.reset();
         _animationStart.reset();
         if (_handle != audio::kNoSound)
-            _mixer.stop(_handle);
+            _audio.mixer().stop(_handle);
         _handle = audio::kNoSound;
         _dirty = true;
     }
@@ -596,12 +594,12 @@ private:
     }
 
     void togglePlayback() {
-        if (_movieStart || _animationStart || (_handle != audio::kNoSound && _mixer.isPlaying(_handle))) {
+        if (_movieStart || _animationStart || (_handle != audio::kNoSound && _audio.mixer().isPlaying(_handle))) {
             stopPlayback();
             return;
         }
-        if (_sound && _audioOut) {
-            _handle = _mixer.play(_sound, audio::SoundType::kEffects);
+        if (_sound && _audio.heard()) {
+            _handle = _audio.mixer().play(_sound, audio::SoundType::kEffects);
         } else if (_vr && _animation >= 0) {
             _vrPicture = _vrBase;
             _animationFrame = 0;
@@ -611,10 +609,10 @@ private:
             loadSelection();
             if (!_movie)
                 return;
-            if (_audioOut && _movie->hasAudio()) {
+            if (_audio.heard() && _movie->hasAudio()) {
                 _movieAudio = std::make_shared<audio::QueuingStream>(_movie->audioRate(), _movie->audioStereo());
                 _movieAudio->queue(_movie->takeAudio());
-                _handle = _mixer.play(_movieAudio, audio::SoundType::kMusic);
+                _handle = _audio.mixer().play(_movieAudio, audio::SoundType::kMusic);
             }
             _movieStart = _sys.getMillis();
         }
@@ -708,7 +706,7 @@ private:
                 drawLook();
             else if (!_picture.rgba.empty())
                 drawPreview(_screen, _picture);
-            if (_sound && !_audioOut)
+            if (_sound && !_audio.heard())
                 font::drawText(_screen, kSidebar + 18, 151, "Audio output unavailable", kMuted);
             if (_vr && _vr->panorama)
                 keys += "   Left/Right: View";
@@ -718,9 +716,9 @@ private:
                 keys += "   A: Animation";
             if (_category == Category::kText)
                 keys += "   Left/Right: Page";
-            if ((_sound && _audioOut) || _movie || (_vr && _animation >= 0)) {
+            if ((_sound && _audio.heard()) || _movie || (_vr && _animation >= 0)) {
                 const bool playing =
-                    _movieStart || _animationStart || (_handle != audio::kNoSound && _mixer.isPlaying(_handle));
+                    _movieStart || _animationStart || (_handle != audio::kNoSound && _audio.mixer().isPlaying(_handle));
                 keys += playing ? "   Space: Stop" : "   Space: Play";
             }
         }
@@ -730,7 +728,7 @@ private:
 
     System &_sys;
     GameTarget _target;
-    audio::Mixer _mixer;
+    audio::GameAudio _audio; // its output started as the viewer is made
     Assets _assets;
     Surface _screen;
     Category _category = Category::kPictures;
@@ -752,7 +750,6 @@ private:
     std::vector<std::string> _lines;
     int _textTop = 0;
     audio::SoundHandle _handle = audio::kNoSound;
-    bool _audioOut = false;
     bool _dirty = true;
     Look _look;
     Pointers _pointers;

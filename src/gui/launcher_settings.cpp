@@ -18,6 +18,8 @@
 #include <cstdlib>
 #include <exception>
 #include <imgui.h>
+#include <string>
+#include <tuple>
 #include <utility>
 
 namespace reluva {
@@ -263,6 +265,30 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
         // settings::volume's range; any whole percent in it is played.
         volume.slider = GameOption::Slider{0, 200, 5, 100, "%"};
         v.push_back(volume);
+        // Each a share of the game's own volume of that kind, where its
+        // menus set one.
+        for (const auto &[key, label, tooltip] :
+             {std::tuple{settings::kMusicVolume, "Music Volume", "The music, and the movies' soundtracks."},
+              std::tuple{settings::kSpeechVolume, "Speech Volume", "The voices."},
+              std::tuple{settings::kEffectsVolume, "Effects Volume", "Every other sound."}}) {
+            GameOption type = volume;
+            type.key = key;
+            type.label = label;
+            type.tooltip = std::string(tooltip) + " A share of how the game plays them, as Master Volume is.";
+            v.push_back(type);
+        }
+        GameOption surround{settings::kSurround,
+                            "Surround",
+                            "The game's stereo through a model of a Pro Logic decoder, for games mixed for Dolby "
+                            "Surround: to a 4.0 or 5.1 device, the passive matrix alone, or folded back to stereo "
+                            "for headphones.",
+                            true,
+                            {{"off", "Off (Stereo as Mixed)"},
+                             {"prologic", "Pro Logic"},
+                             {"passive", "Passive"},
+                             {"headphones", "Headphones"}}};
+        surround.advanced = true;
+        v.push_back(std::move(surround));
         return v;
     }();
     return kList;

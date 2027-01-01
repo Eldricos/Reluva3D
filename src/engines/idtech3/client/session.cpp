@@ -3,6 +3,7 @@
 
 #include "engines/idtech3/client/session.h"
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "common/config.h"
@@ -59,13 +60,9 @@ Error Session::run() {
     _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
 
     // One mixer for every page's sounds; without audio output, none.
-    audio::Mixer mixer(_sys.audioRate());
-    mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-    const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-    struct AudioOff { // stops the output before the mixer goes
-        System &sys;
-        ~AudioOff() { sys.stopAudio(); }
-    } audioOff{_sys};
+    audio::GameAudio sound(_sys, _target.settings);
+    audio::Mixer &mixer = sound.mixer();
+    const bool audioOut = sound.heard() != nullptr;
 
     PageContext ctx{_sys,
                     _screen,

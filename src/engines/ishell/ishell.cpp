@@ -4,6 +4,7 @@
 // iShell: the engine's MetaEngine (its name, the releases it recognises,
 // importing them, making an Engine to run one) and its Engine.
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "common/settings.h"
@@ -57,17 +58,18 @@ public:
         _cursors.load(_target.path);
         // The pointer is drawn on the screen, as a controller moves it too.
         _sys.setMouseCursorVisible(false);
-        audio::Mixer mixer(_sys.audioRate());
-        const int volume = settings::volume(_target.settings, settings::kMasterVolume);
-        mixer.setMasterVolume(save.empty() ? volume : 0);
-        // Without sound the game plays on silent.
-        const bool heard = !audio::startMixerOutput(_sys, mixer);
-        _runtime.setMixer(heard ? &mixer : nullptr);
+        // Without sound the game plays on silent. Resuming, it's silent
+        // until the saved game's reached.
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const int volume = mixer.masterVolume();
+        if (!save.empty())
+            mixer.setMasterVolume(0);
+        _runtime.setMixer(sound.heard());
         _sys.setTextInput(true); // a saved game's name is typed
         _runtime.start(kFirstDocument);
         if (!save.empty() && !resume(save) && !_quit) {
             _runtime.setMixer(nullptr);
-            _sys.stopAudio();
             return Error::fail("ishell: saved game " + save + " can't be loaded");
         }
         mixer.setMasterVolume(volume);
@@ -82,8 +84,6 @@ public:
         }
         _sys.setTextInput(false);
         _runtime.setMixer(nullptr);
-        if (heard)
-            _sys.stopAudio();
         return Error::success();
     }
 
