@@ -16,6 +16,8 @@
 #include "common/bytes.h"
 #include "common/help_translation.h"
 #include "common/ne.h"
+#include "common/text.h"
+#include "emulation/x86/win16_gdi.h"
 #include "tests/support/ne_writer.h"
 #include "tests/support/test.h"
 
@@ -266,10 +268,25 @@ void testNames(const stdfs::path &) {
     CHECK(!adapter->fill("simantw.exe", other, {}, out) && out == other);
 }
 
-// A program with one dialog (T63): a static of one row, a push button, a
-// static of two rows, each 40 dialog units wide, 80 pixels.
-Bytes programWithDialog() {
-    Bytes dialog = {0, 0, 0, 0x80, 3, 0, 0, 0, 0, 200, 0, 100, 0, 0, 0};
+// A program with one dialog (T63), 200 units wide and of `style`: a static
+// of one row, a push button, a static of two rows, each 40 dialog units
+// wide, 80 pixels.
+Bytes programWithDialog(uint32_t style = 0x80000000) {
+    Bytes dialog = {uint8_t(style),
+                    uint8_t(style >> 8),
+                    uint8_t(style >> 16),
+                    uint8_t(style >> 24),
+                    3,
+                    0,
+                    0,
+                    0,
+                    0,
+                    200,
+                    0,
+                    100,
+                    0,
+                    0,
+                    0};
     const auto text = [&](std::string_view words) {
         dialog.insert(dialog.end(), words.begin(), words.end());
         dialog.push_back(0);
@@ -315,6 +332,19 @@ void testDialogsFit(const stdfs::path &tmp) {
         CHECK(over[1].key.key == "dialog 1.2" &&
               over[1].detail.ends_with(" pixels wide, the control holds 80: cut at its edge"));
     }
+    // A caption only where the dialog has a caption bar: there, 400 pixels
+    // less the system menu's 18 and the 2 after it.
+    std::string caption;
+    while (x86::Win16Gdi::systemFontWidth(caption + "W", text::CodePage::kWindows1252) <= 380)
+        caption += "W";
+    CHECK(adapter->overlong(*files, lines, applied({{key("dialog 1.0"), caption + caption}})).empty());
+    write(tmp / "game" / "SIMANTW.EXE", programWithDialog(0x80c80000));
+    const std::unique_ptr<Archive> captioned = textFiles(tmp / "game", {});
+    CHECK(adapter->overlong(*captioned, lines, applied({{key("dialog 1.0"), caption}})).empty());
+    const std::vector<TranslationOverflow> past =
+        adapter->overlong(*captioned, lines, applied({{key("dialog 1.0"), caption + "W"}}));
+    CHECK(past.size() == 1 && past[0].detail.ends_with(" pixels wide in the dialog's caption, which holds 380: "
+                                                       "cut at its end"));
 }
 
 const reluva::test::Suite kSuite("simant.unit.translation", {

@@ -598,6 +598,24 @@ private:
             if (readWin3DialogLayout(bytes, layout) || readWin3DialogText(bytes, english) ||
                 english.size() != layout.controls.size() + 1)
                 continue;
+            // Its caption, centred and cut where it would run into the
+            // system menu's box and the 2 after it (Win16User::drawCaption),
+            // its ampersands drawn as they are.
+            constexpr uint32_t kCaption = 0xc00000;
+            if (const auto caption = applied.find({kProgramFile, dialogKey(dialog.id, 0), ""});
+                caption != applied.end() && (layout.style & kCaption) == kCaption) {
+                constexpr uint32_t kSystemMenu = 0x80000;
+                constexpr int kSystemMenuBox = 18;
+                const int room = layout.box.width * kUnitPixels - 2 - (layout.style & kSystemMenu ? kSystemMenuBox : 0);
+                const int englishWidth = width(english[0]);
+                if (const int w = width(text::toCodePage(caption->second, packCodePage()));
+                    w > std::max(room, englishWidth))
+                    out.push_back({caption->first, std::to_string(w) +
+                                                       " pixels wide in the dialog's caption, which "
+                                                       "holds " +
+                                                       std::to_string(std::max(room, englishWidth)) +
+                                                       ": cut at its end"});
+            }
             for (size_t i = 0; i < layout.controls.size(); ++i) {
                 const DialogLayout::Control &control = layout.controls[i];
                 const TranslationKey key{kProgramFile, dialogKey(dialog.id, i + 1), ""};
