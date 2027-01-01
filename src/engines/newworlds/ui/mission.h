@@ -154,11 +154,7 @@ protected:
     int _pageW = 0;
     int _pageH = 0;
     char _campaignWon = 0;
-    struct Page {
-        std::string heading; // without the ~s; empty for the title page
-        std::string text;
-        uint32_t id = 0; // the string's (the first one's, for plain strings run together)
-    };
+    using Page = BriefingPage;
     // A rectangle on the screen, drawn and clicked.
     struct Rect {
         int x = 0;

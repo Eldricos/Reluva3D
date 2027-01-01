@@ -198,7 +198,7 @@ on signal assault-trigger*2
 on count romulan-ground-scout == 0
   timer attack-1 1
 on timer attack-1
-  say operations "Now that the scout is gone, enemies are attacking from the south. Move the pointer close to the incoming vehicles south of your hub, then press the left mouse button." Tutor32
+  say operations "The scout is gone, and enemies are attacking from the south. Move the pointer near the incoming vehicles south of your hub, then press the left mouse button." Tutor32
   timer attack-2 10
 on timer attack-2
   say operations "Your vehicles close in on the enemy and fire on it once it is in range, by themselves."

@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T61 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T62 done.
 
 ## What it is
 
@@ -4667,6 +4667,8 @@ says what the game does, with the cause recorded.
 62. **T62, New Worlds**: an objective or a message held against its
     row, and a briefing page's text, wrapped as the game wraps it,
     against the page's rows, in `fe5pt` and `fe8pt` as each is drawn.
+    Done: [T62](#t62-new-worlds-rows-and-pages-2026-12-31); all of it
+    is drawn in `fe5pt`.
 63. **T63, the rest T59 finds**: the places in the other games' checks
     T59 finds unmeasured, Scooby-Doo's included, each where the room is
     known from the program or the game's own data; what can't be known
@@ -4881,6 +4883,30 @@ shared helpers for it. A save's description isn't measured: it is the
 player's, and no game is saved yet. The places are listed in the
 adapter from the three screens' code, which a change to a screen has
 to follow.
+
+#### T62: New Worlds' rows and pages (2026-12-31)
+
+New Worlds' check now holds each line to the room where the game cuts
+it, in `fe5pt` with the pack's letters, wrapped as the HUD wraps it: a
+briefing page's heading and text (160 by 108), an objective's row on
+COMMAND (244 by 42), and a script's message and its sender on
+COMMUNICATIONS (232 by 46). The rooms, the wrap, the objective's row
+and the briefing's pages are now shared by the screens and the check,
+so the two can't drift apart; the screens' checksums are unchanged
+(docs/engines/newworlds/systems/translation.md).
+
+At first the English didn't fit: 15 pages too long, all of them a
+table's messages and objectives after its last heading, run together
+into a page no briefing step shows, so only the pages the steps show
+are now measured. Five of Reluva's own messages (C1's, two of C9's and
+two of C11's) took five lines where COMMUNICATIONS draws four, so Reluva
+cut their last line; they're now worded to fit. The English, held up as
+its own translation, then fits everywhere. The made-up pack has 104
+lines too long: 82 messages, 6 senders, 13 objectives and 3 pages. A
+made-up line makes up its fill-ins too (`{site:...}`), so they aren't
+filled in as played; a real translation keeps them. The mission's
+report grows to fit, and the headings, titles and senders drawn
+elsewhere aren't cut, so they aren't measured.
 
 ### Decisions
 

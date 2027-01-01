@@ -372,24 +372,7 @@ int GameUi::smallHeight() const {
 }
 
 std::vector<std::string> GameUi::wrapSmall(std::string_view text, int width) const {
-    std::vector<std::string> lines;
-    std::string line;
-    size_t i = 0;
-    while (i < text.size()) {
-        const size_t space = std::min(text.find(' ', i), text.size());
-        const std::string word(text.substr(i, space - i));
-        const std::string next = line.empty() ? word : line + " " + word;
-        if (!line.empty() && smallWidth(next) > width) {
-            lines.push_back(line);
-            line = word;
-        } else {
-            line = next;
-        }
-        i = space + 1;
-    }
-    if (!line.empty())
-        lines.push_back(line);
-    return lines;
+    return wrapText(_small, text, width);
 }
 
 const Texture *GameUi::portraitFor(std::string_view sender, std::string_view natives) const {

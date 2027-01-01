@@ -252,8 +252,8 @@ void Mission::drawFlow() {
                 if (st == MissionRun::State::kHidden)
                     continue;
                 const std::string *t = _table.find(o.id);
-                const std::string line = "MISSION OBJECTIVE: " + (t ? *t : std::to_string(o.id)) +
-                                         (st == MissionRun::State::kComplete ? " - COMPLETE" : " - INCOMPLETE");
+                const std::string line =
+                    objectiveRow(t ? *t : std::to_string(o.id), st == MissionRun::State::kComplete);
                 for (const std::string &l : _ui.wrapSmall(line, w - 2 * kPanelInset))
                     lines.push_back({l, st == MissionRun::State::kComplete ? _ui.brightColor() : _ui.textColor()});
             }

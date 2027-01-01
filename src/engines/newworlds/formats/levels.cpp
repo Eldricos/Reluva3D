@@ -260,4 +260,22 @@ std::string planetTheme(std::string_view archiveName) {
     return {};
 }
 
+std::vector<BriefingPage> briefingPages(const StringTable &table) {
+    std::vector<BriefingPage> pages;
+    for (const StringTable::String &s : table.strings()) {
+        const size_t close = s.text.size() > 1 && s.text[0] == '~' ? s.text.find('~', 1) : std::string::npos;
+        if (close != std::string::npos) {
+            std::string heading = s.text.substr(1, close - 1);
+            std::replace(heading.begin(), heading.end(), '\t', ' ');
+            pages.push_back({std::move(heading), s.text.substr(close + 1), s.id});
+            continue;
+        }
+        if (pages.empty() || !pages.back().heading.empty())
+            pages.push_back({{}, {}, s.id});
+        BriefingPage &page = pages.back();
+        page.text += (page.text.empty() ? "" : "\n") + s.text;
+    }
+    return pages;
+}
+
 } // namespace reluva::newworlds

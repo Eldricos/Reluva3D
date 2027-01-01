@@ -154,8 +154,6 @@ constexpr int kCommsW = 320;
 constexpr int kCommsH = 103;
 constexpr int kCommsPortrait = 64;
 constexpr int kCommsTextX = 78;
-constexpr int kCommsTextW = 232;
-constexpr int kCommsTextH = 46;
 constexpr int kCommsButtonsY = 86;
 // NEW WORLDS' insides (its descriptors and 0x550618, 0x5515b0): its lines
 // in white; a material's "= figure" kStockValueX right of its name (a
@@ -198,7 +196,6 @@ constexpr int kTricorderSlide = kTricorderH - 16;
 constexpr int kCommandW = 320;
 constexpr int kCommandH = 292;
 constexpr int kCommandRows = 4;
-constexpr int kCommandRowH = 42;
 // The playbook: icons 32 across, in a column 4 apart, kPlaybookRight left
 // of the right-hand panels and kPlaybookFoot over the screen's foot; the
 // name under the pointer in a bar kPlaybookGap left of its icon, the name
@@ -1832,10 +1829,11 @@ void Mission::drawInterface() {
             int ty = ty0;
             _ui.drawSmall(_screen, tx, ty, upperCase(sender + ":"), text);
             ty += lh; // (a line between the sender and the message, as the recordings show)
+            int lines = 0;
             for (const std::string &l : _ui.wrapSmall(message, kCommsTextW)) {
-                ty += lh;
-                if (ty + lh > ty0 + kCommsTextH + lh)
+                if (lines++ == commsLines(lh))
                     break;
+                ty += lh;
                 _ui.drawSmall(_screen, tx, ty, l, text);
             }
             const std::string counter = std::to_string(shown + 1) + "/" + std::to_string(n);
@@ -1885,8 +1883,7 @@ void Mission::drawInterface() {
             if (st == MissionRun::State::kHidden)
                 continue;
             const std::string *t = _table.find(o.id);
-            rows.push_back("MISSION OBJECTIVE: " + (t ? *t : std::to_string(o.id)) +
-                           (st == MissionRun::State::kComplete ? " - COMPLETE" : " - INCOMPLETE"));
+            rows.push_back(objectiveRow(t ? *t : std::to_string(o.id), st == MissionRun::State::kComplete));
         }
         const int pages = std::max(1, int(rows.size() + kCommandRows - 1) / kCommandRows);
         _play.commandPage = std::clamp(_play.commandPage, 0, pages - 1);
@@ -1897,8 +1894,9 @@ void Mission::drawInterface() {
                 break;
             const int ry = y + 72 + r * kCommandRowH;
             int ly = ry;
-            for (const std::string &l : _ui.wrapSmall(rows[i], 244)) {
-                if (ly + lh > ry + kCommandRowH)
+            int lines = 0;
+            for (const std::string &l : _ui.wrapSmall(rows[i], kCommandTextW)) {
+                if (lines++ == commandLines(lh))
                     break;
                 _ui.drawSmall(_screen, x + 18 + 38, ly, l, kRowText);
                 ly += lh;

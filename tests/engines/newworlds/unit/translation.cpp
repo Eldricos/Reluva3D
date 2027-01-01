@@ -14,6 +14,7 @@
 #include "engines/newworlds/formats/cat_archive.h"
 #include "engines/newworlds/formats/fif.h"
 #include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/mission_script.h"
 #include "engines/newworlds/game_files.h"
 #include "engines/newworlds/translation.h"
@@ -265,10 +266,116 @@ void testMadeCapitals(const stdfs::path & /*dir*/) {
     }
 }
 
+// `n` words of four letters, a space apart: 10n - 2 pixels in overlongFont.
+std::string words(int n) {
+    std::string out;
+    for (int i = 0; i < n; i++)
+        out += i ? " AAAA" : "AAAA";
+    return out;
+}
+
+// fe5pt as two-pixel glyphs from ' ' to 'z' in lines 12 high: a briefing
+// page holds 9 lines, a message 2 under its sender, an objective's row 3.
+std::vector<uint8_t> overlongFont() {
+    std::vector<uint8_t> b(std::begin("FONTPROP"), std::end("FONTPROP") - 1);
+    put16(b, 32);
+    put16(b, 'z' - 32 + 1);
+    put32(b, 10);
+    put32(b, 12);
+    put32(b, 0);
+    for (uint32_t c = 32; c <= 'z'; c++)
+        for (uint32_t v : {0u, 0u, 2u, 4u})
+            put32(b, v);
+    return b;
+}
+
+// Each line held to the room the game gives it: a briefing page's heading
+// and text where a step shows it, an objective's row, a message and its
+// sender; the English, and a page no step shows, not told.
+void testOverlong(const stdfs::path &dir) {
+    const std::vector<BriefingStep> steps = briefingScript("F1", 'F', StringTable{}, {});
+    std::vector<uint32_t> shown;
+    for (const BriefingStep &st : steps)
+        if (st.page && std::find(shown.begin(), shown.end(), st.page) == shown.end())
+            shown.push_back(st.page);
+    CHECK(shown.size() >= 2);
+    if (shown.size() < 2)
+        return;
+    const std::string first = std::to_string(shown[0]);
+    const std::string second = std::to_string(shown[1]);
+    const std::vector<uint8_t> table = makeTable({{1, "Power Corrupts"},
+                                                  {shown[0], "~HEADING~Text."},
+                                                  {shown[1], "~OTHER~Text."},
+                                                  {16, "Build a power generator."},
+                                                  {99, "~MISSION FAIL~Not shown."}});
+    const std::vector<uint8_t> fif = overlongFont();
+    const std::vector<uint8_t> fbp = textureBytes(2, 4);
+    const stdfs::path game = dir / "game";
+    Builder b;
+    b.add({file(std::string(kPrefix) + "str\\eng\\miss\\fed01.stb", cattag::kStrings,
+                std::string(table.begin(), table.end())),
+           container(cattag::kFontSet,
+                     {container(cattag::kFontPart, {file(std::string(kPrefix) + "fnt\\fe5pt.fif", cattag::kFif,
+                                                         std::string(fif.begin(), fif.end())),
+                                                    file(std::string(kPrefix) + "fnt\\fe5pt.fbp", cattag::kTexture,
+                                                         std::string(fbp.begin(), fbp.end()))})})});
+    writeArchive(game, b.build());
+    write(game / "level.dat", "F1,2,Power Corrupts\r\n");
+    const GameFiles files(game);
+    std::unique_ptr<Archive> view;
+    CHECK(!textFiles(files, view));
+    const auto adapter = translationAdapter();
+    const ScriptMessage said = scriptMessages().front();
+    const std::string own(kOwnTextFile);
+    auto told = [&](const std::map<TranslationKey, std::string> &applied) {
+        std::map<TranslationKey, std::string> out;
+        for (const TranslationOverflow &o : adapter->overlong(*view, {}, applied))
+            out[o.key] = o.detail;
+        return out;
+    };
+
+    // One line too many, or a pixel too wide, against what just fits.
+    const std::map<TranslationKey, std::string> fits = {
+        {{"str/eng/miss/fed01.stb", first, ""}, "~" + std::string(80, 'A') + "~" + words(9 * 16)},
+        {{"str/eng/miss/fed01.stb", "16", ""}, "Build"},
+        {{own, said.sender, ""}, std::string(115, 'A')},
+        {{own, said.text, ""}, words(2 * 23)},
+        {{"str/eng/miss/fed01.stb", "99", ""}, "~MISSION FAIL~" + words(300)}};
+    CHECK(told(fits).empty());
+    const std::map<TranslationKey, std::string> over = {
+        {{"str/eng/miss/fed01.stb", first, ""}, "~" + std::string(81, 'A') + "~Text."},
+        {{"str/eng/miss/fed01.stb", second, ""}, "~OTHER~" + words(9 * 16 + 1)},
+        {{"str/eng/miss/fed01.stb", "16", ""}, words(100)},
+        {{own, said.sender, ""}, std::string(116, 'A')},
+        {{own, said.text, ""}, words(2 * 23 + 1)}};
+    const std::map<TranslationKey, std::string> found = told(over);
+    CHECK(found.size() == 5);
+    CHECK(found.count({"str/eng/miss/fed01.stb", first, ""}) &&
+          found.at({"str/eng/miss/fed01.stb", first, ""}).starts_with("162 pixels wide in a briefing page's heading"));
+    CHECK(found.count({"str/eng/miss/fed01.stb", second, ""}) &&
+          found.at({"str/eng/miss/fed01.stb", second, ""}).ends_with("takes 10 lines, which hold 9"));
+    CHECK(found.count({"str/eng/miss/fed01.stb", "16", ""}) &&
+          found.at({"str/eng/miss/fed01.stb", "16", ""}).ends_with("row on COMMAND, which holds 3"));
+    CHECK(found.count({own, said.sender, ""}) &&
+          found.at({own, said.sender, ""}).starts_with("234 pixels wide as a message's sender"));
+    CHECK(found.count({own, said.text, ""}) &&
+          found.at({own, said.text, ""}) == "3 lines in a message on COMMUNICATIONS, which holds 2");
+    // A fill-in as wide as it's said: three digits for a position, where
+    // the line before it is 226 pixels and the room 232.
+    std::string withPosition;
+    for (const ScriptMessage &m : scriptMessages())
+        if (m.text.find("{a}") != std::string::npos)
+            withPosition = m.text;
+    CHECK(!withPosition.empty());
+    CHECK(told({{{own, withPosition, ""}, words(45) + " AAA {a}"}}).size() == 1);
+    CHECK(told({{{own, withPosition, ""}, words(45) + " AAA {b"}}).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("newworlds.unit.translation", {{"string table", testStringTable},
                                                                        {"adapter", testAdapter},
                                                                        {"translate files", testTranslateFiles},
                                                                        {"font letters", testFontLetters},
-                                                                       {"made capitals", testMadeCapitals}});
+                                                                       {"made capitals", testMadeCapitals},
+                                                                       {"too long", testOverlong}});

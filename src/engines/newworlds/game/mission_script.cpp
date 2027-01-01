@@ -425,13 +425,8 @@ void setScriptWords(std::map<std::string, std::string, std::less<>> words) {
     scriptWords() = std::move(words);
 }
 
-std::vector<std::string> scriptLines() {
-    std::vector<std::string> out;
-    std::set<std::string, std::less<>> seen;
-    auto add = [&](std::string line) {
-        if (!line.empty() && seen.insert(line).second)
-            out.push_back(std::move(line));
-    };
+std::vector<ScriptMessage> scriptMessages() {
+    std::vector<ScriptMessage> out;
     for (const MissionScript &s : missionScripts())
         for (const MissionScript::Handler &h : s.handlers)
             for (const MissionScript::Action &a : h.actions) {
@@ -440,9 +435,22 @@ std::vector<std::string> scriptLines() {
                     continue;
                 const std::string who = a.args[0].substr(0, a.args[0].find(':'));
                 const char *section = sectionName(who);
-                add(section ? section : who);
-                add(a.args[1]);
+                out.push_back({section ? section : who, a.args[1]});
             }
+    return out;
+}
+
+std::vector<std::string> scriptLines() {
+    std::vector<std::string> out;
+    std::set<std::string, std::less<>> seen;
+    auto add = [&](const std::string &line) {
+        if (!line.empty() && seen.insert(line).second)
+            out.push_back(line);
+    };
+    for (const ScriptMessage &m : scriptMessages()) {
+        add(m.sender);
+        add(m.text);
+    }
     return out;
 }
 

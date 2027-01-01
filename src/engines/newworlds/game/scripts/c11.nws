@@ -27,7 +27,7 @@ on timer intro
 # Out of time: Narok's verdict at once, the failure 10 s later, over at 20 s.
 on timer deadline
   fail 87 20
-  say "Incoming transmission from Narok" "Commander, you have not succeeded. Ships of the Federation and the Klingons now orbit Junil IV, and the Senate disowns everything done there: officially, neither you nor your crew exists."
+  say "Incoming transmission from Narok" "Commander, you have failed. Federation and Klingon ships orbit Junil IV, and the Senate disowns all done there: officially, neither you nor your crew exists."
   timer fail-message 10
 
 # --- Any of our units inside the rectangle south of the colony sets off Orion-Taubat
@@ -123,7 +123,7 @@ on timer hubrin-4
 on timer hubrin-5
   say communications "Commander, the Hubrin have stopped answering."
 on timer hubrin-6
-  say "Incoming transmission from Narok" "Insolent wretches! Commander, see that the ambassador dies, that the Hubrin are exterminated and that the fortress they cherish is reduced to rubble. Fear of us is a lesson they will learn!"
+  say "Incoming transmission from Narok" "Insolent wretches! Commander, see that the ambassador dies, the Hubrin are wiped out and their cherished fortress is rubble. They will learn to fear us!"
   hostile hubrin
   hostile metar
   timer hubrin-raid 60

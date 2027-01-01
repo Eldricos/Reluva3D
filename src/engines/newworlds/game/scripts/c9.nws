@@ -22,7 +22,7 @@ on timer romulan-hub-hit
   timer comms-lost 13
   timer invasion-warning 19
 on timer romulan-call
-  say "Incoming Romulan transmission" "Imperator Travore calling the Federation colony. A large band of Orion pirates is attacking us, and our tactical computer predicts that your colony and ours will both fall unless we can arrange a tempor-"
+  say "Incoming Romulan transmission" "Imperator Travore to the Federation colony. Orion pirates attack us in force; our computer says both our colonies will fall unless we arrange a tempor-"
 on timer comms-lost
   say communications "The transmission has broken off, sir. Either their communications are down, or..."
 on timer invasion-warning
@@ -90,7 +90,7 @@ on timer orion-wave-10
 on destroyed orion-attack2j
   arm orions-gone
 on count orion-pirate == 0 as orions-gone dormant
-  say "Incoming transmission from Starfleet" "Commander, an Orion vessel above Lanus II was intercepted by the USS Latrides and destroyed, and the others have withdrawn. It appears you made it through; your actions earn Starfleet's commendation."
+  say "Incoming transmission from Starfleet" "Commander, the USS Latrides destroyed an Orion vessel above Lanus II, and the others have withdrawn. You made it through; your actions earn Starfleet's commendation."
   complete 60
 on all-completed
   timer pass-message 10

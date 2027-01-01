@@ -1,7 +1,7 @@
 export: e07b02a7e1766140 | translation: 1510 lines in 3 tables, 1510 of them new
 strings.tsv: 86c9214acb80a774
 missions.tsv: a59e1eea4c4a4655
-reluva.tsv: 296b4239e38eb481
+reluva.tsv: f2b7cfb409743057
 again: c21971d0b38fa05a | translation: 1510 lines in 3 tables, 0 of them new
 check: 861c0074590426f0 | translation check: 0 problem(s)
 english: dd11fb373a3cc7fb | translation check: 0 problem(s)

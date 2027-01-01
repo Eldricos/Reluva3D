@@ -11,9 +11,11 @@
 #include "engines/newworlds/formats/fif.h"
 #include "engines/newworlds/formats/levels.h"
 #include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/mission_script.h"
 #include "engines/newworlds/game_files.h"
 #include "engines/newworlds/ui/game_folder.h"
+#include "engines/newworlds/ui/mission_ui.h"
 #include "graphics/text_letters.h"
 
 #include <algorithm>
@@ -22,6 +24,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -184,6 +187,33 @@ Error readFont(const Archive &files, const std::string &name, GameFont &out) {
     return Error::success();
 }
 
+void addLetters(std::string_view text, std::set<uint32_t> &out) {
+    for (size_t i = 0; i < text.size();)
+        if (const uint32_t c = text::nextUtf8(text, i); c > 0x7e)
+            out.insert(c);
+}
+
+// A message's fill-ins as wide as they're said (MissionRun::expand): a
+// position as three digits, a site as <000:000>. A unit's name, {1}, is
+// known only as it is said, and is measured as written.
+std::string asSaid(std::string_view text) {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const size_t close = text[i] == '{' ? text.find('}', i) : std::string_view::npos;
+        const std::string_view key = close == std::string_view::npos ? "" : text.substr(i + 1, close - i - 1);
+        if (key == "a" || key == "b")
+            out += "000";
+        else if (key.starts_with("site:"))
+            out += "<000:000>";
+        else {
+            out += text[i];
+            continue;
+        }
+        i = close;
+    }
+    return out;
+}
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<TranslatableText> text(const Archive &files) const override {
@@ -294,6 +324,103 @@ public:
         return Error::success();
     }
 
+    // Each line against the room where the game cuts it, in fe5pt with the
+    // pack's letters, wrapped as GameUi::wrapSmall wraps it: a briefing
+    // page's heading and text, an objective's row on COMMAND, a message's
+    // sender and text on COMMUNICATIONS.
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        std::vector<TranslationOverflow> out;
+        GameFont font;
+        if (readFont(files, "fnt/fe5pt", font))
+            return out;
+        TranslatedText letters{true, nullptr, {}};
+        (void)lettersFont(*this, letters.made); // unreadable: measured without its letters
+        for (const auto &[key, words] : applied)
+            addLetters(words, letters.letters);
+        addPackLetters(font, letters);
+        const int lh = font.lineHeight;
+        if (lh <= 0)
+            return out;
+        std::set<TranslationKey> told;
+        auto tell = [&](const TranslationKey &key, std::string detail) {
+            if (told.insert(key).second)
+                out.push_back({key, std::move(detail)});
+        };
+        auto lines = [&](const std::string &text, int width) { return int(wrapText(&font, text, width).size()); };
+        auto find = [&](const TranslationKey &key) {
+            const auto it = applied.find(key);
+            return it == applied.end() ? nullptr : &it->second;
+        };
+
+        // The pages a briefing shows, by its steps (briefingScript), for each
+        // mission and side the lists name: a table's other strings, the
+        // messages and objectives after its last heading, aren't drawn there.
+        std::vector<uint8_t> bytes;
+        std::map<std::string, std::set<uint32_t>> shown;
+        for (const char *list : kLevelLists) {
+            std::vector<Level> levels;
+            std::vector<std::string> skipped;
+            if (files.read(list, bytes) || parseLevelList(asText(bytes), levels, &skipped))
+                continue;
+            for (const Level &level : levels)
+                for (const char side : missionSides(level.shortName)) {
+                    const std::string name = missionTableName(level.shortName, side);
+                    StringTable table;
+                    if (name.empty() || files.read(name, bytes) || table.parse(bytes))
+                        continue;
+                    for (const BriefingStep &step : briefingScript(level.shortName, side, table, {}))
+                        if (step.page)
+                            shown[name].insert(step.page);
+                }
+        }
+        for (const auto &[name, pages] : shown) {
+            StringTable table;
+            if (name.empty() || files.read(name, bytes) || table.parse(bytes))
+                continue;
+            bool changed = false;
+            for (const auto &[key, words] : applied)
+                if (key.file == name && table.setText(uint32_t(std::strtoul(key.key.c_str(), nullptr, 10)), words))
+                    changed = true;
+            if (!changed)
+                continue;
+            for (const BriefingPage &page : briefingPages(table)) {
+                if (!pages.contains(page.id))
+                    continue;
+                const TranslationKey key{name, std::to_string(page.id), ""};
+                if (const int w = font.textWidth(page.heading); w > kBriefingTextW)
+                    tell(key, std::to_string(w) + " pixels wide in a briefing page's heading, which has " +
+                                  std::to_string(kBriefingTextW));
+                if (const int n = lines(page.text, kBriefingTextW); n > briefingLines(lh))
+                    tell(key, "the briefing page it starts takes " + std::to_string(n) + " lines, which hold " +
+                                  std::to_string(briefingLines(lh)));
+            }
+        }
+        for (const MissionScript &script : missionScripts()) {
+            const std::string table = missionTableName(script.mission, script.side);
+            for (const MissionScript::Objective &o : script.objectives) {
+                const TranslationKey key{table, std::to_string(o.id), ""};
+                if (const std::string *words = find(key))
+                    if (const int n = lines(objectiveRow(*words, false), kCommandTextW); n > commandLines(lh))
+                        tell(key, std::to_string(n) + " lines in its objective's row on COMMAND, which holds " +
+                                      std::to_string(commandLines(lh)));
+            }
+        }
+        for (const ScriptMessage &m : scriptMessages()) {
+            const TranslationKey sender{std::string(kOwnTextFile), m.sender, ""};
+            if (const std::string *words = find(sender))
+                if (const int w = font.textWidth(upperCase(*words + ":")); w > kCommsTextW)
+                    tell(sender, std::to_string(w) + " pixels wide as a message's sender, which has " +
+                                     std::to_string(kCommsTextW));
+            const TranslationKey said{std::string(kOwnTextFile), m.text, ""};
+            if (const std::string *words = find(said))
+                if (const int n = lines(asSaid(*words), kCommsTextW); n > commsLines(lh))
+                    tell(said, std::to_string(n) + " lines in a message on COMMUNICATIONS, which holds " +
+                                   std::to_string(commsLines(lh)));
+        }
+        return out;
+    }
+
     std::vector<std::string> typing() const override {
         return {"none: nothing Reluva plays of New Worlds takes typed text (its multiplayer isn't played)"};
     }
@@ -329,12 +456,6 @@ Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
     if (!file)
         return Error::fail("Can't write " + to.string());
     return Error::success();
-}
-
-void addLetters(std::string_view text, std::set<uint32_t> &out) {
-    for (size_t i = 0; i < text.size();)
-        if (const uint32_t c = text::nextUtf8(text, i); c > 0x7e)
-            out.insert(c);
 }
 
 } // namespace

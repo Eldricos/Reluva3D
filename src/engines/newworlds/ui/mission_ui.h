@@ -28,6 +28,34 @@ constexpr int kPanelTitleH = 30;
 constexpr int kPanelFirstLine = 15;
 constexpr int kPanelInset = 12;
 
+// The room the game's words have where it cuts them, in fe5pt (the
+// translation check holds a pack's lines to the same): a briefing page's
+// text under its heading, the COMMUNICATIONS panel's message, and each
+// of the COMMAND panel's objective rows.
+constexpr int kBriefingTextW = 160;
+constexpr int kBriefingTextH = 108;
+constexpr int kCommsTextW = 232;
+constexpr int kCommsTextH = 46;
+constexpr int kCommandTextW = 244;
+constexpr int kCommandRowH = 42;
+
+// Lines of `lh` pixels each room draws (none for a font with no line
+// height): a message's below its sender's line and a line's gap.
+constexpr int briefingLines(int lh) {
+    return lh > 0 ? kBriefingTextH / lh : 0;
+}
+constexpr int commsLines(int lh) {
+    return lh > 0 ? std::max(0, kCommsTextH / lh - 1) : 0;
+}
+constexpr int commandLines(int lh) {
+    return lh > 0 ? kCommandRowH / lh : 0;
+}
+
+// An objective's row, as the COMMAND panel and the mission's report give it.
+inline std::string objectiveRow(const std::string &text, bool complete) {
+    return "MISSION OBJECTIVE: " + text + (complete ? " - COMPLETE" : " - INCOMPLETE");
+}
+
 constexpr int kTricorderTiles = 16; // tiles across the small Tricorder at its closest (X4)
 // The briefings' relief turns about 3 degrees a second (radians per
 // millisecond); the Tricorder's Relief orbit view alike.

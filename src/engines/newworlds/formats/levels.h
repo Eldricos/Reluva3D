@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/newworlds/formats/string_table.h"
 
 #include <string>
 #include <string_view>
@@ -47,6 +48,20 @@ std::string nextLevel(std::string_view shortName, char side);
 // F1, "jnt01klg.stb" for J1 as the Klingons, "cvr03.stb" for the C
 // missions, "tst.stb" for Test; empty if none is known (E1-E3).
 std::string missionTableName(std::string_view shortName, char side);
+
+/// A briefing page, as the briefing's dialog shows it.
+struct BriefingPage {
+    std::string heading; ///< without the ~s; empty for the title page
+    std::string text;
+    uint32_t id = 0; ///< the string's (the first one's, for plain strings run together)
+};
+
+/**
+ * A mission table's pages in the table's order: a "~HEADING~" string each,
+ * and the plain strings between them (the title and stardate first, the
+ * objectives as listed in game last) run together, a line end apart.
+ */
+std::vector<BriefingPage> briefingPages(const StringTable &table);
 // The maps to try, best first: "map/f1.gmf"; mission 14 then 12's map, whose
 // world its briefing names; the bonus missions the maps their recordings
 // fit (C11 f1, C10 f2, C9 f3 or j3).

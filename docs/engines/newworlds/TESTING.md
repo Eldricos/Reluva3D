@@ -22,7 +22,7 @@ files):
 | `newworlds.unit.render` | Drawing: the rasterizer, model poses, briefing models, what is drawn between ticks |
 | `newworlds.unit.robustness` | Every reader of the game's files and of a savestate fed broken input: an error, never a crash or hang |
 | `newworlds.unit.content` | Mods: a layer's files and archive members read in place of the game's, the release's files, the layout |
-| `newworlds.unit.translation` | Translations: string tables written back, the adapter's tables, a pack's files as a layer, letters added to a font |
+| `newworlds.unit.translation` | Translations: string tables written back, the adapter's tables, a pack's files as a layer, letters added to a font, lines held to their room |
 
 ### The basic engine test
 

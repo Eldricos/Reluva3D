@@ -1,12 +1,12 @@
 export: 7ee405cbbeb14865 | made up: 1510 lines, in Latin letters
-check: 9e8a28cab2213dbd (exit 1)
+check: 53fbe27602c44e6c (exit 1)
 check: translated: 1510 of the game's 1510 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 1358
-check: too long for where it's drawn: 0
-check: translation check: 1358 problem(s)
+check: too long for where it's drawn: 104
+check: translation check: 1462 problem(s)
 made: Translation: translation-play-pack, 1510 of the game's 1510 lines shown
 english: Translation: translation-play-pack-english, 1510 of the game's 1510 lines shown
 game: C4-briefing 42 1df5c316ea6e0e6a

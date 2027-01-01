@@ -61,6 +61,11 @@ struct GameFont {
     int drawText(Surface &surface, int x, int y, std::string_view utf8, Color color, int scale = 1) const;
 };
 
+// Word-wraps UTF-8 text at its spaces into lines at most `width` pixels
+// wide in `font`, as the HUD draws its words; a word wider than that has
+// a line of its own. Without a font, nothing is too wide.
+std::vector<std::string> wrapText(const GameFont *font, std::string_view text, int width);
+
 // Reads a .fif glyph table.
 Error parseFif(const std::vector<uint8_t> &data, GameFont &out);
 // Adds the image from a .fbp.

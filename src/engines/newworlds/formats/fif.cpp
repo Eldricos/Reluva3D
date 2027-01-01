@@ -154,6 +154,27 @@ int GameFont::textWidth(std::string_view utf8) const {
     return w;
 }
 
+std::vector<std::string> wrapText(const GameFont *font, std::string_view text, int width) {
+    std::vector<std::string> lines;
+    std::string line;
+    size_t i = 0;
+    while (i < text.size()) {
+        const size_t space = std::min(text.find(' ', i), text.size());
+        const std::string word(text.substr(i, space - i));
+        const std::string next = line.empty() ? word : line + " " + word;
+        if (!line.empty() && font && font->textWidth(next) > width) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = next;
+        }
+        i = space + 1;
+    }
+    if (!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
 int GameFont::drawText(Surface &surface, int x, int y, std::string_view utf8, Color color, int scale) const {
     if (surface.format != PixelFormat::kRGBA32 || coverage.empty())
         return x;

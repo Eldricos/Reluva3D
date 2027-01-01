@@ -162,22 +162,7 @@ void Mission::loadSide() {
                 break;
             }
     }
-    // Pages in the table's order: a "~HEADING~" string each, and the plain
-    // strings between them (the title and stardate first, the objectives
-    // as listed in game last) run together.
-    for (const StringTable::String &s : table.strings()) {
-        const size_t close = s.text.size() > 1 && s.text[0] == '~' ? s.text.find('~', 1) : std::string::npos;
-        if (close != std::string::npos) {
-            std::string heading = s.text.substr(1, close - 1);
-            std::replace(heading.begin(), heading.end(), '\t', ' ');
-            _pages.push_back({std::move(heading), s.text.substr(close + 1), s.id});
-            continue;
-        }
-        if (_pages.empty() || !_pages.back().heading.empty())
-            _pages.push_back({{}, {}, s.id});
-        Page &page = _pages.back();
-        page.text += (page.text.empty() ? "" : "\n") + s.text;
-    }
+    _pages = briefingPages(table);
 
     for (const auto &[stem, path] : _mediaFiles)
         if (fs::toLower(fs::toUtf8(path.extension())) == ".mp3" && isMissionClip(stem, level.shortName, side))
@@ -828,8 +813,6 @@ void Mission::drawBriefingPage() {
         return;
     const BoxFade fade(_screen, x, y, w, h, alpha);
     const int inset = 12;
-    const int textW = 160;
-    const int textH = 108;
     const int lh = _ui.smallHeight();
     // (The box is dialog 100 (0x534e40), its text a 256 x 256 GUI texture
     // cleared to palette index 16 each step (0x5351f0), a bar of index 3
@@ -846,15 +829,15 @@ void Mission::drawBriefingPage() {
     int ty = y + 10;
     if (!page->heading.empty()) {
         constexpr int kBarH = 12;
-        fillRect(_screen, x + inset + 1, ty, textW, kBarH, kBar);
+        fillRect(_screen, x + inset + 1, ty, kBriefingTextW, kBarH, kBar);
         const int hw = _ui.smallWidth(page->heading);
-        _ui.drawSmall(_screen, x + inset + 1 + std::max(0, (textW - hw) / 2), ty + std::max(0, (kBarH - lh) / 2),
-                      page->heading, kText);
+        _ui.drawSmall(_screen, x + inset + 1 + std::max(0, (kBriefingTextW - hw) / 2),
+                      ty + std::max(0, (kBarH - lh) / 2), page->heading, kText);
         ty += kBarH + 3;
     }
-    const int bottom = ty + textH;
-    for (const std::string &l : _ui.wrapSmall(page->text, textW)) {
-        if (ty + lh > bottom)
+    int lines = 0;
+    for (const std::string &l : _ui.wrapSmall(page->text, kBriefingTextW)) {
+        if (lines++ == briefingLines(lh))
             break;
         _ui.drawSmall(_screen, x + inset, ty, l, kText);
         ty += lh;

@@ -111,9 +111,32 @@ titles', draws only Reluva's English.
 - **Sheets** (`bitmapFonts`): `translation-fonts` measures `fe5pt` and
   `fe8pt` and draws the letters a pack's `font.ttf` makes for each, small
   letters as the TrueType has them.
-- **Measured:** not yet: the check doesn't hold a line against where it
-  is drawn. The briefing pages wrap their text; an objective or a
-  message too long for its row runs past it.
+- **Measured** (T62): `translation-check` holds each line to the room
+  where the game cuts it, in `fe5pt` with the pack's letters added,
+  wrapped at spaces as the HUD wraps it (`wrapText`, from the code). The
+  rooms are `mission_ui.h`'s, which the screens draw with too:
+  - a briefing page's heading, one line in 160 pixels, and its text, 108
+    pixels of lines under it. Only the pages a briefing's steps show are
+    measured (`briefingScript`): a table's strings after its last
+    heading, its messages and objectives, run together into a page no
+    step shows;
+  - an objective's row on COMMAND, 244 pixels wide and 42 high, as
+    `MISSION OBJECTIVE: ... - INCOMPLETE`;
+  - a script's message on COMMUNICATIONS, 232 by 46 pixels, its first
+    line a line below its sender's, and its sender, in capitals with its
+    colon, one line in 232 pixels. A position (`{a}`, `{b}`) is measured
+    as three digits and a site as `<000:000>`, as said; a unit's name,
+    `{1}`, as written.
+
+  The mission's report grows to hold its lines, and the headings,
+  senders and titles drawn elsewhere aren't cut, so those aren't
+  measured. The English, held up as its own translation, fits
+  everywhere, once five of Reluva's own messages were made shorter to
+  fit their four lines (C1's attack from the south, C9's two, C11's
+  two). The made-up pack has 104 lines too long: 82 messages, 6
+  senders, 13 objectives and 3 briefing pages. A made-up line's fill-ins
+  are made up with it (`{śíťë:...}`), so play doesn't fill them in; a
+  translator keeps them as they are.
 
 ## Sources and checks
 
@@ -132,11 +155,15 @@ titles', draws only Reluva's English.
     image and measured, one it has left as it is;
   - *made capitals*: `ж` made of a pack's TrueType as `Ж` for a font
     whose small letters are its capitals, and as `ж` for one with its
-    own.
+    own;
+  - *too long*: a briefing page's heading a pixel too wide and its text
+    a line too many, an objective's row, a message's sender and text,
+    each against one that just fits; a page no step shows not told; a
+    position measured as three digits.
 - **With the game's files** (`newworlds.gamedata.translation`): the
   export of all 1,510 lines is made again with none new, and checked with
   nothing to report. The English as its own translation finds nothing to
-  report.
+  report, none of it too long.
 - **Drawn** (`newworlds.gamedata.translation-play`): `game-run -m C4 -m
   F1` plays the tutorial and the first Federation mission as the `game`
   step does. With the English as its own translation, every point's hash
@@ -145,7 +172,7 @@ titles', draws only Reluva's English.
   picture, differs. The made-up pack's Latin Extended-A letters
   (`ğ`, `ł` and the rest) can't be built of the fonts' own, as no glyph
   has a breve or a stroke to lend, and it has no `font.ttf`: the check
-  counts 1,358 such lines.
+  counts 1,358 such lines, and 104 too long for their room.
 - **By hand** (2026-12-31): the made-up Cyrillic pack, with DejaVu Sans
   as its `font.ttf`, checks with nothing to report. `game-run` shows C4's
   communications line in Cyrillic, and `briefing-shots -p` F1's pages,
