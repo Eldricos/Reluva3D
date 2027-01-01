@@ -447,7 +447,7 @@ public:
         uint32_t serial = 0x12345678;
         // Files the program can read but not write, by their full Windows
         // paths: for one it would have a large copy made of.
-        std::function<bool(const std::string &path)> isReadOnly;
+        std::function<bool(const std::string &path)> isReadOnly = {};
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath
