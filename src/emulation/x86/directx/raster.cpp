@@ -1251,8 +1251,9 @@ DirectX::DrawThreads Device::drawMode() const {
     return s->owner.drawThreads;
 }
 
-// On the GPU, if it can draw `d`: else what's waiting there first, then
-// here and now.
+// On the GPU, if it can draw `d`: else what the GPU drew into its target
+// and depth buffer brought back first, then here and now. (Its textures
+// are brought back as they're decoded, if the GPU drew into them.)
 bool Device::drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
     GpuRaster *g = gpu();
     if (!g)
@@ -1261,7 +1262,9 @@ bool Device::drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3
         g->add(d, triangles);
         return true;
     }
-    g->sync();
+    g->sync(d.target.get());
+    if (d.depth)
+        g->sync(d.depth.get());
     return false;
 }
 

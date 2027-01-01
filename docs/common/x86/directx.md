@@ -515,6 +515,16 @@ does too.
   game's thread went from 14.4 to 1.2 ms a frame. Drawn on the CPU,
   those of a vertex shader without the GPU, or the draw itself where the
   GPU can't draw it, are shaded as before.
+- **What the GPU can't draw** (a pixel shader, a cube texture, a blend
+  operation Direct3D 7 hasn't got: `PixelConfig::beyond7`; the targets
+  and depth buffers above) is drawn on the CPU, on the program's thread,
+  after what the GPU drew into that draw's target and depth buffer alone
+  is brought back; its textures are brought back as they're decoded. It
+  was every surface the GPU keeps. Running Direct3D 8's pixel shaders
+  (1.0 to 1.4) in the kernel would need their instructions, register
+  modifiers, texture addressing instructions (`texbem`, `texm3x3`, the
+  1.4 phases) and cube textures there, and in the Metal source, with the
+  shader's program in the state record: not done.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel

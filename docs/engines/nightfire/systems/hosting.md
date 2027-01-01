@@ -258,9 +258,9 @@ The reasons:
     given to the GPU in their turn, the game going on meanwhile;
   - not a draw with a pixel shader, from a cube texture or with a blend
     operation Direct3D 7 hasn't got (`PixelConfig::beyond7`): those are
-    drawn on the processor, on the game's thread alone, after the GPU's
-    work is brought back, where without the GPU they'd be on the draw
-    threads;
+    drawn on the processor, on the game's thread alone, after what the
+    GPU drew into their target and depth buffer is brought back, where
+    without the GPU they'd be on the draw threads;
   - not points or lines, nor a target other than 16-bit 565 or 32-bit
     888, nor a depth buffer other than 2 or 4 bytes a pixel.
 
