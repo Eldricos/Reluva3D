@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T62 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T63 done.
 
 ## What it is
 
@@ -4783,7 +4783,8 @@ says what the game does, with the cause recorded.
 63. **T63, the rest T59 finds**: the places in the other games' checks
     T59 finds unmeasured, Scooby-Doo's included, each where the room is
     known from the program or the game's own data; what can't be known
-    is named in the game's page.
+    is named in the game's page. Done:
+    [T63](#t63-the-rest-of-the-places-2027-01-01).
 64. **T64, shared identical files with the real stores**: `Share
     Identical Files` run on a disk that clones (XFS with `reflink=1`,
     and Btrfs), over the stores of the real games' imports and their
@@ -5018,6 +5019,50 @@ made-up line makes up its fill-ins too (`{site:...}`), so they aren't
 filled in as played; a real translation keeps them. The mission's
 report grows to fit, and the headings, titles and senders drawn
 elsewhere aren't cut, so they aren't measured.
+
+#### T63: the rest of the places (2027-01-01)
+
+Each place T59 found unmeasured, whose room the program or the game's
+data gives, is now held to it, in the font it's drawn in, wrapped as
+it's drawn (from the code; each game's section above gives the rooms
+and addresses):
+
+- Generations' scans, in the scanner's box of 153 pixels, now shared
+  with the bridge;
+- Clue's How to Play and credits, in their dialogs' boxes;
+- Jedi Knight's and Mysteries of the Sith's cut scenes, in their area
+  of 620 by 120 in `subtitlefont.sft`; `fontTextWidth` and
+  `subtitleLines` moved from the viewer's pages to `formats/font.h`
+  for it;
+- the Mummy's tips, against the screen's 640;
+- the Crystal Key's words, against their fields' widths;
+- Orient Express's item bar and scrapbook pages, And Then There Were
+  None's item row, journal entries and sub-headings;
+- Yahtzee's combo boxes' lines, against the field each shows them in
+  (the dialogs' controls now carry their ids);
+- SimAnt's dialogs, in Reluva's system font, which its Win16 draws
+  them in (`readWin3DialogLayout`, `Win16Gdi::systemFontWidth`);
+- MM2's race names and unlock messages, against Reluva's own cuts,
+  now shared with the screens;
+- every game's subtitles, in the shared overlay's band, at 640 by 480.
+
+The English held up as its own translation fits everywhere it's
+measured; where a game's English is a little past a box in Reluva's
+font (two of SimAnt's labels, by a pixel), the English's room is the
+room. The `translation-play` records, rerun with every game's steps,
+now have 11 race names too long in MM2 (0 before), 19 lines in And
+Then There Were None (6: item descriptions past 265) and 75 in Orient
+Express (74: an item's description 64 pixels high in a bar of 48).
+By hand, the made-up packs have 4 of SimAnt's dialog lines and 4 of
+Yahtzee's combo lines too long, which their records don't count. The
+new subtitles line is 0 for Clue, Scooby-Doo and Harbinger, in this
+machine's system font; its checksums changed with the line.
+
+What can't be known is named in each game's section, and the two docs
+T59 found wrong are corrected: SimAnt's check tells the help's markup,
+not its fit, and MM2's "too long" lines are those it can't write. NFS
+III's three text boxes and NFS II SE's screen edges could be measured
+from their data, but aren't yet.
 
 ### Decisions
 

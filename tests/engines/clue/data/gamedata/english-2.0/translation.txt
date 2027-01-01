@@ -7,7 +7,7 @@ clue reluva.tsv: 60f0122052367995
 clue subtitles.tsv: 8bdfdde4c3413bb5
 clue ticker.tsv: 0dc6652d18cb6b45
 clue-again: 2affc302731c01de | translation: 4508 lines in 6 tables, 0 of them new
-clue-check: d40f280084f8a37d | translation check: 0 problem(s)
+clue-check: 3c97b970ebd9981b | translation check: 0 problem(s)
 clue check: translated: 4508 of the game's 4508 lines
 clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0
@@ -21,4 +21,5 @@ clue check: subtitles from after their sound's end (never shown): 0
 clue check: subtitles for words the game shows itself (never shown): 0
 clue check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 clue check: subtitles with letters their font can't draw: 0
+clue check: subtitles with a word too wide for the band: 0
 clue check: translation check: 38 problem(s)

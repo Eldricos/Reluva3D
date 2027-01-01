@@ -11,6 +11,7 @@ check: subtitles out of date (the game's English changed): 0
 check: subtitles not the game's lines (another span of a sound it has a line for): 0
 check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 check: subtitles with letters their font can't draw: 0
+check: subtitles with a word too wide for the band: 0
 check: translation check: 2192 problem(s)
 conversations: 951 labels shown, 951 of them the pack's
 own menu: 4 labels, 0ec1d4fd1b143ccc
