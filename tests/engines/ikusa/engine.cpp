@@ -84,7 +84,7 @@ void play(const MetaEngine &engine, const std::filesystem::path &dir, const std:
           test::Record &rec) {
     // The player: its thread finds nothing it can load, and stops.
     {
-        Player player(dir, saves);
+        Player player(dir, saves, {});
         player.start();
         std::string error;
         const auto give = std::chrono::steady_clock::now() + std::chrono::seconds(30);

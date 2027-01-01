@@ -34,8 +34,7 @@ orders' menu, and the clock stops till it's closed:
 
 One that needs a target shows the battle as a map, its clock stopped, until
 an enemy, ship or place is clicked. A ship's icon at the left does for the
-ship. Esc or a right click calls it off. With nothing to call off, a right
-click anywhere opens the chosen ship's menu.
+ship. Esc or a right click calls it off.
 
 A special attack can be made once the spirits are full. Vanilla's needs no
 target: it mends the ships around her, the Elsior too.
@@ -68,15 +67,25 @@ From the code (0x4176e0), each tried but those marked:
 |---|---|
 | P, Pause | stops the clock, and starts it again |
 | Esc | closes what's open; else [a menu](running.md#the-screens), for going back to the title screen |
-| W | changes the small map, top right |
+| Page Up, Page Down | choose the ship before, and the one after, and look at it |
+| Space | looks at the ship chosen |
+| C | the map of all, and back |
 | Arrows | turn and tilt the view |
 | Keypad 4, 6, 8, 2 | move it *(from the code)* |
-| Keypad +, − | bring it nearer, and take it further *(from the code)* |
-| Home, End | the view of one ship, and the map of all *(from the code)* |
-| Page Up, Page Down, Space | not worked out |
-| F2 to F8 | show and hide parts of the picture *(inferred)* |
+| Keypad +, − | bring it nearer, and take it further |
+| Home, End | bring it as near, and take it as far, as it goes |
+| W | changes the small map, top right |
+| I, O | the page about the ship chosen, and the one about the battle: what wins and loses it. The clock stops |
+| F2, F3 | the view moves smoothly or not, and turns with the ship or not |
+| F4 | the view moves by itself, or not |
+| F5 | which ships have their names and hulls shown |
+| F6, F7, F8 | show and hide the small map, the buttons, and the marks on targets |
+| Enter | not seen to do anything; goes on with something (0x44fbd0) *(inferred)* |
+| R | an order by its number, 7 (0x44f8d0); not seen to do anything |
 
-The same are on the panel at the bottom: the two views, turning, nearer and
+F2 to F8 each say what they've done at the left of the picture.
+
+Most are on the panel at the bottom: the two views, turning, nearer and
 further, moving, and the ship before and after.
 
 ### How it ends
@@ -123,8 +132,9 @@ first of the enemies *(seen, not traced)*.
 
 ## In Reluva
 
-The game's own code runs the battles. `reluva-tool ikusa run -play` gives
-orders in them, every 1,500 frames: a ship whose hull is under half goes back
+The game's own code runs the battles, by
+[the player's own controls](controls.md#in-reluva). `reluva-tool ikusa run
+-play` gives orders in them, every 1,500 frames: a ship whose hull is under half goes back
 for repairs, and the others make their special attacks when they can, at the
 enemy nearest them. Where that lost a battle, it loads the game, and sends all
 five at the first enemy, then at the one nearest the Elsior.

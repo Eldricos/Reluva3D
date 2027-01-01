@@ -69,14 +69,22 @@ struct Options {
     uint64_t playUntil = UINT64_MAX;  // its last frame, the presses given going on from there
     int from = 0;                     // the scene to go on with, from a saved game made for it
     std::vector<uint64_t> flags;      // the story's flags set in it
-    bool presentLate = false;         // DirectX::presentLate, as the player has it
+
+    bool presentLate = false; // DirectX::presentLate, as the player has it
     std::vector<Press> presses;
 };
 
 uint32_t keyNamed(const std::string &name) {
     static const std::map<std::string, uint32_t> kNames = {
-        {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},    {"right", key::kRight},
-        {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
+        {"up", key::kUp},         {"down", key::kDown},         {"left", key::kLeft},     {"right", key::kRight},
+        {"space", key::kSpace},   {"return", key::kReturn},     {"escape", key::kEscape}, {"tab", key::kTab},
+        {"pageup", key::kPageUp}, {"pagedown", key::kPageDown}, {"home", key::kHome},     {"end", key::kEnd},
+        {"ctrl", key::kLCtrl},    {"shift", key::kLShift},      {"alt", key::kLAlt},      {"kp+", key::kKpPlus},
+        {"kp-", key::kKpMinus}};
+    if (name.size() == 2 && name[0] == 'f' && name[1] >= '1' && name[1] <= '9')
+        return key::kF1 + uint32_t(name[1] - '1');
+    if (name.size() == 3 && name.starts_with("kp") && name[2] >= '0' && name[2] <= '9')
+        return key::kKp0 + uint32_t(name[2] - '0');
     if (const auto it = kNames.find(name); it != kNames.end())
         return it->second;
     return name.size() == 1 ? uint32_t(uint8_t(name[0])) : 0;

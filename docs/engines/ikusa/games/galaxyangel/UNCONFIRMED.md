@@ -16,6 +16,8 @@ for.
 - **How text is made smooth**, from shapes of twice the size
   ([text.md](systems/text.md#drawing-a-character)).
 
+- **The keys for a chapter's title** ([controls.md](systems/controls.md#how-it-works)).
+
 ## Seen running, not traced in the code
 
 - **No CD is asked for.** Reluva gives it none, and nothing complains to
@@ -35,6 +37,9 @@ for.
   ([tables.md](formats/tables.md#the-map-tbi_01tbl-to-tbi_10tbl)).
 - **The battles' rules are in `GA.exe`:** only tables and models have been
   found for them in the files.
+
+- **What Enter and R do in a battle**
+  ([battles.md](systems/battles.md#the-other-keys)).
 
 ## Guessed
 

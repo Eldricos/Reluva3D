@@ -17,6 +17,7 @@ reluva_add_engine(ikusa
         galaxyangel/formats/script.cpp
         galaxyangel/formats/table.cpp
         galaxyangel/import.cpp
+        galaxyangel/host/controls.cpp
         galaxyangel/host/game_process.cpp
         galaxyangel/host/player.cpp
         galaxyangel/host/screens.cpp)
@@ -44,6 +45,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/ikusa)
 reluva_add_engine_tests(ikusa
     SOURCES
         ${tests}/unit/archives.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/movies.cpp
@@ -52,7 +54,7 @@ reluva_add_engine_tests(ikusa
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.import unit.movies unit.pictures unit.saves
+        unit.archives unit.controls unit.detection unit.import unit.movies unit.pictures unit.saves
         unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/ikusa/gamedata.cmake):

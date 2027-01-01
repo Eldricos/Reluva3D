@@ -46,7 +46,7 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, !audio::startMixerOutput(_sys, mixer)};
-        galaxyangel::Player player(_target.path, _target.savePath, audioStop.on ? &mixer : nullptr);
+        galaxyangel::Player player(_target.path, _target.savePath, _target.settings, audioStop.on ? &mixer : nullptr);
         return play(player);
     }
 
@@ -69,6 +69,9 @@ private:
         _sys.updateScreen(_screen); // black while it loads
         std::vector<uint32_t> pixels;
         while (true) {
+            GamepadState pad;
+            player.gamepad(_sys.readGamepad(pad) ? &pad : nullptr);
+            _sys.setMouseCursorVisible(player.showsPointer());
             Event ev;
             while (_sys.pollEvent(ev)) {
                 if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher)
@@ -174,8 +177,16 @@ public:
 
     void chooseInImport(ImportPlan &plan, size_t option) const override { galaxyangel::chooseInImport(plan, option); }
 
-    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == galaxyangel::kId ? galaxyangel::actions() : std::vector<InputAction>{};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
+        if (gameId != galaxyangel::kId)
+            return caps;
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game keeps its own saved games and loads them itself.";
         caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; losing "
                                 "focus pauses it.";

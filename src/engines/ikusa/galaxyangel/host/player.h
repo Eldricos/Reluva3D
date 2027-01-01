@@ -4,16 +4,17 @@
 #pragma once
 
 #include "common/events.h"
+#include "engines/ikusa/galaxyangel/host/controls.h"
 
-#include <array>
 #include <chrono>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace reluva::audio {
@@ -33,10 +34,12 @@ class GameProcess;
 class Player {
 public:
     /**
-     * What it writes (its saved games) goes to `saveDir`; its sound goes to
-     * `mixer`, if there's one, which must outlive the player.
+     * @param saveDir Where what it writes (its saved games) goes.
+     * @param settings The game's, for what the player has bound to each control.
+     * @param mixer For its sound, if there's one, which must outlive the player.
      */
-    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
+    Player(std::filesystem::path gameDir, std::filesystem::path saveDir,
+           const std::map<std::string, std::string> &settings, audio::Mixer *mixer = nullptr);
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -48,6 +51,10 @@ public:
      * or when it looks for a message and finds none.
      */
     void input(const Event &event);
+    /** The controller as it is now, null if there's none. */
+    void gamepad(const GamepadState *pad);
+    /** Whether the program shows Windows' own pointer, rather than draw one. */
+    bool showsPointer();
     /**
      * The newest frame shown, as 0xAARRGGBB.
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
@@ -72,18 +79,21 @@ private:
 
     void work();
     void drain(); // on the game's thread: applies the queued input
+    void connectControls();
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
-    // The game thread's: what's held, its next frame's time, and the game while it runs.
-    std::vector<std::pair<uint32_t, uint32_t>> _heldKeys; // virtual key, scan code
-    std::array<bool, 3> _heldButtons{};                   // left, right, middle
+    // The game thread's: the controls, its next frame's time, and the game while it runs.
+    Controls _controls;
     Clock::time_point _nextFrame;
+    Clock::time_point _nextLook; // at the input, if none waits
     GameProcess *_game = nullptr;
     std::thread _thread;
     std::mutex _mutex; // guards what follows, and _game's being set
     std::deque<Event> _events;
+    std::optional<GamepadState> _pad;
+    bool _showsPointer = true;
     std::vector<uint32_t> _frame;
     int _width = 0;
     int _height = 0;

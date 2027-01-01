@@ -1348,6 +1348,7 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
+| Galaxy Angel (hosted) | Launcher only | its settings hold the sound, text and screen's, no keys; Reluva gives its program the keys it knows for what's bound, a controller's too (its [systems/controls.md](engines/ikusa/games/galaxyangel/systems/controls.md)) |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 | Battlegammon | Launcher only | its options and setup pages hold no keys, and no script reads one ([movies.md](engines/director/games/battlegammon/systems/movies.md)) |
 

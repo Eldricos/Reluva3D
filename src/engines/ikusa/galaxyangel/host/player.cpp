@@ -4,6 +4,7 @@
 #include "engines/ikusa/galaxyangel/host/player.h"
 
 #include "engines/ikusa/galaxyangel/host/game_process.h"
+#include "engines/ikusa/galaxyangel/host/screens.h"
 
 #include "audio/mixer.h"
 #include "common/code_page.h"
@@ -17,12 +18,14 @@ namespace {
 
 // The game shows a frame at each refresh of the screen, 60 a second.
 constexpr std::chrono::nanoseconds kFrameTime{1'000'000'000 / 60};
+constexpr std::chrono::milliseconds kLookTime{5}; // as often as the engine gives input
 constexpr size_t kMostOutput = 1u << 20;
 
 } // namespace
 
-Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
-    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir,
+               const std::map<std::string, std::string> &settings, audio::Mixer *mixer)
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer), _controls(settings) {
 }
 
 Player::~Player() {
@@ -60,6 +63,16 @@ void Player::start() {
 void Player::input(const Event &event) {
     std::lock_guard<std::mutex> lock(_mutex);
     _events.push_back(event);
+}
+
+void Player::gamepad(const GamepadState *pad) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _pad = pad ? std::optional(*pad) : std::nullopt;
+}
+
+bool Player::showsPointer() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _showsPointer;
 }
 
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
@@ -115,9 +128,10 @@ void Player::work() {
         drain();
     };
     process.idle = [this] { drain(); };
+    connectControls();
     {
         std::lock_guard<std::mutex> lock(_mutex);
-        _game = &game;
+        _game = &game; // from here on, as the controls need it
         if (_stopping)
             game.cpu().requestStop();
     }
@@ -136,77 +150,51 @@ void Player::work() {
         _error = text::toUtf8(process.codePage(), e.message);
 }
 
+// A control goes to the program as Windows would give it.
+void Player::connectControls() {
+    _controls.key = [this](uint32_t key, bool down) {
+        uint32_t vk = 0;
+        uint32_t scan = 0;
+        if (x86::windowsKey(key, vk, scan))
+            _game->process().key(vk, scan, down);
+    };
+    _controls.button = [this](int button, bool down) { _game->process().mouseButton(button, down); };
+    _controls.wheel = [this](int notches) { _game->process().mouseWheel(notches * 120); }; // Windows' WHEEL_DELTA
+    // The game's picture fills its window's client area.
+    _controls.pointer = [this](int x, int y) {
+        x86::Win32Process &p = _game->process();
+        if (const auto area = p.clientArea(p.mainWindow())) {
+            x += (*area)[0];
+            y += (*area)[1];
+        }
+        p.mouseMoveTo(x, y);
+    };
+}
+
 void Player::drain() {
+    // The program can look for messages thousands of times a second.
+    const auto now = Clock::now();
     std::deque<Event> events;
+    std::optional<GamepadState> pad;
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_events.empty() && now < _nextLook)
+            return;
+        _nextLook = now + kLookTime;
         events.swap(_events);
+        pad = _pad;
+        _showsPointer = !_game || _game->process().cursorShown();
     }
-    if (!_game || events.empty())
+    if (!_game)
         return;
-    x86::Win32Process &p = _game->process();
-    // The pointer is where it is in the game's picture, which fills its
-    // window's client area.
-    const auto moveTo = [&p](const Event &ev) {
-        int left = 0;
-        int top = 0;
-        if (const auto area = p.clientArea(p.mainWindow())) {
-            left = (*area)[0];
-            top = (*area)[1];
-        }
-        p.mouseMoveTo(left + ev.mouseX, top + ev.mouseY);
-    };
-    for (const Event &ev : events) {
-        const bool down = ev.type == EventType::kMouseDown || ev.type == EventType::kKeyDown;
-        switch (ev.type) {
-        // Whatever was held as the window lost or got back focus was let
-        // go of where the game couldn't see it, so the game is told now.
-        case EventType::kFocusLost:
-        case EventType::kFocusGained:
-            for (const auto &[vk, scan] : _heldKeys)
-                p.key(vk, scan, false);
-            _heldKeys.clear();
-            for (size_t i = 0; i < _heldButtons.size(); ++i)
-                if (_heldButtons[i])
-                    p.mouseButton(int(i), false);
-            _heldButtons.fill(false);
-            break;
-        case EventType::kMouseMove:
-            moveTo(ev);
-            break;
-        case EventType::kMouseDown:
-        case EventType::kMouseUp: {
-            const int button = ev.button == MouseButton::kLeft     ? 0
-                               : ev.button == MouseButton::kRight  ? 1
-                               : ev.button == MouseButton::kMiddle ? 2
-                                                                   : -1;
-            moveTo(ev);
-            if (button >= 0) {
-                _heldButtons[size_t(button)] = down;
-                p.mouseButton(button, down);
-            }
-            break;
-        }
-        case EventType::kMouseWheel:
-            p.mouseWheel(ev.wheelY * 120); // Windows' WHEEL_DELTA a notch
-            break;
-        case EventType::kKeyDown:
-        case EventType::kKeyUp: {
-            uint32_t vk = 0;
-            uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan)) {
-                const std::pair<uint32_t, uint32_t> key{vk, scan};
-                std::erase(_heldKeys, key);
-                if (down)
-                    _heldKeys.push_back(key);
-                p.key(vk, scan, down);
-            }
-            break;
-        }
-        default:
-            break;
-        }
-    }
+    _controls.setBattle(shownScreen(_game->cpu()).kind == kBattle);
+    for (const Event &event : events)
+        _controls.event(event);
+    const x86::Win32Process &p = _game->process();
+    if (const auto area = p.clientArea(p.mainWindow()))
+        _controls.pointerIsAt(p.cursorX - (*area)[0], p.cursorY - (*area)[1]);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    _controls.update(pad ? &*pad : nullptr, _width, _height, uint64_t(ms));
 }
 
 } // namespace reluva::ikusa::galaxyangel
