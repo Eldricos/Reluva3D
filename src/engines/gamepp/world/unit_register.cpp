@@ -506,6 +506,13 @@ uint32_t UnitRegister::known(int32_t column, int32_t row) {
     return s.seen[at] || s.sensed[at] ? 2 : s.ever[at] ? 1 : 0;
 }
 
+uint32_t UnitRegister::known(const std::array<float, 3> &place) {
+    if (!isIn(place))
+        return 0;
+    const auto [column, row] = cellOf(place);
+    return known(column, row);
+}
+
 // By 0x6abb90: the cells round it get three quarters, and the highest counts.
 void UnitRegister::raise(uint64_t frame, const std::array<float, 3> &place, int32_t by) {
     if (_raiseFrame != frame) {

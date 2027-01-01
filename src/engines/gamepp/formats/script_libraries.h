@@ -83,6 +83,7 @@ enum : uint32_t {
     kEmitter = 0x1ca,
     kUnitList = 0x1cb,
     kSystem = 0x380,
+    kTreeList = 0x1cc,
     kNetwork = 0x3a8, ///< Not a type; games between players.
     kBool = 0x200,
     kChar = 0x203,

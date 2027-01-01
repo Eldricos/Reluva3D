@@ -22,7 +22,7 @@ public:
      * Takes away what no object's variable has any more, as the original
      * does by counting them. Between steps only.
      */
-    void clearUnused();
+    void clearUnused(std::set<uint32_t> instances);
 
 private:
     void addStages();

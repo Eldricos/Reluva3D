@@ -121,6 +121,8 @@ uint32_t wordsOf(uint32_t type) {
         return 184;
     case kEmitter:
         return 17;
+    case kTreeList:
+        return 11;
     default:
         return 1;
     }

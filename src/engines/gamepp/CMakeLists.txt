@@ -17,6 +17,7 @@ reluva_add_engine(gamepp
         commands/settings.cpp
         commands/shadows.cpp
         commands/sounds.cpp
+        commands/trees.cpp
         commands/units.cpp
         commands/values.cpp
         detection.cpp
@@ -99,10 +100,12 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/sounds.cpp
         ${tests}/unit/text.cpp
         ${tests}/unit/units.cpp
+        ${tests}/unit/trees.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.commands unit.detection unit.host unit.import unit.input unit.landscape unit.machine unit.maps unit.model unit.models
-        unit.music unit.particles unit.radar unit.rpk unit.scene unit.script unit.shadows unit.sounds unit.text unit.units engine)
+        unit.music unit.particles unit.radar unit.rpk unit.scene unit.script unit.shadows unit.sounds unit.text unit.trees
+        unit.units engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):
 # RELUVA_FORCECOMMANDER=<the install's folder> ctest -L gamedata. See

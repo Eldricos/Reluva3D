@@ -69,6 +69,22 @@ low to overhead by *t*^64, where *t* is 1 − *r*²/*R*² (0x5f1260).
 A corner also has a haze, by the Sky's number *(guessed)*. It has no
 effect in Direct3D, which works out a corner's fog itself.
 
+### Trees, rocks and houses
+
+A Focom TreeList (`0x1cc`, 11 words) is for what only stands on the land.
+A script gives it a stage (`0x5`), its kinds (`0xa`: a model and two
+lengths) and up to 256 of them (`0x14`: a place, a size, the way it turns,
+a number that isn't used, and its kind; 0x57b2e0).
+
+- Once a frame (operator `0x10f`, 0x57ad20) each one whose kind has a
+  second length above 0 is put among the units ([units.md](units.md)): the
+  first is how near they come before they go round it, the second what
+  distances to it are measured to, each times its size.
+- It comes and goes with what the player's side knows of its place
+  (operator `0x110`, 0x57ae70), a tenth in a frame: to 1 where it's seen
+  now, to a half where it has been, and to 0 elsewhere.
+- The operator for drawing (`0x114`) does nothing.
+
 ### Fog
 
 The scripts give a stage a colour and a thickness of fog (`0x3ac`/`0x50030`),
@@ -86,13 +102,17 @@ out. The background (`0x50019`), behind the sky, has the colour in full.
 
 What a picture's name starts with says how it's laid over what's behind:
 one whose name starts with `ad_` is added to it (0x724f8c). Most skies
-are.
+are. Of one whose name starts with `ck_`, the magenta isn't drawn
+(0x724f70): the trees' leaves are such, though their materials say
+something else.
 
 ## In Reluva
 
 - `landscapes.cpp`: reads each map once, and answers for a place.
 - `commands/landscape.cpp`: the commands. A dome is a shape of the scene
   ([scene.md](scene.md)), made again for each picture.
+- `commands/trees.cpp`: the lists of trees, whose things on the stage stay as
+  long as the object whose list it is.
 - `known_land.cpp`: how light each cell of the land is.
 - `scene.cpp` puts a stage's background behind the rest, gives each corner
   its fog and cuts off what's too far.
@@ -109,7 +129,7 @@ are.
   59, 55 and 34, and the hosted game's 57, 54 and 33. What the hosted
   program gives Direct3D for its fog was logged: linear, by the corner and
   by distance, 840 to 933.3, and 27,000 to 30,000 for the sky.
-  `gamepp.unit.landscape`, `gamepp.unit.maps`, `gamepp.unit.scene` and
+  `gamepp.unit.landscape`, `gamepp.unit.trees`, `gamepp.unit.maps`, `gamepp.unit.scene` and
   `gamepp.unit.radar` keep to it.
 - **Confidence:** as marked.
 

@@ -370,8 +370,9 @@ void PictureCommands::addInstances() {
     change(0x14001e, [](ScriptCall &c, Scene::Instance &i) { i.fade = c.number(kPart); });
 }
 
-void PictureCommands::clearUnused() {
+void PictureCommands::clearUnused(std::set<uint32_t> instances) {
     Scene::Kept kept;
+    kept.instances = std::move(instances);
     _held.collect(kInstance, kept.instances);
     _held.collect(kLand, kept.instances);
     _held.collect(kSky, kept.instances, kSkyInstance);

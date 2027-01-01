@@ -122,6 +122,7 @@ public:
     ///@}
     /** What the player's team knows of a cell: 0 never seen, 1 seen before, 2 seen now. */
     uint32_t known(int32_t column, int32_t row);
+    uint32_t known(const std::array<float, 3> &place);
     int32_t columns() const { return _columns; }
     int32_t rows() const { return _rows; }
     std::array<float, 2> least() const { return _least; }

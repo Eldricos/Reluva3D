@@ -13,6 +13,7 @@
 #include "engines/gamepp/commands/settings.h"
 #include "engines/gamepp/commands/shadows.h"
 #include "engines/gamepp/commands/sounds.h"
+#include "engines/gamepp/commands/trees.h"
 #include "engines/gamepp/commands/units.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/scene/scene.h"
@@ -91,6 +92,7 @@ private:
     std::unique_ptr<Landscapes> _landscapes;
     std::unique_ptr<LandscapeCommands> _landscape;
     std::unique_ptr<UnitCommands> _units;
+    std::unique_ptr<TreeCommands> _trees;
     std::unique_ptr<RadarCommands> _radar;
     std::unique_ptr<ShadowCommands> _shadows;
     std::unique_ptr<ParticleCommands> _particles;

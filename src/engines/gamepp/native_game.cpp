@@ -58,6 +58,7 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _landscapes = std::make_unique<Landscapes>(_files);
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
+    _trees = std::make_unique<TreeCommands>(*_machine, *_scene, _units->units());
     _radar = std::make_unique<RadarCommands>(*_machine, *_scene, _units->units());
     _shadows = std::make_unique<ShadowCommands>(*_machine, *_scene, *_landscapes);
     _particles = std::make_unique<ParticleCommands>(*_machine, *_scene);
@@ -83,7 +84,8 @@ void NativeGame::run(uint32_t milliseconds) {
 void NativeGame::step() {
     _session->update();
     _machine->step();
-    _pictures->clearUnused();
+    _trees->clean();
+    _pictures->clearUnused(_trees->instances());
     _particles->clearUnused();
     _units->clean();
 }
