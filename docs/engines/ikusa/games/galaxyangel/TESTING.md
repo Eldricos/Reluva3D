@@ -48,10 +48,11 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `opening` | The publisher's logo and a new game's first movie, whole, then the start of its second, a picture every 400 frames, and their sound |
 | `sound` | The settings' volumes: voices, effects and music, each at its quietest and loudest, as played |
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
+| `battle` | A new game clicked through its story to the first battle, which the ships win by themselves, and on into the story: a picture every 500 frames, the saved games, and what it plays (about six minutes) |
 
 ### What the automated checks don't cover
 
-- **The game past its first conversation.** Its later movies are decoded, but
+- **The game past its first battle,** or orders given in it. Its later movies are decoded, but
   not played in it.
 - **The smaller movies in the game.** With them, the steps that run it are
   skipped, and `films` too: their records are of the larger.
@@ -82,7 +83,15 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 4. Click another window while a voice speaks, and during a movie: the picture dims, and the game
    and its sound wait. Click back: the voice or movie goes on from where it was.
 5. Close the window: Reluva asks first.
-6. Start again and leave by 終了, answering はい.
+6. Go on through the conversation, choosing as you like, to the page with
+   ロード, セーブ and 設定. Save, go back to the title screen and load it from
+   つづきから. 次に進む, then はい, goes on to the battle.
+7. The battle: the ships, their trails and the asteroids are whole and
+   textured, and the pilots' portraits and words come and go. Turn and zoom
+   the view, pick another ship, give it an enemy to attack, and
+   watch that it goes. No order has to be given to win. The story goes on
+   after.
+8. Start again and leave by 終了, answering はい.
 
 ### The data viewer
 
@@ -108,3 +117,5 @@ through a long text.
 | December 2026 | Japanese 1.00 | Linux | The playthrough above, in Reluva's window with no sound device, but for closing the settings and the saved games |
 | January 2027 | Japanese 1.00 | Linux | The title screen and the prologue in Reluva's window, its sound kept in a file and compared with the game's: music, voices, and a pause while one spoke. Nobody has listened to it |
 | January 2027 | Japanese 1.00 | Linux | The logo and a new game's two movies in Reluva's window, and their sound, which was kept in a file and compared with the files' own: paused and gone on with, and left by a click and by Esc. Nobody has listened to it |
+| January 2027 | Japanese 1.00 | Linux | From a new game to the first battle won and the story after it, by `reluva-tool ikusa run`: pictures looked at by eye. No order was given in the battle |
+| January 2027 | Japanese 1.00 | Linux | In Reluva's window: a saved game loaded, and the first battle's opening and first half minute, its clock keeping real time |

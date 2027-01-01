@@ -23,9 +23,11 @@
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -58,6 +60,8 @@ struct Options {
     uint64_t speed = 0;
     bool files = false;
     bool log = false;
+    bool console = false;
+    bool presentLate = false; // DirectX::presentLate, as the player has it
     std::vector<Press> presses;
 };
 
@@ -95,8 +99,12 @@ bool readOptions(int argc, char **argv, Options &o) {
     o.game = argv[2];
     for (int i = 3; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg == "-files" || arg == "-log") {
-            (arg == "-files" ? o.files : o.log) = true;
+        static const std::map<std::string, bool Options::*> kSwitches = {{"-files", &Options::files},
+                                                                         {"-log", &Options::log},
+                                                                         {"-console", &Options::console},
+                                                                         {"-present-late", &Options::presentLate}};
+        if (const auto it = kSwitches.find(arg); it != kSwitches.end()) {
+            o.*it->second = true;
             continue;
         }
         if (++i >= argc)
@@ -153,6 +161,78 @@ void savePicture(const x86::DirectX::Frame &f, const std::filesystem::path &path
         picture.rgba.insert(picture.rgba.end(), {uint8_t(argb >> 16), uint8_t(argb >> 8), uint8_t(argb), 255});
     writeFile(path, image::encodeTga(picture));
 }
+
+// Plays by hand, a few frames at a time: what -console reads from the
+// standard input when the frames it was last given are over.
+class Console {
+public:
+    bool quit() const { return _quit; }
+    // Asks what to do after this frame: presses are added to `presses`, and
+    // said as the options that would repeat them. False to stop the game.
+    bool ask(uint64_t frame, const x86::DirectX::Frame &picture, std::vector<Press> &presses) {
+        if (frame < _until)
+            return true;
+        std::printf("[console] frame %llu\n", static_cast<unsigned long long>(frame));
+        std::fflush(stdout);
+        for (std::string line; next(line);) {
+            std::istringstream words(line);
+            std::string command;
+            std::string rest;
+            words >> command >> std::ws;
+            std::getline(words, rest);
+            const std::string at = std::to_string(frame + 2) + "@" + rest;
+            const int button = command == "key" ? -1 : command == "rightclick" ? 1 : 0;
+            Press press;
+            if (command.empty() || command[0] == '#')
+                continue;
+            if (command == "go") {
+                _until = frame + std::max<uint64_t>(1, std::strtoull(rest.c_str(), nullptr, 0));
+                return true;
+            }
+            if (command == "quit") {
+                _quit = true;
+                return false;
+            }
+            if (command == "shot")
+                savePicture(picture, rest);
+            else if (command == "repeat")
+                repeat(rest);
+            else if ((command == "click" || command == "rightclick" || command == "key") &&
+                     readPress(at.c_str(), button, press)) {
+                presses.push_back(press);
+                std::printf("-%s %s\n", command.c_str(), at.c_str());
+            } else
+                std::printf("go <frames>, click or rightclick <x,y[,frames]>, key <key[,frames]>, shot <file>, "
+                            "repeat <times> <command>; <command>..., quit\n");
+            std::fflush(stdout);
+        }
+        return false;
+    }
+
+private:
+    uint64_t _until = 0;
+    bool _quit = false;
+    std::deque<std::string> _waiting; // what repeat has still to do
+
+    bool next(std::string &line) {
+        if (_waiting.empty())
+            return bool(std::getline(std::cin, line));
+        line = _waiting.front();
+        _waiting.pop_front();
+        return true;
+    }
+
+    void repeat(const std::string &what) {
+        std::istringstream in(what);
+        size_t times = 0;
+        in >> times;
+        std::vector<std::string> commands;
+        for (std::string each; std::getline(in, each, ';');)
+            commands.push_back(each);
+        for (; times > 0; --times)
+            _waiting.insert(_waiting.end(), commands.begin(), commands.end());
+    }
+};
 
 // What the game's sound card and its movies play, by the game's clock: a
 // hundredth of a second asked for each time one starts, as a card does. It's
@@ -234,6 +314,8 @@ int cmdRun(int argc, char **argv) {
         };
         process.fixedDate = x86::Win32Process::kTestDate;
     }
+    game.directX().presentLate = o.presentLate;
+    Console console;
     std::atomic<uint64_t> frames{0};
     auto speedFrom = std::chrono::steady_clock::now();
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
@@ -269,7 +351,7 @@ int cmdRun(int argc, char **argv) {
             std::snprintf(name, sizeof name, "frame_%05llu.tga", static_cast<unsigned long long>(frame));
             savePicture(f, o.shots / name);
         }
-        if (o.until && frame >= o.until)
+        if ((o.until && frame >= o.until) || (o.console && !console.ask(frame, f, o.presses)))
             cpu.requestStop();
     };
     // The last stand-ins called, for where a failure was; with -log, every one.
@@ -304,7 +386,7 @@ int cmdRun(int argc, char **argv) {
             std::fprintf(stderr, "can't write %s\n", o.wav.string().c_str());
         std::printf("sound: %.3f seconds\n", double(recorder->sound().frames()) / recorder->sound().rate);
     }
-    if (o.until && count >= o.until) {
+    if (console.quit() || (o.until && count >= o.until)) {
         std::printf("stopped at frame %llu\n", count);
         return 0;
     }
@@ -328,9 +410,10 @@ const tool::Commands kCommands(
          "<game folder> [-save folder] [-until frame] [-click frame@x,y[,frames]]... [-rightclick frame@x,y[,frames]]... "
          "[-key frame@key[,frames]]... [-shots folder] [-every frames] [-shot frame]... [-fixed-clock instructions-per-ms] "
          "[-wav file] (what it plays, with -fixed-clock) "
-         "[-limit instructions] [-speed frames] [-files] [-log]",
+         "[-limit instructions] [-speed frames] [-present-late] [-files] [-log] [-console]",
          "run Galaxy Angel's program in the x86 emulator, input given by the frame, and "
-         "say how far it gets",
+         "say how far it gets; -console asks what to press every few frames, and -present-late "
+         "draws each frame while the program makes the next, as the player has it",
          cmdRun},
     });
 

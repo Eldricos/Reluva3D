@@ -89,6 +89,10 @@ millisecond make a PC too slow to keep its sound fed.
     where it stopped.
   - On the settings screen: each step's volume.
   - The settings' music comes round after its 84.9 seconds with no gap.
+  - In the first battle: its music (`BGM_S02.wav`, at a gain of 0.45) plays
+    on in step with its file beneath the effects, and one effect was found
+    among them. With so many at once the sum goes past 16 bits now and then
+    and is cut there, as Windows' mixer does *(inferred)*.
   - The [game-files test](../TESTING.md#the-game-files-test) keeps
     checksums of these on a fixed clock.
 
@@ -98,4 +102,4 @@ millisecond make a PC too slow to keep its sound fed.
   to either.
 - What the other values of `\BGM` and `\Se` are.
 - Sounds placed in space: the library can make such buffers (0x62041b4a),
-  and nothing played so far has asked for one. The battles may.
+  and whether the battles use them hasn't been looked at.

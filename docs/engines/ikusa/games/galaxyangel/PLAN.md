@@ -73,11 +73,13 @@ Each phase ends with something that runs, is tested and is committed.
    [DirectShow](../../../../common/x86/directshow.md) playing its files by
    content, not by name. All 59 decode to the pictures FFmpeg's program
    gives, within rounding, and the logo and the opening play in the game.
-8. **The battles** (next): `d3dxof.dll` if they need it, what else
-   Direct3D 8 lacks, and speed with everything on screen. Gate: the first
-   battle won.
-9. **The whole game**: saves and settings, a scripted route for the
-   game-files test (`RELUVA_GALAXYANGEL`), every chapter, every ending.
+8. **The battles** (done): [`d3dxof.dll`](../../../../common/x86/dxfile.md),
+   which reads their models, and quicker drawing of light, smoke and lines.
+   The first battle is won, by a scripted route that's now a step of
+   the [game-files test](TESTING.md#the-game-files-test).
+9. **The whole game** (next): orders in the battles, saves and settings, a
+   scripted route for the game-files test (`RELUVA_GALAXYANGEL`), every
+   chapter, every ending.
 10. **The launcher checklist and a playthrough**: every item of the
     [launcher checklist](../../../../launcher-integration.md#checklist);
     a whole playthrough by a person, compared with the original.
@@ -87,9 +89,10 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### Risks
 
-- **The battles are untried.** They're where most of the 3D is expected
-  *(inferred)*, so it's there that Direct3D 8's stand-in may fall short.
-  Trying a battle early, from a save, is worth it.
+- **Only the first of 22 battles has been played.** Later ones may have
+  more on the screen at once, and [the first](systems/running.md#speed)
+  falls below 60 frames a second in its thick. The graphics card could
+  draw it instead, as it does for LEGO Island.
 - **The original has to be seen running**, for the text's look, the
   movies' timing and the battles' speed. Recordings of this release are
   the first thing to look for; a Japanese Windows XP machine would settle

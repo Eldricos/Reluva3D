@@ -33,6 +33,9 @@
 #            quietest and loudest, the samples they play heard
 #   screens  the title screen's others: the settings, the saved games, and
 #            the way out, said yes to, which ends the program
+#   battle   a new game clicked through its story to the first battle,
+#            which the ships win by themselves, and on into the story: a
+#            frame kept every 500
 # The steps from films on, but for the viewer, are of the 640 x 480 movies,
 # and skipped with the others.
 # A command that fails fails the step. What each prints (paths taken out)
@@ -148,6 +151,21 @@ else()
         record_game(settings 365 -every 365 ${past_logo} -click 165@320,365)
         record_game(saved 365 -every 365 ${past_logo} -click 165@320,327)
         record_game(quit 965 -every 200 ${past_logo} -click 165@320,403 -click 365@260,247)
+    elseif(STEP STREQUAL "battle")
+        # Through the story, taking the first of its choices, to the page
+        # with the saved games; on from there, answering yes; through the
+        # rest, answering no to being taught; then the battle left to run.
+        set(clicks ${past_logo} -click 165@320,290)
+        foreach(frame RANGE 300 6756 24)
+            math(EXPR next "${frame} + 12")
+            list(APPEND clicks -click ${frame}@320,400 -click ${next}@320,170)
+        endforeach()
+        list(APPEND clicks -click 6840@534,445 -click 6880@260,247)
+        foreach(frame RANGE 7000 11296 24)
+            math(EXPR next "${frame} + 12")
+            list(APPEND clicks -click ${frame}@320,219 -click ${next}@320,400)
+        endforeach()
+        record_game(battle 19000 -every 500 ${clicks})
     else()
         message(FATAL_ERROR "Unknown step ${STEP}")
     endif()

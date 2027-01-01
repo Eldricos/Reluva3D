@@ -145,7 +145,7 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const std::files
         plan.choice = kMovieChoice;
         plan.notes = {"The game is on CD 1, its voices on CD 2 and its movies on CD 3 and CD 4, the smaller ones on "
                       "CD 3 alone.",
-                      "The game plays as far as its first conversation so far."};
+                      "The game plays as far as winning its first battle so far."};
         plan.addPatchLabel.clear();
         plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "The folder of another of the game's CDs (or of a copy), or one with the CDs' images";

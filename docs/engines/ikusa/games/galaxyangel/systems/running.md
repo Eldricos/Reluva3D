@@ -34,7 +34,7 @@ From the import tables, and the names looked up as it runs:
 
 | Part | By way of |
 |---|---|
-| Picture | Direct3D 8 (`d3d8.dll`); models from `d3dxof.dll` |
+| Picture | Direct3D 8 (`d3d8.dll`); models read by `d3dxof.dll`, from memory (`Iks3DGrp.dll` 0x1000dd00, 0x1000f8a0, 0x1001bc40) |
 | Sound | DirectSound 8, and the Audio Compression Manager (`MSACM32.dll`) for ADPCM ([sound.md](sound.md)) |
 | Movies | DirectShow, through `ole32.dll` |
 | Text | GDI's fonts ([text.md](text.md)) |
@@ -54,8 +54,11 @@ Nothing in what it imports, or in its text, looks for a CD
 - A new game plays two [movies](../formats/movies.md), then its prologue, and gets to the first conversation, its
   portrait and background drawn. It writes `save\ga00.sav` on the way, by
   way of `save\ga00.tmp`.
-- It draws 80 to 180 frames a second on a computer with four processors, with
-  nothing holding it back.
+- The conversation goes on through the first choices to the first battle,
+  with a page before it where the game can be saved and the settings changed.
+- The battle is in 3D, and `d3dxof.dll` is first called as it loads. The
+  ships fight with no orders given, and can win it so. It ends with the
+  story going on.
 - Without the voices' files, or without the movies' (`gadat100.pak` apart),
   it goes just as far.
 - With DirectShow missing, a movie is passed over, and its file isn't
@@ -75,7 +78,8 @@ and keys on. The PC is:
   Reluva's folder for the game's saves, and is read back from there first, so
   the imported files are never changed;
 - with [DirectShow](../../../../../common/x86/directshow.md) for the
-  [movies](../formats/movies.md#in-reluva), and with a `DirectXFileCreate` that fails: nothing has called it yet.
+  [movies](../formats/movies.md#in-reluva), and with
+  [`d3dxof.dll`](../../../../../common/x86/dxfile.md) for the battles' models.
 
 Frames are held to 60 a second, a screen's usual rate. When Reluva's window
 loses focus the program stops, its clock with it. Closing the window asks
@@ -89,20 +93,28 @@ and pressing keys at the frames given. With `-fixed-clock` the time goes by
 the instructions run, and 1/60 of a second for each frame, so a run repeats
 exactly; `-wav` then keeps what it plays.
 
+### Speed
+
+On a computer with four processors, with nothing holding it back, the
+conversations run at 130 to 220 frames a second. The first battle runs at
+about 115 as it opens, and 29 to 67 in the thick of it. There, a frame is
+about 18 ms of the game's own instructions and 12 ms of drawing. Reluva shows
+a frame one late (`presentLate`), so the two go on at once. Loading the battle
+takes about 11 seconds.
+
 ## Sources and checks
 
 - **Where the facts come from:** the import tables and code of version
   1.00's program and libraries; the program as Reluva runs it. Running it
   without the voices or the movies was tried in an earlier trial.
 - **How it was checked:** played with the mouse in Reluva's window, from the
-  title screen to the first conversation, and paused, gone on with and left.
-  The same way is recorded, a picture every 200 frames, by the
-  [game-files test](../TESTING.md#the-game-files-test). The pictures were
+  title screen to the first conversation, and paused, gone on with and left;
+  from there to the first battle, won, by `reluva-tool ikusa run`. Both are
+  recorded by the [game-files test](../TESTING.md#the-game-files-test). The pictures were
   looked at by eye, not compared with the original running.
 
 ## Open questions
 
-- Whether the battles need calls that the way to the first conversation
-  doesn't.
-- Which way models are read: `Iks3DGrp.dll` imports `DirectXFileCreate`,
-  and `Iks2DGrp.dll` looks it up by name.
+- Whether later battles need calls that the first doesn't.
+- What `Iks2DGrp.dll` looks `DirectXFileCreate` up by name for: the models
+  seen are read by `Iks3DGrp.dll`.

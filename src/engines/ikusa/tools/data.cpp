@@ -11,6 +11,7 @@
 #include "common/parallel.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "common/x_file.h"
 #include "devtools/tool.h"
 #include "engines/ikusa/galaxyangel/describe.h"
 #include "engines/ikusa/galaxyangel/formats/movie.h"
@@ -25,6 +26,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -72,6 +74,10 @@ Error check(const std::vector<uint8_t> &data) {
     case EntryKind::kBitmap: {
         image::Image image;
         return image::decode(data, image);
+    }
+    case EntryKind::kModel: {
+        std::vector<std::shared_ptr<xfile::Object>> objects;
+        return xfile::read(data.data(), data.size(), objects);
     }
     default:
         return Error::success();

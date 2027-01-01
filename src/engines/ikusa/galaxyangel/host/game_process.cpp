@@ -46,6 +46,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
         movieSound = _unheard.get();
     }
     machine.directShowMixer = movieSound;
+    machine.directXFiles = true; // the battles' models
     _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
     _media->directShow()->onFileRead([](const std::string &name, std::vector<uint8_t> &file) {
         if (isMovie(name))
@@ -56,10 +57,6 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // Its text is made of GDI's pictures of characters.
     _process->useEraGdi();
     _process->provideXpCalls();
-    // DirectX's .x files, for the battles: none can be read yet.
-    _process->provideStdcall("d3dxof.dll", "DirectXFileCreate", 1, [](x86::Cpu &) {
-        return 0x88760000u | 854; // DXFILEERR_INTERNALERROR
-    });
 }
 
 Error GameProcess::load() {

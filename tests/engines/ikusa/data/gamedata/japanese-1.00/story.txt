@@ -7,10 +7,10 @@ story/shots/frame_01000.tga: 17b4920785948779
 story/shots/frame_01200.tga: 1e4185cb4e8179a7
 story/shots/frame_01400.tga: bc9d199198e8ca62
 story/shots/frame_01600.tga: 56baf38604dcad23
-story/shots/frame_01800.tga: 1a8174bd11722c3f
+story/shots/frame_01800.tga: db112e23d5ccd28a
 story/shots/frame_02000.tga: c2f08a76288078ef
 story/shots/frame_02200.tga: fc43b4d05763c9ba
 story/shots/frame_02400.tga: 1789cc3a0b43cdcf
 story/shots/frame_02600.tga: 410e2c6a9b7ade33
 story/written/save/ga00.sav: 3ba6924c1ce61110
-story/sound.wav: 324bdf0b19e92503
+story/sound.wav: ce114bc1351e0a5c

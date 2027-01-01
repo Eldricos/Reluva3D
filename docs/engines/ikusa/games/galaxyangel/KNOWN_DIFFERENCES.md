@@ -22,8 +22,7 @@ None yet.
 
 ## Not yet as the original
 
-- **What comes after the first conversation** hasn't been played, the
-  battles among it.
+- **What comes after the first battle** hasn't been played.
 
 ## Additions outside the game
 

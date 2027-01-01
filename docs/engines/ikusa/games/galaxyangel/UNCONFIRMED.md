@@ -19,7 +19,7 @@ for.
 ## Seen running, not traced in the code
 
 - **No CD is asked for.** Reluva gives it none, and nothing complains as far
-  as the first conversation
+  as the first battle's end
   ([running.md](systems/running.md#what-it-asks-of-windows)).
 - **Lines of conversation are 24 pixels apart**
   ([text.md](systems/text.md#drawing-a-character)).
@@ -39,7 +39,9 @@ for.
 
 ## Guessed
 
-None yet.
+- **`d3dxof.dll`'s error numbers**
+  ([dxfile.md](../../../../common/x86/dxfile.md#how-it-works)). The game
+  looks only at whether a call failed.
 
 ## Settled
 
