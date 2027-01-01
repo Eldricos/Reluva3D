@@ -69,6 +69,13 @@ public:
     void speak(uint64_t frame, const std::function<uint32_t(const Playing &)> &start);
     /** The line being spoken; nullptr for none. */
     const Playing *speaking() const { return _speaking ? &*_speaking : nullptr; }
+    /**
+     * How loud a sound is that a script plays at a place by itself, and not
+     * through the lists: not by how far the camera is, but the map's corner,
+     * as the program never says where it's heard from (0x6ae1f0).
+     * @param far Where it's no longer heard.
+     */
+    static float loudnessAt(const Model::Vec3 &place, float far);
     /** Ends it, and with `waiting` those asked for too. */
     void stopSpeech(bool waiting);
 

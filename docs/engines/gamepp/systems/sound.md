@@ -21,6 +21,8 @@ one and `Voice Lines` in the one for speech
 | Command | What it does |
 | ------- | ------------ |
 | `0x307`/`0x0`, `0x1` | Plays an effect (0x5e4910); the second with whether it's played over and over, its speed, volume and pan, in hundredths (0x5e4990) |
+| `0x307`/`0x2` | Plays an effect at a place (0x5e4b20) |
+| `0x307`/`0x14` | How far off those are no longer heard (0x5e2e50) |
 | `0x307`/`0x5` | Stops all of a file's (0x5e4be0) |
 | `0x308`/`0xa` | Plays a line of speech (0x5e2620) |
 | `0x38f`/`0xa`, `0xb` | Starts the list of effects, or of speech |
@@ -45,6 +47,15 @@ are alike, and one of them is taken by chance. The volume falls evenly
 from the nearer distance to the further, where it's 0. The pan is how far
 to the right of the camera the place is, as a share of its distance along
 the ground. With both distances the same it's heard the same everywhere.
+
+### At a place
+
+A shot's sound is played by itself, at a place (0x6ae1f0): in the middle,
+and the quieter the further off, to nothing at the distance set. What it's
+far from should be the camera, but nothing in the program sets that place,
+and in its memory during a mission it's still the map's corner. So a shot
+is loudest there, and with the scripts' distance of 225 most of a map is
+silent.
 
 ### Playing
 
@@ -77,9 +88,6 @@ Reluva's own mixer, and counts time in the game's frames, where the
 program reads the clock. With no sound to play on, each line still takes
 as long. Chance is Reluva's own ([scripts.md](scripts.md)).
 
-Play 3D (`0x307`/`0x2`), for shots, isn't done, and so Set Fade Distance,
-which is for it, does nothing.
-
 ## Sources and checks
 
 - **Where the facts come from:** the program's code at the addresses given,
@@ -88,7 +96,7 @@ which is for it, does nothing.
   in the hosted game: its second reminder 266 frames after the line before,
   and the third 242 after that, in both. The speaker's head, the hint and
   its box then look as the hosted game's. `gamepp.unit.sounds` tries the
-  choosing, the loudness, the sides and the rows.
+  choosing, the loudness, by both ways, the sides and the rows.
 - **Not checked:** how it sounds, which nobody has listened to.
 - **Confidence:** from the code.
 

@@ -9,7 +9,6 @@
 #include "engines/gamepp/formats/script_libraries.h"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace reluva::gamepp {
@@ -81,7 +80,7 @@ void SoundCommands::stopEffect(const std::string &file) {
 }
 
 void SoundCommands::addDirect() {
-    enum : uint32_t { kPlay = 0, kPlayComplex = 1, kStop = 5, kSetFadeDistance = 0x14, kPlayOfSet = 0xa };
+    enum : uint32_t { kPlay = 0, kPlayComplex = 1, kPlayAt = 2, kStop = 5, kSetFadeDistance = 0x14, kPlayOfSet = 0xa };
     const auto fileOf = [this](ScriptCall &c) {
         const ScriptResource *r = _machine.templates().resource(c.bits(0));
         return r ? r->file : std::string();
@@ -99,8 +98,11 @@ void SoundCommands::addDirect() {
         start(fileOf(c), c.bits(kPart) != 0, c.number(3 * kPart) * kHundredth, c.number(4 * kPart) * kHundredth);
     });
     _machine.setCommand(kSoundEffect, kStop, [this, fileOf](ScriptCall &c) { stopEffect(fileOf(c)); });
-    // Of sounds played at a place, which only Play 3D does.
-    _machine.setCommand(kSoundEffect, kSetFadeDistance, [](ScriptCall &) {});
+    _machine.setCommand(kSoundEffect, kSetFadeDistance, [this](ScriptCall &c) { _fadeDistance = c.number(0); });
+    _machine.setCommand(kSoundEffect, kPlayAt, [=, this](ScriptCall &c) {
+        if (const float volume = SoundEnvironment::loudnessAt(vectorOf(c.at(kPart)), _fadeDistance); volume > 0)
+            start(fileOf(c), false, volume, 0);
+    });
     _machine.setCommand(kVoice, kPlayOfSet, [this](ScriptCall &c) { play(Kind::kSpeech, fileAt(c, 0), false, 1, 0); });
 }
 

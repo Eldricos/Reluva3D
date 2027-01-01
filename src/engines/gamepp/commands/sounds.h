@@ -54,6 +54,7 @@ private:
     const SettingsCommands &_settings;
     audio::Mixer *_mixer = nullptr;
     SoundEnvironment _environment;
+    float _fadeDistance = 10000; ///< Where a sound played at a place is no longer heard.
     std::map<std::string, std::shared_ptr<const audio::Sound>> _effects; ///< nullptr for one that isn't there.
     std::multimap<std::string, audio::SoundHandle> _playing;             ///< Those a script can stop by their file.
     audio::SoundHandle _speech = audio::kNoSound;

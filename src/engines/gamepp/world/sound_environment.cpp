@@ -127,6 +127,11 @@ void SoundEnvironment::speak(uint64_t frame, const std::function<uint32_t(const 
     dropUnplayed(of);
 }
 
+float SoundEnvironment::loudnessAt(const Model::Vec3 &place, float far) {
+    const float away = std::sqrt(place[0] * place[0] + place[1] * place[1] + place[2] * place[2]);
+    return away < far ? (far - away) / far : 0;
+}
+
 void SoundEnvironment::stopSpeech(bool waiting) {
     _speaking.reset();
     if (waiting)

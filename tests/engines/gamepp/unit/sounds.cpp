@@ -95,6 +95,11 @@ void testEffects(const std::filesystem::path &) {
     CHECK(chosen.size() == 8 && !chosen.contains("i"));
 }
 
+void testAtAPlace(const std::filesystem::path &) {
+    CHECK(near(SoundEnvironment::loudnessAt({3, 0, -4}, 10), 0.5f) && SoundEnvironment::loudnessAt({}, 10) == 1);
+    CHECK(SoundEnvironment::loudnessAt({0, 10, 0}, 10) == 0 && SoundEnvironment::loudnessAt({0, 99, 0}, 10) == 0);
+}
+
 void testSpeech(const std::filesystem::path &) {
     SoundEnvironment e;
     std::mt19937 random(1);
@@ -154,6 +159,7 @@ void testSubtitleNames(const std::filesystem::path &) {
 } // namespace
 
 static const reluva::test::Suite kSuite("gamepp.unit.sounds", {{"places", testPlaces},
+                                                               {"at a place", testAtAPlace},
                                                                {"effects", testEffects},
                                                                {"speech", testSpeech},
                                                                {"subtitle_names", testSubtitleNames}});
