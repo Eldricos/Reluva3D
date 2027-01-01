@@ -325,7 +325,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at (Try At), and, in a game with abilities to find, which it's tried with (Try Abilities, [below](#trying-a-level)) |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After, and whether the players' cheats work, Cheats Allowed (`cheats`, [front-end.md](front-end.md#cheats)) (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); and the episodes (Episodes, [below](#episodes)); and health, the game's weapons and its boosts (Health, Weapons and Boosts, [below](#the-games-own-weapons)); and the items to carry (Items, [below](#the-games-own-items)); and the objects beyond every game's (Objects, the last: Item Boxes, Devices and Bonus Letters, then Trigger Areas, Spawners, Screen Shakes, Rising Liquids, Crushers and Auto-Scrolls, each Yes or No, game.ini's `objects`, [below](#boxes-devices-and-letters)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), the ladders' speed (Ladder Speed, `ladder`) and whether the player clings to walls (Wall Cling, `wall_cling`; on, with its Cling Slide and Wall Kick), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After, and whether the players' cheats work, Cheats Allowed (`cheats`, [front-end.md](front-end.md#cheats)) (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); and the episodes (Episodes, [below](#episodes)); and health, the game's weapons and its boosts (Health, Weapons and Boosts, [below](#the-games-own-weapons)); and the items to carry (Items, [below](#the-games-own-items)); and the objects beyond every game's (Objects, the last: Item Boxes, Devices and Bonus Letters, then Trigger Areas, Spawners, Screen Shakes, Rising Liquids, Crushers and Auto-Scrolls, then Crates and Ropes, each Yes or No, game.ini's `objects`, with Crate Push and Rope Swing (`push`, `rope_pump`) for a game with them, [below](#boxes-devices-and-letters)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), in a game of episodes the episode's, with an Episode row to switch to another ([below](#episodes)), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -736,7 +736,12 @@ area, a liquid, a crusher and an auto-scroll are areas, sized and moved
 as a zapper's is, each in its own colour; a trigger area's, a
 spawner's and the switches' Target picks an event as it does a door.
 Tried, a level's events play as in the game, a shake moving the view
-too.
+too. The rows after those turn on Crates and Ropes
+([objects.md](objects.md#crates-and-ropes)), listed among the
+Mechanisms; a rope is drawn in the editor hanging its Length straight
+down, in its own colour, so that where it reaches can be seen. The
+ladder, vine and slick tiles are the engine's 108 to 111, and a game's
+own tiles are given those kinds by a tile's Kind.
 
 An Item Box's rows are its own, then those of the pickup its Holds row
 chooses (of the pickups the game offers, so Health only in a game with
@@ -1019,7 +1024,9 @@ the next step.
   from the Objects page by the mouse, finds the Item Box offered only
   then, places one, sets what it holds and its rows, sees another
   pickup clear the rows of the one before and its own kept, and saves
-  `objects`; `platformer.unit.episodes` (editor) makes a game of
+  `objects`; `platformer.unit.climbing` (editor) turns Crates on from
+  the Objects page and Wall Cling from the Tiles page by the mouse,
+  places a crate and saves both to game.ini; `platformer.unit.episodes` (editor) makes a game of
   one two episodes and refuses a bad id and one in another case, makes
   a level in the second's folder, renames its first level, which its
   start follows and the first's doesn't, won't delete it, switches back,

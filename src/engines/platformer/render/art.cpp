@@ -667,6 +667,40 @@ void drawTiles(image::Image &img) {
         Painter p = at(tile::kSecretStone);
         stoneBlock(p);
     }
+    // Two rails and three rungs, the wood's grain in the rails; see-through between them.
+    at(tile::kLadder).each([](int x, int y) {
+        if (x == 2 || x == 13)
+            return 'k';
+        if (x == 3 || x == 12)
+            return y % 5 == 0 ? 'y' : 'Y';
+        if (x > 3 && x < 12 && (y % 5 == 2 || y % 5 == 3))
+            return y % 5 == 2 ? 'Y' : 'y';
+        return '.';
+    });
+    // A vine: two strands twisting about the middle, leaves off them; its end, the strands coming to a point.
+    for (const int t : {tile::kVine, tile::kVineEnd})
+        at(t).each([t](int x, int y) {
+            const int bend = (y / 2) % 4;
+            const int left = 6 + (bend == 1 || bend == 2 ? 1 : 0);
+            const int right = 9 - (bend == 1 || bend == 2 ? 1 : 0);
+            if (t == tile::kVineEnd && y > 11)
+                return y < 15 && x == 7 + (y % 2) ? 'g' : '.';
+            if (x == left || x == right)
+                return y % 3 == 0 ? 'G' : 'g';
+            if (y % 8 == 3 && (x == 3 || x == 4 || x == 5))
+                return x == 3 ? 'G' : 'g';
+            if (y % 8 == 7 && (x == 10 || x == 11 || x == 12))
+                return x == 12 ? 'G' : 'g';
+            return '.';
+        });
+    // Polished metal, lines of shine across it: nothing holds to it.
+    at(tile::kSlickWall).each([](int x, int y) {
+        if (x == 0 || y == 0)
+            return 'W';
+        if (x == 15 || y == 15)
+            return 'K';
+        return (x + y) % 7 == 0 ? 'w' : (x + y) % 7 == 1 ? 'W' : 'C';
+    });
 }
 
 void describeTiles(std::vector<TileInfo> &info) {
@@ -715,6 +749,10 @@ void describeTiles(std::vector<TileInfo> &info) {
     }
     for (const int t : {tile::kCrackedBrick, tile::kCrackedRock})
         set(t, side::kAll, Slope::kNone, TileKind::kBreakable);
+    set(tile::kLadder, 0, Slope::kNone, TileKind::kLadder);
+    for (const int t : {tile::kVine, tile::kVineEnd})
+        set(t, 0, Slope::kNone, TileKind::kVine);
+    set(tile::kSlickWall, side::kAll, Slope::kNone, TileKind::kSlick);
     info[tile::kSecretDirt].front = true;
     info[tile::kSecretStone].front = true;
     info[tile::kBush].front = true;
@@ -1627,6 +1665,39 @@ void drawObjectives(SheetBuilder &b) {
                ".....kYYYk.kYYYk", ".....kkkkk.kkkkk"});
 }
 
+// Climbing: the hero on a ladder, from behind, a hand up on each side in turn; against a wall, facing it, a hand
+// and a boot to it; and a crate to push, planks braced across. After the rest, so that the frames before keep
+// their places.
+void drawClimbing(SheetBuilder &b) {
+    for (int i = 0; i < 2; ++i) {
+        Painter p = b.add("player.ladder" + std::to_string(i), 16, 24);
+        p.grid(0, 0, kBackHead);
+        p.grid(0, 9, kBodyArmsUp);
+        p.grid(0, 16, kLegsClimb, i == 1);
+        p.grid(2, i ? 1 : 4, {"ss"});
+        p.grid(12, i ? 4 : 1, {"ss"});
+    }
+    {
+        Painter p = b.add("player.cling", 16, 24);
+        p.grid(0, 0, kHeadUp);
+        p.grid(0, 9, kBodyUp);
+        p.grid(0, 16, kLegsJump);
+        p.grid(13, 7, {"ss", "ss"});
+    }
+    b.add("crate", 16, 16).each([](int x, int y) {
+        if (x == 0 || y == 0 || x == 15 || y == 15)
+            return 'k';
+        if (x == 1 || y == 1 || x == 14 || y == 14)
+            return 'K';
+        // A brace from corner to corner, the planks' joins across.
+        if (std::abs(x - y) <= 1)
+            return x == y ? 'Y' : 'k';
+        if (y == 5 || y == 10)
+            return 'K';
+        return (x * 3 + y) % 11 == 0 ? 'Y' : 'y';
+    });
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1640,6 +1711,7 @@ SpriteSheet makeSprites() {
     drawHealthAndWeapons(b);
     drawCarried(b);
     drawObjectives(b);
+    drawClimbing(b);
     return sheet;
 }
 

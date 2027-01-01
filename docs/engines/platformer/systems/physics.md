@@ -6,7 +6,9 @@
 
 The player walks, jumps, bounces on a pogo stick, climbs poles, grabs the
 edges of ledges and pulls up onto them, and shoots ahead, up, or (in the
-air or on a pole) down. On the world map, they walk in eight directions
+air or on a pole) down. A game can give them more to climb: ladders and
+vines, walls to cling to and jump off, and ropes to swing on, each
+only where the game's tiles, game.ini or objects have it. On the world map, they walk in eight directions
 instead, and jump to go into a level. Two can play together, in one view
 ([two players](#two-players)).
 
@@ -150,6 +152,78 @@ it. Up climbs at `climb`, down slides at `slide`, off its bottom onto the
 ground or into the air. Jump leaps off it, with half a held jump's time.
 Shooting on a pole is in any direction, up, down or across.
 
+### Ladders and vines
+
+A `kind=ladder` tile ([tiles-ini.md](../formats/tiles-ini.md#tilesini))
+is a ladder. Up, with the middle of the body or the feet on one, takes
+hold of it, standing or in the air, where the player is: unlike a pole,
+which puts them at its middle, a ladder is a whole tile wide, and can
+be more. Up and down climb at game.ini's `ladder` (16 units a tick, a
+pixel), up stopped by a ceiling; left or right climbs along it at that
+speed while there's more ladder that way, the next tile, and else steps
+off at once, at a walk, into the air. Down onto ground, a platform or a
+crate, they stand; another ladder's top below is climbed on through.
+Off its bottom into the air, they fall. Jump leaps off, with half a held
+jump's time, as off a pole. Shooting on one is in any way, up, down or
+across, as on a pole, and stops the climb while the shot shows. The
+view settles on a player on one as on one standing.
+
+A ladder tile with no ladder tile above it is its top, and a floor from
+above, as a tile solid on top is: climbed up out of it, the player
+stands on it; walking, they walk over it; jumped up into from under,
+they pass through it. Down, standing on it, takes hold, 4 pixels into
+it, as a pole is from its top. Enemies don't climb: they walk over a
+ladder's top as a floor, and through the rest, as does all that falls.
+On a world map a ladder tile is nothing but what its `solid` says.
+
+A `kind=vine` tile is climbed as a ladder, but held by the hands: it
+hangs, from a ceiling or a branch, and has no top to stand on. Up holds
+it with the hands in one; climbing up stops with the hands at its top
+or the head at the ceiling, and down past its end, the hands leaving
+it, lets go. A vine or net drawn as a game likes, a chain, a web, is
+this kind.
+
+A ladder and a pole differ in this: a pole is a line, held at its
+middle, slid down fast (`slide`), its top no floor; a ladder is a tile
+wide or more, climbed the same speed up and down, along, and its top
+stood on. Both are climbed by the same code's jump and shooting.
+
+### Clinging to walls
+
+In a game with `wall_cling=1` in game.ini's `[player]` (it's 0, off,
+unless set), a player falling against a wall, held towards it, clings
+to it, if it's a wall of tiles beside the hands, flat, solid on that
+side, and neither `kind=slick` nor a hazard; a box shut is such a wall.
+Crushers, crates and platforms, which move, aren't clung to, nor is a
+wall in water. A ledge's edge in reach is caught before the wall is
+clung to. Clinging, they slide down at `cling_slide` (8 units a tick,
+half a pixel; 0 holds them still), onto the floor below, and fall on
+from the wall's end. Let go of, or away pressed, they fall; down lets
+go and keeps them off walls for 20 ticks. Jump kicks them off, away
+from the wall, at `wall_kick` (32, 2 pixels a tick) across and a jump
+up with half a held jump's time; for 12 ticks the kick, not the
+player's steering, takes them, so that held towards the wall they're
+carried off it, and can cling to one across from it. There's no
+shooting while clinging, as there's none hanging from a ledge. Each of
+two players clings alone.
+
+### Ropes
+
+A rope ([objects.md](objects.md#crates-and-ropes)) is taken hold of
+with Up, the hands within 6 pixels of it and at least 8 pixels below
+where it hangs, standing or in the air; the player's speed along its
+swing goes into it. On it, the hands are at their place along it, the
+body hanging from them; left and right swing it, and up and down climb
+it at `ladder`, not into a wall; down past its end lets go. Jump lets
+go with its swing's speed where they held it, across and up or down, to
+96 units a tick at most, and half a jump up; for 20 ticks that speed,
+not the player's steering, takes them, and for 15 no rope, pole, ladder
+or ledge is caught. There's no shooting on a rope.
+
+**God Mode and No-Clip** ([front-end.md](front-end.md#debug-keys)):
+God Mode changes nothing of climbing; No-Clip lets go of a ladder, vine,
+wall or rope, and flies.
+
 ### Ledges
 
 Falling against a wall whose top is between the player's hands now and
@@ -234,6 +308,9 @@ Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#pl
 | `spring` | 80 | About 3 tiles up, 7½ with jump held |
 | `swim`, `water_walk`, `water_gravity`, `water_fall` | 20, 12, 1, 16 | A stroke up of about 13 pixels; half the speed walking; sinking a pixel a tick at most |
 | `knock_back`, `knock_up`, `hurt_ticks` | 24, 32, 90 | With health, a hit's throw, a walk's speed across and about a tile up, and a second and a half out of reach |
+| `ladder` | 16 | A pixel a tick up, down and along a ladder or vine, and up and down a rope |
+| `wall_cling`, `cling_slide`, `wall_kick` | 0, 8, 32 | Off; with it on, half a pixel a tick sliding down a wall, and 2 pixels a tick across jumping off it |
+| `push`, `rope_pump` | 8, 48 | Half a pixel a tick pushing a crate; a rope swung higher each tick it's pushed its way ([objects.md](objects.md#crates-and-ropes)) |
 | `boost_jump`, `boost_walk` | 130, 150 | A jump boost's jump and a speed boost's walk, in percent: about 6 tiles high held, and 2¼ pixels a tick ([objects.md](objects.md#boosts)) |
 
 ### The view
@@ -316,7 +393,10 @@ it ([objects.md](objects.md#the-world-map)).
 
 `World::tickPlayer` and what it calls (`src/engines/platformer/game/player.cpp`);
 the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
-`src/engines/platformer/game/world.cpp`; enemies on springs and in
+`src/engines/platformer/game/world.cpp`, a ladder's top in
+`World::tileAt`; ladders, vines, clinging and ropes in
+`src/engines/platformer/game/climbing.cpp` (`tryGrabClimb`,
+`tickLadder`, `canCling`, `tickCling`, `tryGrabRope`, `tickRope`); enemies on springs and in
 water in `World::fall` and `World::walk`, with `enemyInWater` and
 `enemyUp` (`src/engines/platformer/game/actors.cpp`); the view's
 `Camera::follow` in `src/engines/platformer/render/view.cpp`, with
@@ -334,7 +414,22 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
   the genre; its numbers were chosen here, a throw that clears an
   enemy's width before the player steers again, and the steering locked
   only in the air, so that a throw onto the ground doesn't leave the
-  player stuck.
+  player stuck. Ladders, vines, clinging to walls with a jump off them,
+  and ropes to swing on are ideas of the genre, each a choice a game
+  makes, so that one in the plainer style of its early games, poles and
+  ledges alone, has none; how each works was decided here: a ladder
+  held where the player is and climbed along, since it's wide, rather
+  than centred as a pole, and stepped off at once at its side so that
+  one a tile wide doesn't hold the player a moment; its top a floor the
+  world makes of the tile, so that a game needs no second tile for it;
+  a vine held by the hands, as it hangs; a wall clung to only while
+  held towards, so that letting go is as easy as pressing away, with a
+  kick's steering locked long enough that held the same way the jump
+  still leaves the wall; and a rope a pendulum in whole numbers, as
+  everything the world moves is, let go of with the speed of its swing
+  so that a swing is a way across a gap. The numbers were set by
+  playing: a ladder as fast as a pole climbed, a slide slow enough to
+  aim a kick, and a kick that clears a tile.
 - **How it was checked:** `platformer.unit.twoplayers`' `camera` case
   has both in the view while they're near, the first in it once they're
   too far apart, and the second brought to the first after
@@ -354,6 +449,16 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
   enemy over springs and water with `enemy_springs=0` and
   `enemy_water=0` tick for tick as over plain ground and air, and plays
   on the same from a game saved mid-bounce and mid-sink;
+  `platformer.unit.climbing` climbs a ladder tick by tick at `ladder`,
+  stands on its top, takes hold from it with down and climbs down to the
+  floor, jumps and steps off it, climbs along one two tiles wide and
+  shoots down from it, and has a walker walk over its top; climbs a vine
+  to its ceiling and lets go past its end; clings to a wall, slides at
+  `cling_slide`, kicks off at `wall_kick` and is carried away held
+  towards it, lets go, and clings to neither a slick wall nor any in a
+  game without `wall_cling`; swings on a rope; has two players on one
+  ladder; lets No-Clip fly off a ladder; and plays each on the same from
+  a game saved mid-climb, mid-slide and mid-swing;
   `platformer.unit.sample` finds the cloud island's beetle thrown up by
   its spring. `platformer.unit.events` checks swimming and drowning in a
   rising liquid's water, its lava's hurt, being crushed, and the view on

@@ -143,6 +143,16 @@ Not applicable: there is no original.
   and ending, which are typed in another program, and an episode's
   abilities are set in game.ini, not on the Episodes page
   ([game-ini.md](formats/game-ini.md#episodes)).
+- **Ladders, wall clinging, crates and ropes are simple.** Enemies don't
+  climb ladders or vines, nor cling, push crates or swing
+  ([physics.md](systems/physics.md#ladders-and-vines)). A player clings
+  only to a wall of tiles, not a crusher, crate or platform, and never
+  shoots clinging or on a rope. A crate is pushed one at a time, never a
+  row; it isn't pushed into a player or enemy, is never pulled, floats
+  on no water and is thrown by no spring; a crusher breaks it rather
+  than being stopped by it. A rope is swung only by those on it, passes
+  through walls when no one holds it, and hangs only from a tile, not
+  a platform ([objects.md](systems/objects.md#crates-and-ropes)).
 
 ## Additions outside the game
 

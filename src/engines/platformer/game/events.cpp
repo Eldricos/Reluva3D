@@ -25,17 +25,19 @@ constexpr int kShakeEase = 10;
 // Walls stop the part of a body above its feet as walking does, so that a push meets a step as a walk does.
 constexpr int kPushMargin = kPlayerHalfWidth + kUnit;
 
-// Pushed off what they stood on, the pole they held or the ledge they hung from or climbed onto, the player falls
-// from there; a pole or ledge isn't caught again at once, as one let go of isn't.
+// Pushed off what they stood on, the pole, ladder, rope or wall they held, or the ledge they hung from or climbed
+// onto, the player falls from there; none of those is caught again at once, as one let go of isn't.
 void letGo(Player &p) {
     if (p.state != PlayerState::kGround && p.state != PlayerState::kHang && p.state != PlayerState::kClimb &&
-        p.state != PlayerState::kPole)
+        p.state != PlayerState::kPole && p.state != PlayerState::kLadder && p.state != PlayerState::kCling &&
+        p.state != PlayerState::kRope)
         return;
     if (p.state != PlayerState::kGround)
         p.noGrab = 20;
     p.state = PlayerState::kAir;
     p.stateTicks = 0;
     p.platform = -1;
+    p.hold = -1;
 }
 
 } // namespace
@@ -153,6 +155,10 @@ void World::squash(int which) {
 
 void World::crushed(Actor &e) {
     e.alive = false;
+    // What stood on a crate now stands on nothing: it falls.
+    for (int i = 0; i < _count; ++i)
+        if (Player &p = _players[size_t(i)]; e.type == ActorType::kCrate && p.platform == int(&e - _actors.data()))
+            p.platform = -1;
     Actor zap;
     zap.type = ActorType::kZap;
     zap.x = e.x;
@@ -163,7 +169,7 @@ void World::crushed(Actor &e) {
     add(zap);
     sound(Sfx::kBreak);
     // As one fallen out of the level: beaten all the same, for what it works and its collection.
-    if (e.state != kStunned)
+    if (e.state != kStunned && e.type != ActorType::kCrate)
         beaten(e);
 }
 
@@ -204,14 +210,15 @@ void World::crushPlayers(const Actor &a, const Box &now, int step, int index) {
 
 void World::crushEnemies(const Actor &a, const Box &now, int step) {
     const Box was = a.box();
+    // Crates as enemies: pushed while there's room, broken where there's none.
     for (Actor &e : _actors) {
-        if (!e.alive || !isEnemyType(e.type) || e.state == kAttached || e.x + e.halfWidth <= now.left ||
-            e.x - e.halfWidth >= now.right)
+        if (!e.alive || (!isEnemyType(e.type) && e.type != ActorType::kCrate) || e.state == kAttached ||
+            e.x + e.halfWidth <= now.left || e.x - e.halfWidth >= now.right)
             continue;
         if (step > 0 && e.y > was.bottom && e.y - e.height < now.bottom) {
             const int want = now.bottom + e.height;
             int platform = -1;
-            if (floorBetween(e.x, e.halfWidth, e.y, want, &platform) >= 0) {
+            if (floorBetween(e.x, e.halfWidth, e.y, want, &platform, int(&e - _actors.data())) >= 0) {
                 crushed(e);
                 continue;
             }

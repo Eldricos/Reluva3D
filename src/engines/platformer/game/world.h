@@ -134,7 +134,12 @@ enum class ActorType : uint8_t {
     kFlood,    // water or lava in its area, under a top that moves: Actor::homeY
     kCrusher,  // a solid block that drops and rises
     kScroll,   // moves the view across its area, the players kept in it
+    kCrate,    // a block the players push, falling, solid on every side
+    kRope,     // a rope hanging from its tile, swung on: Actor::homeX and homeY where it hangs from
 };
+
+/** A rope's angles are in this many parts of a whole turn, fine enough that a swing slows smoothly. */
+constexpr int kRopeTurn = 1 << 20;
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
 inline bool isEnemyType(ActorType type) {
@@ -233,7 +238,8 @@ struct Actor {
                        // a shot's weapon, by its place in Project::weapons, -1 the blaster; a bomb's item, by its
                        // place in Project::items; a box's BoxBy bits; a device's DeviceBy bits; a word's 1 for an
                        // extra life; a trigger's 1 to work each time; a shake's strength, in pixels; a flood's 1 for
-                       // lava; a crusher's 1 to drop once each time it's worked
+                       // lava; a crusher's 1 to drop once each time it's worked; a rope's angle from straight down, in
+                       // kRopeTurn parts of a turn, positive to the right
     int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
                        // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
                        // level's teleporter worked by touch; a collection's members at the start; a dart's damage, 0
@@ -243,8 +249,8 @@ struct Actor {
                        // end; a shake's ticks; a crusher's speed rising
     int homeX = 0; // where it started, for those that go back; a carried enemy's feet from its boss's, facing right;
                    // a spawner's reach to a player, 0 any; a crusher's lowest feet; an auto-scroll's view's left
-                   // (or top, going up or down)
-    int homeY = 0; // a flood's top; a crusher's feet at rest
+                   // (or top, going up or down); where a rope hangs from, across
+    int homeY = 0; // a flood's top; a crusher's feet at rest; where a rope hangs from, with homeX
     int dx = 0; // a platform's, shooter's, wanderer's or auto-scroll's way; a game's enemy's step of its pattern, or a
                 // carried one's places back to its boss; a box's 1 when its pickup is the actor after it; a
                 // spawner's enemies brought; a crusher's ticks waiting up
@@ -253,7 +259,7 @@ struct Actor {
                 // down
     int speed = 0;  // a platform's, wanderer's, flood's or auto-scroll's; a zapper's ticks off; a game's enemy's ticks
                     // left stopped by a shot; a weapon's or a boost's item's shots or ticks; a spawner's ticks between;
-                    // a crusher's dropping
+                    // a crusher's dropping; a rope's swing, in kRopeTurn parts of a turn a tick
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
                     // map's entrance not done, a secret not found, a light lit, a darkness dark, an exit hidden, a
                     // collection not done, a box shut, a device working, a word not spelt, a trigger able to work, a
@@ -278,6 +284,12 @@ struct Actor {
     Box box() const { return {x - halfWidth, y - height, x + halfWidth, y}; }
 };
 
+/**
+ * A rope's point `along` units down it from where it hangs, as it swings
+ * now (its Actor::value), in the world's units.
+ */
+void ropePoint(const Actor &rope, int along, int &x, int &y);
+
 /** What the player is doing. */
 enum class PlayerState : uint8_t {
     kGround,
@@ -288,8 +300,11 @@ enum class PlayerState : uint8_t {
     kClimb, // up onto a ledge
     kDoor,  // going in at the exit
     kDead,
-    kMap,  // walking a world map
-    kWarp, // going by a level's teleporter, for kWarpTicks
+    kMap,    // walking a world map
+    kWarp,   // going by a level's teleporter, for kWarpTicks
+    kLadder, // on a ladder or a vine
+    kCling,  // to a wall, sliding down it (Tuning::wallCling)
+    kRope,   // on a rope, swinging with it: Player::hold
 };
 
 /** The player, in the world's units, by the feet. */
@@ -333,6 +348,9 @@ struct Player {
     int knock = 0;       // ticks left of being thrown back by a hit, steering nothing, while in the air
     int boost = 0;       // the Boost had, kBoostNone for none
     int boostTicks = 0;  // and its ticks left
+    int kick = 0;        // ticks left of a jump off a wall, in which the air's steering is the jump's
+    int hold = -1;       // the rope held, by its place in actors(); -1 for none
+    int holdAt = 0;      // how far down it from where it hangs the hands are, in units
 
     /** The space it takes up in the world. */
     Box box() const;
@@ -532,8 +550,9 @@ public:
     /** A key gem of each colour held, at least: the debug keys' and the cheats' supplies. */
     void giveKeys();
     /**
-     * Whether a player's body is in a tile solid on every side: there, No-Clip
-     * turned off would leave them stuck, so the debug key keeps it on.
+     * Whether a player's body is in a tile solid on every side, a crusher or
+     * a crate: there, No-Clip turned off would leave them stuck, so the debug
+     * key keeps it on.
      */
     bool inWall(int which) const;
     /** Whether the player can do it, by the Ability bits carried. */
@@ -636,6 +655,15 @@ private:
     const Actor *teleportTarget(const Actor &from) const;
     void startWarp(const Actor &to);
     bool tryGrabPole(bool below);
+    bool tryGrabClimb(bool below);
+    bool holdsClimb(int x, int y, TileKind kind) const;
+    void tickLadder(const Controls &in, int want);
+    bool canCling(int wall) const;
+    void tickCling(const Controls &in, int want);
+    bool tryGrabRope();
+    void tickRope(const Controls &in, int want);
+    void leaveRope(Player &p);
+    bool pushCrate(int dir);
     bool tryGrabLedge(int want, int oldTop);
     bool onLedgeTile() const;
     TileKind groundKind() const;
@@ -732,6 +760,11 @@ private:
     void tickFlood(Actor &a);
     void tickCrusher(Actor &a, int index);
     void tickScroll(Actor &a);
+    // Crates and ropes: climbing.cpp.
+    void tickCrate(Actor &a, int index);
+    bool moveCrate(Actor &a, int index, int dx);
+    void tickRopeActor(Actor &a, int index);
+    bool ropeClear(const Actor &rope, int angle, int index) const;
     void startScroll(Actor &a);
     void holdInView();
     void workEvent(Actor &a);
@@ -784,7 +817,9 @@ private:
     std::vector<int> _platforms;  // where in _actors the platforms are, for the floors they make
     std::vector<int8_t> _arrows;  // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
     std::vector<uint8_t> _blocks; // each tile's 1 while a box makes it solid; empty in a level without boxes
-    std::vector<int> _solids;     // where in _actors the crushers are, solid on every side
+    std::vector<int> _solids;     // where in _actors the crushers and crates are, solid on every side
+    std::vector<int> _crates;     // and the crates, pushed
+    std::vector<int> _ropes;      // and the ropes, taken hold of
     std::vector<int> _floods;     // and the Rising Liquids, for what's in them
     std::vector<int> _scrolls;    // and the Auto-Scrolls, for who's kept in their view
     std::array<Player, 2> _players;

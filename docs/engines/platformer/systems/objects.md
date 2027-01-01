@@ -398,7 +398,7 @@ top hurts as a hazard tile does, with health a hit of `hazard_damage`
 and a moment out of reach, so a player in it is hurt again after; it
 doesn't harm enemies. A level saved part way keeps where its top is.
 
-**A crusher** is a wall on every side: the player and enemies walk
+**A crusher** is a wall on every side, as a crate is ([below](#crates-and-ropes)): the player and enemies walk
 into its sides, bump their heads on its bottom and stand on its top,
 which carries them down and up as a platform does; a shot stops at it
 and breaks nothing behind it. It drops through platforms and stops on
@@ -443,6 +443,63 @@ through them, and the view's edges don't hold them either.
 
 In a game of two, both players are kept in an auto-scroll's view, each
 crushed alone, and a spawner's `near` counts either.
+
+### Crates and ropes
+
+A game whose game.ini's `objects` has `crate` or `rope`
+([game-ini.md](../formats/game-ini.md#game)) can put them in its
+levels; in another the editor doesn't offer them and a level places
+none, so a game of the genre's plainer kind, with none, plays as it
+did.
+
+| Type | Size | What | Properties |
+|---|---|---|---|
+| `crate` | 1 x 1 | Crate: a block a player pushes by walking into it, which falls, is stood on and presses floor plates | `skill` |
+| `rope` | 1 x 1 | Rope: hangs from the top of its tile's middle, Length tiles long; Up takes hold of it, left and right swing it, jump lets go with the swing's speed | `length` (Length: 1 to 32 tiles; 5), `skill` |
+
+**A crate** is solid on every side, as a crusher is, and is seen by
+all that sees one: the players and enemies walk into its sides, bump
+their heads on its bottom and stand on its top, which isn't dropped
+through; a shot stops at it; a ledge with one on it has no room, and
+isn't caught; a crusher's push, or a scroll's, finds no room below on
+it; a player in one has No-Clip kept on, as in a wall. A player walking
+into its side on the ground pushes it, at game.ini's `push` (8 units a
+tick, half a pixel), and goes on after it as far as it went; walls stop
+it, a step as much as a wall, and so do another crate, a crusher, and a
+player or enemy in its way, which it doesn't push: one crate at a time
+is pushed, never a row of them. Of a stack, the lowest is pushed and
+the rest ride on it. Both players pushing it together push it at both
+their speeds. It falls as a stunned enemy does, at the engine's gravity,
+and lands on floors, a ladder's top, platforms, crushers, other crates,
+and on a player's or an enemy's head, resting there till they're from
+under it. Water doesn't buoy it, nor does a spring throw it: it's heavy.
+A conveyor and a platform carry it, with what stands on it. Resting on
+a floor plate, it holds the plate down as a stunned enemy does. A
+crusher coming down on it pushes it down while there's room and breaks
+it where there's none, and lifts it rising, breaking it against a
+ceiling; broken, it's gone, with a flash and a sound, and what stood on
+it falls. A bridge switched back on waits for a crate to be clear, as
+for a player. Bombs and shots don't harm it. A level saved while one is
+pushed or falling keeps where it is and how fast it falls.
+
+**A rope** hangs still till someone takes hold: Up with the hands
+within 6 pixels of it, from the ground or in the air, as a pole is
+taken hold of ([physics.md](physics.md#ropes)). It swings as a
+pendulum, in whole numbers, pulled back towards straight down by the
+sine of its angle over how far down it the first player on it holds,
+and slowing a 512th each tick; left and right held speed it by
+game.ini's `rope_pump` each tick, so held the way it swings, it swings
+higher, at most 70 degrees either way. Up and down climb it at `ladder`;
+down past its end lets go. Jump lets go with the speed its swing had
+where they held it, across and up or down, and a small jump: for 20
+ticks that speed, not the player's steering, takes them. Let go of, it
+slows by a 64th each tick and comes to rest. It passes through walls
+itself, but those on it don't: swung into a wall, crusher or crate, it
+stops and goes back a quarter as fast. Two can hold one rope, each
+where they took it. Its angle and speed are saved with the level.
+
+**God Mode and No-Clip**: a crate is solid to God Mode's player as to
+any; No-Clip flies through crates, and lets go of a rope or wall.
 
 ### Enemies
 
@@ -909,6 +966,12 @@ around, and what would keep it from being finished. In a level:
   one with tiles right under it, which may leave it no room to drop; an
   auto-scroll whose area is no longer than the view along its way, so
   it goes nowhere, and one off that nothing works;
+- crates and ropes ([above](#crates-and-ropes)): one in a game whose
+  `objects` hasn't it, which isn't in the level; a crate in a solid
+  tile, and one with walls or Item Boxes at both sides, which can't be
+  pushed; a rope hanging into a wall, where nobody can hold it; a start,
+  checkpoint or teleporter arrived at with a crate where the player
+  stands;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
   an entrance or a wanderer that plays it, or that plays a level whose
@@ -1067,7 +1130,13 @@ sides are walls in `World::moveAcross` and `moveUp`, its top a floor as
 a platform's in `floorBetween`; a liquid's top is read by
 `World::liquidAt` and `lavaIn`; an auto-scroll's view is
 `World::scrollView`, which `Camera::follow` keeps to and `holdInView`
-keeps the players in; a shake's strength is `World::shake`, drawn by
+keeps the players in; crates and ropes are `ActorType::kCrate` and
+`kRope`, in `src/engines/platformer/game/climbing.cpp`: a crate is in
+`World`'s `_solids` with the crushers, so `moveAcross`, `moveUp`, the
+shots and `crusherIn` see it, and in `_platforms`, so `floorBetween`
+does; `World::pushCrate` and `moveCrate` push it, `tickCrate` drops it;
+`tickRopeActor` swings a rope, `ropeClear` keeps those on it out of
+walls, and `ropePoint` is where along it is; a shake's strength is `World::shake`, drawn by
 `shakeOffset` (`view.cpp`).
 Each keeps what changes in play in the actor's own fields, as the
 other objects do, so a level saved part way has it with nothing new in
@@ -1196,7 +1265,18 @@ them saves as it did.
   it must stop the player from every side, and drops onto tiles alone,
   so that what's under it is found the same way the player's floor is.
   Being crushed takes a life whatever health is left: a knock-back
-  needs somewhere to go. An auto-scroll's view is the narrowest
+  needs somewhere to go. Crates and swinging ropes are ideas of the
+  genre; how they work was decided here. A crate joins the crushers'
+  solids, not a system of its own, so that every check that sees a
+  crusher sees it. It's pushed one at a time, so that a row of crates
+  is a wall a puzzle can use; it isn't pushed into a player or enemy,
+  as pushing them would need every mover to be pushable; it sinks,
+  since floating would need buoyancy for one thing alone; and it's
+  broken by a crusher rather than jamming it, as a jammed crusher would
+  need its round to stop part way. A rope is a pendulum in whole
+  numbers, its sine from a table worked out once with `maths::sin`, so
+  that it swings the same on every system; its angle in 1048576ths of
+  a turn, fine enough that a slow swing still slows. An auto-scroll's view is the narrowest
   screen's, as two players' distances are, so that its play doesn't
   depend on the screen's shape; its edges kill only by crushing, as in
   the genre, and its start follows the player, so a checkpoint inside it
@@ -1245,6 +1325,17 @@ them saves as it did.
   editor's Objects page. The engine test's `screen shake` checks Options'
   item, only in a game with shakes, kept in settings.ini, and the picture
   moved and the play not.
+  `platformer.unit.climbing` checks crates and ropes: `crate` and `rope`
+  in game.ini; a crate pushed at `push` tick by tick, the player after
+  it, stopped by a wall and by a crate beyond it, a stack pushed by its
+  lowest, carried by a conveyor, falling into a pit and saved as it
+  falls, stood on and not dropped through, holding a floor plate down,
+  broken by a crusher, turning a walker, stopping a shot; both players
+  pushing it at twice the speed; a rope taken hold of in a jump, swung
+  higher held its way, let go of with its speed, coming to rest alone,
+  stopped by a wall with the player never in it, and saved mid-swing;
+  Check's problems; the art; a game without them as one without; and
+  the editor's Objects page.
   `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with

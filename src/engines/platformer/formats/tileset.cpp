@@ -15,7 +15,8 @@ namespace {
 
 const char *const kSlopeNames[kSlopes] = {"flat", "up", "down", "up-low", "up-high", "down-high", "down-low"};
 const char *const kKindNames[kTileKinds] = {"none",           "pole",   "hazard", "ice",       "conveyor-left",
-                                            "conveyor-right", "spring", "water",  "breakable", "blast"};
+                                            "conveyor-right", "spring", "water",  "breakable", "blast",
+                                            "ladder",         "vine",   "slick"};
 
 constexpr std::string_view kGroupSection = "group ";
 

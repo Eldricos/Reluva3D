@@ -7,6 +7,7 @@
 #include "engines/platformer/game/objects.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 namespace reluva::platformer {
@@ -15,6 +16,13 @@ namespace {
 
 const TileInfo kWall = {side::kAll};
 const TileInfo kOpen = {};
+// A ladder's top as the world has it, by the sides its tile is solid on besides.
+const std::array<TileInfo, 16> kLadderTops = [] {
+    std::array<TileInfo, 16> tops{};
+    for (size_t i = 0; i < tops.size(); ++i)
+        tops[i] = {uint8_t(i | side::kTop), Slope::kNone, TileKind::kLadder};
+    return tops;
+}();
 
 // How far a platform can have risen past the feet in a tick and still catch them.
 constexpr int kPlatformGrace = 5 * kUnit;
@@ -72,11 +80,16 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
     // Only made here, and their places never reused in play.
     for (size_t i = 0; i < _actors.size(); ++i) {
         const ActorType type = _actors[i].type;
-        // A crusher's top is a floor as a platform's is; its sides and bottom are walls too.
-        if (type == ActorType::kPlatform || type == ActorType::kFallPlatform || type == ActorType::kCrusher)
+        // A crusher's or crate's top is a floor as a platform's is; its sides and bottom are walls too.
+        if (type == ActorType::kPlatform || type == ActorType::kFallPlatform || type == ActorType::kCrusher ||
+            type == ActorType::kCrate)
             _platforms.push_back(int(i));
-        if (type == ActorType::kCrusher)
+        if (type == ActorType::kCrusher || type == ActorType::kCrate)
             _solids.push_back(int(i));
+        if (type == ActorType::kCrate)
+            _crates.push_back(int(i));
+        if (type == ActorType::kRope)
+            _ropes.push_back(int(i));
         if (type == ActorType::kFlood)
             _floods.push_back(int(i));
         if (type == ActorType::kScroll)
@@ -154,6 +167,9 @@ void World::giveKeys() {
 
 bool World::inWall(int which) const {
     const Box body = _players[size_t(which)].box();
+    // A crusher or crate is as solid as a wall.
+    if (crusherIn(body))
+        return true;
     for (int ty = body.top >> 8; ty <= (body.bottom - 1) >> 8; ++ty)
         for (int tx = body.left >> 8; tx <= (body.right - 1) >> 8; ++tx)
             if (tileAt(tx, ty).solid == side::kAll && tileAt(tx, ty).slope == Slope::kNone)
@@ -310,7 +326,12 @@ const TileInfo &World::tileAt(int tx, int ty) const {
     // A shut box is a wall, whatever tile is behind it.
     if (!_blocks.empty() && _blocks[size_t(ty) * size_t(_level.width) + size_t(tx)])
         return kWall;
-    return _tiles->at(_level.tile(kFrontPlane, tx, ty));
+    const TileInfo &info = _tiles->at(_level.tile(kFrontPlane, tx, ty));
+    // A ladder's top, with no more of it above, is a floor from above, as a ledge is; a map's walker climbs nothing.
+    if (info.kind == TileKind::kLadder && !(info.solid & side::kTop) && !isMap() &&
+        (ty == 0 || _tiles->at(_level.tile(kFrontPlane, tx, ty - 1)).kind != TileKind::kLadder))
+        return kLadderTops[info.solid];
+    return info;
 }
 
 int World::floorBetween(int x, int halfWidth, int from, int to, int *platform, int skip) const {

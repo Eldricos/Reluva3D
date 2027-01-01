@@ -84,6 +84,12 @@ struct Tuning {
     int hurtTicks = 90;  // and how long after it nothing that moves can hurt them again
     int boostJump = 130; // a jump boost's jump, in percent of `jump`
     int boostWalk = 150; // a speed boost's walk, in percent of `walk`
+    int ladder = 16;     // up, down and along a ladder or vine
+    int wallCling = 0;   // 1: falling against a wall, held towards it, the player clings to it; 0: they don't
+    int clingSlide = 8;  // the speed sliding down a wall clung to; 0: held still
+    int wallKick = 32;   // the speed across a jump off a wall clung to, away from it
+    int push = 8;        // the speed a crate is pushed at
+    int ropePump = 48;   // how much left or right held speeds a rope's swing each tick, in 1048576ths of a turn a tick
 
     /** Equal when every field is. */
     bool operator==(const Tuning &) const = default;
@@ -532,10 +538,12 @@ enum ExtraObject : int {
     kExtraFlood = 64,    // a Rising Liquid, water or lava
     kExtraCrusher = 128, // a Crusher, a block dropping and rising
     kExtraScroll = 256,  // an Auto-Scroll, moving the view
+    kExtraCrate = 512,   // a Crate, pushed
+    kExtraRope = 1024,   // a Rope, swung on
 };
 /** How many there are, and their names in game.ini, from kExtraBox on. */
 ///@{
-constexpr int kExtraObjects = 9;
+constexpr int kExtraObjects = 11;
 extern const char *const kExtraObjectNames[kExtraObjects];
 ///@}
 /** The objects' bits, named between commas or spaces. @return false for a name that isn't one; `out` is then 0. */

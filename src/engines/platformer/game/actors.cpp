@@ -416,6 +416,21 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
             // Begun once the players are placed, from where they are: World's constructor.
             a.on = objectProp(o, "on") == "on";
         }
+    } else if (type == "crate" || type == "rope") {
+        if (!objectOffered(type, *_project))
+            return;
+        if (type == "crate") {
+            a.type = ActorType::kCrate;
+            a.ground = true;
+        } else {
+            // Hung from the top of its tile's middle; its box takes in the whole of its swing.
+            a.type = ActorType::kRope;
+            a.homeX = a.x;
+            a.homeY = top;
+            a.height = std::clamp(objectNumber(o, "length", 5), 1, 32) * kTileUnits;
+            a.halfWidth = a.height;
+            a.y = top + a.height;
+        }
     } else if (type == "counter") {
         // Its items are counted once they're all placed: World's constructor.
         a.type = ActorType::kCounter;
@@ -626,6 +641,9 @@ bool World::standsOn(const Actor &plate) const {
     for (const Actor &e : _actors)
         if (e.alive && e.state == kStunned && e.ground && isEnemyType(e.type) && e.box().overlaps(box))
             return true;
+    for (const int i : _crates)
+        if (const Actor &c = _actors[size_t(i)]; c.alive && c.ground && c.box().overlaps(box))
+            return true;
     return false;
 }
 
@@ -636,6 +654,10 @@ bool World::wouldTrap(const std::string &target) {
         return false;
     for (int i = 0; i < _count; ++i)
         if (!_players[size_t(i)].out && a->box().overlaps(_players[size_t(i)].box()))
+            return true;
+    // Nor over a crate.
+    for (const int i : _crates)
+        if (_actors[size_t(i)].alive && a->box().overlaps(_actors[size_t(i)].box()))
             return true;
     return false;
 }
@@ -739,6 +761,12 @@ void World::tickActor(size_t index) {
         break;
     case ActorType::kScroll:
         tickScroll(a);
+        break;
+    case ActorType::kCrate:
+        tickCrate(a, int(index));
+        break;
+    case ActorType::kRope:
+        tickRopeActor(a, int(index));
         break;
     default:
         if (isEnemyType(a.type)) {
@@ -1340,10 +1368,10 @@ void World::tickShot(Actor &a) {
             hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
         }
         const bool wall = hit;
-        // A crusher stops them as a wall does, but breaks nothing behind it.
+        // A crusher or crate stops them as a wall does, but breaks nothing behind it.
         for (const int c : _solids) {
             const Box b = _actors[size_t(c)].box();
-            hit = hit || (cx >= b.left && cx < b.right && cy >= b.top && cy < b.bottom);
+            hit = hit || (_actors[size_t(c)].alive && cx >= b.left && cx < b.right && cy >= b.top && cy < b.bottom);
         }
         if (!hit && a.type == ActorType::kShot) {
             for (Actor &e : _actors) {

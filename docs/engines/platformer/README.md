@@ -61,7 +61,11 @@ the title in it. The engine runs any number of them.
   destroyed ([objects.md](systems/objects.md#boxes-devices-and-letters)),
   and scripted events a game can choose: trigger areas, spawners,
   screen shakes, rising water and lava, crushers and auto-scrolls
-  ([objects.md](systems/objects.md#scripted-events)). The status window, the score box, signs' messages, checkpoints,
+  ([objects.md](systems/objects.md#scripted-events)), and more to
+  climb and move: ladders and vines, walls to cling to and jump off
+  ([physics.md](systems/physics.md#ladders-and-vines)), crates to push
+  and ropes to swing on ([objects.md](systems/objects.md#crates-and-ropes)),
+  each a game's choice, so that one can keep to poles and ledges. The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and

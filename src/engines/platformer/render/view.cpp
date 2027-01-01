@@ -479,7 +479,8 @@ void Camera::followOne(const World &world, const Player &p, int viewW, int viewH
         // However far ahead it looks, with however wide a middle, the player stays in it.
         x = std::clamp(x, px + pixels(kPlayerHalfWidth) - viewW, px - pixels(kPlayerHalfWidth));
         const bool standing = p.state == PlayerState::kGround || p.state == PlayerState::kPole ||
-                              p.state == PlayerState::kHang || p.state == PlayerState::kClimb;
+                              p.state == PlayerState::kLadder || p.state == PlayerState::kHang ||
+                              p.state == PlayerState::kClimb;
         if (standing) {
             const int target = py - standAt + p.look;
             const int step = std::max(1, std::abs(target - y) / v.settle);
@@ -617,6 +618,8 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
             return "item.letter";
         }
         return {};
+    case ActorType::kCrate:
+        return "crate";
     case ActorType::kBox:
         // Opened and gone, its pieces are drawn over the tiles.
         return a.on ? "box" : a.value == 1 ? "box.empty" : "";
@@ -732,6 +735,14 @@ std::string playerFrame(const Player &p) {
         return two("player.pole", p.walkTicks / 8);
     case PlayerState::kHang:
         return "player.hang";
+    case PlayerState::kLadder:
+        if (p.shootTicks > 0)
+            return p.shootDir < 0 ? "player.shootup" : p.shootDir > 0 ? "player.shootdown" : "player.poleshoot";
+        return two("player.ladder", p.walkTicks / 8);
+    case PlayerState::kCling:
+        return "player.cling";
+    case PlayerState::kRope:
+        return two("player.pole", p.walkTicks / 8);
     case PlayerState::kClimb:
         return p.stateTicks < 12 ? "player.climb0" : "player.climb1";
     case PlayerState::kDoor:
@@ -818,6 +829,20 @@ void drawBlast(Surface &s, const Actor &a, int camX, int camY) {
             canvas::fill(s, cx + dx, cy + dy, 1, 1, c);
         }
     }
+}
+
+// A rope, from where it hangs to its end as it swings: twisted strands, two pixels wide, and a knot at the end.
+void drawRope(Surface &s, const Actor &a, int camX, int camY) {
+    const int x0 = pixels(a.homeX) - camX;
+    const int y0 = pixels(a.homeY) - camY;
+    int ex = 0;
+    int ey = 0;
+    ropePoint(a, a.height, ex, ey);
+    const int x1 = pixels(ex) - camX;
+    const int y1 = pixels(ey) - camY;
+    canvas::line(s, x0, y0, x1, y1, {170, 85, 0});
+    canvas::line(s, x0 + 1, y0, x1 + 1, y1, {255, 170, 85});
+    canvas::fill(s, x1 - 1, y1 - 1, 3, 3, {170, 85, 0});
 }
 
 // A crusher: a steel block, riveted, a band of warning stripes along its bottom.
@@ -1120,6 +1145,12 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
             const Box box = a.box();
             if (near(pixels(box.left), pixels(box.top), pixels(box.right), pixels(box.bottom), 0))
                 drawCrusher(s, a, camera.x, camera.y);
+        }
+    for (const Actor &a : actors)
+        if (a.alive && a.type == ActorType::kRope) {
+            const Box box = a.box();
+            if (near(pixels(box.left), pixels(box.top), pixels(box.right), pixels(box.bottom), 2))
+                drawRope(s, a, camera.x, camera.y);
         }
     // A beam's zigzag goes a few pixels past its box.
     for (const Actor &a : actors)

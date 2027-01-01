@@ -139,6 +139,15 @@ void World::tickPlayer(const Controls &given) {
     case PlayerState::kWarp:
         tickWarp();
         return;
+    case PlayerState::kLadder:
+        tickLadder(in, want);
+        break;
+    case PlayerState::kCling:
+        tickCling(in, want);
+        break;
+    case PlayerState::kRope:
+        tickRope(in, want);
+        break;
     }
     if (p.state != was)
         p.stateTicks = 0;
@@ -148,11 +157,11 @@ void World::tickPlayer(const Controls &given) {
     if (p.state != PlayerState::kAir && p.state != PlayerState::kGround)
         p.jumpBuffer = 0;
 
-    // The view follows up and down held: standing still, on a pole, or from a ledge (down only: up climbs).
+    // The view follows up and down held: standing still, on a pole or ladder, or from a ledge (down only: up climbs).
     const ViewTuning &view = _project->view;
     int lookTarget = 0;
     const bool still = (p.state == PlayerState::kGround && want == 0) || p.state == PlayerState::kPole ||
-                       p.state == PlayerState::kHang;
+                       p.state == PlayerState::kLadder || p.state == PlayerState::kHang;
     if (still && in.up != in.down) {
         p.lookTicks = in.up ? std::min(p.lookTicks, 0) - 1 : std::max(p.lookTicks, 0) + 1;
         if (p.lookTicks <= -view.lookAfter)
@@ -180,9 +189,10 @@ void World::tickPlayer(const Controls &given) {
 bool World::onLedgeTile() const {
     // Down and jump drop through a floor that's only a floor: one stood on, and nothing else.
     const Player &p = me();
-    // A crusher is solid all through: there's no dropping through its top.
+    // A crusher or crate is solid all through: there's no dropping through its top.
     if (p.platform >= 0)
-        return _actors[size_t(p.platform)].type != ActorType::kCrusher;
+        return _actors[size_t(p.platform)].type != ActorType::kCrusher &&
+               _actors[size_t(p.platform)].type != ActorType::kCrate;
     const int row = p.y >> 8;
     if (p.y != row * kTileUnits)
         return false;
@@ -285,15 +295,21 @@ void World::tickGround(const Controls &in, int want) {
         shoot(in, false);
     if (pressed(in.up, was().up) && pressUp())
         return;
-    if (p.noGrab == 0 && ((in.up && !in.down && tryGrabPole(false)) || (in.down && !in.up && tryGrabPole(true))))
+    if (p.noGrab == 0 && ((in.up && !in.down && (tryGrabPole(false) || tryGrabClimb(false) || tryGrabRope())) ||
+                          (in.down && !in.up && (tryGrabPole(true) || tryGrabClimb(true)))))
         return;
 
     // A shot stops the player a moment; ice keeps them sliding.
     const TileKind under = groundKind();
     const int target = p.shootTicks > 0 ? 0 : want * (p.water ? t.waterWalk : walkSpeed());
     p.vx = under == TileKind::kIce ? toward(p.vx, target, 1) : target;
-    if (p.vx != 0 && moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx, kWalkMargin))
+    if (p.vx != 0 && moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx, kWalkMargin)) {
+        // Walked into a crate, they push it, and go on after it as far as it went.
+        const int dir = p.vx > 0 ? 1 : -1;
         p.vx = 0;
+        if (want == dir && !_crates.empty() && pushCrate(dir))
+            p.vx = dir;
+    }
     p.walkTicks = p.vx != 0 ? p.walkTicks + 1 : 0;
     if (under == TileKind::kConveyorLeft || under == TileKind::kConveyorRight)
         moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, (under == TileKind::kConveyorLeft ? -1 : 1) * t.conveyor,
@@ -369,13 +385,15 @@ void World::tickAir(const Controls &in, int want) {
     }
     if (p.coyote > 0)
         --p.coyote;
-    if (want != 0)
+    if (want != 0 && p.kick == 0)
         p.dir = want;
     if (wantsShot(in))
         shoot(in, true);
 
-    // Steered in the air; on the pogo stick it keeps going when let go.
-    if (want != 0)
+    // Steered in the air; on the pogo stick it keeps going when let go. Just off a wall or a rope, the jump steers.
+    if (p.kick > 0)
+        --p.kick;
+    else if (want != 0)
         p.vx = toward(p.vx, want * (p.water ? t.waterWalk : walkSpeed()), t.air);
     else if (!pogo)
         p.vx = toward(p.vx, 0, 1);
@@ -447,8 +465,19 @@ void World::tickAir(const Controls &in, int want) {
     if (p.state == PlayerState::kAir && against && want == p.dir && p.vy > 0 && p.noGrab == 0 &&
         tryGrabLedge(want, oldTop))
         return;
-    if (p.noGrab == 0 && in.up && !in.down)
-        tryGrabPole(false);
+    // Falling against a wall, held towards it: a game with wall_cling has them cling to it.
+    if (t.wallCling && p.state == PlayerState::kAir && against && want != 0 && want == p.dir && p.vy > 0 &&
+        p.noGrab == 0 && p.knock == 0 && !p.water && canCling(want)) {
+        p.vx = 0;
+        p.vy = 0;
+        p.jumpTicks = 0;
+        p.kick = 0;
+        p.state = PlayerState::kCling;
+        p.stateTicks = 0;
+        return;
+    }
+    if (p.noGrab == 0 && in.up && !in.down && !tryGrabPole(false) && !tryGrabClimb(false))
+        tryGrabRope();
 }
 
 bool World::tryGrabLedge(int want, int oldTop) {
@@ -822,6 +851,8 @@ void World::harm(int damage, int fromX) {
     p.coyote = 0;
     p.jumpBuffer = 0;
     p.platform = -1;
+    p.hold = -1;
+    p.holdAt = 0;
     p.state = PlayerState::kAir;
     p.stateTicks = 0;
     p.knock = kKnockTicks;
@@ -863,8 +894,8 @@ void World::flyThrough(const Controls &in, int want) {
         p.stateTicks = 0;
     p.state = PlayerState::kAir;
     p.vx = p.vy = 0;
-    p.jumpTicks = p.coyote = p.jumpBuffer = 0;
-    p.platform = p.dropped = -1;
+    p.jumpTicks = p.coyote = p.jumpBuffer = p.kick = p.holdAt = 0;
+    p.platform = p.dropped = p.hold = -1;
     if (want != 0)
         p.dir = want;
     p.x = std::clamp(p.x + want * kFly, kPlayerHalfWidth,
@@ -1000,6 +1031,9 @@ void World::startWarp(const Actor &to) {
         p.look = 0;
         p.platform = -1;
         p.dropped = -1;
+        p.hold = -1;
+        p.holdAt = 0;
+        p.kick = 0;
         p.warpX = to.x;
         p.warpY = to.y;
         p.teleporter = int(&to - _actors.data());

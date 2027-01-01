@@ -37,6 +37,9 @@ number then `=` and words between spaces:
 | `kind=water` | Swum in: the player walks and sinks slowly, and jump is a stroke up. Not solid, and mostly drawn `front`. For fatal water, give its tiles `kind=hazard` instead |
 | `kind=breakable` | Broken, in four pieces, by a shot meeting a solid side of it, the pogo stick landing on its top, or a bomb's blast reaching its middle. With `solid` or the sides it's broken from |
 | `kind=blast` | Broken as a breakable tile is, but only by a bomb's blast ([objects.md](../systems/objects.md#items-to-carry)): a wall shots and the pogo stick don't open. The engine's tiles have none; a game gives its own tiles this kind. In a game without bombs, a wall for good |
+| `kind=ladder` | A ladder, climbed up, down and along ([physics.md](../systems/physics.md#ladders-and-vines)). One with no ladder tile above it is its top: a floor from above, as `top` is, for the players, enemies and all that falls, and jumped up through from below. Not solid; the rest of it is passed through |
+| `kind=vine` | A vine, or a net or chain, hanging: climbed as a ladder, but held by the hands, and with no top to stand on |
+| `kind=slick` | A wall that can't be clung to, in a game with `wall_cling` ([physics.md](../systems/physics.md#clinging-to-walls)): polished metal, ice. With `solid` or its sides; otherwise as `kind=none` |
 | `front` | Drawn in front of the player and the objects: grass tufts, bushes |
 | `anim=<tile>:<ticks>` | Turns into that tile after so many ticks, 1 to 6000: a loop of frames, each naming the next |
 | `light=<pixels>` | Lights a dark level round it, so far, 1 to 256 ([lvl.md](lvl.md#effects)); drawn alone, it changes nothing of the play |
@@ -189,6 +192,10 @@ its comments with the tile's line, group or section they come before
   range.
   `platformer.unit.items` breaks a breakable and a `kind=blast` tile with
   a bomb, and doesn't break the blast tile with a shot.
+  `platformer.unit.climbing` reads and writes back `ladder`, `vine` and
+  `slick`, and plays each: a ladder's top stood on by the player and
+  walked over by an enemy, a vine climbed to its ceiling, no clinging to
+  a slick wall.
   `platformer.unit.autotile` writes and reads back groups, their
   patterns of sides and corners, joins and edges, and the engine's whole
   tiles.ini with its groups, reads a file without groups as before,

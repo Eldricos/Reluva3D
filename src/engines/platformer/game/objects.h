@@ -69,8 +69,9 @@ const std::vector<ObjectSpec> &objectSpecs();
  * it and a level places it: health and Health Ups only in a game with
  * health, a weapon only in one with weapons, a boost only in one with
  * boosts, an item to carry only in one with items, a box, a device, a
- * bonus word and its letters and each scripted event only in one whose
- * game.ini's `objects` has them; any other type in every game.
+ * bonus word and its letters, each scripted event, a crate and a rope
+ * only in one whose game.ini's `objects` has them; any other type in
+ * every game.
  */
 bool objectOffered(std::string_view type, const Project &project);
 
@@ -225,9 +226,10 @@ std::vector<std::string> stampProblems(const std::string &name, const Stamp &sta
  * tiles' settings tell: its start, a checkpoint or a teleporter another
  * takes them to, where the player's body standing would be in tiles solid
  * at its sides or below (a ledge stood in from below is no problem), or
- * in an Item Box; on a map, any solid tile, as the map's walker has it.
- * And an Item Box over a wall tile, left once it's opened. Each with
- * Problem::level empty.
+ * in an Item Box or a Crate; on a map, any solid tile, as the map's walker
+ * has it. And an Item Box over a wall tile, left once it's opened; a Crate
+ * in a wall, or walled in at both sides; a Rope hanging into a wall. Each
+ * with Problem::level empty.
  */
 std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles);
 

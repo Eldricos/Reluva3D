@@ -127,6 +127,11 @@ enum : uint16_t {
     kCrackedRock = 105,
     kSecretDirt = 106,
     kSecretStone = 107,
+    // Climbed: a ladder, stood on at its top, and a vine hanging, with its end; and a wall too smooth to cling to.
+    kLadder = 108,
+    kVine = 109,
+    kVineEnd = 110,
+    kSlickWall = 111,
     kCount = 112
 };
 } // namespace tile

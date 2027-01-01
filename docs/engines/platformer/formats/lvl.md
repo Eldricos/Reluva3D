@@ -253,6 +253,16 @@ scroll 50 0 80 16 id=chase dir=right speed=12
 In a game without them they're read and kept, but not in the level when
 it's played, and Check names them.
 
+Crates and ropes ([objects.md](../systems/objects.md#crates-and-ropes))
+are tiles, in a game whose `objects` names them, as the scripted events
+are: a crate stands on its tile's bottom, a rope hangs from the top of
+its tile's middle.
+
+```ini
+crate 14 11
+rope 22 3 length=6
+```
+
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes

@@ -149,7 +149,7 @@ void testProject() {
     CHECK(written.find("\nobjects=box,letter\n") != std::string::npos);
     Project back;
     CHECK(!parseProject(written, back) && back == p);
-    CHECK(parseProject("[game]\nengine=platformer\nobjects=box crate\n", back));
+    CHECK(parseProject("[game]\nengine=platformer\nobjects=box barrel\n", back));
     CHECK(!parseProject("[game]\nengine=platformer\nobjects=device\n", back) && back.objects == kExtraDevice);
     const Project none;
     for (const char *type : {"box", "device", "word", "letter"})

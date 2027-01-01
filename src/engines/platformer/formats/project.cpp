@@ -53,6 +53,12 @@ const TuningKey kTuningKeys[] = {
     {"hurt_ticks", &Tuning::hurtTicks, 0, 600},
     {"boost_jump", &Tuning::boostJump, 100, 300},
     {"boost_walk", &Tuning::boostWalk, 100, 300},
+    {"ladder", &Tuning::ladder, 1, 128},
+    {"wall_cling", &Tuning::wallCling, 0, 1},
+    {"cling_slide", &Tuning::clingSlide, 0, 64},
+    {"wall_kick", &Tuning::wallKick, 0, 256},
+    {"push", &Tuning::push, 1, 128},
+    {"rope_pump", &Tuning::ropePump, 0, 512},
 };
 
 // [view]'s, the same way.
@@ -245,8 +251,8 @@ std::string boostNames(int boosts) {
     return out;
 }
 
-const char *const kExtraObjectNames[kExtraObjects] = {"box",   "device", "letter",  "trigger", "spawner",
-                                                      "shake", "flood",  "crusher", "scroll"};
+const char *const kExtraObjectNames[kExtraObjects] = {"box",   "device",  "letter", "trigger", "spawner", "shake",
+                                                      "flood", "crusher", "scroll", "crate",   "rope"};
 
 bool parseExtraObjects(std::string_view names, int &out) {
     out = 0;

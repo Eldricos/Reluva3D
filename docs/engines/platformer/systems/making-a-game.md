@@ -400,7 +400,19 @@ last five pages change it, each on its own:
   Each is set off as a door is opened, so a plate, a switch, a boss
   beaten or a place reached can flood a cave or start a chase. A game
   that leaves them out plays in the classic way, the player alone
-  choosing where the view goes.
+  choosing where the view goes. Then Crates, pushed by walking into
+  them, to stand on, to hold down a floor plate or fill a gap; and
+  Ropes, swung on across a gap ([objects.md](objects.md#crates-and-ropes)).
+
+And from the tiles, not a page: ladders (tile 108, `kind=ladder`),
+climbed up, down and along, their tops stood on; and vines (109 and
+110, `kind=vine`), hung from and climbed. The genre's first games had
+only poles and ledges; a game that wants those alone uses no ladder or
+vine tile ([physics.md](physics.md#ladders-and-vines)). The Tiles page's
+Wall Cling lets the player cling to a wall falling against it, and jump
+off it, as the genre's later games did; a slick wall (tile 111,
+`kind=slick`) can't be clung to, so a level can still have walls only a
+jump clears.
 
 A game can have any of them, or none, and keep the rest as they were:
 health with the one blaster, or weapons with one hit, or bombs and
@@ -416,7 +428,7 @@ reluva-tool platformer export-art mygame
 writes the engine's own art into the game's folder, to draw over:
 
 ```text
-112 tiles and 131 sprite frames written to mygame
+112 tiles and 140 sprite frames written to mygame
 ```
 
 - `tiles.png`, 256 x 112: tiles of 16 x 16 pixels, 16 a row, numbered
@@ -451,7 +463,8 @@ tiles copied in first for a game without its own
 
 What a tile does is set in the editor: right-click it on the right, and
 its settings show under the tiles: Solid from the Top, Bot, Lft and Rgt,
-its Slope, its Kind (pole, hazard, ice), In Front (drawn in front of the
+its Slope, its Kind (pole, hazard, ice, ladder, vine, slick and the
+rest), In Front (drawn in front of the
 player), and Turns Into and After Ticks, for a tile that animates. A tile
 with none set is scenery. Only the front plane's tiles do anything. Save
 writes `tiles.ini` with the level. A game without its own `tiles.png`
@@ -475,7 +488,7 @@ reluva-tool platformer check mygame
 prints a line for each problem, after its level's file where it's in one
 ("level1.lvl: The Switch at 24,11 has no target", "art: ..." for the
 pictures and sounds), then how many sprite frames and sounds are the
-game's own (`art: 0 of 131 sprite frames and 0 of 38 sounds the game's
+game's own (`art: 0 of 140 sprite frames and 0 of 38 sounds the game's
 own, the rest the engine's; tiles the engine's`), and how many levels
 and problems it found, `3 levels, 0 problems` when there are none, and
 exits with 1 if there are any, 0 if not. What each problem means is in

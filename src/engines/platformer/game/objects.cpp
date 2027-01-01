@@ -620,6 +620,27 @@ std::vector<ObjectSpec> makeSpecs() {
           {"dir", "Way", PropKind::kChoice, "right", {"left", "right", "up", "down"}},
           {"speed", "Speed", PropKind::kNumber, "8", {}, 1, 64},
           skillProp()}},
+        {"crate",
+         "Crate",
+         "Mechanisms",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "crate",
+         "A block a player pushes by walking into it: it falls, is stood on, presses floor plates, and is broken by a "
+         "crusher",
+         {skillProp()}},
+        {"rope",
+         "Rope",
+         "Mechanisms",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "",
+         "Hangs from the top of its tile: Up takes hold, left and right swing it, jump lets go with the swing's speed",
+         {{"length", "Length", PropKind::kNumber, "5", {}, 1, 32}, skillProp()}},
         {"entrance",
          "Level Entrance",
          "World Map",
@@ -870,7 +891,7 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
         return {};
     const std::string the = std::string("The ") + spec->label + at;
     if ((object.type == "box" || object.type == "device" || object.type == "word" || object.type == "letter" ||
-         object.type == "trigger" || eventType(object.type)) &&
+         object.type == "trigger" || object.type == "crate" || object.type == "rope" || eventType(object.type)) &&
         !objectOffered(object.type, project)) {
         const std::string name = object.type == "word" ? "letter" : object.type;
         return {the + " is in a game whose game.ini's objects hasn't " + name + ", so it isn't in the level"};
@@ -1705,16 +1726,50 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
         return map ? info.solid != 0
                    : (info.solid & (side::kBottom | side::kLeft | side::kRight)) != 0 && info.slope == Slope::kNone;
     };
-    std::set<std::string> arrivedAt;     // the teleporters' targets
-    std::set<std::pair<int, int>> boxes; // the Item Boxes' tiles, walls till they're opened
+    std::set<std::string> arrivedAt;      // the teleporters' targets
+    std::set<std::pair<int, int>> boxes;  // the Item Boxes' tiles, walls till they're opened
+    std::set<std::pair<int, int>> crates; // and the crates', where they start
     for (const LevelObject &object : level.objects) {
         if (object.type == "teleport" && !object.prop("target").empty())
             arrivedAt.insert(object.prop("target"));
         if (object.type == "box" && !map)
             boxes.insert({object.x, object.y});
+        if (object.type == "crate" && !map)
+            crates.insert({object.x, object.y});
     }
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
+        const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
+        // A crate in a wall is stuck there; one with walls or boxes at both sides on the ground can't be pushed.
+        if (object.type == "crate" && !map && level.inside(object.x, object.y)) {
+            const auto wall = [&](int tx) {
+                return tx < 0 || tx >= level.width || blocks(tx, object.y) || boxes.count({tx, object.y}) > 0;
+            };
+            if (blocks(object.x, object.y))
+                problems.push_back(
+                    {{}, "The Crate" + at + " is in a solid tile, so it can't move", int(i), object.x, object.y});
+            else if (wall(object.x - 1) && wall(object.x + 1))
+                problems.push_back({{},
+                                    "The Crate" + at + " has walls at both sides, so it can't be pushed",
+                                    int(i),
+                                    object.x,
+                                    object.y});
+        }
+        // A rope swings those on it through nothing solid: one hanging into walls can't be held there.
+        if (object.type == "rope" && !map && level.inside(object.x, object.y)) {
+            const int length = std::clamp(objectNumber(object, "length", 5), 1, 32);
+            int into = -1;
+            for (int ty = object.y; into < 0 && ty < std::min(level.height, object.y + length); ++ty)
+                if (tiles.at(level.tile(kFrontPlane, object.x, ty)).solid & (side::kLeft | side::kRight))
+                    into = ty;
+            if (into >= 0)
+                problems.push_back({{},
+                                    "The Rope" + at + " hangs into a wall at " + std::to_string(object.x) + "," +
+                                        std::to_string(into) + ", where nobody can hold it",
+                                    int(i),
+                                    object.x,
+                                    object.y});
+        }
         // A box over a solid tile leaves it there once open, and what it holds comes out inside it.
         if (object.type == "box" && !map && level.inside(object.x, object.y) && blocks(object.x, object.y))
             problems.push_back({{},
@@ -1737,17 +1792,22 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
         const int y = (object.y + (object.type == "checkpoint" ? 2 : 1)) * kTileUnits;
         bool walled = false;
         bool boxed = false;
+        bool crated = false;
         for (int ty = std::max(0, (y - height) >> 8); ty <= (y - 1) >> 8; ++ty)
             for (int tx = (x - halfWidth) >> 8; tx <= (x + halfWidth - 1) >> 8; ++tx) {
                 walled = walled || (level.inside(tx, ty) && blocks(tx, ty));
                 boxed = boxed || boxes.count({tx, ty}) > 0;
+                crated = crated || crates.count({tx, ty}) > 0;
             }
-        if (!walled && !boxed)
+        if (!walled && !boxed && !crated)
             continue;
         const ObjectSpec *spec = findObjectSpec(object.type);
         problems.push_back({{},
                             std::string("The ") + spec->label + " at " + std::to_string(object.x) + "," +
-                                std::to_string(object.y) + " has " + (walled ? "solid tiles" : "an Item Box") +
+                                std::to_string(object.y) + " has " +
+                                (walled  ? "solid tiles"
+                                 : boxed ? "an Item Box"
+                                         : "a Crate") +
                                 " where the player stands, so they " + how + " in a wall",
                             int(i),
                             object.x,

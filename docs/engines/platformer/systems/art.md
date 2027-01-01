@@ -40,6 +40,9 @@ characters, one a pixel. There are no picture files in the repository.
 | 101-103 | Water: its top, its ripples moving (101, 102), and deeper water (103), a half see-through dither drawn in front |
 | 104-105 | Breakable cracked brick and cracked rock |
 | 106-107 | Hidden dirt and hidden stone: looking as dirt (2) and stone (3) do, but drawn in front and not solid, for a secret area's wall |
+| 108 | A ladder, yellow rails and rungs, `kind=ladder` ([physics.md](physics.md#ladders-and-vines)) |
+| 109-110 | A vine, green strands with leaves, and its end, tapering, `kind=vine` |
+| 111 | A slick wall, polished light blue metal with a shine across it, solid, `kind=slick` |
 
 In a dark level ([lvl.md](../formats/lvl.md#effects)) the lava (23-25)
 lights 40 pixels round it, the torches (53, 54) 56, the lamps (47, 48)
@@ -94,7 +97,10 @@ a lantern, the editor's mark for a light object, and a night sky with a
 crescent moon, its mark for a darkness; and a tick mark with three dots,
 its mark for a collection; and last, for a game with items to carry, a
 round bomb with a fuse (and its flash, lit), a key card, a flask and a
-star charm. The sheet is 16 frames across and as many rows as they take,
+star charm; and after them, for a game with ladders, walls to cling to
+and crates, the hero climbing in two steps, seen from behind, and
+clinging to a wall, and a crate of planks with a brace across in a dark
+frame. The sheet is 16 frames across and as many rows as they take,
 9 for the engine's own. Their frames are listed in
 [sprites-ini.md](../formats/sprites-ini.md#the-frames).
 
@@ -150,8 +156,10 @@ a blue-grey steel block framed in black and a lighter edge, rivets each
 rising liquid is drawn from its top to its area's bottom over the
 players and the front tiles, water a blue shade seen through, lava a
 red one nearly opaque, its top a brighter line in runs of 4 pixels a
-pixel up and down, moving along every 6 ticks. Neither has a sprite, so
-neither needs one in sprites.ini. A found secret area's tiles fade by an ordered dither, a
+pixel up and down, moving along every 6 ticks. A rope
+([objects.md](objects.md#crates-and-ropes)) is a line two pixels thick
+of brown and orange from where it hangs, at its angle, with a knot at
+its end. None of these has a sprite, so none needs one in sprites.ini. A found secret area's tiles fade by an ordered dither, a
 quarter of their pixels at a time. An enemy with a health bar shows it
 120 pixels wide at the top of the screen, in red on dark red, shrinking
 with each shot. In a level 1,024
@@ -183,6 +191,11 @@ PNG files and their .ini files, to start a game's own art from.
   `platformer.unit.objectives` checks the boxes', letter's, device's
   and word's frames come after the frames before them, and that a box
   is drawn; their screens were looked at.
+  `platformer.unit.climbing`'s `art` checks that a crate and a rope are
+  drawn, the ladder, vine and slick tiles' kinds, and the new frames;
+  a screen of a ladder, a vine, a slick wall, a stack of crates and a
+  player on a rope was looked at, and the crate's frame made darker
+  than its first, which was lost against the engine's yellow.
   `platformer.unit.autotile` checks the engine's groups against every
   tile of the sample's levels that's a group's, the ground under its
   poles' feet among them, and a pole put up on grass and taken away; the

@@ -99,13 +99,16 @@ void playerFields(P &p, V &&v) {
 }
 
 // A player's fields only some games use: written only when they aren't as a player just placed has them, so that
-// a game without health or boosts saves as it did before there were any.
+// a game without health, boosts, wall jumps or ropes saves as it did before there were any.
 template<class P, class V>
 void playerExtras(P &p, V &&v) {
     v("health", p.health);
     v("knock", p.knock);
     v("boost", p.boost);
     v("boost_ticks", p.boostTicks);
+    v("kick", p.kick);
+    v("hold", p.hold);
+    v("hold_at", p.holdAt);
 }
 
 template<class C, class V>
@@ -209,14 +212,14 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kScroll)))
+        if (!parseInt(text, n, 0, int(ActorType::kRope)))
             return false;
         out = ActorType(n);
         return true;
     }
     static bool read(const std::string &text, PlayerState &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(PlayerState::kWarp)))
+        if (!parseInt(text, n, 0, int(PlayerState::kRope)))
             return false;
         out = PlayerState(n);
         return true;
@@ -488,7 +491,7 @@ bool World::loadState(const std::vector<std::string> &lines) {
             playerExtras(p, r);
             r("out", p.out);
             r.good = r.good && p.health >= 0 && p.health <= 99 && p.knock >= 0 && p.boost >= 0 && p.boost <= kBoosts &&
-                     p.boostTicks >= 0;
+                     p.boostTicks >= 0 && p.kick >= 0 && p.holdAt >= 0 && p.holdAt <= 32 * kTileUnits;
         } else if (head == "controls" || (head == "controls2" && _count == 2)) {
             controlFields(w._was[head == "controls" ? 0 : 1], r);
             controlExtras(w._was[head == "controls" ? 0 : 1], r);
@@ -559,6 +562,10 @@ bool World::loadState(const std::vector<std::string> &lines) {
         if (p.platform < -1 || p.platform >= count || p.dropped < -1 || p.dropped >= count || p.teleporter < -1 ||
             p.teleporter >= count || (p.state == PlayerState::kMap) != isMap() ||
             (p.state == PlayerState::kWarp && isMap()))
+            return false;
+        // On a rope, the one held is a rope.
+        if (p.hold < -1 || p.hold >= count ||
+            (p.state == PlayerState::kRope && (p.hold < 0 || w._actors[size_t(p.hold)].type != ActorType::kRope)))
             return false;
     }
     if (w._exitObject < -1 || w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0 ||

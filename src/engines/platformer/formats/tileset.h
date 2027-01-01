@@ -45,9 +45,12 @@ enum class TileKind : uint8_t {
     kWater,     // swum in
     kBreakable, // broken by a shot or a pogo stick's landing
     kBlast,     // broken by a bomb's blast alone
+    kLadder,    // climbed up, down and along; with no ladder above it, stood on from above
+    kVine,      // climbed up, down and along, held by the hands: nothing stands on it
+    kSlick,     // a wall that can't be clung to, in a game with wall_cling
 };
 /** How many TileKinds there are. */
-constexpr int kTileKinds = 10;
+constexpr int kTileKinds = 13;
 
 /** The furthest a light reaches in a dark level, in pixels: the player's, a light object's or a tile's. */
 constexpr int kMaxLight = 256;

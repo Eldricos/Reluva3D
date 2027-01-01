@@ -131,6 +131,8 @@ Color areaColour(const LevelObject &o) {
         return {85, 255, 85};
     if (o.type == "scroll")
         return {85, 255, 255};
+    if (o.type == "rope")
+        return {170, 85, 0};
     if (o.type == "door") {
         const int c = keyColor(objectProp(o, "color"));
         const Color colours[kKeyColors] = {{255, 85, 85}, {85, 85, 255}, {85, 255, 85}, {255, 255, 85}};
@@ -327,6 +329,11 @@ void Editor::drawMap() {
                                                             : o.type;
                 if (ts >= kTileSize)
                     canvas::shadowText(m, sx + 2, sy + 2, clip(label, w * ts - 2), kWhite);
+                // A rope as it hangs at rest, its Length down from the top of its tile.
+                if (o.type == "rope") {
+                    const int length = std::clamp(objectNumber(o, "length", 5), 1, 32);
+                    canvas::line(m, sx + ts / 2, sy, sx + ts / 2, sy + length * ts - 1, c);
+                }
             }
             if (_layer == Layer::kObjects && isChosen(int(i)))
                 canvas::frame(m, sx - 1, sy - 1, w * ts + 2, h * ts + 2, kYellow);
@@ -1604,14 +1611,19 @@ void Editor::drawGameProps(int x, int y, int w) {
         }
     } else if (page == 15) {
         // game.ini's objects: those the game's levels can have beyond every game's.
-        const char *const labels[kExtraObjects] = {"Item Boxes",     "Devices",  "Bonus Letters",
-                                                   "Trigger Areas",  "Spawners", "Screen Shakes",
-                                                   "Rising Liquids", "Crushers", "Auto-Scrolls"};
+        const char *const labels[kExtraObjects] = {"Item Boxes",   "Devices",       "Bonus Letters",  "Trigger Areas",
+                                                   "Spawners",     "Screen Shakes", "Rising Liquids", "Crushers",
+                                                   "Auto-Scrolls", "Crates",        "Ropes"};
         for (int i = 0; i < kExtraObjects; ++i)
             y = row(x, y, w, labels[i], (p.objects & (1 << i)) ? "Yes" : "No", [this, i] {
                 edit(Part::kGame);
                 _project.objects ^= 1 << i;
             });
+        Tuning &t = p.tuning;
+        if (p.objects & kExtraCrate)
+            y = row(x, y, w, "Crate Push", std::to_string(t.push) + "/16 px", number("Crate Push", &t.push, 1, 128));
+        if (p.objects & kExtraRope)
+            y = row(x, y, w, "Rope Swing", std::to_string(t.ropePump), number("Rope Swing", &t.ropePump, 0, 512));
         y += 2;
         for (const std::string &line :
              wrapText("Each one the game has is offered in the Objects layer's list.", w / font::kAdvance)) {
@@ -1675,6 +1687,19 @@ void Editor::drawGameProps(int x, int y, int w) {
             edit(Part::kGame);
             _project.enemyWater = !_project.enemyWater;
         });
+        // Ladders and vines are tiles' kinds; a wall is clung to only in a game that says so.
+        y = row(x, y, w, "Ladder Speed", std::to_string(t.ladder) + "/16 px",
+                number("Ladder Speed", &t.ladder, 1, 128));
+        y = row(x, y, w, "Wall Cling", t.wallCling ? "On" : "Off", [this] {
+            edit(Part::kGame);
+            _project.tuning.wallCling = _project.tuning.wallCling ? 0 : 1;
+        });
+        if (t.wallCling) {
+            y = row(x, y, w, "Cling Slide", std::to_string(t.clingSlide) + "/16 px",
+                    number("Cling Slide", &t.clingSlide, 0, 64));
+            y = row(x, y, w, "Wall Kick", std::to_string(t.wallKick) + "/16 px",
+                    number("Wall Kick", &t.wallKick, 0, 256));
+        }
     } else {
         rows(player);
     }

@@ -51,7 +51,7 @@ a game.ini it writes new has no comment but its own first line.
 | `max_health` | The most Health Ups can raise full health to, 1 to 99 | 10 |
 | `hazard_damage` | The health a hazard tile's or a zapper beam's hit takes, 1 to 99. In the moment out of reach after a hit or a lost life, a hazard tile takes none ([objects.md](../systems/objects.md#health)) | 1 |
 | `boosts` | The boosts the game's levels can have, of `invincible`, `jump`, `speed` and `points` (points scored in play doubled, not the level's end bonus), between commas or spaces ([objects.md](../systems/objects.md#boosts)); empty, the default, for none | None |
-| `objects` | The objects the game's levels can have beyond every game's, of `box` (Item Boxes), `device` (Devices) and `letter` (Bonus Words and their letters) ([objects.md](../systems/objects.md#boxes-devices-and-letters)), and the scripted events `trigger` (Trigger Areas), `spawner` (Spawners), `shake` (Screen Shakes), `flood` (Rising Liquids), `crusher` (Crushers) and `scroll` (Auto-Scrolls) ([objects.md](../systems/objects.md#scripted-events)), between commas or spaces; empty, the default, for none. A game with `shake` has Options' Screen Shake ([front-end.md](../systems/front-end.md#options)). The editor offers each only in a game that has it, and a level of a game without places none | None |
+| `objects` | The objects the game's levels can have beyond every game's, of `box` (Item Boxes), `device` (Devices) and `letter` (Bonus Words and their letters) ([objects.md](../systems/objects.md#boxes-devices-and-letters)), the scripted events `trigger` (Trigger Areas), `spawner` (Spawners), `shake` (Screen Shakes), `flood` (Rising Liquids), `crusher` (Crushers) and `scroll` (Auto-Scrolls) ([objects.md](../systems/objects.md#scripted-events)), and `crate` (Crates) and `rope` (Ropes) ([objects.md](../systems/objects.md#crates-and-ropes)), between commas or spaces; empty, the default, for none. A game with `shake` has Options' Screen Shake ([front-end.md](../systems/front-end.md#options)). The editor offers each only in a game that has it, and a level of a game without places none | None |
 
 The two are in `[game]`, not `[player]`, as `editor` is: they say what
 the game's tiles do, and `[player]`'s numbers are the player's; the
@@ -110,6 +110,12 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `hurt_ticks` | With health, the ticks out of reach after a hit | 90 | 0-600 |
 | `boost_jump` | A jump boost's jump, in percent of `jump` | 130 | 100-300 |
 | `boost_walk` | A speed boost's walk, in percent of `walk` | 150 | 100-300 |
+| `ladder` | Up, down and along a ladder or vine tile, and up and down a rope ([physics.md](../systems/physics.md#ladders-and-vines)) | 16 | 1-128 |
+| `wall_cling` | 1: falling against a wall, held towards it, the player clings to it and can jump off it; 0: not ([physics.md](../systems/physics.md#clinging-to-walls)) | 0 | 0-1 |
+| `cling_slide` | The speed sliding down a wall clung to; 0 holds still | 8 | 0-64 |
+| `wall_kick` | The speed across a jump off a wall, away from it | 32 | 0-256 |
+| `push` | The speed a crate is pushed at ([objects.md](../systems/objects.md#crates-and-ropes)) | 8 | 1-128 |
+| `rope_pump` | How much left or right held speeds a rope's swing each tick, in 1048576ths of a turn a tick | 48 | 0-512 |
 
 A value out of its range, or not a number, refuses the file, with its line.
 The editor writes only those whose value isn't the default, and no
