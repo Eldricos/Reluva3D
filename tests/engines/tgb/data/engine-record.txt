@@ -9,13 +9,15 @@ play.screen.2: 1032043c96e53ad9
 play.screen.3: 1032043c96e53ad9
 play.screen.4: 07f6f5d400f39d29
 play.screen.5: 07f6f5d400f39d29
-play.screen.6: 07f6f5d400f39d29
+play.screen.6: ead4cab5e04680b2
 play.screen.7: ead4cab5e04680b2
 play.screen.8: ead4cab5e04680b2
 play.screen.9: f4b0c59f1c5db222
 play.screen.10: 7f494b1c79124fa0
 play.size: 1024 x 768
 play.saved: A 0 6
+play.steered: 27cfb9c3079b160f
+play.resumed: The saved investigator can't be gone on with.
 viewer.room: 6249f92f52e7b082
 viewer.room.outlines: ad8ca962d98b0805
 viewer.picture: 5af86463347c5731

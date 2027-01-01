@@ -8,6 +8,7 @@ reluva_add_engine(tgb
     SOURCES
         tgb.cpp
         cipher.cpp
+        controls.cpp
         detection.cpp
         formats/effect.cpp
         formats/font.cpp
@@ -29,6 +30,7 @@ reluva_add_engine(tgb
         interface/scroll.cpp
         interface/texts.cpp
         majestymanor/files.cpp
+        majestymanor/players.cpp
         program.cpp
         scene/image_map.cpp
         scene/particles.cpp
@@ -76,18 +78,20 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tgb)
 reluva_add_engine_tests(tgb
     SOURCES
         ${tests}/unit/compiler.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/interface.cpp
         ${tests}/unit/machine.cpp
+        ${tests}/unit/players.cpp
         ${tests}/unit/scene.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/unit/sound.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.compiler unit.detection unit.formats unit.import unit.interface unit.machine unit.scene unit.scripts
-        unit.sound
+        unit.compiler unit.controls unit.detection unit.formats unit.import unit.interface unit.machine
+        unit.players unit.scene unit.scripts unit.sound
         engine)
 
 # Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
@@ -97,4 +101,4 @@ reluva_add_gamedata_test(tgb
     GAME majestymanor
     ENV RELUVA_MAJESTYMANOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files uses play room rooms whole)
+    STEPS release files uses play room rooms whole resume)

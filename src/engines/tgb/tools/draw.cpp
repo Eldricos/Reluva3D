@@ -9,6 +9,7 @@
 #include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/tgb/formats/picture.h"
+#include "engines/tgb/majestymanor/players.h"
 #include "engines/tgb/program.h"
 #include "engines/tgb/script/values.h"
 #include "graphics/draw.h"
@@ -29,7 +30,6 @@ using namespace reluva;
 using namespace reluva::tgb;
 using namespace reluva::tool;
 
-constexpr uint32_t kFrame = 16;  // milliseconds, about what the screen of a player's has
 constexpr uint32_t kSeldom = 32; // frames to a drawing, about two a second
 
 class Player {
@@ -60,6 +60,10 @@ public:
             return wait(values, 1);
         if (what == "pass")
             return wait(values, kSeldom);
+        if (what == "frame")
+            return bool(values >> _frame) && _frame > 0;
+        if (what == "resume")
+            return majestymanor::resume(_program, rest, [] { return true; });
         if (what == "run")
             _program.machine().evaluate(rest);
         else if (what == "load")
@@ -96,8 +100,8 @@ private:
         if (!(values >> milliseconds))
             return false;
         uint32_t frames = 0;
-        for (uint32_t passed = 0; passed < milliseconds && !_program.machine().hasQuit(); passed += kFrame) {
-            _program.advance(std::min(kFrame, milliseconds - passed));
+        for (uint32_t passed = 0; passed < milliseconds && !_program.machine().hasQuit(); passed += _frame) {
+            _program.advance(std::min(_frame, milliseconds - passed));
             if (std::exchange(_isToClick, false))
                 click();
             if (++frames % framesADrawing == 0)
@@ -198,6 +202,7 @@ private:
     std::filesystem::path _folder;
     std::filesystem::path _pictures;
     Surface _screen;
+    uint32_t _frame = 16; // milliseconds, about what the screen of a player's has
     int _x = 0;
     int _y = 0;
     bool _isToClick = false;
@@ -210,8 +215,9 @@ int cmdPlay(int argc, char **argv) {
                              "With - for the folder for pictures, only their checksums are printed.\n"
                              "A step is a line: wait <milliseconds>, pass <milliseconds> (hardly drawn, so faster),\n"
                              "move <x> <y>, click <x> <y>, down, up, type <text>, key [shift] [ctrl] [alt] <name>,\n"
-                             "run <script text>, load <script beside the steps>, which can call clickAt(x, y), or\n"
-                             "draw <the picture's name>.\n");
+                             "run <script text>, load <script beside the steps>, which can call clickAt(x, y),\n"
+                             "draw <the picture's name>, frame <milliseconds from one to the next>, or\n"
+                             "resume <a saved investigator's place in the list> as the first step.\n");
         return 2;
     }
     ProgramOptions options;

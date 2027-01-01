@@ -409,7 +409,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
         // It can't be played yet.
-        {"tgb", "majestymanor", Group::kUnreviewed},
+        {"tgb", "majestymanor", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

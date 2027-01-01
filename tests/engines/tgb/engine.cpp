@@ -32,6 +32,13 @@ public:
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
         shown = test::Hash().bytes(s.pixels).hex();
+        // The made-up pointer's yellow, which nothing else has.
+        showsPointer = false;
+        for (int y = 0; y < s.h; y++)
+            for (int x = 0; x < s.w; x++)
+                if (const uint8_t *const pixel = s.row(y) + ptrdiff_t(x) * 4;
+                    pixel[0] == 255 && pixel[1] == 255 && pixel[2] == 0)
+                    showsPointer = true;
     }
     bool pollEvent(Event &ev) override {
         constexpr uint64_t kLongest = 60000;
@@ -45,12 +52,26 @@ public:
         return true;
     }
     void setTextInput(bool on) override { takesText = on; }
+    bool readGamepad(int index, GamepadState &out) override {
+        if (index != 0 || !hasPad)
+            return false;
+        // To the button at the left, and a press of it.
+        constexpr uint64_t kAcross = 532;
+        constexpr uint64_t kUp = 320;
+        out = {};
+        out.axes[0] = getMillis() < kAcross ? -1.0F : 0.0F;
+        out.axes[1] = getMillis() < kUp ? -0.8F : 0.0F;
+        out.buttons = getMillis() > kAcross + 100 && getMillis() < kAcross + 150 ? 1 : 0;
+        return true;
+    }
 
     std::vector<std::pair<uint64_t, Event>> events; // each at its time
     std::vector<std::string> screens;               // before each event
     std::string shown;
     bool takesText = false;
     bool hasLeft = false;
+    bool hasPad = false;
+    bool showsPointer = false; // drawn on the screen
 
 private:
     size_t _next = 0;
@@ -82,6 +103,7 @@ void play(const MetaEngine &engine, const GameTarget &target, test::Record &rec)
                   {700, mouse(EventType::kMouseMove, 150, 210)}, {720, mouse(EventType::kMouseDown, 150, 210)},
                   {740, mouse(EventType::kMouseUp, 150, 210)}};
     const Error err = engine.create(sys, target)->run();
+    CHECK(!sys.showsPointer);
     rec.add("play", err ? "error: " + err.message : std::string("ok"));
     for (size_t n = 0; n < sys.screens.size(); n++)
         rec.add("play.screen." + std::to_string(n), sys.screens[n]);
@@ -99,6 +121,18 @@ void play(const MetaEngine &engine, const GameTarget &target, test::Record &rec)
     closed.events = {{100, quit}};
     CHECK(!engine.create(closed, target)->run() && closed.hasLeft);
     CHECK(std::filesystem::exists(target.savePath / "ghost_hunter/ended.txt"));
+
+    // By a controller alone.
+    PlayingSystem steered;
+    steered.hasPad = true;
+    CHECK(!engine.create(steered, target)->run() && !steered.hasLeft && steered.showsPointer);
+    rec.add("play.steered", steered.shown);
+
+    // It has no investigators to go on with.
+    GameTarget resumed = target;
+    resumed.resumeSave = "0";
+    PlayingSystem none;
+    rec.add("play.resumed", engine.create(none, resumed)->run().message);
 }
 
 // The headless System with someone at the keys: one every so often, and a checksum of the screen before each.
