@@ -1,0 +1,29 @@
+name: clang-cl trial
+on:
+  push:
+    branches: ["claude/wizardly-ptolemy-celgyl"]
+permissions:
+  contents: read
+jobs:
+  clang-cl:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          clang-cl --version
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DRELUVA_BUILD_TESTS=ON $env:ENGINES
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build --parallel
+          if ($LASTEXITCODE) { exit 1 }
+        env:
+          ENGINES: -DRELUVA_ENGINES_FILE=${{ github.workspace }}/engines-lithtech.cfg
+      - name: Test
+        shell: pwsh
+        run: ctest --test-dir build --output-on-failure --no-tests=error -j4
