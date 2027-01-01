@@ -25,7 +25,7 @@ variations, by tests that click. Two copies play together over a network
 ([systems/network.md](systems/network.md)). Its speed, pictures and sound
 agree with [recordings of the original](research/recordings.md). No person
 has played one through or listened to the sound, and no two computers have
-been tried. Over a network Free Parking's scores can come apart. The plan is in [PLAN.md](PLAN.md).
+been tried. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

@@ -20,6 +20,7 @@ files):
 | `hasbroclassic.unit.resuming` | A made-up program taken to a saved game: each step in turn, only from its main loop; one still dealing, and one waiting for a first decision; a player who isn't there, a load refused, and a game that never comes to the player |
 | `hasbroclassic.unit.saves` | A saved game's fields; ones changed in one place, damaged or cut short at every length, refused; the players' names, and the games they've played and won; which saves are offered, in what order, and opened |
 | `hasbroclassic.unit.saying_go` | *Go* in Cribbage, not said for a player at another computer: what the code does as it is, put right, and another release's code left alone |
+| `hasbroclassic.unit.second_chance` | A special card chosen for a *Second Chance* card in Free Parking, by a player at another computer: what the code does as it is, put right, and another release's code left alone |
 | `hasbroclassic.unit.sounds` | The sounds' entries, a sound unpacked, one that's a file of its own, and a file cut short |
 
 Reading the cabinets themselves is `common.unit.archives`' *installshield

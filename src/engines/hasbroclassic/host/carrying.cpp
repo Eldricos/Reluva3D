@@ -3,7 +3,7 @@
 
 #include "engines/hasbroclassic/host/carrying.h"
 
-#include <cstddef>
+#include "engines/hasbroclassic/host/program_code.h"
 
 namespace reluva::hasbroclassic {
 
@@ -19,16 +19,6 @@ constexpr uint8_t kNoBoard[] = {
     0x66, 0xc7, 0x45, 0xb4, 0x01, 0x00, // mov word [ebp-0x4c], 1
     0xc3,                               // ret
 };
-
-template<size_t N>
-bool isAt(const x86::Cpu &cpu, uint32_t at, const uint8_t (&bytes)[N]) {
-    if (!cpu.valid(at, N))
-        return false;
-    for (uint32_t i = 0; i < N; ++i)
-        if (cpu.read8(at + i) != bytes[i])
-            return false;
-    return true;
-}
 
 } // namespace
 

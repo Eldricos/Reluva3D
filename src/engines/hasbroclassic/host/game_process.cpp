@@ -8,6 +8,7 @@
 #include "engines/hasbroclassic/host/leaving.h"
 #include "engines/hasbroclassic/host/opening_movies.h"
 #include "engines/hasbroclassic/host/saying_go.h"
+#include "engines/hasbroclassic/host/second_chance.h"
 
 #include "common/fs.h"
 #include "common/stream.h"
@@ -113,6 +114,7 @@ Error GameProcess::load() {
     mendLeaving(*_cpu);
     mendCarrying(*_cpu);
     mendSayingGo(*_cpu);
+    mendSecondChance(*_cpu);
     if (_skipOpeningMovies)
         skipOpeningMovies(*_cpu);
     return _process->attach(*_smacker);

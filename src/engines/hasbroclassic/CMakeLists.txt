@@ -23,7 +23,8 @@ reluva_add_engine(hasbroclassic
         host/opening_movies.cpp
         host/player.cpp
         host/resuming.cpp
-        host/saying_go.cpp)
+        host/saying_go.cpp
+        host/second_chance.cpp)
 
 # Its reluva-tool commands (reluva-tool help hasbroclassic lists them).
 reluva_add_engine_tools(hasbroclassic
@@ -64,11 +65,12 @@ reluva_add_engine_tests(hasbroclassic
         ${tests}/unit/resuming.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/saying_go.cpp
+        ${tests}/unit/second_chance.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.carrying unit.detection unit.import unit.leaving unit.menus unit.opening_movies unit.pictures unit.resuming
-        unit.saves unit.saying_go unit.sounds engine)
+        unit.saves unit.saying_go unit.second_chance unit.sounds engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_CLASSICCARD=<its folder>, and for the import step

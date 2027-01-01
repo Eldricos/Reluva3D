@@ -23,8 +23,8 @@ What Reluva does that hasn't been checked against the running original.
 - **That the original quits cleanly on Windows,** in spite of the slip
   Reluva puts right ([systems/running.md](systems/running.md#quitting)).
 - **That the two tables can come apart on Windows too,** by *Go* in
-  Cribbage, as in Reluva without its fix, and by a *Second Chance* card in
-  Free Parking ([systems/network.md](systems/network.md#go-in-cribbage)).
+  Cribbage and a *Second Chance* card in Free Parking, as in Reluva without
+  its fixes ([systems/network.md](systems/network.md#go-in-cribbage)).
 
 ## Guessed
 

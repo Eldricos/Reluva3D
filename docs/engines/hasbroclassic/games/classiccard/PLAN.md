@@ -86,7 +86,7 @@ By scripts, in Reluva, unless it says otherwise:
 | High scores | Counted and shown ([systems/scores.md](systems/scores.md#high-scores)) |
 | Tutorials | All nine play, and a click leaves them |
 | Hot Seat | Cribbage to its end, two people taking turns |
-| Over a network | Each of the eight games joined and played by two copies on one computer, Cribbage to its end; in Free Parking the scores can come apart; not on two ([systems/network.md](systems/network.md#sources-and-checks)) |
+| Over a network | Each of the eight games joined and played by two copies on one computer, Cribbage to its end; not on two ([systems/network.md](systems/network.md#sources-and-checks)) |
 | Credits | Shown, and scrolled as far as the Operation heading |
 | Against the original | Speed, pictures and sound, by [recordings of each game](research/recordings.md) |
 | By a person, with the sound | Not done |

@@ -59,21 +59,16 @@ was in the eighth and the ninth hand. On Windows it should be the same
 
 ### *Second Chance* in Free Parking
 
-A turn's message holds all the choices its sender's copy keeps, and the
-other copy takes them over whole (0x4ee42c). Ones made in an earlier turn
-are still among them. One *Second Chance* card lets its player play a point
-card from the hand. Before they have chosen one, the other copy takes the
-place in the hand that's in the message, left from before (0x4eb36f). If
-the card there is the special one just played, its number, 12 to 15, is
-added to the score as if it were points.
+One *Second Chance* card lets its player play a point card from the hand.
+The program also takes a special card for it, one of those numbered 12 to
+15. That player's own copy then only discards it (0x4e5ba3).
 
-It happened in both games tried: *Free Parking* counted as 12 in one, with
-`-hurry`, and *Talk your way out of it* as 14 in the other, at the game's
-own pace. The scores then differed for the rest of the game, though it went
-on.
-
-The number was in the message as sent, so it should be the same on Windows
-*(inferred)*.
+The other copies get the card's place in the hand with the turn's message,
+and add its number to the score whatever its kind (0x4eb3c6). So *Free
+Parking* counted as 12 points there, and *Talk your way out of it* as 14,
+and the scores differed for the rest of the game, though it went on. Every
+other card of a turn goes through the same code in all copies (0x4e5636).
+On Windows it should be the same *(inferred)*.
 
 ### Its messages
 
@@ -104,7 +99,9 @@ keep-alives asked for (flags 0x2044) *(from the code)*.
   a player at another computer (0x55a2f2), and do nothing if it is, if the
   program's code there is as expected. Hot Seat, and play against the
   computer, whose *Go* can be said for it, stay as they were.
-- **Free Parking's slip** isn't put right.
+- **`mendSecondChance`** has the other copies discard a special card chosen
+  for a *Second Chance* card, and score nothing, as the player's own does,
+  if the program's code there is as expected.
 - **Neither leaving the window nor Pause/Break** holds the game while it's
   in a session, as the other players wouldn't wait (`Player::inSession`).
 - **`reluva-tool hasbroclassic play -network`** plays over this machine's
@@ -128,8 +125,7 @@ keep-alives asked for (flags 0x2044) *(from the code)*.
   at both ends: Cribbage, Rook and Mille Bornes went on till they were
   counted as played. Gin Rummy, Hearts, Rack-O, Free Parking and Spades
   were still going after 1,500 to 2,000 seconds of the program's clock.
-  Wherever they were looked at both ends had the same table, but for
-  [Free Parking](#second-chance-in-free-parking).
+  Wherever they were looked at both ends had the same table.
 - `hasbroclassic.gamedata.network`: a game hosted, found and joined, chat
   both ways, the cards dealt, and the host's copy stopped
   ([TESTING.md](../TESTING.md#the-game-files-test)).
@@ -137,6 +133,9 @@ keep-alives asked for (flags 0x2044) *(from the code)*.
   clicked at both ends whoever's turn it is.
 - `hasbroclassic.unit.saying_go`: the *Go* button as it is, put right, and
   another release's code left alone.
+- `hasbroclassic.unit.second_chance`: a special card and a point card
+  chosen, with the code as it is and put right, and another release's code
+  left alone.
 - `common.unit.windows`' *directplay 4*: the calls this program makes that
   no other here had.
 - **Not tried:** two computers, more than two people, and the original on

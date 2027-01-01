@@ -27,8 +27,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   program could look at a board that isn't there, and stop
   ([systems/running.md](systems/running.md#carrying-a-card-in-mille-bornes)).
 - **Saying *Go* in Cribbage over a network:** the button worked in the
-  other player's turn too, and said it for them, and the two tables could come apart and stop
-  ([systems/network.md](systems/network.md#go-in-cribbage)).
+  other player's turn too, and said it for them, and the two tables could
+  come apart and stop ([systems/network.md](systems/network.md#go-in-cribbage)).
+- **A *Second Chance* card in Free Parking over a network:** a special card
+  chosen for it was discarded in its player's own copy, but scored 12 to 15
+  points in the others
+  ([systems/network.md](systems/network.md#second-chance-in-free-parking)).
 
 ## Not yet as the original
 

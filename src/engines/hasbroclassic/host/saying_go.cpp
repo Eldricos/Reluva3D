@@ -3,7 +3,7 @@
 
 #include "engines/hasbroclassic/host/saying_go.h"
 
-#include <cstddef>
+#include "engines/hasbroclassic/host/program_code.h"
 
 namespace reluva::hasbroclassic {
 
@@ -28,16 +28,6 @@ constexpr uint8_t kGoUnlessElsewhere[] = {
     0xe9, 0x7f, 0x17, 0xf9, 0xff, // jmp kSayGo
     0xc3,                         // ret
 };
-
-template<size_t N>
-bool isAt(const x86::Cpu &cpu, uint32_t at, const uint8_t (&bytes)[N]) {
-    if (!cpu.valid(at, N))
-        return false;
-    for (uint32_t i = 0; i < N; ++i)
-        if (cpu.read8(at + i) != bytes[i])
-            return false;
-    return true;
-}
 
 } // namespace
 
