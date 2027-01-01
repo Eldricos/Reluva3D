@@ -448,17 +448,34 @@ public:
      * The host file a Windows path names on the drives: for reading, the
      * writable copy if there is one, else the drive's (empty if the drive
      * isn't there).
+     * @param found If given, whether each name on the way was found
+     *     (the last too); if not, the file isn't there.
      */
-    std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
+    std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting, bool *found = nullptr) const;
     /** The host file a Windows path names in its drive's own folder, whether or not there's a writable copy. */
-    std::filesystem::path drivesOwnPath(const std::string &windowsPath) const;
+    std::filesystem::path drivesOwnPath(const std::string &windowsPath, bool *found = nullptr) const;
     /**
      * How many times a folder has been read for a name spelled another way
-     * (every folder of a path on Windows and macOS, one without the name
-     * elsewhere), by every process: a folder's names are kept while it
-     * doesn't change.
+     * (on Windows and macOS each folder of a path once, and again when a
+     * name not among those kept turns out to be there; elsewhere one
+     * without the name as given, again when it has changed), by every
+     * process.
      */
     static uint64_t foldersRead();
+    /**
+     * What the drives' stand-ins have asked of the host's file system, by
+     * every process: each is a call into the system, which on Windows
+     * costs tens of microseconds where on Linux it costs one or two.
+     */
+    struct FileWork {
+        uint64_t queries = 0;         // a path asked about: whether it's there, what it is, when it changed
+        uint64_t foldersRead = 0;     // as foldersRead()
+        uint64_t foldersSearched = 0; // read for FindFirstFileA
+        uint64_t foldersMade = 0;     // folders made, with those above them
+        uint64_t opened = 0;          // host files opened
+    };
+    /** The counts so far. */
+    static FileWork fileWork();
     // Exceptions (win32_exceptions.cpp).
 
     /** An exception as Windows describes one (EXCEPTION_RECORD). */

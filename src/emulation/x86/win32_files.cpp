@@ -15,6 +15,7 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -138,7 +139,7 @@ struct FileObject : KernelObject {
 struct FindObject : KernelObject {
     struct Entry {
         std::string name;
-        stdfs::path host;
+        stdfs::directory_entry host;
     };
     std::vector<Entry> entries;
     size_t next = 0;
@@ -195,29 +196,97 @@ std::vector<std::string> parts(const std::string &full) {
     return out;
 }
 
+// What the drives' stand-ins ask of the host's file system (FileWork).
+struct FileCounts {
+    std::atomic<uint64_t> queries{0};
+    std::atomic<uint64_t> foldersRead{0};
+    std::atomic<uint64_t> foldersSearched{0};
+    std::atomic<uint64_t> foldersMade{0};
+    std::atomic<uint64_t> opened{0};
+};
+
+FileCounts &fileCounts() {
+    static FileCounts counts;
+    return counts;
+}
+
+// A path's status, counted; none (not_found) where it can't be had.
+stdfs::file_status statusOf(const stdfs::path &p) {
+    ++fileCounts().queries;
+    std::error_code ec;
+    return stdfs::status(p, ec);
+}
+
+bool there(const stdfs::path &p) {
+    return stdfs::exists(statusOf(p));
+}
+
+bool isFolder(const stdfs::path &p) {
+    return stdfs::is_directory(statusOf(p));
+}
+
+// A folder and those above it made, unless it's there: making them asks
+// the system once a level, as Microsoft's create_directories does.
+bool makeFolders(const stdfs::path &p) {
+    if (isFolder(p))
+        return true;
+    ++fileCounts().foldersMade;
+    std::error_code ec;
+    stdfs::create_directories(p, ec);
+    return !ec;
+}
+
+std::FILE *openHostFile(const stdfs::path &p, const char *mode) {
+    ++fileCounts().opened;
+    return std::fopen(p.string().c_str(), mode);
+}
+
 // Folders read for the names in them, ignoring case (resolve). On
-// Windows and macOS each folder of a path is read, and a program looking
-// for files that aren't there reads the same ones over and over:
+// Windows and macOS each folder of a path would be read, and a program
+// looking for files that aren't there reads the same ones over and over:
 // Nightfire looks for each sound it loads in several folders before its
 // archive, and its autosave opens its files a few times each, which took
-// 50 to 100 ms a frame on Windows. A folder's names are kept while its
-// time of change stays what it was, but not those of a folder changed in
-// the last few seconds, as a file system's times can be too coarse to
-// show it changing again.
+// 50 to 100 ms a frame on Windows.
+//
+// There, where the file system ignores case, a name kept is taken as it
+// is without asking the system, and one not kept is looked for with a
+// single question, the folder read again only if it's there after all.
+// Elsewhere a name is looked for this way only when it isn't there as
+// spelled, and a folder's names are kept while its time of change stays
+// what it was, but not those of a folder changed in the last few
+// seconds, as a file system's times can be too coarse to show it
+// changing again.
 class FolderNames {
 public:
-    // What in `folder` is named `want`, ignoring case; empty if nothing.
+    // What in `folder` is named `want` (in lower case), ignoring case; empty if nothing.
     stdfs::path find(const stdfs::path &folder, const std::string &want) {
+#if defined(_WIN32) || defined(__APPLE__)
+        bool kept = false;
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            if (const auto it = _folders.find(folder); it != _folders.end()) {
+                kept = true;
+                const auto found = it->second.names.find(want);
+                if (found != it->second.names.end())
+                    return folder / found->second;
+            }
+        }
+        // Not among the names kept: asked of the system, which ignores case.
+        if (kept && !there(folder / want))
+            return {};
+        const std::lock_guard<std::mutex> lock(_mutex);
+        Names &names = _folders.insert_or_assign(folder, read(folder, {})).first->second;
+        const auto found = names.names.find(want);
+        return found == names.names.end() ? stdfs::path() : folder / found->second;
+#else
+        ++fileCounts().queries;
         std::error_code ec;
         const stdfs::file_time_type changed = stdfs::last_write_time(folder, ec);
         const bool settled = !ec && stdfs::file_time_type::clock::now() - changed >= kSettled;
         const std::lock_guard<std::mutex> lock(_mutex);
         auto it = _folders.find(folder);
         if (it == _folders.end() || it->second.changed != changed || !settled) {
-            Names names{changed, {}};
-            ++_reads;
-            for (const auto &e : stdfs::directory_iterator(folder, ec))
-                names.names.emplace(lower(e.path().filename().string()), e.path().filename());
+            Names names = read(folder, changed);
             if (!settled) {
                 _folders.erase(folder);
                 const auto found = names.names.find(want);
@@ -227,21 +296,34 @@ public:
         }
         const auto found = it->second.names.find(want);
         return found == it->second.names.end() ? stdfs::path() : folder / found->second;
+#endif
     }
-    uint64_t reads() {
+    // The names kept of `folder` let go, as the program has taken one
+    // away, or renamed it: on Windows and macOS one kept is taken
+    // without asking whether it's still there.
+    void forget(const stdfs::path &folder) {
         const std::lock_guard<std::mutex> lock(_mutex);
-        return _reads;
+        _folders.erase(folder);
     }
 
 private:
-    static constexpr auto kSettled = std::chrono::seconds(3);
     struct Names {
         stdfs::file_time_type changed;
         std::unordered_map<std::string, stdfs::path> names; // by the name in lower case; the first of any alike
     };
+    static Names read(const stdfs::path &folder, stdfs::file_time_type changed) {
+        Names names{changed, {}};
+        ++fileCounts().foldersRead;
+        std::error_code ec;
+        for (const auto &e : stdfs::directory_iterator(folder, ec))
+            names.names.emplace(lower(e.path().filename().string()), e.path().filename());
+        return names;
+    }
+#if !defined(_WIN32) && !defined(__APPLE__)
+    static constexpr auto kSettled = std::chrono::seconds(3);
+#endif
     std::mutex _mutex;
     std::map<stdfs::path, Names> _folders;
-    uint64_t _reads = 0;
 };
 
 FolderNames &folderNames() {
@@ -250,8 +332,9 @@ FolderNames &folderNames() {
 }
 
 // The host path for `names` under `base`, each found ignoring case where
-// there is one; the rest as given.
-stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names) {
+// there is one; the rest as given. `whole`, if given, says whether every
+// one was found.
+stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names, bool *whole = nullptr) {
     stdfs::path p = base;
     bool exists = true;
     for (std::string n : names) {
@@ -259,15 +342,14 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
         // Windows; no name has a colon there.
         std::ranges::replace(n, ':', '_');
         if (exists) {
-            std::error_code ec;
             stdfs::path found;
 #if !defined(_WIN32) && !defined(__APPLE__)
             // A case-sensitive file system has the name as given, if at all.
-            if (stdfs::exists(p / n, ec))
+            if (there(p / n))
                 found = p / n;
             else
 #endif
-                // On Windows and macOS exists() ignores case too, so the
+                // On Windows and macOS the system ignores case too, so the
                 // folder is read for the name as it is spelled there.
                 found = folderNames().find(p, lower(n));
             if (!found.empty()) {
@@ -278,13 +360,20 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
         }
         p /= n;
     }
+    if (whole)
+        *whole = exists;
     return p;
 }
 
 } // namespace
 
 uint64_t Win32Process::foldersRead() {
-    return folderNames().reads();
+    return fileCounts().foldersRead;
+}
+
+Win32Process::FileWork Win32Process::fileWork() {
+    const FileCounts &c = fileCounts();
+    return {c.queries, c.foldersRead, c.foldersSearched, c.foldersMade, c.opened};
 }
 
 namespace {
@@ -370,38 +459,50 @@ std::string Win32Process::drivePath(const std::string &windowsPath) const {
     return out;
 }
 
-stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriting) const {
+stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriting, bool *found) const {
     const std::string full = drivePath(windowsPath);
     const Drive *drive = nullptr;
     for (const Drive &d : _drives)
         if (d.letter == full[0])
             drive = &d;
+    if (found)
+        *found = false;
     if (!drive)
         return {};
     std::vector<std::string> names = parts(full);
+    bool ownWhole = false;
+    const stdfs::path own = resolve(drive->root, names, &ownWhole);
     if (!drive->writable.empty()) {
         // The names as the drive's own files spell them, where it has them,
         // so that a copy written is the file's twin.
         std::vector<std::string> spelled;
-        for (const auto &part : resolve(drive->root, names).lexically_relative(drive->root))
+        for (const auto &part : own.lexically_relative(drive->root))
             spelled.push_back(part.string());
         if (spelled.size() == names.size())
             names = spelled;
-        const stdfs::path copy = resolve(drive->writable, names);
-        std::error_code ec;
-        if (forWriting || stdfs::exists(copy, ec))
+        bool copyWhole = false;
+        const stdfs::path copy = resolve(drive->writable, names, &copyWhole);
+        // A copy with a name missing isn't there, without asking.
+        if (forWriting || (copyWhole && there(copy))) {
+            if (found)
+                *found = copyWhole;
             return copy;
+        }
     }
-    return resolve(drive->root, names);
+    if (found)
+        *found = ownWhole;
+    return own;
 }
 
-stdfs::path Win32Process::drivesOwnPath(const std::string &windowsPath) const {
+stdfs::path Win32Process::drivesOwnPath(const std::string &windowsPath, bool *found) const {
     const std::string full = drivePath(windowsPath);
     const Drive *drive = nullptr;
     for (const Drive &d : _drives)
         if (d.letter == full[0])
             drive = &d;
-    return drive ? resolve(drive->root, parts(full)) : stdfs::path();
+    if (found)
+        *found = false;
+    return drive ? resolve(drive->root, parts(full), found) : stdfs::path();
 }
 
 // A mapping by name, and a view at an address: as on Windows where no
@@ -439,11 +540,15 @@ void Win32Process::addDriveStandIns() {
     // The writable copy of a file, made from the drive's own if there's one.
     auto writableCopy = [this](const std::string &path, bool keepContents) {
         const stdfs::path to = hostPath(path, true);
-        const stdfs::path from = hostPath(path, false);
-        std::error_code ec;
-        stdfs::create_directories(to.parent_path(), ec);
-        if (keepContents && from != to && stdfs::exists(from, ec) && !stdfs::exists(to, ec))
-            stdfs::copy_file(from, to, ec);
+        makeFolders(to.parent_path());
+        if (keepContents) {
+            // For reading it's the copy once there is one, so a `from`
+            // elsewhere means there's none yet.
+            const stdfs::path from = hostPath(path, false);
+            std::error_code ec;
+            if (from != to && there(from))
+                stdfs::copy_file(from, to, ec);
+        }
         return to;
     };
 
@@ -487,9 +592,9 @@ void Win32Process::addDriveStandIns() {
             }
         }
         const stdfs::path existing = hostPath(name, false);
-        std::error_code ec;
-        const bool exists = !existing.empty() && stdfs::is_regular_file(existing, ec);
-        if (existing.empty() || stdfs::is_directory(existing, ec)) {
+        const stdfs::file_status status = existing.empty() ? stdfs::file_status() : statusOf(existing);
+        const bool exists = stdfs::is_regular_file(status);
+        if (existing.empty() || stdfs::is_directory(status)) {
             _lastError = existing.empty() ? kPathNotFound : kAccessDenied;
             if (fileOpened)
                 fileOpened(full, false);
@@ -509,8 +614,7 @@ void Win32Process::addDriveStandIns() {
         // folder exists by creating a file in it).
         if (!exists) {
             const size_t slash = full.find_last_of('\\');
-            if (slash != std::string::npos && slash > 2 &&
-                !stdfs::is_directory(hostPath(full.substr(0, slash), false), ec)) {
+            if (slash != std::string::npos && slash > 2 && !isFolder(hostPath(full.substr(0, slash), false))) {
                 _lastError = kPathNotFound;
                 if (fileOpened)
                     fileOpened(full, false);
@@ -525,19 +629,21 @@ void Win32Process::addDriveStandIns() {
                 _lastError = kAccessDenied;
                 return kInvalidHandle;
             }
-            if (exists && !truncate && hostPath(name, true) != existing) {
+            const stdfs::path copy = hostPath(name, true);
+            if (exists && !truncate && copy != existing) {
                 // Programs open files for writing that they only read (Jedi
                 // Knight its archives): the copy waits for the first write.
-                f->file = std::fopen(existing.string().c_str(), "rb");
-                f->makeWritable = [writableCopy, name] {
-                    return std::fopen(writableCopy(name, true).string().c_str(), "r+b");
-                };
+                f->file = openHostFile(existing, "rb");
+                f->makeWritable = [writableCopy, name] { return openHostFile(writableCopy(name, true), "r+b"); };
+            } else if (exists && !truncate) {
+                f->file = openHostFile(copy, "r+b"); // the copy already, or a drive with none
             } else {
-                const stdfs::path host = writableCopy(name, !truncate);
-                f->file = std::fopen(host.string().c_str(), truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
+                // Nothing of the drive's kept: a new file, or one emptied.
+                makeFolders(copy.parent_path());
+                f->file = openHostFile(copy, "w+b");
             }
         } else {
-            f->file = std::fopen(existing.string().c_str(), "rb");
+            f->file = openHostFile(existing, "rb");
         }
         if (!f->file) {
             _lastError = kAccessDenied;
@@ -796,15 +902,17 @@ void Win32Process::addDriveStandIns() {
         if (!c.valid(p, 320))
             return;
         std::memset(c.memory().data() + p, 0, 320);
+        // As the folder was read: on Windows its entries hold these
+        // already, as FindFirstFileA's own do; elsewhere they're asked for.
         std::error_code ec;
-        const bool dir = stdfs::is_directory(e.host, ec);
+        const bool dir = e.host.is_directory(ec);
         c.write32(p, dir ? kDirectory : kArchive);
-        const uint64_t t = fixedDate ? fileTimeOf(fixedDate) : fileTime(stdfs::last_write_time(e.host, ec));
+        const uint64_t t = fixedDate ? fileTimeOf(fixedDate) : fileTime(e.host.last_write_time(ec));
         for (uint32_t at : {4u, 12u, 20u}) {
             c.write32(p + at, uint32_t(t));
             c.write32(p + at + 4, uint32_t(t >> 32));
         }
-        c.write32(p + 32, dir ? 0 : uint32_t(stdfs::file_size(e.host, ec)));
+        c.write32(p + 32, dir ? 0 : uint32_t(e.host.file_size(ec)));
         c.writeString(p + 44, e.name, 260);
         if (e.name.size() <= 12)
             c.writeString(p + 304, e.name, 14);
@@ -816,22 +924,27 @@ void Win32Process::addDriveStandIns() {
         const std::string pattern = full.substr(slash + 1);
         auto find = std::make_shared<FindObject>();
         // The writable copies first, then the drive's, each name once.
+        // A folder with a name on the way not found isn't read: programs
+        // look in folders that aren't there (Nightfire for its sounds).
         std::vector<stdfs::path> dirs;
-        const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = drivesOwnPath(folder + "\\");
-        for (const stdfs::path &d : {copy, own})
-            if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
+        bool copyThere = false;
+        bool ownThere = false;
+        const stdfs::path copy = hostPath(folder + "\\", true, &copyThere);
+        const stdfs::path own = drivesOwnPath(folder + "\\", &ownThere);
+        for (const auto &[d, isThere] : {std::pair(copy, copyThere), std::pair(own, ownThere)})
+            if (isThere && std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
         std::vector<std::string> seen;
         for (const stdfs::path &d : dirs) {
             std::error_code ec;
+            ++fileCounts().foldersSearched;
             for (const auto &e : stdfs::directory_iterator(d, ec)) {
                 const std::string name = e.path().filename().string();
                 if (!matches(pattern.c_str(), name.c_str()) ||
                     std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
                     continue;
                 seen.push_back(lower(name));
-                find->entries.push_back({name, e.path()});
+                find->entries.push_back({name, e});
             }
         }
         std::stable_sort(find->entries.begin(), find->entries.end(),
@@ -857,12 +970,12 @@ void Win32Process::addDriveStandIns() {
 
     stdcall(k, "GetFileAttributesA", 1, [this](Cpu &c) {
         const stdfs::path p = hostPath(c.string(c.arg(0)), false);
-        std::error_code ec;
-        if (p.empty() || !stdfs::exists(p, ec)) {
+        const stdfs::file_status status = p.empty() ? stdfs::file_status() : statusOf(p);
+        if (!stdfs::exists(status)) {
             _lastError = kFileNotFound;
             return kInvalidHandle;
         }
-        if (stdfs::is_directory(p, ec))
+        if (stdfs::is_directory(status))
             return kDirectory;
         const Drive *d = nullptr;
         for (const Drive &drive : _drives)
@@ -878,10 +991,11 @@ void Win32Process::addDriveStandIns() {
             _lastError = kAccessDenied;
             return 0u;
         }
-        if (stdfs::is_directory(hostPath(full, false), ec)) {
+        if (isFolder(hostPath(full, false))) {
             _lastError = kAlreadyExists;
             return 0u;
         }
+        ++fileCounts().foldersMade;
         return stdfs::create_directories(hostPath(full, true), ec) ? 1u : 0u;
     });
     // Only the writable copies are removed: the drive's own files stay.
@@ -891,10 +1005,12 @@ void Win32Process::addDriveStandIns() {
         if (!writable(full))
             return false;
         const stdfs::path p = hostPath(full, true);
-        if (!stdfs::exists(p, ec)) {
+        if (!there(p)) {
             _lastError = kFileNotFound;
             return false;
         }
+        folderNames().forget(p);
+        folderNames().forget(p.parent_path());
         return stdfs::remove(p, ec);
     };
     stdcall(k, "DeleteFileA", 1, [remove](Cpu &c) { return remove(c.string(c.arg(0))) ? 1u : 0u; });
@@ -908,8 +1024,10 @@ void Win32Process::addDriveStandIns() {
         }
         const stdfs::path source = writableCopy(from, true);
         const stdfs::path target = hostPath(to, true);
+        makeFolders(target.parent_path());
+        folderNames().forget(source);
+        folderNames().forget(source.parent_path());
         std::error_code ec;
-        stdfs::create_directories(target.parent_path(), ec);
         stdfs::rename(source, target, ec);
         return ec ? 0u : 1u;
     });
@@ -1239,7 +1357,7 @@ uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode
     const std::string full = fullPath(windowsPath);
     const bool writing = std::strpbrk(mode, "wa+") != nullptr;
     const auto host = mapPath ? mapPath(full, writing) : std::nullopt;
-    std::FILE *f = host ? std::fopen(host->string().c_str(), mode) : nullptr;
+    std::FILE *f = host ? openHostFile(*host, mode) : nullptr;
     if (fileOpened)
         fileOpened(full, f != nullptr);
     if (!host) {

@@ -215,6 +215,17 @@ std::string slowestReport(const GateResult &result, size_t count) {
             }
             out += ";";
         }
+        const x86::Win32Process::FileWork &fa = a.files;
+        const x86::Win32Process::FileWork &fb = b.files;
+        if (fb.queries != fa.queries || fb.opened != fa.opened || fb.foldersRead != fa.foldersRead ||
+            fb.foldersSearched != fa.foldersSearched || fb.foldersMade != fa.foldersMade)
+            out += format(" files opened %llu, paths asked about %llu, folders read for names %llu, folders searched "
+                          "%llu, folders made %llu;",
+                          static_cast<unsigned long long>(fb.opened - fa.opened),
+                          static_cast<unsigned long long>(fb.queries - fa.queries),
+                          static_cast<unsigned long long>(fb.foldersRead - fa.foldersRead),
+                          static_cast<unsigned long long>(fb.foldersSearched - fa.foldersSearched),
+                          static_cast<unsigned long long>(fb.foldersMade - fa.foldersMade));
         const uint64_t instructions = b.instructions - a.instructions;
         out += format(" the draw threads %.1f; %llu draws; %.2f million instructions",
                       perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, 1),

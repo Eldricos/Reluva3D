@@ -676,6 +676,7 @@ GateSnapshot GameHost::snapshot() const {
         now.cubeTargetDraws = m->cubeTargetDraws;
     }
     now.mixNanoseconds = _mixNanoseconds;
+    now.files = x86::Win32Process::fileWork();
     if (x86::DirectSound *sound = _media->directSound(); sound && _mixer) {
         const x86::DirectSound::Freshness f = sound->freshness();
         now.underruns = f.underruns;

@@ -72,6 +72,13 @@ void testWin32Files() {
     CHECK((found == std::vector<std::string>{"Config.TXT", "exist.nam"}));
     cpu.writeString(mem, "config.txt", 64);
     CHECK(call("FindFirstFileA", {mem, data}) != 0xffffffffu && cpu.string(data + 44) == "Config.TXT");
+    CHECK(cpu.read32(data) == 0x20 && cpu.read32(data + 32) == 1); // FILE_ATTRIBUTE_ARCHIVE, its size
+    // A search in a folder that isn't there reads no folder (Nightfire
+    // looks for sounds in folders it hasn't, over and over).
+    const uint64_t searched = x86::Win32Process::fileWork().foldersSearched;
+    cpu.writeString(mem, "C:\\GameData\\Sounds\\*.wav", 64);
+    CHECK(call("FindFirstFileA", {mem, data}) == 0xffffffffu && call("GetLastError", {}) == 2);
+    CHECK(x86::Win32Process::fileWork().foldersSearched == searched);
     // A file of the game's opened for writing is read from where it is
     // until it's written; then it's copied, with what was read kept.
     cpu.writeString(mem, "C:\\GameData\\Config.txt", 64);
@@ -152,6 +159,16 @@ void testFolderNames() {
         CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "gone.wav");
     CHECK(process.hostPath("C:\\SOUND\\SHOT.wav", false) == root / "game" / "Sound" / "Shot.WAV");
     CHECK(x86::Win32Process::foldersRead() == once);
+#if defined(_WIN32) || defined(__APPLE__)
+    // Where the system ignores case, a name kept is taken without asking
+    // it, and one not kept with a question, not a folder read.
+    const uint64_t asked = x86::Win32Process::fileWork().queries;
+    CHECK(process.hostPath("C:\\SOUND\\SHOT.wav", false) == root / "game" / "Sound" / "Shot.WAV");
+    CHECK(x86::Win32Process::fileWork().queries == asked);
+    CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "gone.wav");
+    CHECK(x86::Win32Process::fileWork().queries == asked + 1);
+    CHECK(x86::Win32Process::foldersRead() == once);
+#endif
     // A file made there: the folder has changed, so it's read again.
     std::ofstream(root / "game" / "Sound" / "Gone.Wav") << "y";
     CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "Gone.Wav");

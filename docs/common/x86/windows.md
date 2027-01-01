@@ -387,15 +387,32 @@ place of those above; `mapPath` then finds files on the drives too
 a host folder:
 
 - names are matched ignoring case. A folder read for a name spelled
-  another way (on Windows and macOS every folder of a path; elsewhere
-  one that hasn't the name as given) has its names kept while its time
-  of change stays the same, so the next lookup there costs a look at
-  that time (`Win32Process::foldersRead` counts the reads). One changed
-  in the last 3 seconds is read each time, as a file system's times can
-  be too coarse to show a second change. Nightfire looks for each sound
-  it loads in several folders before its archive: 200 frames of
-  `m1_austria01` in a Linux container, its load too, read folders
-  20664 times before and 1322 after;
+  another way has its names kept (`Win32Process::foldersRead` counts
+  the reads). On Windows and macOS, whose file systems ignore case, each
+  folder of a path is read once: a name kept is taken without asking the
+  system, and one not kept is looked for with one question, the folder
+  read again only if it's there after all; a folder the program takes a
+  name out of, by deleting or renaming it, is read again. Elsewhere a
+  name is looked for as spelled first, and a folder without it is read
+  and kept while its time of change stays the same, so the next lookup
+  there costs a look at that time; one changed in the last 3 seconds is
+  read each time, as a file system's times can be too coarse to show a
+  second change. Nightfire looks for each sound it loads in several
+  folders before its archive: 200 frames of `m1_austria01` in a Linux
+  container, its load too, read folders 20664 times before they were
+  kept and 1322 after;
+- each call asks the host's file system as little as it can, as on
+  Windows each question costs tens of microseconds where on Linux it
+  costs one or two: a file's kind and presence in one question, folders
+  made only when they aren't there (Microsoft's `create_directories`
+  asks once a level), a writable copy known missing when a name on its
+  way is, a search not reading a folder that isn't there, and a search's
+  entries given the times and sizes its folder's read had (which on
+  Windows comes with them). `Win32Process::fileWork` counts the
+  questions, folders read, searched and made, and files opened, by
+  every process. Nightfire's autosave, with the Windows and macOS way
+  tried in a Linux container, asked 70 questions and read 3 folders,
+  where that way had asked 257 and read 20 before;
 - a path stays on its drive: `..` at the top is the top, as on Windows,
   and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own

@@ -5,6 +5,7 @@
 
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/time_split.h"
+#include "emulation/x86/win32.h"
 
 #include <array>
 #include <cstdint>
@@ -35,8 +36,9 @@ struct GateSnapshot {
     uint64_t pixelShaderDraws = 0;
     uint64_t cubeDraws = 0;
     uint64_t cubeTargetDraws = 0;
-    uint64_t underruns = 0;    // x86::DirectSound::Freshness's
-    uint64_t staleAudible = 0; // the same
+    uint64_t underruns = 0;            // x86::DirectSound::Freshness's
+    uint64_t staleAudible = 0;         // the same
+    x86::Win32Process::FileWork files; // what the file stand-ins asked of the host's file system
 };
 
 /** What one run of the gate was: its scene and settings, as said in the report. */
@@ -102,7 +104,8 @@ std::string gateReport(const GateRun &run, const GateResult &result);
  * The window's `count` slowest frames, the slowest first, each on a line
  * of its own: its number and time, where its wall clock went (the parts of
  * a millisecond or more, and the 6 other stand-ins that took the most,
- * half a millisecond or more, by name), the draw threads' time, its draws, and its guest
+ * half a millisecond or more, by name), what the file stand-ins asked of the
+ * host's file system, the draw threads' time, its draws, and its guest
  * instructions, by the modules with a tenth of them or more.
  */
 std::string slowestReport(const GateResult &result, size_t count);

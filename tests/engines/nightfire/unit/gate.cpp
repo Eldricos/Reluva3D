@@ -172,14 +172,17 @@ void testSlowest() {
         at.instructions += 3'000'000 + each[i].second * 1'000'000;
         at.byModule[0].second += 3'000'000;
         at.byModule[1].second += each[i].second * 1'000'000;
+        if (i == 1) // the file stand-ins' work, in that frame alone
+            at.files = {40, 1, 2, 0, 3};
         result.frames.push_back(at);
     }
     result.frameMs = {10, 30, 20};
     CHECK(nightfire::slowestReport(result, 0).empty());
     CHECK(nightfire::slowestReport(result, 2) ==
           "  the slowest frames, ms:\n"
-          "    frame 42, 30.0: the program's code 25.0; waiting for drawing 2.0; the draw threads 7.0; 20 draws; "
-          "3.00 million instructions, a.dll 3.00\n"
+          "    frame 42, 30.0: the program's code 25.0; waiting for drawing 2.0; files opened 3, paths asked about "
+          "40, folders read for names 1, folders searched 2, folders made 0; the draw threads 7.0; 20 draws; 3.00 "
+          "million instructions, a.dll 3.00\n"
           "    frame 43, 20.0: waiting for drawing 2.0; the draw threads 7.0; 30 draws; 8.00 million instructions, "
           "a.dll 3.00, b.dll 5.00\n");
     CHECK(nightfire::slowestReport(result, 9).find("    frame 41, 10.0: the program's code 1.0;") != std::string::npos);
