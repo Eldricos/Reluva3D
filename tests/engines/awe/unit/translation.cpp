@@ -19,6 +19,7 @@
 #include "tests/support/truetype_writer.h"
 
 #include <algorithm>
+#include <tuple>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -488,6 +489,179 @@ void testAttwn(const stdfs::path &tmp) {
     CHECK(meta && meta->contentGame(target).support.translations);
 }
 
+// The box font, but for '|', a pixel wide at 12 pixels: rows can be made
+// as wide as a room to the pixel.
+std::string barFont() {
+    std::vector<uint32_t> codes;
+    std::vector<TestGlyph> glyphs;
+    for (uint32_t c = ' '; c <= '~'; c++) {
+        codes.push_back(c);
+        glyphs.push_back({{{50, 0}, {50, 700}, {450, 700}, {450, 0}}, {3}, {}, c == '|' ? 64 : 500});
+    }
+    const std::vector<uint8_t> font = testFont(glyphs, {}, {}, {}, codes, 800, -200);
+    return {font.begin(), font.end()};
+}
+
+// `rows` rows of two words of bars, `bars` in each row.
+std::string barRows(int rows, int bars) {
+    std::string out;
+    for (int i = 0; i < rows; i++)
+        out += (i ? " " : "") + std::string(size_t(bars / 2), '|') + " " + std::string(size_t(bars - bars / 2), '|');
+    return out;
+}
+
+// An uncompressed TGA `w` pixels wide and one high, as the game's pictures
+// are read for their width.
+std::string tga(int w) {
+    std::string out(18, '\0');
+    out[2] = 2;
+    out[12] = char(w & 0xff);
+    out[13] = char(w >> 8);
+    out[14] = 1;
+    out[16] = 32;
+    out[17] = 8;
+    return out + std::string(size_t(w) * 4, '\0');
+}
+
+// What the adapter tells of one line, its English given: "" for nothing.
+std::string toldOf(const TranslationAdapter &adapter, const Archive &files, const TranslationKey &key,
+                   const std::string &english, const std::string &written) {
+    const auto out = adapter.overlong(files, {{key, english, ""}}, {{key, written}});
+    CHECK(out.size() <= 1 && (out.empty() || out[0].key == key));
+    return out.empty() ? std::string() : out[0].detail;
+}
+
+std::string repeated(const std::string &s, int n) {
+    std::string out;
+    for (int i = 0; i < n; i++)
+        out += s;
+    return out;
+}
+
+// Orient Express's other rooms, in the box font: combine's messages in
+// the bar, the map's names, the placard's and the sliders' labels on
+// their pictures, a fingerprint card's description, a clipping's parts;
+// an English wider than its room is its room.
+void testExpressRooms(const stdfs::path &tmp) {
+    const stdfs::path game = tmp / "rooms";
+    writeGame(game);
+    writeFile(game / "Interface" / "Fonts" / "calist.ttf", barFont());
+    std::vector<std::string> fonts = {"Font\tSize\tBold\tShadow\tUse",
+                                      "Calisto MT\t12\tnormal\tnone\tlocation descriptions"};
+    for (int i = 1; i < 13; i++)
+        fonts.push_back(std::string("Calisto MT\t") + (i == 10 ? "20" : "12") + "\tnormal\tnone\t" +
+                        (i == 7 ? "save, load, and options screens" : "style " + std::to_string(i)));
+    writeFile(game / "Text" / "fonts.txt", table(fonts));
+    writeFile(game / "Interface" / "placard.tga", tga(270));
+    writeFile(game / "Locations" / "Menu.Options" / "Cutouts" / "sliderbar.jpg", tga(256));
+    DirectoryArchive files;
+    CHECK(!files.open(game));
+    const auto adapter = translationAdapter(*findGame("motoe"));
+    const auto told = [&](const TranslationKey &key, const std::string &english, const std::string &written) {
+        return toldOf(*adapter, files, key, english, written);
+    };
+    const auto tag = [](const std::string &t) { return TranslationKey{"text/interface.txt", t, "Text"}; };
+    const auto clipping = [](const std::string &part) {
+        return TranslationKey{"text/scrapbook/clippings.txt", "Crippen" + part, "Entry"};
+    };
+    const std::string x = "x";
+    const std::string mot = "mot ";
+    for (const auto &[key, english, fits, over, detail] :
+         std::vector<std::tuple<TranslationKey, std::string, std::string, std::string, std::string>>{
+             {tag("combine2"), "No.", repeated(mot, 39), repeated(mot, 40),
+              "64 pixels high, the description bar holds 48"},
+             {tag("map1"), "Car", repeated(x, 22), repeated(x, 23), "180 pixels wide, the map's section holds 175"},
+             {tag("map2"), "Car", repeated(x, 22), repeated(x, 23), "180 pixels wide, the map's section holds 172"},
+             {tag("map3"), "Car", repeated(x, 22), repeated(x, 23), "180 pixels wide, the map's section holds 173"},
+             {tag("map4"), "Car", repeated(x, 22), repeated(x, 23), "180 pixels wide, the map's section holds 176"},
+             {tag("map5"), "Car", repeated(x, 22), repeated(x, 23), "180 pixels wide, the map's section holds 179"},
+             {tag("map6"), "Here", repeated(mot, 10), repeated(mot, 11), "48 pixels high, the car on the map holds 40"},
+             {tag("ingamemenu2"), "Save", repeated(x, 34), repeated(x, 35), "274 pixels wide, the placard holds 270"},
+             {tag("options1"), "Music", repeated(x, 32), repeated(x, 33),
+              "258 pixels wide, the slider's bar holds 256"},
+             {{"text/itemlist.txt", "printcount", "In-game Item Description"},
+              "Count",
+              repeated(mot, 24),
+              repeated(mot, 25),
+              "144 pixels high, the fingerprint card holds 136"},
+             {clipping(""), "1910", repeated(mot, 11), repeated(mot, 12),
+              "32 pixels high, the clipping's date holds 16"},
+             {clipping(" #2"), "Hanged", repeated(mot, 24), repeated(mot, 25),
+              "108 pixels high, the clipping's headline holds 56"},
+             {clipping(" #3"), "Wife", repeated(mot, 12), repeated(mot, 13),
+              "108 pixels high, the clipping's sub-headline holds 82"},
+             {clipping(" #5"), "Cellar", repeated(mot, 8), repeated(mot, 9),
+              "48 pixels high, the clipping's caption holds 40"},
+         }) {
+        CHECK(told(key, english, fits).empty());
+        CHECK(told(key, english, over) == detail);
+        // As wide or as high as an English that's over already: not told.
+        CHECK(told(key, over, over).empty());
+    }
+    // Rows wrapped at the room's width to the pixel: as many rows as fit,
+    // each as wide as the box, the word, row and space measured apart (the
+    // space 8 pixels at 12 pixels, 14 at 20).
+    for (const auto &[key, rows, bars] : std::vector<std::tuple<TranslationKey, int, int>>{
+             {tag("map6"), 2, 164},
+             {{"text/itemlist.txt", "printcount", "In-game Item Description"}, 8, 107},
+             {clipping(""), 1, 344},
+             {clipping(" #3"), 3, 111},
+             {clipping(" #5"), 2, 128},
+             // Two rows in font 9: not drawn in font 10.
+             {clipping(" #2"), 2, 364},
+         })
+        CHECK(told(key, "", barRows(rows, bars)).empty());
+    // Not held: the boxes' labels, a clipping's photograph and its name.
+    CHECK(told(tag("options4"), "Text", repeated(x, 200)).empty());
+    CHECK(told(clipping(" #4"), "crippen.jpg", repeated(x, 200)).empty());
+    CHECK(told({"text/scrapbook/clippings.txt", "Crippen", "Sub-Heading"}, "Crippen", repeated(x, 200)).empty());
+}
+
+// And Then There Were None's other rooms, in the box font: the journal's
+// tabs, and a tab's name as its contents' title; the sliders' labels; the
+// quit question on its window.
+void testAttwnRooms(const stdfs::path &tmp) {
+    const stdfs::path game = tmp / "attwn-rooms";
+    for (const char *font : {"arial.ttf", "arialn.ttf", "rulyrrg_.ttf", "innswfte.ttf"})
+        writeFile(game / "Interface" / "Fonts" / font, printableFont());
+    writeFile(game / "Interface" / "mainmenuwin.tga", tga(360));
+    DirectoryArchive files;
+    CHECK(!files.open(game));
+    const auto adapter = translationAdapter(*findGame("attwn"));
+    const auto told = [&](const TranslationKey &key, const std::string &english, const std::string &written) {
+        return toldOf(*adapter, files, key, english, written);
+    };
+    const auto tag = [](const std::string &t) { return TranslationKey{"text/interface.txt", t, ""}; };
+    const std::string x = "x";
+    for (const auto &[key, english, fits, over, detail] :
+         std::vector<std::tuple<TranslationKey, std::string, std::string, std::string, std::string>>{
+             {tag("tab1"), "General", repeated(x, 8), repeated(x, 9), "83 pixels wide, the journal's tab holds 76"},
+             {tag("tab2"), "Guests", repeated(x, 7), repeated(x, 8), "73 pixels wide, the journal's tab holds 66"},
+             {tag("tab3"), "Docs", repeated(x, 7), repeated(x, 8), "73 pixels wide, the journal's tab holds 64"},
+             {tag("tab4"), "Books", repeated(x, 6), repeated(x, 7), "64 pixels wide, the journal's tab holds 61"},
+             {tag("options2"), "Sound", repeated(x, 17), repeated(x, 18),
+              "211 pixels wide, the slider's label holds 200"},
+             {tag("quit2"), "Quit?", repeated(x, 23), repeated(x, 24), "375 pixels wide, the popup's window holds 360"},
+         }) {
+        CHECK(told(key, english, fits).empty());
+        CHECK(told(key, english, over) == detail);
+        CHECK(told(key, over, over).empty());
+    }
+    // A tab's name wider than its box already, as the contents' title: cut
+    // at a space into two rows of 230 at most.
+    const std::string wide = repeated(x, 20) + " " + repeated(x, 20);
+    CHECK(told(tag("tab1"), wide, repeated("y", 20) + " " + repeated("y", 20)).empty());
+    CHECK(told(tag("tab1"), wide, repeated("y", 41)) == "a title's row 374 pixels wide, past the page's 230");
+    // A title's row as wide as the English's, which is over already.
+    CHECK(told(tag("tab1"), repeated(x, 41), repeated("y", 41)).empty());
+    CHECK(told(tag("options5"), "Shadows", repeated(x, 200)).empty());
+    // No window in the game's files: nothing to hold the question to.
+    std::filesystem::remove(game / "Interface" / "mainmenuwin.tga");
+    DirectoryArchive bare;
+    CHECK(!bare.open(game));
+    CHECK(toldOf(*adapter, bare, tag("quit2"), "Quit?", repeated(x, 100)).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.translation", {
@@ -501,4 +675,6 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"attwn", testAttwn},
                                                                     {"orient express places", testExpressPlaces},
                                                                     {"attwn places", testAttwnPlaces},
+                                                                    {"orient express rooms", testExpressRooms},
+                                                                    {"attwn rooms", testAttwnRooms},
                                                                 });

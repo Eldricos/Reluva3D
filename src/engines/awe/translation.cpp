@@ -6,8 +6,10 @@
 #include "common/fs.h"
 #include "common/text.h"
 #include "engines/awe/formats/tables.h"
+#include "image/image.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <optional>
 #include <set>
 #include <utility>
@@ -643,20 +645,87 @@ public:
             return {};
         std::vector<TranslationOverflow> out =
             overlongTranslations(text, applied, translationMeasure(fonts, _game.dialogue.wrap));
+        const Pictures pictures = picturesIn(files);
         for (const TranslatableText &line : text)
             if (const auto found = applied.find(line.key); found != applied.end())
-                if (auto detail = _attwn ? pastAttwnPlace(fonts, line, found->second)
-                                         : pastExpressPlace(fonts, line, found->second))
+                if (auto detail = _attwn ? pastAttwnPlace(fonts, pictures, line, found->second)
+                                         : pastExpressPlace(fonts, pictures, line, found->second))
                     out.push_back({line.key, std::move(*detail)});
         return out;
     }
 
 private:
+    // Orient Express's description bar.
+    static constexpr int kBarWidth = 420;
+    static constexpr int kBarHeight = 48;
+
     // A style by its place in the game's list, as the draw code picks it.
     static const TextStyle *styleAt(const GameFonts &fonts, size_t index) {
         return index < fonts.styles().size() && fonts.styles()[index].font ? &fonts.styles()[index] : nullptr;
     }
     static int widthIn(const TextStyle &s, const std::string &text) { return s.font->width(text, s.pixels); }
+    // The rows `text` takes broken into `width`, in pixels high.
+    static int heightIn(const TextStyle &s, const std::string &text, int width) {
+        return int(lineRows(*s.font, s.pixels, text, width).size()) * s.font->lineHeight(s.pixels);
+    }
+    // Told if wider than `room`, or than the English where that's wider.
+    static std::optional<std::string> pastWidth(const TextStyle *s, const TranslatableText &line,
+                                                const std::string &written, int room, const char *what) {
+        if (!s || room <= 0)
+            return std::nullopt;
+        room = std::max(room, widthIn(*s, line.english));
+        if (const int w = widthIn(*s, written); w > room)
+            return std::to_string(w) + " pixels wide, " + what + " holds " + std::to_string(room);
+        return std::nullopt;
+    }
+    // Told if its rows, broken into `width`, are higher than `room`, or than the English's.
+    static std::optional<std::string> pastHeight(const TextStyle *s, const TranslatableText &line,
+                                                 const std::string &written, int width, int room, const char *what) {
+        if (!s)
+            return std::nullopt;
+        room = std::max(room, heightIn(*s, line.english, width));
+        if (const int h = heightIn(*s, written, width); h > room)
+            return std::to_string(h) + " pixels high, " + what + " holds " + std::to_string(room);
+        return std::nullopt;
+    }
+    // A title's second row as the journal cuts it at its last space that
+    // fits `width` (journal.cpp); 0 for one row.
+    static int secondRow(const TextStyle &s, const std::string &title, int width) {
+        if (widthIn(s, title) <= width)
+            return 0;
+        for (size_t cut = title.rfind(' '); cut != std::string::npos && cut > 0; cut = title.rfind(' ', cut - 1))
+            if (widthIn(s, title.substr(0, cut)) <= width)
+                return widthIn(s, title.substr(cut + 1));
+        return widthIn(s, title);
+    }
+
+    // The widths of the pictures text is centred on, from the game's files;
+    // 0 where it hasn't one.
+    struct Pictures {
+        int placard = 0;    // interface/placard.tga
+        int sliderBar = 0;  // the options screen's sliderbar.jpg
+        int menuWindow = 0; // interface/mainmenuwin.tga
+    };
+    static int pictureWidth(const Archive &files, const std::string &name) {
+        std::vector<uint8_t> data;
+        image::Image picture;
+        if (files.read(name, data) || image::decode(data, picture))
+            return 0;
+        return picture.w;
+    }
+    static Pictures picturesIn(const Archive &files) {
+        Pictures out;
+        out.placard = pictureWidth(files, "interface/placard.tga");
+        out.menuWindow = pictureWidth(files, "interface/mainmenuwin.tga");
+        // The options scene's cutout, wherever the scene keeps it.
+        for (const std::string &name : files.list())
+            if (const std::string file = normalizeArchiveName(name);
+                file == "sliderbar.jpg" || file.ends_with("/sliderbar.jpg")) {
+                out.sliderBar = pictureWidth(files, name);
+                break;
+            }
+        return out;
+    }
     // The widest row of `text` broken as lineRows breaks it into `width`.
     static int widestRow(const TextStyle &s, const std::string &text, int width) {
         int most = 0;
@@ -665,29 +734,35 @@ private:
         return most;
     }
 
-    // Orient Express: an item's descriptions in the bar 420 by 48, centred
-    // both ways in font 6, its rows spilling above and below (0x41cae0); a
+    // Orient Express: an item's descriptions, and combine's messages, in
+    // the bar 420 by 48, centred both ways in font 6, its rows spilling
+    // above and below (0x41cae0, 0x4183f0); a fingerprint card's in 115 by
+    // 136 under its card, in font 12 from the foot up (0x41d7c0); a
     // scrapbook line wrapped and paged in font 4 on a page 410 wide
-    // (0x41e860), where only a word wider than the page runs past it. The
-    // clippings' own boxes and the entries' columns, set by the other rows,
-    // aren't held.
-    static std::optional<std::string> pastExpressPlace(const GameFonts &fonts, const TranslatableText &line,
-                                                       const std::string &written) {
-        constexpr int kBarWidth = 420;
-        constexpr int kBarHeight = 48;
+    // (0x41e860), where only a word wider than the page runs past it; a
+    // clipping's parts in their boxes (0x41f8d0, 0x41fbc0). The map's names
+    // in their sections of the bar, font 6 (0x417290); the placard's
+    // message centred on it in the location descriptions' font (0x415511);
+    // the sliders' labels centred on their bar (0x42c090). The boxes'
+    // labels end 10 left of the box with nothing known to stop them, nor
+    // the entries' columns, set by the other rows, nor a clipping's name in
+    // the list, which is never cut: those aren't held.
+    static std::optional<std::string> pastExpressPlace(const GameFonts &fonts, const Pictures &pictures,
+                                                       const TranslatableText &line, const std::string &written) {
         constexpr int kPageWidth = 410;
         const std::string &file = line.key.file;
+        const std::string &key = line.key.key;
         if (file == "text/itemlist.txt") {
-            const TextStyle *s = styleAt(fonts, 6);
-            if (!s)
-                return std::nullopt;
-            const auto height = [&](const std::string &text) {
-                return int(lineRows(*s->font, s->pixels, text, kBarWidth).size()) * s->font->lineHeight(s->pixels);
-            };
-            const int room = std::max(kBarHeight, height(line.english));
-            if (const int h = height(written); h > room)
-                return std::to_string(h) + " pixels high, the description bar holds " + std::to_string(room);
-        } else if (file.starts_with("text/scrapbook/") && file != "text/scrapbook/clippings.txt") {
+            if (line.key.column == "In-game Item Description" && fs::toLower(key).starts_with("print"))
+                return pastHeight(styleAt(fonts, 12), line, written, 115, 136, "the fingerprint card");
+            return pastHeight(styleAt(fonts, 6), line, written, kBarWidth, kBarHeight, "the description bar");
+        }
+        if (file == "text/interface.txt" && line.key.column == "Text")
+            return pastExpressInterface(fonts, pictures, line, written);
+        if (file == "text/scrapbook/clippings.txt") {
+            if (line.key.column == "Entry")
+                return pastClipping(fonts, line, written);
+        } else if (file.starts_with("text/scrapbook/")) {
             const TextStyle *s = styleAt(fonts, 4);
             if (!s)
                 return std::nullopt;
@@ -698,15 +773,74 @@ private:
         return std::nullopt;
     }
 
+    static std::optional<std::string> pastExpressInterface(const GameFonts &fonts, const Pictures &pictures,
+                                                           const TranslatableText &line, const std::string &written) {
+        // The bar's five cars between these x (0x48d650).
+        constexpr int kCars[6] = {75, 250, 422, 595, 771, 950};
+        const std::string &tag = line.key.key;
+        if (tag == "combine1" || tag == "combine2" || tag == "combine3")
+            return pastHeight(styleAt(fonts, 6), line, written, kBarWidth, kBarHeight, "the description bar");
+        if (tag.size() == 4 && tag.starts_with("map") && tag[3] >= '1' && tag[3] <= '5') {
+            const int car = tag[3] - '0';
+            return pastWidth(styleAt(fonts, 6), line, written, kCars[car] - kCars[car - 1], "the map's section");
+        }
+        // Over the car the player is in, 40 high: in the narrowest, 172.
+        if (tag == "map6")
+            return pastHeight(styleAt(fonts, 6), line, written, 172, 40, "the car on the map");
+        if (tag == "ingamemenu2")
+            return pastWidth(fonts.style("location descriptions"), line, written, pictures.placard, "the placard");
+        if (tag == "options1" || tag == "options2" || tag == "options3")
+            return pastWidth(fonts.style("save, load, and options screens"), line, written, pictures.sliderBar,
+                             "the slider's bar");
+        return std::nullopt;
+    }
+
+    // A clipping's five rows, by their place under its name: the date, the
+    // headline (font 9, or 10 where that takes more than two rows), the
+    // sub-headline, the photograph's file, its caption.
+    static std::optional<std::string> pastClipping(const GameFonts &fonts, const TranslatableText &line,
+                                                   const std::string &written) {
+        const std::string &key = line.key.key;
+        const size_t mark = key.rfind(" #");
+        const int part = mark == std::string::npos ? 1 : std::atoi(key.c_str() + mark + 2);
+        switch (part) {
+        case 1:
+            return pastHeight(styleAt(fonts, 11), line, written, 352, 16, "the clipping's date");
+        case 2: {
+            const TextStyle *large = styleAt(fonts, 9);
+            const TextStyle *small = styleAt(fonts, 10);
+            if (!large || !small)
+                return std::nullopt;
+            const auto height = [&](const std::string &text) {
+                const int rows = heightIn(*large, text, 372) / large->font->lineHeight(large->pixels);
+                return heightIn(rows > 2 ? *small : *large, text, 372);
+            };
+            const int room = std::max(56, height(line.english));
+            if (const int h = height(written); h > room)
+                return std::to_string(h) + " pixels high, the clipping's headline holds " + std::to_string(room);
+            return std::nullopt;
+        }
+        case 3:
+            return pastHeight(styleAt(fonts, 10), line, written, 200, 82, "the clipping's sub-headline");
+        case 5:
+            return pastHeight(styleAt(fonts, 11), line, written, 136, 40, "the clipping's caption");
+        default:
+            return std::nullopt;
+        }
+    }
+
     // And Then There Were None: an item's description one row centred in
     // 265 (0x4187a3); a journal entry wrapped and paged at 230 (0x41ccb0),
     // where a word wider runs past; a sub-heading as the page's title, cut
     // at its last space that fits 230 into two rows, the second not cut
-    // again (journal.cpp).
-    static std::optional<std::string> pastAttwnPlace(const GameFonts &fonts, const TranslatableText &line,
-                                                     const std::string &written) {
+    // again (journal.cpp). The contents' sub-headings, one row each, have
+    // no width known to hold them.
+    static std::optional<std::string> pastAttwnPlace(const GameFonts &fonts, const Pictures &pictures,
+                                                     const TranslatableText &line, const std::string &written) {
         constexpr int kDescriptionWidth = 265;
         constexpr int kPageWidth = 230;
+        if (line.key.file == "text/interface.txt")
+            return pastAttwnInterface(fonts, pictures, line, written);
         const TextStyle *s = fonts.style(line.font);
         if (!s || !s->font)
             return std::nullopt;
@@ -719,19 +853,41 @@ private:
             if (const int w = widestRow(*s, written, kPageWidth); w > room)
                 return "a word " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
         } else if (line.font == "font 5" && line.key.column == "Sub-Heading") {
-            const auto second = [&](const std::string &title) {
-                if (widthIn(*s, title) <= kPageWidth)
-                    return 0;
-                for (size_t cut = title.rfind(' '); cut != std::string::npos && cut > 0;
-                     cut = title.rfind(' ', cut - 1))
-                    if (widthIn(*s, title.substr(0, cut)) <= kPageWidth)
-                        return widthIn(*s, title.substr(cut + 1));
-                return widthIn(*s, title);
-            };
-            const int room = std::max(kPageWidth, second(line.english));
-            if (const int w = second(written); w > room)
+            const int room = std::max(kPageWidth, secondRow(*s, line.english, kPageWidth));
+            if (const int w = secondRow(*s, written, kPageWidth); w > room)
                 return "a title's row " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
         }
+        return std::nullopt;
+    }
+
+    // The journal's tabs' names centred in their boxes, in font 5 for the
+    // tab shown and 4 for the others (0x41b544, 0x41bdc6), and as the
+    // contents' title, cut as a sub-heading is; the options' sliders'
+    // labels centred in 200 (0x424290); the yes/no popup's question centred
+    // over its window in font 8 (0x42a9a0). The boxes' labels end at x 645
+    // with nothing known to stop them: not held.
+    static std::optional<std::string> pastAttwnInterface(const GameFonts &fonts, const Pictures &pictures,
+                                                         const TranslatableText &line, const std::string &written) {
+        constexpr int kTabs[4] = {76, 66, 64, 61};
+        const std::string &tag = line.key.key;
+        const TextStyle *small = styleAt(fonts, 4);
+        const TextStyle *large = styleAt(fonts, 5);
+        if (tag.size() == 4 && tag.starts_with("tab") && tag[3] >= '1' && tag[3] <= '4' && small && large) {
+            const auto width = [&](const std::string &text) {
+                return std::max(widthIn(*small, text), widthIn(*large, text));
+            };
+            const int box = std::max(kTabs[tag[3] - '1'], width(line.english));
+            if (const int w = width(written); w > box)
+                return std::to_string(w) + " pixels wide, the journal's tab holds " + std::to_string(box);
+            const int room = std::max(230, secondRow(*large, line.english, 230));
+            if (const int w = secondRow(*large, written, 230); w > room)
+                return "a title's row " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
+            return std::nullopt;
+        }
+        if (tag == "options1" || tag == "options2" || tag == "options3")
+            return pastWidth(styleAt(fonts, 7), line, written, 200, "the slider's label");
+        if (tag == "quit2")
+            return pastWidth(styleAt(fonts, 8), line, written, pictures.menuWindow, "the popup's window");
         return std::nullopt;
     }
 
