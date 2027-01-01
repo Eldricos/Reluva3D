@@ -60,14 +60,22 @@ start in theirs. Those at the end of their lives go.
 nothing else uses: one for whole numbers and one for the others, each
 Visual C++'s `rand` from 0xabbadaba. A range of 0 draws nothing.
 
-**Drawing** (0x580210). Between frames, the place, the size and the angle
-are as far on as the picture is. So is its age, as a share of its life,
-which mixes the two colours, each rounded down by itself, and picks the
-picture between the first and the last. It's a square turned to the camera,
-blended, or added if the picture's name starts with `ad_`
-([scene.md](scene.md)), and without light. The operator for drawing
-(`0x11e`), which scripts use in each picture, does nothing in the
-program: it draws them by itself.
+**Drawing** (0x580210). Between frames, the place, the size and the
+angle are as far on as the picture is. So is its age, as a share of its
+life, which mixes the two colours, each rounded down by itself, and
+picks the picture between the first and the last. It's a sprite, twice
+its size across ([scene.md](scene.md)), blended, or added if the
+picture's name starts with `ad_`, and without light. The operator for
+drawing (`0x11e`), which scripts use in each picture, does nothing in
+the program: it draws them by itself.
+
+**Which picture that is.** An emitter keeps a picture's offset among its
+template's data (0x581252), and the flakes below do too (0x5ee498). The
+list is then asked for the picture at that place in it (0x6cb520), though
+most of the game asks by the offset (0x6cd720). They're the same picture
+in all but five of the game's: the blown sand, the two of blown snow, the
+smoke column and the rain. The blown sand asks for a black picture that
+would be laid down solid, and shows a soft white one *(confirmed)*.
 
 **Snow, ash and rain** are a Global Weather (`0x1be`, 32 words): up to
 1,024 pictures that fall through a box round the camera.
@@ -79,8 +87,8 @@ program: it draws them by itself.
   (`0x32`) and turn by what's given with it. One that leaves the box comes
   in again on the other side.
 - In a picture each is moved by whole boxes until it's in the one with the
-  camera in its middle (0x5ed850). It's a square turned to the camera, with
-  the sides `0x3c` gives, of one colour (`0x46`).
+  camera in its middle (0x5ed850). It's a sprite as wide and high as `0x3c`
+  gives, of one colour (`0x46`).
 - What `0x50` and the second value of `0x1e` set isn't used.
 
 The mission selector has the player's choice of weather or none, and tells

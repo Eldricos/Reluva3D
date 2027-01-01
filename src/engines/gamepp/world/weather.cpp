@@ -73,15 +73,7 @@ void Weather::draw(Scene &scene, float part) const {
             middle.place[k] = least + (at < 0 ? at + 2 * _half : at);
         }
         const auto angle = int32_t(float(f.angle - f.angleBefore) * part + float(f.angleBefore));
-        const auto corners = spriteCorners(_size, _size, angle);
-        for (const size_t i : {0, 1, 2, 2, 1, 3}) {
-            SceneVertex v = middle;
-            const Model::Vec3 beside = camera.turned({corners[i][0], corners[i][1], 0});
-            for (size_t k = 0; k < 3; ++k)
-                v.place[k] += beside[k];
-            v.uv = {i % 2 ? 1.0f : 0.0f, i / 2 ? 1.0f : 0.0f};
-            batch.vertices.push_back(v);
-        }
+        addSprite(batch.vertices, middle, camera, {.width = _size, .height = _size, .angle = angle});
     }
     scene.stage(_stage).drawn.push_back(std::move(batch));
 }

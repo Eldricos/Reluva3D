@@ -99,7 +99,8 @@ void testMoving(const std::filesystem::path &) {
     made.emitter.update(made.chance);
     CHECK(near(made.across(0, 0.5f), 106.75f)); // no faster than 3.5
     const std::vector<SceneVertex> &v = made.draw().at(0).vertices;
-    CHECK(near(v[1].place[0] - v[0].place[0], 2));
+    // Its size is from its middle to its side, less for being 4/3 nearer.
+    CHECK(near(v[1].place[0] - v[0].place[0], 4 * (1 - 4 / 3.0f / 105)));
     made.emitter.update(made.chance);
     CHECK(made.emitter.count() == 1);
     made.emitter.update(made.chance);

@@ -95,16 +95,24 @@ std::vector<Animation::Turn> turnsAt(const Animation &animation, float frame) {
 
 } // namespace
 
-std::array<std::array<float, 2>, 4> spriteCorners(float width, float height, int32_t angle) {
-    const float s = sineOf(angle);
-    const float c = cosineOf(angle);
-    std::array<std::array<float, 2>, 4> out{};
-    for (size_t i = 0; i < out.size(); ++i) {
-        const float x = (i % 2 ? 0.5f : -0.5f) * width;
-        const float y = (i / 2 ? -0.5f : 0.5f) * height;
-        out[i] = {x * c - y * s, x * s + y * c};
+// 0x74fca0
+void addSprite(std::vector<SceneVertex> &vertices, const SceneVertex &middle, const Placed &camera,
+               const SceneSprite &sprite) {
+    const float nearer = (std::abs(sprite.width) + std::abs(sprite.height)) / 3;
+    const Model::Vec3 from = less(middle.place, camera.place);
+    const float away = std::sqrt(dot(from, from));
+    const float by = away > 0 ? 1 - nearer / away : 1;
+    const float s = sineOf(sprite.angle);
+    const float c = cosineOf(sprite.angle);
+    for (const size_t i : {0, 1, 2, 2, 1, 3}) {
+        const float x = (i % 2 ? by : -by) * sprite.width;
+        const float y = (i / 2 ? -by : by) * sprite.height;
+        const Model::Vec3 beside = camera.turned({x * c - y * s, x * s + y * c, -nearer});
+        SceneVertex &v = vertices.emplace_back(middle);
+        for (size_t k = 0; k < 3; ++k)
+            v.place[k] += beside[k];
+        v.uv = {sprite.part[i % 2 ? 2 : 0], sprite.part[i / 2 ? 3 : 1]};
     }
-    return out;
 }
 
 Model::Vec3 Placed::turned(const Model::Vec3 &v) const {
@@ -203,20 +211,6 @@ struct Scene::Shown {
                 corner.uv[0] += to * of[i].across * dv;
                 corner.uv[1] -= to * of[i].across * du;
             }
-        }
-        addSquare(square);
-    }
-
-    /** The same (0x74fca0). */
-    void addSprite(SceneVertex at, const ShapeLines::Sprite &sprite) {
-        const float by = bringNearer(at, (std::abs(sprite.width) + std::abs(sprite.height)) / 3);
-        const auto corners = spriteCorners(sprite.width * by, sprite.height * by, sprite.angle);
-        std::array<SceneVertex, 4> square;
-        for (size_t i = 0; i < square.size(); ++i) {
-            square[i] = at;
-            square[i].uv = {i % 2 ? 1.0f : 0.0f, i / 2 ? 1.0f : 0.0f};
-            square[i].place[0] += corners[i][0];
-            square[i].place[1] += corners[i][1];
         }
         addSquare(square);
     }
@@ -614,7 +608,8 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
                 shown.addLine(vertices[lines.lines[i]], vertices[lines.lines[i + 1]], seen);
         for (const ShapeLines::Sprite &s : lines.sprites)
             if (s.corner < vertices.size())
-                shown.addSprite(vertices[s.corner], s);
+                addSprite(shown.batch.vertices, vertices[s.corner], {},
+                          {.width = s.width, .height = s.height, .angle = s.angle});
         for (size_t i = 0; i + 1 < lines.ribbons.size(); i += 2)
             if (const auto &a = lines.ribbons[i], &b = lines.ribbons[i + 1];
                 std::max(a.corner, b.corner) < vertices.size())

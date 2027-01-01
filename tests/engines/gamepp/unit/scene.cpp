@@ -142,6 +142,27 @@ void testFar(const std::filesystem::path &) {
     CHECK(scene.views()[0].batches.empty());
 }
 
+bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-4f;
+}
+
+void testSprites(const std::filesystem::path &) {
+    // A camera at 10 along that looks back the other way.
+    Placed camera;
+    camera.rows = {{{-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}};
+    camera.place = {0, 0, 10};
+    const SceneVertex middle{.clear = 0.5f};
+    std::vector<SceneVertex> of;
+    addSprite(of, middle, camera, {.width = 2, .height = 1, .part = {0.25f, 0, 0.5f, 1}});
+    CHECK(of.size() == 6);
+    const SceneVertex &topLeft = of[0]; // as the camera sees it
+    CHECK(near(topLeft.place[0], 1.8f) && near(topLeft.place[1], 0.9f) && near(topLeft.place[2], 1));
+    CHECK(topLeft.uv[0] == 0.25f && topLeft.uv[1] == 0 && topLeft.clear == 0.5f);
+    const SceneVertex &bottomRight = of[5];
+    CHECK(near(bottomRight.place[0], -1.8f) && near(bottomRight.place[1], -0.9f) && near(bottomRight.place[2], 1));
+    CHECK(bottomRight.uv[0] == 0.5f && bottomRight.uv[1] == 1);
+}
+
 void testShapes(const std::filesystem::path &) {
     const GameFiles files;
     Scene scene(files);
@@ -183,7 +204,8 @@ void testShapes(const std::filesystem::path &) {
         }
     }
     // The sprite is nearer by a third of its width and height, and smaller to match.
-    CHECK(vertices == 9 && left == 0 && std::fabs(right - (2 - 2 / std::sqrt(26.0f))) < 1e-4f);
+    const float side = 2 * (1 - 2 / std::sqrt(26.0f));
+    CHECK(vertices == 9 && std::fabs(left - (1 - side)) < 1e-4f && std::fabs(right - (1 + side)) < 1e-4f);
     // Without perspective, which way a triangle faces is the same behind the camera.
     scene.material(1)->bothSides = false;
     const auto facing = [&](float z, bool flat) {
@@ -480,6 +502,7 @@ void testFiles(const std::filesystem::path &dir) {
 static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText},
                                                               {"stages", testStages},
                                                               {"far", testFar},
+                                                              {"sprites", testSprites},
                                                               {"shapes", testShapes},
                                                               {"lines", testLines},
                                                               {"ribbons", testRibbons},

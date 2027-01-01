@@ -106,10 +106,10 @@ their own events, before each picture:
 
 The list's number is value 10 of the last two. Colours and places in the
 texture are one for each corner or one for all (0x5afeb0). A sprite is a
-square about a corner, turned to the camera: a width, a height and an
-angle. A ribbon goes from one corner to another, its flat side to the
-camera, with a width at each end and how much of the texture that is:
-the bolts of blasters.
+picture about a corner, turned to the camera: a width and a height, each
+from its middle to its sides, and an angle (0x74fca0). A ribbon goes from
+one corner to another, its flat side to the camera, with a width at each
+end and how much of the texture that is: the bolts of blasters.
 
 For neither to sink into what it lies on, a sprite is brought nearer to
 the camera by a third of its width and height together (0x74fca0), and an

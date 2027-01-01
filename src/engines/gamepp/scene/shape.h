@@ -44,11 +44,4 @@ struct ShapeLines {
     void keep(Snapshot &s) { s(triangles, lines, sprites, ribbons); }
 };
 
-/**
- * Where a picture's corners are from its middle, to the right and up as
- * the camera has it: top left, top right, bottom left, bottom right.
- * @param angle In 65536ths of a turn.
- */
-std::array<std::array<float, 2>, 4> spriteCorners(float width, float height, int32_t angle);
-
 } // namespace reluva::gamepp

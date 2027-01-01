@@ -46,6 +46,22 @@ struct SceneVertex {
     float clear = 1;                ///< How much of it isn't in the fog.
 };
 
+/** How big a picture that's turned to the camera is, and what it shows. */
+struct SceneSprite {
+    float width = 0;                          ///< From its middle to its sides: half of what's seen.
+    float height = 0;                         ///< Likewise.
+    int32_t angle = 0;                        ///< In 65536ths of a turn.
+    std::array<float, 4> part = {0, 0, 1, 1}; ///< Of the texture: its left, top, right and bottom.
+};
+
+/**
+ * Adds a sprite's two triangles, nearer the camera than its middle for it
+ * not to sink into what it lies on, and smaller to look the same.
+ * @param middle In the space that the camera is in, as the corners will be.
+ */
+void addSprite(std::vector<SceneVertex> &vertices, const SceneVertex &middle, const Placed &camera,
+               const SceneSprite &sprite);
+
 /** Triangles drawn at once. */
 struct SceneBatch {
     std::string texture;                           ///< Of the textures' folder; empty for none.

@@ -227,16 +227,8 @@ void Emitter::draw(Scene &scene, float part) const {
             middle.place[k] = (p.place[k] - p.before[k]) * part + p.before[k];
         const float size = (p.size - p.sizeBefore) * part + p.sizeBefore;
         const auto angle = int32_t(float(p.angle - p.angleBefore) * part + float(p.angleBefore));
-        const auto corners = spriteCorners(size, size, angle);
-        const std::array<float, 4> &of = _pictures[size_t(picture)].part;
-        for (const size_t i : {0, 1, 2, 2, 1, 3}) {
-            SceneVertex v = middle;
-            const Model::Vec3 beside = camera.turned({corners[i][0], corners[i][1], 0});
-            for (size_t k = 0; k < 3; ++k)
-                v.place[k] += beside[k];
-            v.uv = {of[i % 2 ? 2 : 0], of[i / 2 ? 3 : 1]};
-            batches[size_t(picture)].vertices.push_back(v);
-        }
+        addSprite(batches[size_t(picture)].vertices, middle, camera,
+                  {size, size, angle, _pictures[size_t(picture)].part});
     }
     std::vector<SceneBatch> &drawn = scene.stage(_sceneStage).drawn;
     for (size_t i = 0; i < batches.size(); ++i) {
