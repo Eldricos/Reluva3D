@@ -102,6 +102,17 @@ constexpr uint16_t kFormatExtensible = 0xfffe;
 // How far the write cursor runs ahead of the play cursor, as a card's
 // does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
+// The real card's clock and the process's drift apart. Behind the play
+// position, a program refills what hasn't been heard yet; far ahead, it
+// hasn't written it. So the output is kept a little ahead, in seconds, by
+// playing faster or slower by less than can be heard.
+constexpr double kLagOver = 1.0;   // averaged over this
+constexpr double kLagStep = 0.005; // the most one reading counts, as a card that asks late hasn't drifted
+constexpr double kBehind = 0.003;
+constexpr double kCaughtUp = -0.005;
+constexpr double kFarAhead = -0.05;
+constexpr double kFallenBack = -0.01;
+constexpr double kPaceChange = 0.0025;
 // The blocks DirectSound::silenceStale goes by, in bytes, and the loudest
 // sample that counts as silence.
 constexpr uint32_t kFreshBlock = 256;
@@ -364,6 +375,8 @@ public:
     // The mixer's own place in it (frames), kept to the play position.
     double outCursor = 0;
     bool outSynced = false;
+    double outLag = 0; // behind the play position, in seconds, averaged
+    int outPace = 0;   // 1 while it catches up, -1 while it falls back
     EaxProperties eax{EaxProperties::Set::kSource};
     // Whether each block was written since it was last played, and how much
     // was written in all (DirectSound::silenceStale).
@@ -1315,15 +1328,26 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         // Follow the play position the program sees; within a tenth of a
         // second, keep to the mixer's own steady pace instead.
         const double target = double(position / block);
-        const double drift = std::fmod(target - b->outCursor + 1.5 * count, double(count)) - 0.5 * count;
+        double drift = std::fmod(target - b->outCursor + 1.5 * count, double(count)) - 0.5 * count;
         if (!b->outSynced || std::fabs(drift) > b->frequency / 10.0) {
             b->outCursor = target;
             b->outSynced = true;
+            b->outLag = 0;
+            b->outPace = 0;
+            drift = 0;
         }
+        b->outLag += std::clamp(drift / b->frequency - b->outLag, -kLagStep, kLagStep) *
+                     std::min(1.0, frames / (rate * kLagOver));
+        if (b->outLag > kBehind)
+            b->outPace = 1;
+        else if (b->outLag < kFarAhead)
+            b->outPace = -1;
+        else if (b->outPace > 0 ? b->outLag < kCaughtUp : b->outLag > kFallenBack)
+            b->outPace = 0;
         const double gain = b->primary ? master : master * decibels(b->volume);
         double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
         double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);
-        double step = double(b->frequency) / double(rate);
+        double step = double(b->frequency) / double(rate) * (1 + b->outPace * kPaceChange);
         audio::EnvironmentSends sends;
         double toRoom = 0; // how much of it the surroundings reflect
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
@@ -1373,8 +1397,10 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
                 b->outCursor += step;
                 continue;
             }
-            double l = sample(f, 0);
-            double r = channels > 1 ? sample(f, 1) : l;
+            const uint32_t next = f + 1 < count ? f + 1 : b->looping ? 0 : f;
+            const double part = b->outCursor - f;
+            double l = sample(f, 0) * (1 - part) + sample(next, 0) * part;
+            double r = channels > 1 ? sample(f, 1) * (1 - part) + sample(next, 1) * part : l;
             if (toRoom > 0)
                 reflecting[size_t(i)] += toRoom * (b->roomLow += (1 - roomPole) * ((l + r) / 2 - b->roomLow));
             if (directPole > 0) {

@@ -133,11 +133,21 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 
 The card's output (`DirectSound::output`) is an `audio::OutputStream` the
 engine plays with `Mixer::playOutput`. On the mixer's thread it reads each
-playing buffer from the program's memory at its own steady pace, kept to
-the play position: within a tenth of a second it keeps its pace, beyond
-that it jumps to the position. The buffers' state is shared with the
+playing buffer from the program's memory at its own steady pace, with
+straight lines between samples. The buffers' state is shared with the
 program's thread under a lock. Once the `DirectSound` object is gone the
 output is silent.
+
+The real card's clock and the process's never run quite alike. Left behind
+the play position, the output would read what the program has already
+written over with what comes next; far ahead, what it hasn't written yet.
+So how far behind it is gets averaged over a second, each reading moving
+that by no more than 5 ms' worth, as a card that asks late now and then
+hasn't drifted. The output plays a
+quarter of one per cent faster from 3 ms behind until it's 5 ms ahead, or
+slower from 50 ms ahead until it's 10. That changes the pitch by four
+hundredths of a semitone. When it's a tenth of a second out, as
+after a stall, it jumps to the position. These figures are Reluva's own.
 
 Notifications are found wherever the play position is worked out, the
 mixer's thread included, but their events are only set on the program's
@@ -167,9 +177,11 @@ threads, as one of them waits (`Win32Process::addEventSource`).
   it refuses, effects not found, deferred voices, notifications (passed,
   round the loop, stopped, ended, replaced) and the mute past the maximum
   distance; `testDirectSoundNotifyWait` that they wake a waiting thread at
-  the right moment. No game has run on it yet.
+  the right moment.
 - `common.unit.directsound` checks notifications as the clock moves, and a
-  program streaming by waiting on two of them in turn; the primary buffer
+  program streaming by waiting on two of them in turn; two minutes of a
+  stream on a card slower and faster than the program's clock by one part
+  in 441, and a card that asks late but hasn't drifted; what's heard between two samples; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
   they leave free; an environment; EAX 2.0's properties, and what's heard
   of them; stale blocks; and capture and the classes.

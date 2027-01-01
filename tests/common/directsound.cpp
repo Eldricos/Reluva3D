@@ -8,12 +8,14 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
+#include "common/maths.h"
 #include "emulation/x86/directx/dsound.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -107,6 +109,93 @@ struct Sounds : test::ComProgram {
         return call(notify, "SetNotificationPositions", {uint32_t(places.size()), list});
     }
 };
+
+// A program streaming a tone into a looping buffer, each half written
+// again as soon as it has played, on a card whose clock is slower or
+// faster than the process's by one part in 441. For two minutes nothing
+// is heard but the tone: no half is heard after it has been written over,
+// nor does the output jump to catch up.
+void testDriftingCard() {
+    for (const int frames : {440, 442}) {
+        Sounds p;
+        constexpr uint32_t kHalf = 500; // frames, of a millisecond
+        const uint32_t streamed = p.buffer(0, 4 * kHalf);
+        const uint32_t pieces = p.memory(16);
+        uint32_t written = 0;
+        const auto writeHalf = [&] {
+            const uint32_t at = written % (2 * kHalf) * 2;
+            CHECK(p.call(streamed, "Lock", {at, 2 * kHalf, pieces, pieces + 4, pieces + 8, pieces + 12, 0}) == 0);
+            for (uint32_t i = 0; i < kHalf; ++i, ++written) {
+                const double turn = double(written % 200) / 200; // five a second
+                const int16_t value = int16_t(8000 * maths::sin(turn * 2 * 3.14159265358979));
+                p.cpu.write16(p.cpu.read32(pieces) + 2 * i, uint16_t(value));
+            }
+            CHECK(p.call(streamed, "Unlock", {p.cpu.read32(pieces), 2 * kHalf, 0, 0}) == 0);
+        };
+        writeHalf();
+        writeHalf();
+        CHECK(p.call(streamed, "Play", {0, 0, 1}) == 0);
+        const uint32_t started = p.clock;
+        const auto output = p.sound.output();
+        std::vector<int16_t> out(size_t(frames) * 2);
+        int last = 0;
+        int most = 0;
+        while (p.clock - started < 120'000) {
+            output->read(out.data(), frames, 44100);
+            for (size_t i = 0; i < out.size(); i += 2) {
+                most = std::max(most, std::abs(out[i] - last));
+                last = out[i];
+            }
+            p.clock += 10;
+            if (written - (p.clock - started) <= kHalf)
+                writeHalf();
+        }
+        CHECK(most > 0 && most < 10); // the tone's own steepest is 6
+    }
+}
+
+// A card that now and then asks 80 ms late, then for all it missed at once:
+// the sound goes on as if it had asked on time, as its clock hasn't drifted.
+void testLateCard() {
+    std::vector<int16_t> heard[2];
+    for (const bool late : {false, true}) {
+        Sounds p;
+        constexpr uint32_t kFrames = 200;
+        const uint32_t looped = p.buffer(0, 2 * kFrames);
+        const uint32_t pieces = p.memory(16);
+        CHECK(p.call(looped, "Lock", {0, 2 * kFrames, pieces, pieces + 4, pieces + 8, pieces + 12, 0}) == 0);
+        for (uint32_t i = 0; i < kFrames; ++i)
+            p.cpu.write16(p.cpu.read32(pieces) + 2 * i, uint16_t(i < kFrames / 2 ? i * 50 : (kFrames - i) * 50));
+        CHECK(p.call(looped, "Unlock", {p.cpu.read32(pieces), 2 * kFrames, 0, 0}) == 0);
+        CHECK(p.call(looped, "Play", {0, 0, 1}) == 0);
+        const auto output = p.sound.output();
+        std::vector<int16_t> &out = heard[late];
+        out.resize(size_t(2 * 441 * 1000));
+        int asked = 0;
+        for (int block = 0; block < 1000; ++block, p.clock += 10) {
+            if (late && block % 50 >= 41 && block % 50 < 49)
+                continue;
+            for (; asked <= block; ++asked)
+                output->read(out.data() + size_t(asked) * 2 * 441, 441, 44100);
+        }
+    }
+    CHECK(heard[0] == heard[1]);
+}
+
+// Between two of a slow buffer's samples the card plays what lies between.
+void testBetweenSamples() {
+    Sounds p;
+    const uint32_t once = p.buffer(0, 2000);
+    const uint32_t pieces = p.memory(16);
+    CHECK(p.call(once, "Lock", {0, 2000, pieces, pieces + 4, pieces + 8, pieces + 12, 0}) == 0);
+    for (uint32_t i = 0; i < 1000; ++i)
+        p.cpu.write16(p.cpu.read32(pieces) + 2 * i, uint16_t(i * 10));
+    CHECK(p.call(once, "Unlock", {p.cpu.read32(pieces), 2000, 0, 0}) == 0);
+    CHECK(p.call(once, "Play", {0, 0, 0}) == 0);
+    int16_t out[16];
+    p.sound.output()->read(out, 8, 4000);
+    CHECK(out[0] == 0 && out[2] == 2 && out[4] == 5 && out[6] == 7 && out[8] == 10 && out[14] == 17);
+}
 
 // Events set as play passes their offsets, each time round, and when the
 // buffer stops, by itself or stopped.
@@ -508,8 +597,10 @@ void testA3d1() {
 
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
-                          plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
-                          plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1)});
+                          plain("drifting card", testDriftingCard), plain("late card", testLateCard),
+                          plain("between samples", testBetweenSamples), plain("write primary", testWritePrimary),
+                          plain("maximum distance", testMaximumDistance), plain("hardware", testHardware),
+                          plain("environment", testEnvironment), plain("eax", testEax), plain("stale", testStale),
+                          plain("classes", testClasses), plain("a3d 1", testA3d1)});
 
 } // namespace
