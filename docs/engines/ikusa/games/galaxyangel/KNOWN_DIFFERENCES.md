@@ -22,7 +22,7 @@ None yet.
 
 ## Not yet as the original
 
-- **What comes after the first battle** hasn't been played.
+None known.
 
 ## Additions outside the game
 

@@ -9,7 +9,7 @@ emulator. Engine id `ikusa`, in `src/engines/ikusa/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Galaxy Angel](games/galaxyangel/README.md) | `galaxyangel` | Broccoli, 2002 | Windows | Japanese 1.00 | Started: runs from its title screen to its first battle won, with its movies; nothing after that tried |
+| [Galaxy Angel](games/galaxyangel/README.md) | `galaxyangel` | Broccoli, 2002 | Windows | Japanese 1.00 | Started: plays from a new game to its endings; not yet played through by a person |
 
 It has two sequels for Windows, Moonlit Lovers (2003) and Eternal Lovers
 (2004) *(published)*. Whether they are on the same libraries hasn't been
@@ -18,7 +18,7 @@ checked.
 ## Where it stands
 
 It recognises Galaxy Angel, imports it from its four CDs, checks its
-files, and runs it as far as winning its first battle, with its movies and sound. A data viewer shows
+files, and plays it from a new game to its endings, with its movies and sound. A data viewer shows
 all that's in its archives, and lists its scenes, movies and battles. That's Reluva's first
 game that isn't in a Western language, and what it needs for that is shared
 code: Japanese text in the emulated PC, in the launcher, on CDs and in installers

@@ -36,6 +36,14 @@
 #   battle   a new game clicked through its story to the first battle,
 #            which the ships win by themselves, and on into the story: a
 #            frame kept every 500
+#   saves    the game played by itself (run -play) from a scene to the page
+#            between parts, saved there, settings changed, the saved game
+#            loaded; then run again, its settings looked at
+#   orders   chapter 5's first battle, played by itself with orders: special
+#            attacks and repairs, till it's won, and on to the ship's map
+#   endings  each pilot's ending, and the one without, played by itself
+#            from the last battle's end to the title screen; and the album
+#            that an ending adds to it
 # The steps from films on, but for the viewer, are of the 640 x 480 movies,
 # and skipped with the others.
 # A command that fails fails the step. What each prints (paths taken out)
@@ -53,11 +61,15 @@ include("${HELPERS}")
 
 # The game run on a fixed clock, from its first movie (the publisher's logo), to frame `until`, or its end, with `ARGN`
 # for its clicks and the frames kept, from a new save folder; its record's
-# lines begin with `name`.
+# lines begin with `name`. Where `saves_from` names an earlier game of the step,
+# it starts with what that one saved.
 function(record_game name until)
     set(dir "${OUTPUT}/${STEP}/${name}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}")
+    if(saves_from)
+        file(COPY "${OUTPUT}/${STEP}/${saves_from}/written" DESTINATION "${dir}")
+    endif()
     record_run(${name} "(after|stopped at frame) [0-9]+" ikusa run "${game_dir}" -fixed-clock 200000 -until ${until}
                -save "${dir}/written" -shots "${dir}/shots" -wav "${dir}/sound.wav" ${ARGN})
     file(GLOB_RECURSE files RELATIVE "${dir}" "${dir}/written/*" "${dir}/shots/*")
@@ -120,7 +132,7 @@ else()
         record_run(scenes "[0-9]+ scenes" ikusa scenes "${game_dir}")
         record_run(movies "[0-9]+ movies" ikusa movies "${game_dir}")
         record_run(battles "[0-9]+ battles" ikusa battles "${game_dir}")
-    elseif(STEP MATCHES "^(films|story|opening|sound|screens)$" AND smaller_movies)
+    elseif(STEP MATCHES "^(films|story|opening|sound|screens|saves|orders|endings)$" AND smaller_movies)
         message("SKIPPED: this step's record is of the 640 x 480 movies, and the game has the smaller ones")
         return()
     elseif(STEP STREQUAL "films")
@@ -166,6 +178,26 @@ else()
             list(APPEND clicks -click ${frame}@320,219 -click ${next}@320,400)
         endforeach()
         record_game(battle 19000 -every 500 ${clicks})
+    elseif(STEP STREQUAL "saves")
+        # Its fifth place saved to; the text's speed and the screen's effects
+        # changed; the fifth place loaded.
+        record_game(saved 2600 -every 100 -sketch -play 1 -play-until 1500 -from 104 -click 1700@540,330
+                    -click 1780@320,200 -click 1850@260,247 -click 1930@525,452 -click 2010@540,366 -click 2110@527,79
+                    -click 2140@389,150 -click 2170@379,456 -click 2260@540,293 -click 2340@320,205
+                    -click 2410@260,247)
+        set(saves_from saved)
+        record_game(again 365 -every 365 ${past_logo} -click 165@320,365)
+    elseif(STEP STREQUAL "orders")
+        record_game(orders 14000 -every 500 -sketch -play 1 -from 522)
+    elseif(STEP STREQUAL "endings")
+        # The pilot is one of five flags, and their ending another.
+        foreach(pilot RANGE 1 5)
+            record_game(pilot${pilot} 13500 -every 500 -sketch -play 1 -from 1111 -flag 79${pilot} -flag 1350)
+        endforeach()
+        record_game(common 9400 -every 500 -sketch -play 1 -from 1111 -flag 791)
+        set(saves_from pilot1)
+        record_game(album 1000 -every 200 ${past_logo} -click 300@320,385 -click 420@260,443 -click 500@65,200
+                    -click 700@120,160)
     else()
         message(FATAL_ERROR "Unknown step ${STEP}")
     endif()

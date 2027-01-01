@@ -62,4 +62,5 @@ reluva_add_gamedata_test(ikusa
     GAME galaxyangel
     ENV RELUVA_GALAXYANGEL
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import data films viewer story opening sound screens battle)
+    STEPS release files import data films viewer story opening sound screens battle
+          saves orders endings)

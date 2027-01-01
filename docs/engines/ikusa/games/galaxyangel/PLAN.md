@@ -77,10 +77,13 @@ Each phase ends with something that runs, is tested and is committed.
    which reads their models, and quicker drawing of light, smoke and lines.
    The first battle is won, by a scripted route that's now a step of
    the [game-files test](TESTING.md#the-game-files-test).
-9. **The whole game** (next): orders in the battles, saves and settings, a
-   scripted route for the game-files test (`RELUVA_GALAXYANGEL`), every
-   chapter, every ending.
-10. **The launcher checklist and a playthrough**: every item of the
+9. **The whole game** (done): [orders in the battles](systems/battles.md),
+   [saves and settings](formats/saves.md), and a tool that
+   [plays the game by itself](systems/running.md#in-reluva), from a new game
+   through every chapter and battle to an ending, and then to each of the
+   others. A lost battle won by orders, the saves and the endings are steps of
+   the [game-files test](TESTING.md#the-game-files-test).
+10. **The launcher checklist and a playthrough** (next): every item of the
     [launcher checklist](../../../../launcher-integration.md#checklist);
     a whole playthrough by a person, compared with the original.
 11. **Other releases**, as copies are available to check: the DVD edition,
@@ -89,10 +92,11 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### Risks
 
-- **Only the first of 22 battles has been played.** Later ones may have
-  more on the screen at once, and [the first](systems/running.md#speed)
-  falls below 60 frames a second in its thick. The graphics card could
-  draw it instead, as it does for LEGO Island.
+- **The battles' speed.** [They fall](systems/running.md#speed) below 60
+  frames a second in their thick. The graphics card could draw them instead,
+  as it does for LEGO Island.
+- **No person has played past the first battle.** What a tool can't judge, such
+  as whether a voice fits its line, is still to be seen.
 - **The original has to be seen running**, for the text's look, the
   movies' timing and the battles' speed. Recordings of this release are
   the first thing to look for; a Japanese Windows XP machine would settle

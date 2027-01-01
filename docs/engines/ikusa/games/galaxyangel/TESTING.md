@@ -15,6 +15,7 @@ files):
 | `ikusa.unit.import` | Four made-up CDs, as folders and as images: imported together and one at a time, which are still wanted, both sets of movies, another game's CD and damaged voices refused; missing content; damaged files named |
 | `ikusa.unit.movies` | Which files are movies, by name; their start scrambled and restored |
 | `ikusa.unit.pictures` | Each kind of picture's colours, pieces and clear parts, several frames, a shape, and an animation; ones cut short or that don't add up refused |
+| `ikusa.unit.saves` | A file packed as the game packs its saves, and a saved game: written, read back the same, and refused when damaged or cut short |
 | `ikusa.unit.scripts` | Every kind of line, text with a backslash for a second byte; and, on a small made-up game, the lists of scenes, movies and battles, and entries' names |
 
 ### The basic engine test
@@ -49,11 +50,17 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `sound` | The settings' volumes: voices, effects and music, each at its quietest and loudest, as played |
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
 | `battle` | A new game clicked through its story to the first battle, which the ships win by themselves, and on into the story: a picture every 500 frames, the saved games, and what it plays (about six minutes) |
+| `saves` | The game saved from the page between two parts, the settings changed and the saved game loaded; then the game run again, its settings as they were left (half a minute) |
+| `orders` | Chapter 5's first battle, with orders: the pilots make their special attacks and go for repairs, till it's won and the story goes on (about three minutes) |
+| `endings` | The five pilots' endings and the common one, from after the last battle to the credits and the title screen; then the album that opens (about six minutes) |
 
 ### What the automated checks don't cover
 
-- **The game past its first battle,** or orders given in it. Its later movies are decoded, but
-  not played in it.
+- **The whole game in one go.** It takes hours, and its battles are won or lost
+  by chance, so it isn't a step; [`run -play`](systems/running.md#in-reluva)
+  does it.
+- **Every pilot's chapters,** for the same reason: the steps have the endings
+  only.
 - **The smaller movies in the game.** With them, the steps that run it are
   skipped, and `films` too: their records are of the larger.
 - **Reluva's window:** the tests run the game without one.
@@ -119,3 +126,5 @@ through a long text.
 | January 2027 | Japanese 1.00 | Linux | The logo and a new game's two movies in Reluva's window, and their sound, which was kept in a file and compared with the files' own: paused and gone on with, and left by a click and by Esc. Nobody has listened to it |
 | January 2027 | Japanese 1.00 | Linux | From a new game to the first battle won and the story after it, by `reluva-tool ikusa run`: pictures looked at by eye. No order was given in the battle |
 | January 2027 | Japanese 1.00 | Linux | In Reluva's window: a saved game loaded, and the first battle's opening and first half minute, its clock keeping real time |
+| January 2027 | Japanese 1.00 | Linux | By `reluva-tool ikusa run -play`, its answers picked by chance, some of its pictures looked at by eye: a whole game, from a new one through Ranpha's chapters to her ending, gone on with from its saves as the tool got better; from its save, Milfeulle's chapters to the end, and the other three's to the last battle; and each ending from after that battle. All 22 battles were won, one of them (922) only with the pilots' mood raised in the saved game |
+| January 2027 | Japanese 1.00 | Linux | Each order and most keys in battles, the saved games, settings and album, by commands to `reluva-tool ikusa run` |
