@@ -15,6 +15,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dshow.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/directx/dxfile.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/joystick.h"
@@ -68,6 +69,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         _directMusic = std::make_unique<DirectMusic>(process, *machine.directMusicMixer, instruments, _lines);
     if (machine.directShowMixer)
         _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines);
+    if (machine.directXFiles)
+        _directXFiles = std::make_unique<DirectXFiles>(process);
     if (machine.voodoo)
         _voodoo = std::make_unique<glide::Voodoo>(process, *_directX, *machine.voodoo);
 }

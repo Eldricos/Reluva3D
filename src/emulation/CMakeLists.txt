@@ -105,6 +105,7 @@ add_library(reluva_emulation STATIC
     x86/directx/dshow_graph.cpp
     x86/directx/dshow_window.cpp
     x86/directx/dsound.cpp
+    x86/directx/dxfile.cpp
     x86/directx/eax.cpp
     x86/directx/interfaces.cpp
     x86/directx/formats.cpp

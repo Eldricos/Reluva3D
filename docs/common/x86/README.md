@@ -21,6 +21,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, the C runtimes (MSVCRT, MSVCR70 and 71), USER32 and GDI32, the registry, COM, input, threads |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |
+| [dxfile.md](dxfile.md) | DirectX's reader of `.x` model files, `d3dxof.dll` |
 | [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
 | [directx.md](directx.md) | DirectDraw, Direct3D 1 to 3, 7 and 8, and DirectInput, to version 8 |
 | [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |

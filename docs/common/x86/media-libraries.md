@@ -23,7 +23,8 @@ reads which of them a program needs before it's run.
   [OpenGL drivers](opengl.md), DirectSound unless it's said not to: a program, or a sound
   library it came with, chooses between them by which it finds. So does
   [Glide](../graphics/glide.md): `Machine::voodoo` is the board, and with one
-  there are `glide.dll`, `glide2x.dll` and `glide3x.dll`.
+  there are `glide.dll`, `glide2x.dll` and `glide3x.dll`. DirectX's reader
+  of `.x` files, [`d3dxof.dll`](dxfile.md), is there when asked for.
 - **`x86::MediaScanner`**, and `reluva-tool media-needs <folder>` with it:
   for each program and DLL in a folder,
   - the libraries it imports, and those it only names in its data, in 8-bit

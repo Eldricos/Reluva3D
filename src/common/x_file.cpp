@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <string_view>
 
@@ -21,12 +23,12 @@ constexpr int kMostDeep = 64; // objects in objects
 struct Token {
     enum Kind { kEnd, kBad, kWord, kString, kNumbers, kOpen, kClose, kOther };
     Kind kind = kEnd;
-    std::string text;            // a word's, or a string's
+    std::string text;            // a word's, a string's, or kOther's: a mark, a member's type or a UUID in braces
     std::vector<double> numbers; // one, or a binary list's
 };
 
-// A file's tokens. Only braces shape it: commas, semicolons, brackets and
-// GUIDs come as kOther.
+// A file's tokens. Only braces shape its objects: commas, semicolons,
+// brackets and UUIDs come as kOther.
 class Tokens {
 public:
     virtual ~Tokens() = default;
@@ -54,14 +56,19 @@ public:
             _at = end + 1;
             return t;
         }
-        if (c == '<') { // a GUID
-            const size_t end = _text.find('>', _at);
-            _at = end == std::string_view::npos ? _text.size() : end + 1;
-            return {Token::kOther, {}, {}};
+        if (c == '<') { // a UUID
+            const size_t end = std::min(_text.find('>', _at), _text.size());
+            Token t{Token::kOther, "{", {}};
+            for (const char digit : _text.substr(_at + 1, end - _at - 1))
+                if (!std::isspace(uint8_t(digit)))
+                    t.text += char(std::tolower(uint8_t(digit)));
+            t.text += '}';
+            _at = std::min(end + 1, _text.size());
+            return t;
         }
         if (ends(c)) {
             ++_at;
-            return {Token::kOther, {}, {}};
+            return {Token::kOther, std::string(1, c), {}};
         }
         const size_t from = _at;
         while (_at < _text.size() && !ends(_text[_at]))
@@ -129,8 +136,7 @@ public:
         case 5: // GUID
             if (_size - _at < 16)
                 return {Token::kBad, {}, {}};
-            _at += 16;
-            return {Token::kOther, {}, {}};
+            return {Token::kOther, uuid(), {}};
         case 6: // INTEGER_LIST
         case 7: // REALNUM_LIST
         {
@@ -157,7 +163,7 @@ public:
         case 0: // the upper half of a string's end, which may be 4 bytes where tokens are 2
             return {Token::kOther, {}, {}};
         default: // the rest of the punctuation, and a template's types
-            return {token >= 12 && token <= 52 ? Token::kOther : Token::kBad, {}, {}};
+            return {token >= 12 && token <= 52 ? Token::kOther : Token::kBad, nameOf(token), {}};
         }
     }
 
@@ -168,6 +174,28 @@ private:
     size_t _tokenBytes = 2;
     bool _doubles;
 
+    static std::string nameOf(uint32_t token) {
+        constexpr const char *kMarks[] = {"(", ")", "[", "]", "<", ">", ".", ",", ";"};
+        constexpr const char *kTypes[] = {"WORD",   "DWORD", "FLOAT",  "DOUBLE",  "CHAR",    "UCHAR", "SWORD",
+                                          "SDWORD", "VOID",  "STRING", "UNICODE", "CSTRING", "array"};
+        if (token >= 12 && token - 12 < std::size(kMarks))
+            return kMarks[token - 12];
+        return token >= 40 && token - 40 < std::size(kTypes) ? kTypes[token - 40] : "";
+    }
+
+    std::string uuid() {
+        const uint32_t first = take(4);
+        const uint32_t second = take(2);
+        const uint32_t third = take(2);
+        char text[40];
+        std::snprintf(text, sizeof text, "{%08x-%04x-%04x-", first, second, third);
+        std::string out = text;
+        for (int i = 0; i < 8; ++i) {
+            std::snprintf(text, sizeof text, i == 2 ? "-%02x" : "%02x", take(1));
+            out += text;
+        }
+        return out + "}";
+    }
     uint32_t take(size_t bytes) {
         uint32_t v = 0;
         for (size_t i = 0; i < bytes; ++i)
@@ -191,7 +219,9 @@ private:
 
 class Reader {
 public:
-    explicit Reader(Tokens &tokens) : _tokens(tokens) {}
+    // Templates are kept in `templates`, if given.
+    explicit Reader(Tokens &tokens, std::vector<Template> *templates = nullptr)
+        : _tokens(tokens), _templates(templates) {}
 
     Error all(std::vector<std::shared_ptr<Object>> &objects) {
         for (;;) {
@@ -203,7 +233,7 @@ public:
             if (t.kind != Token::kWord)
                 return Error::fail("not an object where a .x file has one");
             if (t.text == "template") {
-                if (Error e = skipTemplate())
+                if (Error e = readTemplate())
                     return e;
                 continue;
             }
@@ -216,17 +246,51 @@ public:
 
 private:
     Tokens &_tokens;
+    std::vector<Template> *_templates;
     std::map<std::string, std::shared_ptr<Object>> _named;
 
     static Error cut() { return Error::fail("the .x file ends inside an object"); }
 
-    Error skipTemplate() {
-        for (;;) { // no braces in one but its own
+    // name { <UUID> type name; array type name[size]...; [...] }
+    Error readTemplate() {
+        Template out;
+        std::vector<std::string> words; // of a member, so far
+        std::vector<std::string> sizes;
+        bool isOpen = false;
+        bool isSize = false; // or what may be in an object of it, in brackets of their own at the end
+        for (;;) {           // no braces in one but its own
             const Token t = _tokens.next();
             if (t.kind == Token::kEnd || t.kind == Token::kBad)
                 return cut();
-            if (t.kind == Token::kClose)
+            if (t.kind == Token::kClose) {
+                if (_templates)
+                    _templates->push_back(std::move(out));
                 return Error::success();
+            }
+            if (t.kind == Token::kOpen) {
+                isOpen = true;
+                continue;
+            }
+            const std::string text =
+                t.kind == Token::kNumbers && t.text.empty() ? std::to_string(int64_t(t.numbers.at(0))) : t.text;
+            if (!isOpen) {
+                if (t.kind == Token::kWord)
+                    out.name = text;
+            } else if (text == "[" || text == "]") {
+                isSize = text == "[";
+            } else if (text.starts_with('{')) {
+                if (!isSize)
+                    out.id = text;
+            } else if (text == ";") {
+                if (words.size() == 2)
+                    out.members.push_back({words[0], words[1], sizes});
+                words.clear();
+                sizes.clear();
+            } else if (isSize) {
+                sizes.push_back(text);
+            } else if (!text.empty() && text != "array" && text != ",") {
+                words.push_back(text);
+            }
         }
     }
 
@@ -254,6 +318,8 @@ private:
                     _named[out->name] = out;
                 return Error::success();
             case Token::kOther:
+                if (out->id.empty() && t.text.starts_with('{'))
+                    out->id = std::move(t.text);
                 break;
             case Token::kString:
                 out->strings.push_back(std::move(t.text));
@@ -298,6 +364,95 @@ private:
     }
 };
 
+// Lays out an object's numbers and strings, taken in order.
+class LayingOut {
+public:
+    LayingOut(const Object &from, const std::vector<Template> &templates, Layout &out)
+        : _from(from), _templates(templates), _out(out) {}
+
+    Error structure(const Template &of, bool isOutermost, int deep = 0) {
+        if (deep > kMostDeep)
+            return Error::fail("the template " + of.name + " is in itself");
+        std::map<std::string, size_t> counts; // whole members so far, which may be an array's size
+        for (const Template::Member &member : of.members) {
+            size_t count = 1;
+            for (const std::string &size : member.sizes) {
+                const auto named = counts.find(size);
+                const size_t each =
+                    named != counts.end() ? named->second : size_t(std::strtoul(size.c_str(), nullptr, 10));
+                // Each of them takes a number or a string at least.
+                if (each && count > (_from.numbers.size() + _from.strings.size()) / each)
+                    return tooLittle(member);
+                count *= each;
+            }
+            const size_t from = _out.bytes.size();
+            for (size_t i = 0; i < count; ++i) {
+                const size_t before = _out.bytes.size();
+                if (Error e = value(member, deep))
+                    return e;
+                if (_out.bytes.size() == before)
+                    break; // of a template with nothing in it
+            }
+            if (isOutermost)
+                _out.members[member.name] = {from, _out.bytes.size() - from};
+            if (member.sizes.empty() && _last >= 0 && _last < 4294967296.0)
+                counts[member.name] = size_t(_last);
+        }
+        return Error::success();
+    }
+
+private:
+    const Object &_from;
+    const std::vector<Template> &_templates;
+    Layout &_out;
+    size_t _number = 0;
+    size_t _string = 0;
+    double _last = 0;
+
+    Error tooLittle(const Template::Member &member) const {
+        return Error::fail(_from.type + " " + _from.name + " ends before its " + member.name);
+    }
+
+    template<typename T>
+    void put(T v) {
+        const size_t at = _out.bytes.size();
+        _out.bytes.resize(at + sizeof v);
+        std::memcpy(_out.bytes.data() + at, &v, sizeof v);
+    }
+
+    Error value(const Template::Member &member, int deep) {
+        const std::string &type = member.type;
+        if (type == "STRING" || type == "LPSTR" || type == "CSTRING") {
+            if (_string >= _from.strings.size())
+                return tooLittle(member);
+            _out.strings.emplace_back(_out.bytes.size(), _from.strings[_string++]);
+            put<uint32_t>(0);
+            return Error::success();
+        }
+        const auto part =
+            std::find_if(_templates.begin(), _templates.end(), [&](const Template &each) { return each.name == type; });
+        if (part != _templates.end())
+            return structure(*part, false, deep + 1);
+        if (_number >= _from.numbers.size())
+            return tooLittle(member);
+        _last = _from.numbers[_number++];
+        const auto whole = std::isnan(_last) ? 0 : uint32_t(int64_t(std::clamp(_last, -2147483648.0, 4294967295.0)));
+        if (type == "FLOAT")
+            put(float(_last));
+        else if (type == "DOUBLE")
+            put(_last);
+        else if (type == "DWORD" || type == "SDWORD")
+            put(whole);
+        else if (type == "WORD" || type == "SWORD")
+            put(uint16_t(whole));
+        else if (type == "CHAR" || type == "UCHAR" || type == "BYTE")
+            put(uint8_t(whole));
+        else
+            return Error::fail("no template " + type + " for the .x file's " + _from.type);
+        return Error::success();
+    }
+};
+
 } // namespace
 
 const Object *Object::find(const std::string &partType) const {
@@ -307,20 +462,28 @@ const Object *Object::find(const std::string &partType) const {
     return nullptr;
 }
 
-Error read(const uint8_t *data, size_t size, std::vector<std::shared_ptr<Object>> &objects) {
+Error read(const uint8_t *data, size_t size, std::vector<std::shared_ptr<Object>> &objects,
+           std::vector<Template> *templates) {
     objects.clear();
+    if (templates)
+        templates->clear();
     if (size < kHeaderSize || std::memcmp(data, "xof ", 4) != 0)
         return Error::fail("not a .x file");
     const std::string format(reinterpret_cast<const char *>(data) + 8, 4);
     if (format == "txt ") {
         TextTokens tokens(data + kHeaderSize, size - kHeaderSize);
-        return Reader(tokens).all(objects);
+        return Reader(tokens, templates).all(objects);
     }
     if (format == "bin ") {
         BinaryTokens tokens(data + kHeaderSize, size - kHeaderSize, std::memcmp(data + 12, "0064", 4) == 0);
-        return Reader(tokens).all(objects);
+        return Reader(tokens, templates).all(objects);
     }
     return Error::fail("a .x file of a kind that isn't read: " + format);
+}
+
+Error layOut(const Object &object, const Template &of, const std::vector<Template> &templates, Layout &out) {
+    out = {};
+    return LayingOut(object, templates, out).structure(of, true);
 }
 
 Writer::Writer(bool binary) : _binary(binary), _out(binary ? "xof 0302bin 0032" : "xof 0302txt 0032\n") {

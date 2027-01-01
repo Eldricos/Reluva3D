@@ -4,7 +4,9 @@
 
 The files DirectX 2 to 9 keep models, frames and animations in. Read by
 `src/common/x_file.cpp` (`xfile::read`) into a tree of objects, each with
-its numbers, its strings and the objects in it.
+its numbers, its strings and the objects in it. It can keep the file's
+templates too, by which `xfile::layOut` makes an object's numbers and strings
+the bytes of a program's structure.
 
 ## What Reluva supports
 
@@ -20,7 +22,8 @@ What the objects mean is Direct3D Retained Mode's:
   `bin ` or `com `) and the size of its reals (`0032` or `0064`).
 - **Templates** (`template Name { <UUID> members [ restrictions ] }`) say
   what an object's members are. The objects a file holds can be read
-  without them, and Reluva passes them over.
+  without them, so Reluva needs them only to lay an object out in memory
+  ([dxfile.md](x86/dxfile.md)).
 - **An object** is its template's name, a name of its own if it has one,
   and, in braces, its members, objects in it, and references
   (`{ name }`) to objects before it in the file.
@@ -48,9 +51,11 @@ What the objects mean is Direct3D Retained Mode's:
   and [their records](https://learn.microsoft.com/en-us/windows/win32/direct3d9/token-records).
 - **How it was checked:** `common.unit.x_file` reads text and binary files
   made for it, with each size of token and real, and files cut short at
-  every byte. No game's own files have been read with it.
+  every byte, and lays objects out. Galaxy Angel's 2,074 models read whole
+  (`reluva-tool ikusa archives`).
 - **Confidence:** published unless marked.
 
 ## Used by
 
-- The emulator's [Direct3D Retained Mode](x86/d3drm.md).
+- The emulator's [Direct3D Retained Mode](x86/d3drm.md), and its
+  [`d3dxof.dll`](x86/dxfile.md).

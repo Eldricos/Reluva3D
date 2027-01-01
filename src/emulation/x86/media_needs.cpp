@@ -212,6 +212,7 @@ struct MediaScanner::State {
     MediaLibraries media{process, [this] {
                              MediaLibraries::Machine every;
                              every.a3d = true;
+                             every.directXFiles = true;
                              every.voodooOpenGl = true;
                              every.voodoo = glide::voodoo2Board();
                              every.directMusicMixer = &mixer;

@@ -107,10 +107,15 @@ void testBinary() {
             word(20); // the string's end: 4 bytes whatever the tokens are
             token(11);
             Objects objects;
+            std::vector<xfile::Template> templates;
             const std::string header = doubles ? "xof 0302bin 0064" : "xof 0302bin 0032";
             CHECK(!readText(f, objects, header) && objects.size() == 1);
             if (objects.size() != 1)
                 continue;
+            const std::string whole = header + f;
+            CHECK(!xfile::read(reinterpret_cast<const uint8_t *>(whole.data()), whole.size(), objects, &templates));
+            CHECK(templates.size() == 1 && templates[0].id == "{0b0b0b0b-0b0b-0b0b-0b0b-0b0b0b0b0b0b}");
+            CHECK(templates[0].members.size() == 1 && templates[0].members[0].type == "FLOAT");
             CHECK(objects[0]->type == "RGB" && objects[0]->name == "blue");
             CHECK((objects[0]->numbers == std::vector<double>{0.5, -1, 7, 8, 9}));
             CHECK(objects[0]->strings == std::vector<std::string>{"text"});
@@ -119,11 +124,57 @@ void testBinary() {
         }
 }
 
+const char *const kShapes = R"(
+template Pair { <3D82AB44-62DA-11cf-AB39-0020AF71E433> FLOAT x; WORD y; }
+template Shape {
+ <00000001-0002-0003-0405-060708090A0B>
+ DWORD n; array Pair at[n]; STRING name; array DOUBLE table[2][n]; CHAR last;
+ [ Pair <3D82AB44-62DA-11cf-AB39-0020AF71E433> ]
+}
+Shape one { <10000000-0002-0003-0405-060708090A0B> 2; 1.5;-1;, 2.5;7;; "box"; 1,2,3,4;; -2; }
+Shape short { 9; 1;2;; "box"; }
+Shape huge { 4294967295; 1; }
+)";
+
+void testLayout() {
+    Objects objects;
+    std::vector<xfile::Template> templates;
+    const std::string file = std::string("xof 0302txt 0032") + kShapes;
+    CHECK(!xfile::read(reinterpret_cast<const uint8_t *>(file.data()), file.size(), objects, &templates));
+    CHECK(templates.size() == 2 && objects.size() == 3);
+    if (templates.size() != 2 || objects.size() != 3)
+        return;
+    const xfile::Template &shape = templates[1];
+    CHECK(templates[0].id == "{3d82ab44-62da-11cf-ab39-0020af71e433}" && shape.name == "Shape");
+    CHECK(shape.id == "{00000001-0002-0003-0405-060708090a0b}" && shape.members.size() == 5);
+    CHECK(shape.members[3].type == "DOUBLE" && shape.members[3].sizes == (std::vector<std::string>{"2", "n"}));
+    CHECK(objects[0]->id == "{10000000-0002-0003-0405-060708090a0b}" && objects[1]->id.empty());
+
+    xfile::Layout out;
+    CHECK(!xfile::layOut(*objects[0], shape, templates, out));
+    CHECK(out.bytes.size() == 4 + 2 * 6 + 4 + 4 * 8 + 1);
+    if (out.bytes.size() != 53)
+        return;
+    float x = 0;
+    std::memcpy(&x, &out.bytes[10], 4);
+    CHECK(out.bytes[0] == 2 && x == 2.5F && out.bytes[8] == 0xff && out.bytes[9] == 0xff && out.bytes[14] == 7);
+    double third = 0;
+    std::memcpy(&third, &out.bytes[36], 8);
+    CHECK(third == 3 && out.bytes[52] == 0xfe);
+    CHECK(out.strings.size() == 1 && out.strings[0].first == 16 && out.strings[0].second == "box");
+    CHECK((out.members["at"] == std::pair<size_t, size_t>{4, 12}));
+
+    CHECK(xfile::layOut(*objects[1], shape, templates, out) && xfile::layOut(*objects[2], shape, templates, out));
+    CHECK(xfile::layOut(*objects[0], shape, {shape}, out)); // no Pair
+    xfile::Template endless{"Endless", "", {{"Endless", "more", {}}}};
+    CHECK(xfile::layOut(*objects[0], endless, {endless}, out));
+}
+
 test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
 
-const test::Suite kSuite("common.unit.x_file",
-                         {plain("text", testText), plain("damaged", testDamaged), plain("binary", testBinary)});
+const test::Suite kSuite("common.unit.x_file", {plain("text", testText), plain("damaged", testDamaged),
+                                                plain("binary", testBinary), plain("layout", testLayout)});
 
 } // namespace

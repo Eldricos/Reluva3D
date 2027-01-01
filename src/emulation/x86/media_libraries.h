@@ -30,6 +30,7 @@ class DirectPlay;
 class DirectShow;
 class DirectSound;
 class DirectX;
+class DirectXFiles;
 class Joysticks;
 class Mci;
 class MciWnd;
@@ -72,7 +73,8 @@ public:
         // these and waveOut by which they find, so a host leaves out what
         // it doesn't want its game to choose.
         bool directSound = true;
-        bool a3d = false; // a card with Aureal A3D
+        bool a3d = false;          // a card with Aureal A3D
+        bool directXFiles = false; // DirectX's reader of .x files, d3dxof.dll
         // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
         // may look for before opengl32.dll. In their place, not on a card.
         bool voodooOpenGl = false;
@@ -131,6 +133,7 @@ private:
     std::unique_ptr<A3d> _a3d;
     std::unique_ptr<DirectMusic> _directMusic;
     std::unique_ptr<DirectShow> _directShow;
+    std::unique_ptr<DirectXFiles> _directXFiles;
     std::unique_ptr<glide::Voodoo> _voodoo; // holds _directX
 };
 
