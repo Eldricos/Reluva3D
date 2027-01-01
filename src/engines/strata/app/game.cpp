@@ -306,9 +306,21 @@ void Game::update(uint64_t millis) {
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
             // A dead player's tick takes no turning.
             const bool alive = _world->player(me()).health > 0;
+            // The pads' presses count once, as the keys' do.
+            const auto pressesTaken = [&inputs] {
+                for (size_t i = 1; i < inputs.size(); ++i) {
+                    inputs[i].weapon = -1;
+                    inputs[i].cycle = 0;
+                    inputs[i].itemCycle = 0;
+                    inputs[i].useItem = false;
+                    inputs[i].centre = false;
+                }
+            };
             if (_run) {
-                _run->tick(in, _cheatsChosen);
+                inputs[0] = in;
+                _run->tick(inputs, _cheatsChosen);
                 _cheatsChosen = 0;
+                pressesTaken();
                 if (_run->starts() != _runStarts) {
                     beginMap();
                     break;
@@ -320,13 +332,7 @@ void Game::update(uint64_t millis) {
                 // Waiting for a player's input, as a machine would for the network: the time due waits too.
                 if (!_loopback->step(_uiMillis))
                     break;
-                for (size_t i = 1; i < inputs.size(); ++i) {
-                    inputs[i].weapon = -1;
-                    inputs[i].cycle = 0;
-                    inputs[i].itemCycle = 0;
-                    inputs[i].useItem = false;
-                    inputs[i].centre = false;
-                }
+                pressesTaken();
                 if (const auto d = _loopback->desync(); d && !_desyncTold) {
                     _desyncTold = true;
                     _world->message("Out of step with player " + std::to_string(d->player + 1) + "'s world at tick " +
@@ -335,13 +341,7 @@ void Game::update(uint64_t millis) {
             } else {
                 inputs[0] = in;
                 _world->tick(inputs);
-                for (size_t i = 1; i < inputs.size(); ++i) {
-                    inputs[i].weapon = -1;
-                    inputs[i].cycle = 0;
-                    inputs[i].itemCycle = 0;
-                    inputs[i].useItem = false;
-                    inputs[i].centre = false;
-                }
+                pressesTaken();
             }
             _tickedTurn = alive ? mouseTurned : 0;
             _tickedLook = alive ? mouseLooked : 0;
@@ -755,7 +755,23 @@ void Game::startRecording() {
     h.seed = uint32_t(_sys.getMillis()) * 2654435761u + 1;
     h.inventory = _startInventories.empty() ? Inventory() : _startInventories[0];
     h.autoaim = _options.autoaim;
+    h.rules = _rules;
+    for (size_t i = 1; i < size_t(_rules.players); ++i)
+        h.others.push_back(i < _startInventories.size() ? _startInventories[i] : Inventory());
     _cheatsChosen = 0;
+    if (_net) {
+        // Every machine would have to start the map again: this one records from the world as it is.
+        h.rules = _world->rules();
+        h.autoaim = _world->autoaim;
+        h.names = _net->names();
+        h.names.resize(size_t(h.rules.players));
+        h.others.resize(size_t(h.rules.players - 1));
+        _run->recordFromHere(h);
+        _runStarts = _run->starts();
+        _menus.clear();
+        _world->message("Recording a demo: the pause menu stops it.");
+        return;
+    }
     if (Error e = _run->record(h)) {
         _run.reset();
         showMessage("Can't record", e.message);
@@ -796,7 +812,8 @@ Error Game::playDemo(const std::filesystem::path &file) {
         return e;
     }
     _run = std::move(run);
-    _rules = GameRules();
+    // Played on one screen, split between its players, a network game's too.
+    _rules = _run->recording().header.rules;
     _testing = false;
     _floors = {};
     _mapName = _run->recording().header.map;
@@ -1000,18 +1017,23 @@ bool Game::typeInto(const Event &e) {
 void Game::saveGame(const std::string &id, const std::string &name) {
     if (!_world || _testing)
         return;
-    if (several()) {
+    if (_net) {
         if (id != kAutoSave)
-            _world->message(_net ? "A network game can't be saved." : "A split screen game can't be saved.");
+            _world->message("A network game can't be saved.");
         return;
     }
-    if (_world->player().health <= 0) {
+    // Several players come back after a death, so a game of theirs can be saved with one dead.
+    if (!several() && _world->player().health <= 0) {
         _world->message("You can't save while dead.");
         return;
     }
     SaveHeader h;
     h.mapTitle = _level->info.title.empty() ? _mapName : _level->info.title;
-    h.label = name.empty() ? h.mapTitle + ", " + skillName(_skill) + ", " + clock(_world->time()) : name;
+    const std::string players =
+        !several() ? ""
+                   : ", " + std::string(_rules.mode == PlayMode::kDeathmatch ? "deathmatch" : "co-op") + " for " +
+                         std::to_string(_rules.players);
+    h.label = name.empty() ? h.mapTitle + players + ", " + skillName(_skill) + ", " + clock(_world->time()) : name;
     // A map's start save is made before its view is first drawn: the last map's view would be wrong.
     if (id != kAutoSave)
         h.thumbnail = thumbnailOf(_frame);
@@ -1021,7 +1043,10 @@ void Game::saveGame(const std::string &id, const std::string &name) {
     h.episode = _episode;
     h.ticks = _world->time();
     const Inventory start = _startInventories.empty() ? Inventory() : _startInventories[0];
-    if (Error e = writeSave(_target.savePath, id, h, start, *_world, kSaveVersion, _floors)) {
+    std::vector<Inventory> others;
+    for (size_t i = 1; i < size_t(_world->players()); ++i)
+        others.push_back(i < _startInventories.size() ? _startInventories[i] : Inventory());
+    if (Error e = writeSave(_target.savePath, id, h, start, *_world, kSaveVersion, _floors, others)) {
         _world->message("Not saved: " + e.message);
         return;
     }
@@ -1048,20 +1073,24 @@ Error Game::loadGame(const std::string &id) {
     auto world = std::make_unique<World>(*level, _content.things, _content.textures, h.skill, Inventory(), 1);
     Inventory start;
     KeptFloors floors;
-    if (Error e = readSave(file, h, start, *world, &floors))
+    std::vector<Inventory> others;
+    if (Error e = readSave(file, h, start, *world, &floors, &others))
         return e;
     world->autoaim = _options.autoaim;
     world->steadyLights = _options.lessFlashing;
     world->viewBob = float(_options.viewBob) / 100.0f;
     stopRecording();
+    // The lockstep test's worlds were of the game left; a split screen game loaded is played as one world.
+    _loopback.reset();
+    _desyncTold = false;
     _level = std::move(level);
     _world = std::move(world);
     _mapName = h.map;
     _skill = h.skill;
     _episode = std::clamp(h.episode, 0, std::max(0, int(_content.project.episodes.size()) - 1));
     _rules = _world->rules();
-    _startInventories.assign(size_t(_world->players()), Inventory());
-    _startInventories[0] = start;
+    _startInventories = {start};
+    _startInventories.insert(_startInventories.end(), others.begin(), others.end());
     _padHeld.fill(~0u);
     _floors = std::move(floors);
     _testing = false;
@@ -1324,7 +1353,7 @@ void Game::openPauseMenu() {
                        [this] { openSaveMenu(true); },
                        {},
                        {},
-                       !_testing && !several() && _world && _world->player().health > 0});
+                       !_testing && !_net && _world && (several() || _world->player().health > 0)});
     m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !_testing});
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     m.items.push_back({"Restart the Map",
@@ -1352,12 +1381,16 @@ void Game::openPauseMenu() {
                                _menus.clear();
                                return;
                            }
-                           unlessUnsaved(false, "Start the map again, recording it, losing what you've done on it?",
-                                         [this] { startRecording(); });
+                           // A network game's is recorded from here, as its map can't start again for one.
+                           if (_net)
+                               startRecording();
+                           else
+                               unlessUnsaved(false, "Start the map again, recording it, losing what you've done on it?",
+                                             [this] { startRecording(); });
                        },
                        {},
                        {},
-                       !_testing && !several()});
+                       !_testing});
     _menus.push(std::move(m));
 }
 
@@ -1795,7 +1828,10 @@ void Game::netTicks(TickInput first, const TickInput &rest) {
             break;
         }
         _stalledSince = 0;
-        _world->tick(l->take());
+        if (_run)
+            _run->tick(l->take(), 0);
+        else
+            _world->tick(l->take());
         if (_world->time() % Lockstep::kCheckTics == 0)
             l->check(_world->time(), _world->checksum());
         if (const auto &d = l->desync(); d && !_desyncTold) {

@@ -576,7 +576,7 @@ void testPackKeys(const std::filesystem::path &tmp) {
     CHECK(w.playerState().chosen == 0);
 }
 
-// Split screen: two players a half each, the second on the first pad, saving refused; the tally a row each.
+// Split screen: two players a half each, the second on the first pad, saved and loaded; the tally a row each.
 void testSplitScreen(const std::filesystem::path &tmp) {
     Run r(tmp, 60, false);
     CHECK(!r.game->newSplitGame({PlayMode::kCoop, 2}, "map01", 0));
@@ -601,19 +601,80 @@ void testSplitScreen(const std::filesystem::path &tmp) {
     CHECK(length(world.player(1).pos - second) > 40);
     CHECK(length(world.player(0).pos - first) < 0.01f);
 
+    r.sys.pads.clear();
+    r.frames(50);
+    // Where player 2 is as the save is made, as they may still be moving after.
+    const Vec2 there = world.player(1).pos;
     r.key(EventType::kKeyDown, key::kF1 + 5); // quicksave
     r.frames(50);
     r.key(EventType::kKeyUp, key::kF1 + 5);
-    CHECK(world.playerState(0).message == "A split screen game can't be saved.");
-    CHECK(!std::filesystem::exists(saveFile(r.target.savePath, kQuickSave)));
-
+    CHECK(world.playerState(0).message == "Quicksaved.");
+    SaveHeader saved;
+    CHECK(!readSaveHeader(saveFile(r.target.savePath, kQuickSave), saved));
+    CHECK(saved.label.find(", co-op for 2, ") != std::string::npos);
+    // Player 2 walks on, then the quickload puts them back: a split screen game, both players as they were.
+    r.sys.pads = {pad};
+    r.frames(300);
     r.sys.pads.clear();
+    CHECK(length(r.game->world()->player(1).pos - there) > 20);
+    CHECK(!r.game->loadGame(kQuickSave));
+    CHECK(r.game->world()->players() == 2 && r.game->world()->rules().mode == PlayMode::kCoop);
+    CHECK(length(r.game->world()->player(1).pos - there) < 0.01f);
+    CHECK(r.game->panels(1280, 800).size() == 2);
+
     r.exitMap();
     CHECK(!r.game->playing());
     r.frames(1000);
     r.tap();
     // The next map, both players still: a split game goes on as any other.
     CHECK(r.game->playing() && r.game->world()->players() == 2);
+}
+
+// A split screen game recorded from the pause menu, player 2 walking on the first pad: the demo keeps both
+// players, and plays back split as it was played, player 2 going where they went.
+void testSplitRecording(const std::filesystem::path &tmp) {
+    Run r(tmp, 120, false);
+    const auto press = [&](uint32_t which) {
+        r.key(EventType::kKeyDown, which);
+        r.frames(30);
+        r.key(EventType::kKeyUp, which);
+        r.frames(30);
+    };
+    CHECK(!r.game->newSplitGame({PlayMode::kCoop, 2}, "map01", 0));
+    r.frames(100);
+    press(key::kEscape);
+    press(key::kUp);
+    press(key::kReturn);
+    CHECK(r.game->recording() && r.game->world()->players() == 2 && r.game->world()->time() < 30);
+    const Vec2 from = r.game->world()->player(1).pos;
+    // Set once the menus are gone: the first pad works them too.
+    GamepadState pad;
+    pad.axes[1] = -1;
+    r.sys.pads = {pad};
+    r.frames(1500);
+    r.sys.pads.clear();
+    r.frames(300);
+    press(key::kEscape);
+    press(key::kUp);
+    r.key(EventType::kKeyDown, key::kReturn);
+    r.frames(1);
+    CHECK(!r.game->recording());
+    const Vec2 stopped = r.game->world()->player(1).pos;
+    const uint32_t ticks = r.game->world()->time();
+    CHECK(length(stopped - from) > 40);
+    Recording rec;
+    CHECK(!readRecording(r.game->lastRecording(), rec));
+    CHECK(rec.header.rules == GameRules({PlayMode::kCoop, 2}) && rec.ticks.size() == ticks);
+    CHECK(std::all_of(rec.ticks.begin(), rec.ticks.end(), [](const RecordedTick &t) { return t.others.size() == 1; }));
+    CHECK(std::any_of(rec.ticks.begin(), rec.ticks.end(),
+                      [](const RecordedTick &t) { return !t.others.empty() && t.others[0].forward > 0.5f; }));
+
+    CHECK(!r.game->playDemo(r.game->lastRecording()));
+    for (int i = 0; i < 20 * 120 && r.game->playingDemo() && r.game->world()->time() < ticks; ++i)
+        r.frames(1);
+    CHECK(r.game->playingDemo() && r.game->world()->time() == ticks);
+    CHECK(r.game->world()->players() == 2 && r.game->world()->player(1).pos == stopped);
+    CHECK(r.game->panels(1280, 800).size() == 2);
 }
 
 // The lockstep test: each player's world on its own, all the same through a map's play and onto the next map.
@@ -703,6 +764,82 @@ void testNetworkDeathmatch(const std::filesystem::path &tmp) {
     CHECK(a.game->network()->started().delay == b.game->network()->started().delay);
     CHECK(a.game->network()->started().delay >= 3 && a.game->network()->started().delay <= 4);
     CHECK(b.game->world()->time() > 40 && !b.game->network()->lockstep()->desync());
+}
+
+// A network game recorded on one machine from its pause menu, the game going on: from the world as it was, both
+// players' inputs and their names kept. Played back on another machine, on its own, the world goes as it went,
+// on one screen split between the two, the players' names kept.
+void testNetworkRecording(const std::filesystem::path &tmp) {
+    auto network = net::LoopbackNetwork::create();
+    Run a(tmp / "a", 60, false);
+    Run b(tmp / "b", 60, false);
+    a.sys.network = network;
+    b.sys.network = network;
+    a.game->options().netName = "Ann";
+    b.game->options().netName = "Bo";
+    const auto both = [&](uint64_t ms) {
+        for (uint64_t t = 0; t < ms; t += 16) {
+            a.frames(16);
+            b.frames(16);
+        }
+    };
+    const auto press = [&](uint32_t which) {
+        b.key(EventType::kKeyDown, which);
+        both(50);
+        b.key(EventType::kKeyUp, which);
+        both(50);
+    };
+    CHECK(!a.game->hostNetwork());
+    CHECK(!b.game->joinNetwork({0x7f000001, kNetPort}));
+    both(1000);
+    CHECK(a.game->startNetwork());
+    both(1500);
+    World *wb = b.game->world();
+    CHECK(wb && wb->players() == 2);
+    if (!wb)
+        return;
+    press(key::kEscape);
+    press(key::kUp);
+    press(key::kReturn);
+    CHECK(b.game->recording() && !b.game->topMenu() && wb->time() > 60);
+    CHECK(b.game->world() == wb); // not started again
+    const Vec2 from = wb->player(1).pos;
+    b.key(EventType::kKeyDown, key::kUp);
+    both(1500);
+    b.key(EventType::kKeyUp, key::kUp);
+    both(500);
+    // Bo's machine alone: waiting for Ann's input, its world stops, so the recording is stopped on its last tick.
+    const auto alone = [&](uint32_t which) {
+        b.key(EventType::kKeyDown, which);
+        b.frames(50);
+        b.key(EventType::kKeyUp, which);
+        b.frames(50);
+    };
+    b.frames(300);
+    const uint32_t end = wb->time();
+    alone(key::kEscape);
+    alone(key::kUp);
+    alone(key::kReturn);
+    CHECK(!b.game->recording() && wb->time() == end);
+    Recording rec;
+    CHECK(!readRecording(b.game->lastRecording(), rec));
+    CHECK(rec.header.rules.players == 2 && rec.header.names == std::vector<std::string>({"Ann", "Bo"}));
+    CHECK(!rec.header.start.empty() && rec.ticks.size() > 120);
+    const uint32_t checksum = wb->checksum();
+    const Vec2 stopped = wb->player(1).pos;
+    CHECK(length(stopped - from) > 40);
+
+    Run c(tmp / "c", 120, false);
+    CHECK(!c.game->playDemo(b.game->lastRecording()));
+    CHECK(c.game->playingDemo() && c.game->world()->players() == 2);
+    CHECK(c.game->world()->time() + rec.ticks.size() == end);
+    for (int i = 0; i < 20 * 120 && c.game->playingDemo() && c.game->world()->time() < end; ++i)
+        c.frames(1);
+    CHECK(c.game->playingDemo() && c.game->world()->time() == end);
+    if (!c.game->world())
+        return;
+    CHECK(c.game->world()->checksum() == checksum && c.game->world()->player(1).pos == stopped);
+    CHECK(c.game->panels(1280, 800).size() == 2);
 }
 
 // A network game of two machines: one hosts, the other joins its lobby by address, and both play the host's game,
@@ -1756,12 +1893,14 @@ static const reluva::test::Suite
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
+               {"split recording", [](const std::filesystem::path &tmp) { testSplitRecording(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
                {"face", [](const std::filesystem::path &tmp) { testFace(tmp); }},
                {"pack keys", [](const std::filesystem::path &tmp) { testPackKeys(tmp); }},
                {"classic rules", [](const std::filesystem::path &tmp) { testClassicRules(tmp); }},
                {"network deathmatch", [](const std::filesystem::path &tmp) { testNetworkDeathmatch(tmp); }},
                {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},
+               {"network recording", [](const std::filesystem::path &tmp) { testNetworkRecording(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
                {"floors", [](const std::filesystem::path &tmp) { testFloors(tmp); }},

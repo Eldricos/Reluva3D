@@ -59,7 +59,7 @@ void syncPack(Serializer &s, std::vector<PackItem> &pack);
 
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{
-constexpr uint32_t kSaveVersion = 17;
+constexpr uint32_t kSaveVersion = 18;
 constexpr uint32_t kOldestSaveVersion = 6;
 ///@}
 
@@ -75,27 +75,33 @@ struct KeptFloors {
 
 /** Everything `world` keeps, to make it again with worldFromBytes(). */
 std::vector<uint8_t> worldBytes(World &world);
-/** Puts back what worldBytes() kept into a World made for the same map. */
-Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world);
+/**
+ * Puts back what worldBytes() kept into a World made for the same map.
+ * @param version the save version the bytes were made in
+ */
+Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world, uint32_t version = kSaveVersion);
 
 /**
  * Writes a save: its header, the inventory the map was started with (to
  * start it again), everything the World keeps, and the episode's floors.
  * @param version an older one than kSaveVersion, what it didn't have left out, for tests of reading old saves
+ * @param others what players 2 on started the map with, a split screen game's
  */
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world, uint32_t version = kSaveVersion, const KeptFloors &floors = {});
+                const Inventory &start, World &world, uint32_t version = kSaveVersion, const KeptFloors &floors = {},
+                const std::vector<Inventory> &others = {});
 
 /** Reads a save's header alone, checking it's a Strata save of a version this reads. */
 Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out);
 
 /**
  * Reads a save into a World made for its map (which loads its state from
- * it), the inventory its map was started with, and the floors kept (none
- * before version 9).
+ * it), the inventory its map was started with, the floors kept (none
+ * before version 9), and what players 2 on started it with, one for each
+ * (a new game's before version 18).
  */
 Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world,
-               KeptFloors *floors = nullptr);
+               KeptFloors *floors = nullptr, std::vector<Inventory> *others = nullptr);
 
 /** The saves of the project titled `project` in `saveDir`, newest first. */
 std::vector<SavedGameInfo> listSaves(const std::filesystem::path &saveDir, const std::string &project);

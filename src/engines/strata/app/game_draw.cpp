@@ -771,6 +771,8 @@ void Game::drawTitle(Surface &screen) {
 std::string Game::nameOf(int player) const {
     if (_net && player >= 0 && size_t(player) < _net->names().size())
         return _net->names()[size_t(player)];
+    if (_run && player >= 0 && size_t(player) < _run->recording().header.names.size())
+        return _run->recording().header.names[size_t(player)];
     return playerName(player);
 }
 

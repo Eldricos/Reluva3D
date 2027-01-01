@@ -47,9 +47,11 @@ What games of the kind had that Strata doesn't:
   started, and a player who leaves ends it for everyone. The input delay
   is chosen at the start and kept. Players behind one router, or met
   through a meeting server, play through the host.
-- **A split screen game can't be saved or recorded**, and players 2
-  to 4's pads have a fixed layout: the launcher binds player 1's
-  controls only.
+- **A network game can't be saved**, only recorded: every machine would
+  have to save on the same tick. A split screen game can be saved and
+  recorded, a network game recorded from part way through its map.
+- **Players 2 to 4's pads have a fixed layout:** the launcher binds
+  player 1's controls only.
 - **A demo is one map** ([recordings.md](formats/recordings.md)): it
   ends with the map, and loading, or starting a map from the menu, ends
   it too. One of a map changed since isn't played.

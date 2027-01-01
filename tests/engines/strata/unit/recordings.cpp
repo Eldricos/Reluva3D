@@ -2,12 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Demos: their files read back as written and refused damaged, and a map's play recorded and played back to
-// the same world, byte for byte, through cheats and restarts after death.
+// the same world, byte for byte, through cheats and restarts after death, of one player or several, from the
+// map's start or from part way through it.
 
 #include "common/random.h"
 #include "common/serializer.h"
 #include "common/stream.h"
 #include "engines/strata/app/recording.h"
+#include "engines/strata/app/saves.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/formats/map_file.h"
@@ -161,7 +163,7 @@ void testFiles(const std::filesystem::path &tmp) {
     b[0] = 'X';
     CHECK(refused(b));
     b = bytes;
-    b[8] = 4;
+    b[8] = 5;
     CHECK(refused(b));
     b = bytes;
     b[8] = 0;
@@ -177,14 +179,24 @@ void testFiles(const std::filesystem::path &tmp) {
     b[b.size() - 5] = 0xc0;
     CHECK(refused(b));
 
-    // Versions 2, from before crouching, and 1, from before the pack was kept, still play: without crouching,
-    // and with no pack. Each tick of 2 is that of 3 without its last byte.
+    // Versions 3, from before several players, 2, from before crouching, and 1, from before the pack was kept,
+    // still play: of one player, without crouching, and with no pack. 3 is 4 without the rules, names and start
+    // before the ticks' count (21 bytes, for one player and no start); each tick of 2 is that of 3 without its
+    // last byte.
     Recording packless = r;
     packless.header.inventory.pack.clear();
     for (RecordedTick &t : packless.ticks)
         t.input.crouch = false;
-    CHECK(!writeRecording(tmp / "v3.sdem", packless));
-    const std::vector<uint8_t> v3 = bytesOf(tmp / "v3.sdem");
+    CHECK(!writeRecording(tmp / "v4.sdem", packless));
+    std::vector<uint8_t> v3 = bytesOf(tmp / "v4.sdem");
+    const size_t added = v3.size() - packless.ticks.size() * 21 - 4 - 21;
+    v3.erase(v3.begin() + std::ptrdiff_t(added), v3.begin() + std::ptrdiff_t(added + 21));
+    v3[8] = 3;
+    writeBytes(tmp / "v3.sdem", v3);
+    Recording three;
+    CHECK(!readRecording(tmp / "v3.sdem", three));
+    CHECK(three.header.rules == GameRules() && three.header.others.empty() && three.header.start.empty());
+    CHECK(three.ticks.size() == r.ticks.size() && three.ticks.back().input.crouch == false);
     const size_t ticks = v3.size() - packless.ticks.size() * 21;
     std::vector<uint8_t> v2(v3.begin(), v3.begin() + std::ptrdiff_t(ticks));
     for (size_t i = 0; i < packless.ticks.size(); ++i)
@@ -329,6 +341,116 @@ void testRestarts(const std::filesystem::path &tmp) {
     CHECK(stateOf(*world) == recorded);
 }
 
+// Co-op for three and a deathmatch for two, each player wandering their own way, one carrying more: the file
+// keeps every player's inputs and what they started with, and plays back to the same world. One saying other
+// than its players' number of names, of no players or of a game there isn't, or cut by a byte, isn't read.
+void testSeveral(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", false);
+    for (const GameRules rules : {GameRules{PlayMode::kCoop, 3}, GameRules{PlayMode::kDeathmatch, 2}}) {
+        RecordingRun rec = r.run();
+        RecordingHeader h = headerFor(r, "map01");
+        h.rules = rules;
+        h.others.resize(size_t(rules.players - 1));
+        h.others.back().weapons[size_t(kLauncher)] = true;
+        h.others.back().weapon = kLauncher;
+        h.others.back().pack = {{"field_kit", 2}};
+        CHECK(!rec.record(h));
+        CHECK(r.world->players() == rules.players && r.world->inventory(rules.players - 1).weapon == kLauncher);
+        std::vector<Rng> rngs(size_t(rules.players));
+        for (size_t i = 0; i < rngs.size(); ++i)
+            rngs[i].state = uint32_t(7 + i);
+        for (int t = 0; t < 40 * kTicRate && r.world->exit() == Exit::kNone; ++t) {
+            std::vector<TickInput> inputs;
+            for (Rng &rng : rngs)
+                inputs.push_back(wander(rng, t));
+            rec.tick(inputs, 0);
+        }
+        const std::vector<uint8_t> recorded = stateOf(*r.world);
+        const Vec2 last = r.world->player(rules.players - 1).pos;
+        const auto file = tmp / "several.sdem";
+        CHECK(!writeRecording(file, rec.recording()));
+        Recording back;
+        CHECK(!readRecording(file, back));
+        CHECK(back.header.rules == rules && back.header.others.size() == size_t(rules.players - 1));
+        CHECK(back.header.others.back().pack == h.others.back().pack && back.header.names.empty());
+        CHECK(back.ticks.size() == rec.recording().ticks.size() && back.ticks[5].others.size() == h.others.size());
+        CHECK(sameBits(back.ticks[5].others.back().turn, rec.recording().ticks[5].others.back().turn));
+        std::unique_ptr<Level> level;
+        std::unique_ptr<World> world;
+        RecordingRun play(r.project, r.textures, r.things, level, world);
+        CHECK(!play.play(back));
+        while (play.step()) {}
+        CHECK(world && stateOf(*world) == recorded && world->player(rules.players - 1).pos == last);
+
+        const std::vector<uint8_t> bytes = bytesOf(file);
+        const auto refused = [&](const Recording &bad) {
+            CHECK(!writeRecording(tmp / "bad.sdem", bad));
+            Recording out;
+            return bool(readRecording(tmp / "bad.sdem", out));
+        };
+        Recording bad = back;
+        bad.header.names = {"Ann"};
+        CHECK(refused(bad));
+        bad.header.names = std::vector<std::string>(size_t(rules.players), "Bo");
+        CHECK(!refused(bad));
+        bad = back;
+        bad.header.rules.mode = PlayMode(3);
+        CHECK(refused(bad));
+        bad.header.rules = {PlayMode::kSingle, 2};
+        CHECK(refused(bad));
+        writeBytes(tmp / "cut.sdem", {bytes.begin(), bytes.end() - 1});
+        Recording out;
+        CHECK(readRecording(tmp / "cut.sdem", out));
+    }
+}
+
+// A network game's recording starts from the world as it is, a map played a while: played back, it starts there,
+// not at the map's start, and goes to the same world. A start made in a save version this doesn't read isn't read.
+void testFromHere(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", false);
+    r.level = std::make_unique<Level>();
+    CHECK(!loadMap(r.project.mapFile("map01"), r.textures, *r.level));
+    const GameRules rules{PlayMode::kCoop, 2};
+    r.world = std::make_unique<World>(*r.level, r.things, r.textures, kHardened, rules,
+                                      std::vector<Inventory>(2, Inventory()), 55);
+    std::vector<Rng> rngs(2);
+    rngs[0].state = 3;
+    rngs[1].state = 4;
+    const auto inputs = [&](int t) { return std::vector<TickInput>{wander(rngs[0], t), wander(rngs[1], t)}; };
+    for (int t = 0; t < 10 * kTicRate; ++t)
+        r.world->tick(inputs(t));
+    const std::vector<uint8_t> atStart = stateOf(*r.world);
+    const uint32_t startTime = r.world->time();
+    RecordingRun rec = r.run();
+    RecordingHeader h = headerFor(r, "map01");
+    h.rules = rules;
+    h.others.resize(1);
+    h.names = {"Ann", "Bo"};
+    rec.recordFromHere(h);
+    CHECK(!rec.recording().header.start.empty() && rec.recording().header.startVersion == kSaveVersion);
+    for (int t = 0; t < 20 * kTicRate; ++t)
+        rec.tick(inputs(t), 0);
+    const std::vector<uint8_t> recorded = stateOf(*r.world);
+    const auto file = tmp / "here.sdem";
+    CHECK(!writeRecording(file, rec.recording()));
+    Recording back;
+    CHECK(!readRecording(file, back));
+    CHECK(back.header.start == rec.recording().header.start && back.header.names == h.names);
+    std::unique_ptr<Level> level;
+    std::unique_ptr<World> world;
+    RecordingRun play(r.project, r.textures, r.things, level, world);
+    CHECK(!play.play(back));
+    CHECK(world && world->time() == startTime && stateOf(*world) == atStart);
+    while (play.step()) {}
+    CHECK(world && stateOf(*world) == recorded && play.at() == size_t(20 * kTicRate));
+
+    Recording newer = back;
+    newer.header.startVersion = kSaveVersion + 1;
+    CHECK(!writeRecording(tmp / "newer.sdem", newer));
+    Recording out;
+    CHECK(readRecording(tmp / "newer.sdem", out));
+}
+
 // A recording made in another project, or of a map or things.ini changed since, isn't played, as it would go
 // its own way; one of a map gone isn't either.
 void testRefused(const std::filesystem::path &tmp) {
@@ -336,7 +458,7 @@ void testRefused(const std::filesystem::path &tmp) {
     RecordingRun rec = r.run();
     CHECK(!rec.record(headerFor(r, "map01")));
     for (int t = 0; t < 30; ++t)
-        rec.tick({}, 0);
+        rec.tick(TickInput(), 0);
     std::unique_ptr<Level> level;
     std::unique_ptr<World> world;
     RecordingRun play(r.project, r.textures, r.things, level, world);
@@ -362,6 +484,8 @@ static const test::Suite kSuite("strata.unit.recordings",
                                     {"restarts", [](const std::filesystem::path &tmp) { testRestarts(tmp); }},
                                     {"travel ends", [](const std::filesystem::path &tmp) { testTravelEnds(tmp); }},
                                     {"refused", [](const std::filesystem::path &tmp) { testRefused(tmp); }},
+                                    {"several", [](const std::filesystem::path &tmp) { testSeveral(tmp); }},
+                                    {"from here", [](const std::filesystem::path &tmp) { testFromHere(tmp); }},
                                 });
 
 } // namespace

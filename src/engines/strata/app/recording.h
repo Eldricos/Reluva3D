@@ -33,21 +33,33 @@ constexpr uint8_t kReveal = 1 << 4;
 constexpr uint8_t kAll = (1 << 5) - 1;
 } // namespace cheat
 
-/** What a recording starts from: a map as the game started it. */
+/**
+ * What a recording starts from: a map as the game started it, or, with
+ * `start`, the world as it was when recording began.
+ */
 struct RecordingHeader {
     std::string project; // its title
     std::string map;
     uint32_t content = 0; // contentChecksum() of the map and things.ini as recorded
     int skill = kStandard;
-    uint32_t seed = 1; // the World's first; restarts take recordingSeed()'s
-    Inventory inventory;
+    uint32_t seed = 1;   // the World's first; restarts take recordingSeed()'s
+    Inventory inventory; // the first player's
     bool autoaim = true;
+    GameRules rules;                // from version 4; one player's before
+    std::vector<Inventory> others;  // players 2 on, one each
+    std::vector<std::string> names; // a network game's players, none for others
+    std::vector<uint8_t> start;     // worldBytes() as recording began, a network game's; none: the map's start
+    uint32_t startVersion = 0;      // the save version `start` was made in
 };
 
 /** One tick of a recording. */
 struct RecordedTick {
-    TickInput input;
+    TickInput input; // the first player's
     uint8_t cheats = 0;
+    std::vector<TickInput> others; // players 2 on, one each
+
+    /** Every player's input, the first's first. */
+    std::vector<TickInput> inputs() const;
 };
 
 /** A map played, as World::tick was given it: a demo. */
@@ -87,16 +99,24 @@ public:
     /** Starts the map as `header` says, recording from there. */
     Error record(const RecordingHeader &header);
     /**
+     * Records from the world as it is, kept in the header, not starting
+     * the map again: a network game's, which every machine would have to.
+     */
+    void recordFromHere(const RecordingHeader &header);
+    /**
      * Starts playing `recording`.
      * @return Why it can't: another project's, its map gone or changed since.
      */
     Error play(Recording recording);
 
     /**
-     * Recording: ticks the world with `in`, keeping it and the cheats
-     * chosen since the last tick, which the caller has already done.
+     * Recording: ticks the world with `inputs`, every player's, keeping
+     * them and the cheats chosen since the last tick, which the caller
+     * has already done.
      */
-    void tick(const TickInput &in, uint8_t cheats);
+    void tick(const std::vector<TickInput> &inputs, uint8_t cheats);
+    /** Recording one player's game: tick() with the first player's input. */
+    void tick(const TickInput &in, uint8_t cheats) { tick(std::vector<TickInput>{in}, cheats); }
     /**
      * Playing: the next tick of the recording, its cheats done first.
      * @return false, playing nothing, once it's over: its ticks run out, or the map ended.

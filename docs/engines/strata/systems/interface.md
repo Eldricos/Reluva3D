@@ -195,9 +195,13 @@ given (2 with no lag, 8 with 100 ms), so the mouse turns the view that
 much later. If the worlds come apart the game says so: "Out of step with
 player N's world at tick T."
 
-Saving, the map-start save and recording a demo aren't offered: a split
-screen game can't be saved (F6 says so) or recorded. Loading a saved
-game, by the menu or a quickload, ends it, for that game of one.
+A split screen game is saved as any, the map-start save too, its name
+saying whose ("Base, co-op for 2, ..."), with a player dead or not, as
+they come back; loaded, it's the same game on a split screen, played as
+one world even if the Lockstep Test was chosen. It's recorded as any,
+every player's input kept ([recordings.md](../formats/recordings.md)),
+and the Lockstep Test isn't played while it is. Loading a saved game of
+one ends it.
 
 ### Network game
 
@@ -236,7 +240,9 @@ player's input is late, play waits for it. After half a second the screen
 says "Waiting for Bo...".
 
 The menu doesn't pause a network game. Your player stands still under
-it while the others play on. The game can't be saved, and the tally
+it while the others play on. The game can't be saved, but **Record a
+Demo** records it from where it is, without starting the map again, and
+the tally
 moves on by itself after ten seconds. When anyone quits, loads a game or
 is lost, the game ends for everyone, back at the title, saying why: "Bo
 left the game." If the worlds ever come apart, the game says so, as the

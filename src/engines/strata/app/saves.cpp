@@ -26,7 +26,8 @@ constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers;
 // 7: a picture of the view in the header; 8: where a noise was made, and where a monster woken by one is going;
 // 9: the episode's floors kept; 10: the character speaking; 11: the rules and every player, their frags, the items
-// to come back, and who made each noise. 6 to 10 are read too, as they differ from 11 by fields left out.
+// to come back, and who made each noise; 18 what players 2 on started the map with. Those after 11 are in
+// docs/engines/strata/formats/saves.md. 6 on are read, as each differs from the next by fields left out.
 constexpr uint32_t kVersion = kSaveVersion;
 constexpr uint32_t kOldestVersion = kOldestSaveVersion;
 constexpr int kMaxThumbnailHeight = 400;
@@ -64,6 +65,20 @@ void syncFloors(Serializer &s, KeptFloors &floors) {
         syncBytes(s, bytes);
     }
     syncBytes(s, floors.arrival);
+}
+
+void syncOthers(Serializer &s, std::vector<Inventory> &others) {
+    uint8_t count = uint8_t(others.size());
+    s.syncAsByte(count);
+    if (s.isLoading()) {
+        if (count >= kMaxPlayers) {
+            s.fail();
+            return;
+        }
+        others.resize(count);
+    }
+    for (Inventory &inv : others)
+        syncInventory(s, inv);
 }
 
 void syncHeader(Serializer &s, SaveHeader &h) {
@@ -190,10 +205,10 @@ std::vector<uint8_t> worldBytes(World &world) {
     return out.data();
 }
 
-Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world) {
+Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world, uint32_t version) {
     MemoryReadStream in(bytes);
     Serializer s(&in, nullptr);
-    s.setVersion(kVersion);
+    s.setVersion(version);
     world.sync(s);
     if (s.err())
         return Error::fail("the floor kept doesn't fit its map, changed since");
@@ -201,7 +216,8 @@ Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world) {
 }
 
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world, uint32_t version, const KeptFloors &floors) {
+                const Inventory &start, World &world, uint32_t version, const KeptFloors &floors,
+                const std::vector<Inventory> &others) {
     if (!validSaveId(id))
         return Error::fail("no save slot called " + id);
     if (version < kOldestVersion || version > kVersion)
@@ -217,6 +233,10 @@ Error writeSave(const std::filesystem::path &saveDir, const std::string &id, con
     syncHeader(s, h);
     Inventory inv = start;
     syncInventory(s, inv);
+    if (version >= 18) {
+        std::vector<Inventory> kept = others;
+        syncOthers(s, kept);
+    }
     world.sync(s);
     if (version >= 9) {
         KeptFloors kept = floors;
@@ -244,7 +264,7 @@ Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out) {
 }
 
 Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world,
-               KeptFloors *floors) {
+               KeptFloors *floors, std::vector<Inventory> *others) {
     std::vector<uint8_t> data;
     if (Error e = open(file, data))
         return e;
@@ -256,7 +276,14 @@ Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory 
         return e;
     syncHeader(s, header);
     syncInventory(s, start);
+    std::vector<Inventory> startedWith;
+    if (s.version() >= 18)
+        syncOthers(s, startedWith);
     world.sync(s);
+    // As many as the world has players besides the first: a new game's for those an older save doesn't say.
+    startedWith.resize(size_t(std::max(0, world.players() - 1)));
+    if (others)
+        *others = std::move(startedWith);
     KeptFloors kept;
     if (s.version() >= 9)
         syncFloors(s, kept);

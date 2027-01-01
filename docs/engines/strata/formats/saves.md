@@ -25,9 +25,10 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 17; 6 to 16 are read too, as they differ only in lacking what each version after them adds (below): 16 no walls' damage, 15 no marks on the walls, 14 no breath, 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 18; 6 to 17 are read too, as they differ only in lacking what each version after them adds (below): 17 no other players' start, 16 no walls' damage, 15 no marks on the walls, 14 no breath, 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
+| | | From version 18: how many other players (1 byte, 0 to 3), then what each started the map with, as the first's: a split screen game's, to start the map again from; an older save has a new game's for them |
 | | | The world |
 | | | From version 9: the episode's floors kept (below) |
 
