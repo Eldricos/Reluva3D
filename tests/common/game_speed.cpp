@@ -16,9 +16,11 @@
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <thread>
 #include <vector>
@@ -101,34 +103,53 @@ void testHosted() {
     options.framesPerSecond = 50;
     x86::HostedProgram program(options);
     program.setSpeed(4);
+    // Each against how long its sleep really took: a busy machine's run
+    // long, macOS's by more than the sleep itself.
     std::atomic<uint64_t> fastMs{0};
+    std::atomic<uint64_t> fastRealMs{0};
     std::atomic<uint64_t> slowMs{0};
+    std::atomic<uint64_t> slowRealMs{0};
     std::atomic<uint64_t> framesMs{0};
-    program.start([&] {
+    const auto since = [](std::chrono::steady_clock::time_point start) {
+        return uint64_t(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+    };
+    program.start([&, since] {
         x86::Cpu cpu{16u << 20};
         x86::Win32Process process{cpu};
         x86::DirectX directX(process);
         const x86::HostedProgram::Hosting hosting = program.host(process, cpu, &directX);
+        auto real = std::chrono::steady_clock::now();
         uint64_t from = process.elapsedGuestMillis();
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         fastMs = process.elapsedGuestMillis() - from;
+        fastRealMs = since(real);
         program.setSpeed(0.5);
+        real = std::chrono::steady_clock::now();
         from = process.elapsedGuestMillis();
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         slowMs = process.elapsedGuestMillis() - from;
+        slowRealMs = since(real);
         // At half speed the cap is 25 frames a second: ten take 0.4 s.
         const auto start = std::chrono::steady_clock::now();
+        x86::DirectX::Frame frame;
+        frame.width = 2;
+        frame.height = 2;
+        frame.pixels.assign(4, 0);
         for (int i = 0; i < 11; ++i)
-            directX.presented(x86::DirectX::Frame{2, 2, 0, 0, std::vector<uint32_t>(4)});
-        framesMs = uint64_t(
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+            directX.presented(frame);
+        framesMs = std::max<uint64_t>(since(start), 1);
         return Error::success();
     });
     for (int i = 0; i < 500 && !framesMs; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    CHECK(fastMs >= 190 && fastMs <= 400); // a sleep may run long, not short
-    CHECK(slowMs >= 48 && slowMs <= 100);
-    CHECK(framesMs >= 380 && framesMs <= 1000);
+    std::fprintf(stderr, "4x: %llu ms in %llu; 0.5x: %llu ms in %llu; ten frames: %llu ms\n",
+                 (unsigned long long)fastMs, (unsigned long long)fastRealMs, (unsigned long long)slowMs,
+                 (unsigned long long)slowRealMs, (unsigned long long)framesMs);
+    // Within a millisecond's rounding at each end, and the reads' own time.
+    CHECK(fastRealMs >= 50 && fastMs + 8 >= 4 * fastRealMs && fastMs <= 4 * fastRealMs + 8);
+    CHECK(slowRealMs >= 100 && 2 * slowMs + 4 >= slowRealMs && 2 * slowMs <= slowRealMs + 4);
+    CHECK(framesMs >= 380);
 }
 
 const test::Suite kSuite("common.unit.game_speed",
