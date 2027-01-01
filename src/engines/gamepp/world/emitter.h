@@ -22,6 +22,8 @@ struct EmitterChance {
     int32_t around(int32_t range);
     /** Within `range` either way; not a float, for what's then made whole. */
     double within(float range);
+    /** From 0 to 1. */
+    double share();
 };
 
 /**
@@ -86,6 +88,8 @@ public:
 
     /** @param smooth Spread along the way from where the last ones of the stage came. */
     void emit(EmitterChance &chance, int32_t stage, const Model::Vec3 &place, bool smooth);
+    /** Anywhere on the way from one place to another. */
+    void emitAlong(EmitterChance &chance, int32_t stage, const Model::Vec3 &from, const Model::Vec3 &to);
     /** One frame. */
     void update(EmitterChance &chance);
     /** Adds them to what their stage draws. @param part How far it is to the next frame. */

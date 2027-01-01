@@ -54,7 +54,8 @@ reluva_add_engine(gamepp
         world/shadows.cpp
         world/sound_environment.cpp
         world/unit_motion.cpp
-        world/unit_register.cpp)
+        world/unit_register.cpp
+        world/weather.cpp)
 
 # Its data viewer, in reluva-viewer only (docs/engines/gamepp/systems/data-viewer.md).
 reluva_add_engine_viewers(gamepp
@@ -99,8 +100,8 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/shadows.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/unit/text.cpp
-        ${tests}/unit/units.cpp
         ${tests}/unit/trees.cpp
+        ${tests}/unit/units.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.commands unit.detection unit.host unit.import unit.input unit.landscape unit.machine unit.maps unit.model unit.models

@@ -9,11 +9,14 @@
 #include "engines/gamepp/commands/particles.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/world/emitter.h"
+#include "engines/gamepp/world/weather.h"
 
 #include "tests/engines/gamepp/scripts.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cmath>
+#include <random>
 
 using namespace reluva;
 using namespace reluva::gamepp;
@@ -154,6 +157,61 @@ void testLooks(const std::filesystem::path &) {
     CHECK(made.draw().empty());
 }
 
+void testAlong(const std::filesystem::path &) {
+    Made made(20);
+    made.stage(0, 10, 0);
+    made.emitter.emitAlong(made.chance, 0, {10, 0, 0}, {50, 0, 0});
+    CHECK(made.emitter.count() == 20);
+    float least = 50;
+    float most = 10;
+    for (size_t i = 0; i < 20; ++i) {
+        least = std::min(least, made.across(i));
+        most = std::max(most, made.across(i));
+    }
+    CHECK(least >= 10 && least < 25 && most <= 50 && most > 35);
+}
+
+void testWeather(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    std::mt19937 generator;
+    Weather w;
+    w.setPicture("a2_snow.bmp");
+    w.setStage(kStage);
+    w.setSize(2);
+    w.start(100);
+    w.setCount(generator, 50);
+    w.setVelocity({0, -30, 0}, 0);
+    const auto heights = [&](float part, float eye) {
+        scene.stage(kStage).camera.place = {0, eye, 0};
+        scene.clearDrawn();
+        w.draw(scene, part);
+        std::vector<float> out;
+        const std::vector<SceneBatch> &drawn = scene.stage(kStage).drawn;
+        for (size_t i = 0; !drawn.empty() && i < drawn[0].vertices.size(); i += 6)
+            out.push_back((drawn[0].vertices[i].place[1] + drawn[0].vertices[i + 5].place[1]) / 2);
+        return out;
+    };
+    const std::vector<float> before = heights(0, 0);
+    w.update();
+    const std::vector<float> after = heights(1, 0);
+    const std::vector<float> higher = heights(1, 500);
+    CHECK(before.size() == 50 && after.size() == 50 && higher.size() == 50);
+    size_t round = 0;
+    for (size_t i = 0; i < 50; ++i) {
+        const float fell = before[i] - after[i];
+        CHECK(near(fell, 30) || near(fell, 30 - 200));
+        round += fell < 0;
+        // All round the camera, wherever that is.
+        CHECK(after[i] >= -100 && after[i] <= 100 && higher[i] >= 400 && higher[i] <= 600);
+    }
+    CHECK(round > 0);
+    w.setCount(generator, 5);
+    CHECK(heights(0, 0).size() == 5);
+    w.show(false);
+    CHECK(heights(0, 0).empty());
+}
+
 void testCommands(const std::filesystem::path &dir) {
     constexpr uint32_t kEmitter = 0x1ca;
     const GameFiles files;
@@ -190,4 +248,6 @@ static const reluva::test::Suite kSuite("gamepp.unit.particles", {{"coming", tes
                                                                   {"moving", testMoving},
                                                                   {"stages", testStages},
                                                                   {"looks", testLooks},
+                                                                  {"along a line", testAlong},
+                                                                  {"weather", testWeather},
                                                                   {"commands", testCommands}});

@@ -4,14 +4,13 @@
 #include "engines/gamepp/commands/particles.h"
 
 #include "engines/gamepp/commands/values.h"
+#include "engines/gamepp/formats/script_libraries.h"
 
 #include <utility>
 
 namespace reluva::gamepp {
 
 namespace {
-
-constexpr uint32_t kEmitter = 0x1ca;
 
 Emitter::Spread<Model::Vec3> vectorsOf(ScriptCall &c, size_t at) {
     return {vectorOf(c.at(at)), vectorOf(c.at(at + kPart))};
@@ -29,6 +28,7 @@ ParticleCommands::ParticleCommands(ScriptMachine &machine, Scene &scene)
     : _machine(machine), _scene(scene), _held(machine) {
     addEmitters();
     addStages();
+    addWeather();
 }
 
 Emitter &ParticleCommands::emitter(uint32_t *variable) {
@@ -37,6 +37,12 @@ Emitter &ParticleCommands::emitter(uint32_t *variable) {
         return found->second;
     *variable = _next++;
     return _emitters[*variable];
+}
+
+Weather &ParticleCommands::weather(uint32_t *variable) {
+    if (!_weathers.contains(*variable))
+        *variable = _next++;
+    return _weathers[*variable];
 }
 
 void ParticleCommands::addEmitters() {
@@ -69,6 +75,9 @@ void ParticleCommands::addEmitters() {
         command(which, [this, smooth = smooth](ScriptCall &c, Emitter &e) {
             e.emit(_chance, c.integer(kPart), vectorOf(c.at(2 * kPart)), smooth);
         });
+    command(0x6e, [this](ScriptCall &c, Emitter &e) {
+        e.emitAlong(_chance, c.integer(kPart), vectorOf(c.at(2 * kPart)), vectorOf(c.at(3 * kPart)));
+    });
 }
 
 void ParticleCommands::addStages() {
@@ -117,17 +126,51 @@ void ParticleCommands::addStages() {
     });
 }
 
+void ParticleCommands::addWeather() {
+    const auto set = [this](uint32_t which, auto does) {
+        _machine.setOperator(kWeather, which, [this, does](ScriptCall &c) -> const uint32_t * {
+            does(weather(c.at(0)));
+            return c.at(0);
+        });
+    };
+    set(0x10a, [](Weather &w) { w = {}; });
+    set(0x110, [](Weather &) {}); // makes again what shows it, after a saved game is read
+    set(0x114, [](Weather &w) { w.update(); });
+    const auto command = [this](uint32_t which, auto does) {
+        _machine.setCommand(kWeather, which, [this, does](ScriptCall &c) { does(c, weather(c.at(0))); });
+    };
+    command(0xa, [this](ScriptCall &c, Weather &w) {
+        if (const ScriptResource *picture = _machine.templates().resource(c.bits(kPart)))
+            w.setPicture(picture->file);
+    });
+    command(0x14, [](ScriptCall &c, Weather &w) { w.setStage(c.integer(kPart)); });
+    command(0x19, [](ScriptCall &c, Weather &w) { w.show(c.bits(kPart) != 0); });
+    // Its other value, and Activate's, are kept and not used.
+    command(0x1e, [](ScriptCall &c, Weather &w) { w.start(c.number(kPart)); });
+    command(0x28, [this](ScriptCall &c, Weather &w) { w.setCount(_machine.generator(), c.integer(kPart)); });
+    command(0x32, [](ScriptCall &c, Weather &w) { w.setVelocity(vectorOf(c.at(kPart)), c.integer(2 * kPart)); });
+    command(0x3c, [](ScriptCall &c, Weather &w) { w.setSize(c.number(kPart)); });
+    command(0x46, [](ScriptCall &c, Weather &w) { w.setColour(colourOf(c.bits(kPart))); });
+    command(0x50, [](ScriptCall &, Weather &) {});
+}
+
 void ParticleCommands::clearUnused() {
-    if (_emitters.empty())
-        return;
-    std::set<uint32_t> kept;
-    _held.collect(kEmitter, kept);
-    std::erase_if(_emitters, [&kept](const auto &e) { return !kept.contains(e.first); });
+    const auto clear = [this](uint32_t type, auto &all) {
+        if (all.empty())
+            return;
+        std::set<uint32_t> kept;
+        _held.collect(type, kept);
+        std::erase_if(all, [&kept](const auto &e) { return !kept.contains(e.first); });
+    };
+    clear(kEmitter, _emitters);
+    clear(kWeather, _weathers);
 }
 
 void ParticleCommands::draw() {
     for (const auto &[number, e] : _emitters)
         e.draw(_scene, _machine.part());
+    for (const auto &[number, w] : _weathers)
+        w.draw(_scene, _machine.part());
 }
 
 size_t ParticleCommands::count() const {

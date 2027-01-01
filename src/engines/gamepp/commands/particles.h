@@ -6,13 +6,14 @@
 #include "engines/gamepp/commands/held.h"
 #include "engines/gamepp/script/machine.h"
 #include "engines/gamepp/world/emitter.h"
+#include "engines/gamepp/world/weather.h"
 
 #include <cstdint>
 #include <map>
 
 namespace reluva::gamepp {
 
-/** The scripts' commands for smoke, dust and sparks: docs/engines/gamepp/systems/particles.md. */
+/** The scripts' commands for smoke, dust, sparks, snow and rain: docs/engines/gamepp/systems/particles.md. */
 class ParticleCommands {
 public:
     /** Gives them to the machine, which this and `scene` have to outlast. */
@@ -28,14 +29,17 @@ public:
 private:
     void addEmitters();
     void addStages();
+    void addWeather();
     /** The one a variable has; it gets a new one if it has none. */
     Emitter &emitter(uint32_t *variable);
+    Weather &weather(uint32_t *variable);
 
     ScriptMachine &_machine;
     Scene &_scene;
     HeldNumbers _held;
     std::map<uint32_t, Emitter> _emitters;
-    uint32_t _next = 1;
+    std::map<uint32_t, Weather> _weathers;
+    uint32_t _next = 1; ///< For both.
     EmitterChance _chance;
 };
 

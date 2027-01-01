@@ -42,7 +42,7 @@ or takes the stage's alone.
 part of one that's left is kept in the stage for the next time. With `0x64`
 they're spread evenly along the way from the place before, so that
 something fast leaves a trail without gaps; with `0x69` they're all at the
-place. There are at most 256 in an emitter, with room for 64 more made at a
+place; with `0x6e` each comes anywhere between two places (0x583c00). There are at most 256 in an emitter, with room for 64 more made at a
 time; for what there's no room, none comes (0x583690, 0x583990).
 
 **Starting a stage** (0x581a50). Speed, acceleration, size, growth, angle
@@ -69,14 +69,33 @@ blended, or added if the picture's name starts with `ad_`
 (`0x11e`), which scripts use in each picture, does nothing in the
 program: it draws them by itself.
 
+**Snow, ash and rain** are a Global Weather (`0x1be`, 32 words): up to
+1,024 pictures that fall through a box round the camera.
+
+- A script sets half the length of the box's sides (`0x1e`), then how many
+  there are (`0x28`). New ones come anywhere in it, by the scripts' own
+  chance (0x5eeb10).
+- Each frame (operator `0x114`, 0x5ee1d0) all of them move by the speed
+  (`0x32`) and turn by what's given with it. One that leaves the box comes
+  in again on the other side.
+- In a picture each is moved by whole boxes until it's in the one with the
+  camera in its middle (0x5ed850). It's a square turned to the camera, with
+  the sides `0x3c` gives, of one colour (`0x46`).
+- What `0x50` and the second value of `0x1e` set isn't used.
+
+The mission selector has the player's choice of weather or none, and tells
+the object that has it (`0x19`).
+
 ## In Reluva
 
 `Emitter` has the stages and the particles, and puts them on the stage as
 one batch for each picture. `ParticleCommands` gives the scripts the
 commands, and keeps an emitter for as long as a variable has its number.
 
-The commands that put particles along a line (`0x6e`) and in a box (`0x73`)
-and those that save and load an emitter (`0x10f`, `0x110`) aren't done.
+`Weather` is the snow and the rain, which `ParticleCommands` keeps likewise.
+
+The command that puts particles in a box (`0x73`), which no script uses, and
+those that save and load an emitter (`0x10f`, `0x110`) aren't done.
 
 ## Sources and checks
 
@@ -89,8 +108,9 @@ and those that save and load an emitter (`0x10f`, `0x110`) aren't done.
   5.4 million numbers, with 164,306 particles drawn.
 - How many come, and how they're spread along the way, is from the code
   alone.
-- `gamepp.unit.particles` has the coming, the moving, the stages, the looks
-  and the commands.
+- The weather is from the code alone.
+- `gamepp.unit.particles` has the coming, the moving, the stages, the looks,
+  the weather and the commands.
 
 ## Open questions
 

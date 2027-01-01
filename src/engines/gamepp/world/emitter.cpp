@@ -54,11 +54,15 @@ int32_t EmitterChance::around(int32_t range) {
 
 // 0x582070
 double EmitterChance::within(float range) {
-    constexpr float kOne = 1.0f / 32767;
     if (range == 0)
         return 0;
-    const double much = random::msvcRand(fraction) * double(kOne);
+    const double much = share();
     return (much + much - 1) * range;
+}
+
+double EmitterChance::share() {
+    constexpr float kOne = 1.0f / 32767;
+    return random::msvcRand(fraction) * double(kOne);
 }
 
 void Emitter::addPicture(const std::string &name, const std::array<float, 4> &part) {
@@ -101,6 +105,25 @@ void Emitter::emit(EmitterChance &chance, int32_t number, const Model::Vec3 &pla
     }
     s->owed = all - whole;
     s->last = place;
+}
+
+// 0x583c00
+void Emitter::emitAlong(EmitterChance &chance, int32_t number, const Model::Vec3 &from, const Model::Vec3 &to) {
+    Stage *s = stage(number);
+    if (!s)
+        return;
+    grow();
+    const float all = _rate + s->owed;
+    const float whole = std::floor(std::max(all, 0.0f));
+    for (float i = 1; i <= whole && !isFull(); ++i) {
+        const double much = chance.share();
+        Model::Vec3 at;
+        for (size_t k = 0; k < at.size(); ++k)
+            at[k] = float((to[k] - from[k]) * much) + from[k];
+        begin(chance, _particles.emplace_back(), number, &at);
+    }
+    s->owed = all - whole;
+    s->last = from;
 }
 
 // 0x581a50

@@ -115,14 +115,16 @@ uint32_t wordsOf(uint32_t type) {
         return 4;
     case kSky:
         return 25;
+    case kWeather:
+        return 32;
     case kMovement:
         return 42;
     case kUnitMove:
         return 184;
-    case kEmitter:
-        return 17;
     case kTreeList:
         return 11;
+    case kEmitter:
+        return 17;
     default:
         return 1;
     }
