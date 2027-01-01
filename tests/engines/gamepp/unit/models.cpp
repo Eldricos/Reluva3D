@@ -79,7 +79,7 @@ void testShapes(const std::filesystem::path &dir) {
     commands.drawShapes();
     commands.drawShapes();
     // Its corners and lines are its events'; a list longer than what's there ends with the object's own words.
-    const Scene::Object *object = scene.object(shown->object);
+    Scene::Object *object = scene.object(shown->object);
     CHECK(object && object->parts.size() == 1 && w.value(o, "Drawn") == 2);
     CHECK(!object->corners[0].places.empty() && object->corners[0].places.size() <= 3);
     CHECK(object->lines[0].sprites.size() == 1);
@@ -89,7 +89,12 @@ void testShapes(const std::filesystem::path &dir) {
     CHECK(w.value(o, "Drawn") == 2);
     CHECK(w.machine->call(o, "Watch") && w.value(o, "Seen") == 0);
     commands.drawShapes();
+    // Its event doesn't say there's anything to draw, so what was there goes.
+    Scene::Object *watched = scene.object(w.value(o, "Watches"));
+    CHECK(watched && watched->lines.size() == 1);
+    watched->lines[0].sprites = {{}};
     commands.drawShapes();
+    CHECK(watched->lines[0].sprites.empty());
     CHECK(w.value(o, "Seen") == 2 && w.value(o, "Drawn") == 2);
 }
 

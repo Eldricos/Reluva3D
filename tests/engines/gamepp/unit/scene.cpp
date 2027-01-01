@@ -182,7 +182,8 @@ void testShapes(const std::filesystem::path &) {
             right = std::max(right, v.place[0]);
         }
     }
-    CHECK(vertices == 9 && left == 0 && right == 2);
+    // The sprite is nearer by a third of its width and height, and smaller to match.
+    CHECK(vertices == 9 && left == 0 && std::fabs(right - (2 - 2 / std::sqrt(26.0f))) < 1e-4f);
     // Without perspective, which way a triangle faces is the same behind the camera.
     scene.material(1)->bothSides = false;
     const auto facing = [&](float z, bool flat) {
@@ -190,7 +191,8 @@ void testShapes(const std::filesystem::path &) {
         for (Model::Vec3 &p : scene.object(i.object)->corners[0].places)
             p[2] = z;
         size_t count = 0;
-        for (const SceneBatch &b : scene.views()[0].batches)
+        const std::vector<SceneView> now = scene.views();
+        for (const SceneBatch &b : now[0].batches)
             count += b.vertices.size();
         return count;
     };
@@ -201,6 +203,127 @@ void testShapes(const std::filesystem::path &) {
     CHECK(!scene.object(i.object)->parts.empty());
     scene.keepOnly({});
     CHECK(scene.object(i.object)->parts.empty() && scene.views()[0].batches.empty());
+}
+
+// A line is as wide as a pixel of the original, whatever the lens.
+void testLines(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    Scene::Stage &stage = scene.stage(1);
+    stage.active = true;
+    Scene::Object o;
+    o.materials = {scene.addMaterial({})};
+    o.parts = {{}};
+    ShapeCorners corners;
+    corners.places = {{0, 0, 4}, {0, 1, 4}};
+    ShapeLines lines;
+    lines.lines = {0, 1};
+    o.corners = {corners};
+    o.lines = {lines};
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.object = scene.addObject(o);
+    scene.addInstance(i);
+    const auto across = [&] {
+        const std::vector<SceneView> views = scene.views();
+        float most = 0;
+        for (const SceneBatch &b : views[0].batches)
+            for (const SceneVertex &v : b.vertices)
+                most = std::max(most, v.place[0]);
+        return 2 * most;
+    };
+    stage.width = 2;
+    CHECK(std::fabs(across() - 4 * 2 / 640.0f) < 1e-6f);
+    stage.flat = true;
+    CHECK(std::fabs(across() - 2 / 640.0f) < 1e-6f);
+}
+
+void testRibbons(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    scene.stage(1).active = true;
+    Scene::Object o;
+    o.materials = {scene.addMaterial({})};
+    o.parts = {{}};
+    ShapeCorners corners;
+    corners.places = {{0, 0, 4}, {0, 3, 4}};
+    corners.uvs = {{0, 0}, {1, 0}};
+    ShapeLines lines;
+    // The last has an end that isn't there.
+    lines.ribbons = {
+        {.corner = 0, .width = 1}, {.corner = 1, .width = 2, .across = 0.25f}, {.corner = 0}, {.corner = 9}};
+    o.corners = {corners};
+    o.lines = {lines};
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.object = scene.addObject(o);
+    scene.addInstance(i);
+    std::vector<SceneVertex> drawn;
+    const std::vector<SceneView> views = scene.views();
+    for (const SceneBatch &b : views[0].batches)
+        drawn.insert(drawn.end(), b.vertices.begin(), b.vertices.end());
+    CHECK(drawn.size() == 6);
+    // Each end is as far to a side as it says, less what it's brought nearer by.
+    const float low = 1 - 0.66f / 4;
+    const float high = 2 * (1 - 2 * 0.66f / 5);
+    for (const SceneVertex &v : drawn) {
+        const bool top = v.place[1] > 1;
+        CHECK(std::fabs(std::fabs(v.place[0]) - (top ? high : low)) < 1e-4f);
+        CHECK(std::fabs(v.place[2] - (top ? 4 - 2 * 0.66f : 4 - 0.66f)) < 1e-4f);
+        CHECK(std::fabs(v.uv[1]) == (top ? 0.25f : 0.5f) && v.uv[0] == (top ? 1 : 0));
+    }
+    // What its picture is called can have it added to what's behind.
+    CHECK(!views[0].batches[0].adds);
+    scene.material(1)->texture = "AD_glow.bmp";
+    const std::vector<SceneView> glowing = scene.views();
+    CHECK(glowing[0].batches.size() == 1 && glowing[0].batches[0].adds && glowing[0].batches[0].blended);
+}
+
+void testBounds(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    scene.stage(1).active = true;
+    // What's on the screen is asked for in a flat stage's units.
+    Scene::Stage &flat = scene.stage(2);
+    flat.flat = true;
+    flat.width = 640;
+    Scene::Material paper;
+    paper.bothSides = true;
+    Scene::Object o;
+    o.materials = {scene.addMaterial(paper)};
+    o.parts = {{}};
+    ShapeCorners corners;
+    corners.places = {{0, 0, 4}, {1, 0, 4}, {1, 1, 4}};
+    ShapeLines lines;
+    lines.triangles = {0, 1, 2};
+    o.corners = {corners};
+    o.lines = {lines};
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.object = scene.addObject(o);
+    const auto at = [&](const std::array<float, 4> &want) {
+        const auto got = scene.boundsOf(i, 2);
+        if (!got)
+            return false;
+        for (size_t k = 0; k < 4; ++k)
+            if (std::fabs((*got)[k] - want[k]) > 0.01f)
+                return false;
+        return true;
+    };
+    CHECK(at({0, 160, 160, 0}));
+    // Only what the screen shows of it: no further than its side, nor what's behind the camera.
+    std::vector<Model::Vec3> &places = scene.object(i.object)->corners[0].places;
+    places = {{0, 0, 4}, {40, 0, 4}, {40, 1, 4}};
+    CHECK(at({0, 8, 320, 0}));
+    places = {{0, 0, -4}, {1, 0, -4}, {1, 1, -4}};
+    CHECK(!scene.boundsOf(i, 2));
+    places = {{0, 0, 4}, {1, 0, 4}, {1, 1, 4}};
+    CHECK(!scene.boundsOf(i, 9));
+    i.shown = false;
+    CHECK(!scene.boundsOf(i, 2));
 }
 
 // A renderer that keeps the textures, the vertices and the draws it's given.
@@ -324,5 +447,8 @@ static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText}
                                                               {"stages", testStages},
                                                               {"far", testFar},
                                                               {"shapes", testShapes},
+                                                              {"lines", testLines},
+                                                              {"ribbons", testRibbons},
+                                                              {"bounds", testBounds},
                                                               {"files", testFiles},
                                                               {"draw", testDraw}});

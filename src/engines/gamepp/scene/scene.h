@@ -163,7 +163,8 @@ public:
         float frame = 0;
         float fade = 1;
         bool testDepth = true;
-        bool shaded = false; ///< Lit by the shade rather than its own colours.
+        bool shaded = false;   ///< Lit by the shade rather than its own colours.
+        bool measured = false; ///< Its bounds are to be known.
         Placed placed;
         std::map<uint32_t, uint32_t> materials; ///< Instead of the model's, by their numbers in it.
     };
@@ -251,6 +252,12 @@ public:
     /** Where one of an instance's model's mounts is now, in the world; its own place for one it hasn't. */
     Placed mountOf(const Instance &instance, uint32_t mount) const;
 
+    /**
+     * The part of the screen that an instance fills, as another stage has
+     * it: left, top, right, bottom. Nothing if none of it is on the screen.
+     */
+    std::optional<std::array<float, 4>> boundsOf(const Instance &instance, int32_t to) const;
+
     /** What scripts still have the numbers of. */
     struct Kept {
         std::set<uint32_t> instances{};
@@ -271,6 +278,8 @@ public:
 
 private:
     struct Shown;
+    /** Whatever it is that the instance shows. */
+    void addShown(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
     void addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
     void addObject(const Instance &instance, const Object &object, const Stage &seen, std::vector<Shown> &out) const;
     void addFlat(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;

@@ -27,9 +27,16 @@ struct ShapeLines {
         float height = 1;
         int32_t angle = 0; ///< In 65536ths of a turn.
     };
+    /** An end of a ribbon, whose flat side is turned to the camera. */
+    struct End {
+        uint32_t corner = 0;
+        float width = 1;     ///< To either side of it.
+        float across = 0.5f; ///< The same, of the texture.
+    };
     std::vector<uint16_t> triangles; ///< In threes.
     std::vector<uint16_t> lines;     ///< In twos.
     std::vector<Sprite> sprites;
+    std::vector<End> ribbons; ///< In twos.
 };
 
 /**

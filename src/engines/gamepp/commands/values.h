@@ -26,6 +26,7 @@ constexpr uint32_t kSkyInstance = 23;
 Model::Vec3 vectorOf(const uint32_t *words);
 void putVector(uint32_t *words, const Model::Vec3 &v);
 Placed placedOf(const uint32_t *words);
+void putPlaced(uint32_t *words, const Placed &placed);
 ///@}
 
 } // namespace reluva::gamepp

@@ -72,7 +72,21 @@ other. A script can turn a joint too, a unit's turret for one, before the
 animation does (0x7651d0).
 
 A mount's place is asked for in the world (`0x21f`/`0xc0005`), after the
-animation and the turns.
+animation and the turns, or its place with which way it's turned
+(`0x21f`/`0xc000a`), which is how a rider sits on a beast.
+
+### What the mouse points at
+
+A script asks for the part of the screen that an instance fills
+(`0x21f`/`0x14002d`), in the units of a stage it names, and looks whether
+the mouse is there: so a unit is pointed at, and chosen with a box drawn
+by the mouse. The instance has to have been told before that it's asked
+for (`0x21f`/`0x140028`).
+
+The program starts with no part before each picture (0x7553b5), and
+Direct3D's own count of what it draws, its clip status, widens it: what's
+off the screen isn't in it. It's then taken from pixels to the stage
+(0x638d50, 0x66a5d0), in whole numbers.
 
 ### Shapes that scripts draw
 
@@ -81,18 +95,26 @@ their own events, before each picture:
 
 | Event | What it does |
 |---|---|
-| 12 | Says whether anything has changed (`0x3ac`/`0xf0000`); if not, the last ones stay |
+| 12 | Says whether there's anything to draw (`0x3ac`/`0xf0000`); if it doesn't, nothing of them is, as the box round a unit that's no longer chosen *(confirmed)* |
 | 13 | Gives a list's corners: how many, their places, colours and places in the texture |
-| 14 | Joins them: lines, triangles, squares of four, and sprites |
+| 14 | Joins them: lines, triangles, squares of four, sprites, and ribbons |
 
 The list's number is value 10 of the last two. Colours and places in the
 texture are one for each corner or one for all (0x5afeb0). A sprite is a
 square about a corner, turned to the camera: a width, a height and an
-angle.
+angle. A ribbon goes from one corner to another, its flat side to the
+camera, with a width at each end and how much of the texture that is:
+the bolts of blasters.
+
+For neither to sink into what it lies on, a sprite is brought nearer to
+the camera by a third of its width and height together (0x74fca0), and an
+end of a ribbon by 0.66 of its width (0x7509a0), and made smaller to look
+as large as before.
 
 A material (`0x223`) has a colour, one for the light from all round, one
 of its own light, a texture, and how it's laid over what's behind: by its
-alpha, or added to it. A shape has no normals, so one that's lit takes
+alpha, or added to it, which a picture's name alone can say
+([radar.md](radar.md#pictures-by-their-names)). A shape has no normals, so one that's lit takes
 only the light from all round *(inferred)*.
 
 How much of the light reaches an instance (`0x21f`/`0x140041`) is taken as
@@ -151,9 +173,10 @@ buttons again and again, and takes none away.
   missions 1.2, the multiplayer connections 1.2. The imperial missions,
   saved games, the exit question and the credits were compared by eye. The GPU's picture (Vulkan, in software) is within 0.12 of the
   one painted without. The tutorial's orders before it starts were
-  compared by eye. `gamepp.unit.scene`, `gamepp.unit.models` and
+  compared by eye, and so were the boxes round a mission's chosen
+  troopers, which go when another is chosen. `gamepp.unit.scene`, `gamepp.unit.models` and
   `gamepp.gamedata.menus` keep to it.
-- **Confidence:** as marked; of a mission, only its orders were compared.
+- **Confidence:** as marked; of a mission, only its orders and those boxes were compared.
 
 ## Open questions
 

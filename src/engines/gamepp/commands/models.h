@@ -34,7 +34,6 @@ private:
         std::string newFrame;
         std::string corners;
         std::string lines;
-        bool drawn = false; ///< At least once.
     };
 
     void addObjects();

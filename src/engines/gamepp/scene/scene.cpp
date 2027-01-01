@@ -146,23 +146,70 @@ struct Scene::Shown {
     }
 
     /** A thin strip, as wide as a pixel of the original's 640 across. */
-    void addLine(const SceneVertex &a, const SceneVertex &b) {
-        const float dx = b.place[0] / b.place[2] - a.place[0] / a.place[2];
-        const float dy = b.place[1] / b.place[2] - a.place[1] / a.place[2];
+    void addLine(const SceneVertex &a, const SceneVertex &b, const Stage &seen) {
+        const auto away = [&seen](const SceneVertex &v) { return seen.flat ? 1 : v.place[2]; };
+        const float dx = b.place[0] / away(b) - a.place[0] / away(a);
+        const float dy = b.place[1] / away(b) - a.place[1] / away(a);
         const float length = std::sqrt(dx * dx + dy * dy);
-        if (a.place[2] <= 0 || b.place[2] <= 0 || length <= 0)
+        if (away(a) <= 0 || away(b) <= 0 || length <= 0)
             return;
+        const float half = seen.width / kLinesAcross / 2;
         const auto beside = [&](const SceneVertex &v, float side) {
             SceneVertex out = v;
-            out.place[0] -= dy / length * side * v.place[2] / kLinesAcross;
-            out.place[1] += dx / length * side * v.place[2] / kLinesAcross;
+            out.place[0] -= dy / length * side * half * away(v);
+            out.place[1] += dx / length * side * half * away(v);
             return out;
         };
         addSquare({beside(a, -1), beside(b, -1), beside(a, 1), beside(b, 1)});
     }
 
-    void addSprite(const SceneVertex &at, const ShapeLines::Sprite &sprite) {
-        const auto corners = spriteCorners(sprite.width, sprite.height, sprite.angle);
+    /**
+     * Brings a corner nearer, for what's about it not to sink into what it
+     * lies on.
+     * @return By how much to make that smaller, to look the same as before.
+     */
+    static float bringNearer(SceneVertex &corner, float by) {
+        const float away = std::sqrt(dot(corner.place, corner.place));
+        corner.place[2] -= by;
+        return away > 0 ? 1 - by / away : 1;
+    }
+
+    /** As the program has it (0x7509a0). */
+    void addRibbon(const std::array<SceneVertex, 2> &ends, const std::array<ShapeLines::End, 2> &of) {
+        constexpr float kNearer = 0.66f;
+        const Model::Vec3 along = less(ends[1].place, ends[0].place);
+        float du = ends[1].uv[0] - ends[0].uv[0];
+        float dv = ends[1].uv[1] - ends[0].uv[1];
+        if (const float length = std::sqrt(du * du + dv * dv); length > 0) {
+            du /= length;
+            dv /= length;
+        } else {
+            dv = 1;
+        }
+        std::array<SceneVertex, 4> square;
+        for (size_t i = 0; i < 2; ++i) {
+            SceneVertex middle = ends[i];
+            const Model::Vec3 &p = ends[i].place;
+            const Model::Vec3 across = unit({p[1] * along[2] - p[2] * along[1], p[2] * along[0] - p[0] * along[2],
+                                             p[0] * along[1] - p[1] * along[0]});
+            const float width = of[i].width * bringNearer(middle, std::abs(of[i].width) * kNearer);
+            for (size_t side = 0; side < 2; ++side) {
+                const float to = side ? -1.0f : 1.0f;
+                SceneVertex &corner = square[2 * i + side];
+                corner = middle;
+                for (size_t k = 0; k < 3; ++k)
+                    corner.place[k] += to * width * across[k];
+                corner.uv[0] += to * of[i].across * dv;
+                corner.uv[1] -= to * of[i].across * du;
+            }
+        }
+        addSquare(square);
+    }
+
+    /** The same (0x74fca0). */
+    void addSprite(SceneVertex at, const ShapeLines::Sprite &sprite) {
+        const float by = bringNearer(at, (std::abs(sprite.width) + std::abs(sprite.height)) / 3);
+        const auto corners = spriteCorners(sprite.width * by, sprite.height * by, sprite.angle);
         std::array<SceneVertex, 4> square;
         for (size_t i = 0; i < square.size(); ++i) {
             square[i] = at;
@@ -180,6 +227,9 @@ struct Scene::Shown {
 
     /** If there's any of it. */
     void addTo(std::vector<Shown> &out) {
+        // By its picture's name, whatever its material says (0x724f8c).
+        if (isAdded(batch.texture))
+            batch.adds = batch.blended = true;
         if (batch.vertices.empty())
             return;
         for (const SceneVertex &v : batch.vertices)
@@ -190,6 +240,47 @@ struct Scene::Shown {
 };
 
 namespace {
+
+/** What triangles fill of the screen, from its middle and by its width. */
+struct ScreenBounds {
+    std::array<float, 2> low{1, 1};
+    std::array<float, 2> high{-1, -1};
+
+    bool isEmpty() const { return low[0] >= high[0] || low[1] >= high[1]; }
+
+    /** A triangle as the camera sees it, but for what's off the screen or nearer than it shows. */
+    void add(std::vector<Model::Vec3> corners, const Scene::Stage &seen) {
+        constexpr float kAcross = 0.5f;
+        constexpr float kUp = kAcross / Scene::kAspect;
+        const auto across = [&](const Model::Vec3 &p) { return seen.width * (seen.flat ? 1 : p[2]); };
+        const auto cut = [&corners](auto inside) {
+            std::vector<Model::Vec3> kept;
+            for (size_t i = 0; i < corners.size(); ++i) {
+                const Model::Vec3 &a = corners[i];
+                const Model::Vec3 &b = corners[(i + 1) % corners.size()];
+                const float fromA = inside(a);
+                const float fromB = inside(b);
+                if (fromA >= 0)
+                    kept.push_back(a);
+                if ((fromA >= 0) == (fromB >= 0))
+                    continue;
+                const float much = fromA / (fromA - fromB);
+                kept.push_back({a[0] + (b[0] - a[0]) * much, a[1] + (b[1] - a[1]) * much, a[2] + (b[2] - a[2]) * much});
+            }
+            corners = std::move(kept);
+        };
+        cut([&](const Model::Vec3 &p) { return p[2] - seen.nearZ; });
+        for (const float side : {-1.0f, 1.0f}) {
+            cut([&](const Model::Vec3 &p) { return kAcross * across(p) - side * p[0]; });
+            cut([&](const Model::Vec3 &p) { return kUp * across(p) - side * p[1]; });
+        }
+        for (const Model::Vec3 &p : corners)
+            for (size_t k = 0; k < 2; ++k) {
+                low[k] = std::min(low[k], p[k] / across(p));
+                high[k] = std::max(high[k], p[k] / across(p));
+            }
+    }
+};
 
 /** All of the picture, behind everything else. */
 SceneBatch backgroundOf(const SceneView &view, const SceneColour &colour) {
@@ -507,10 +598,14 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
         shown.add(vertices, lines.triangles, material && material->bothSides, seen.flat);
         for (size_t i = 0; i + 1 < lines.lines.size(); i += 2)
             if (lines.lines[i] < vertices.size() && lines.lines[i + 1] < vertices.size())
-                shown.addLine(vertices[lines.lines[i]], vertices[lines.lines[i + 1]]);
+                shown.addLine(vertices[lines.lines[i]], vertices[lines.lines[i + 1]], seen);
         for (const ShapeLines::Sprite &s : lines.sprites)
             if (s.corner < vertices.size())
                 shown.addSprite(vertices[s.corner], s);
+        for (size_t i = 0; i + 1 < lines.ribbons.size(); i += 2)
+            if (const auto &a = lines.ribbons[i], &b = lines.ribbons[i + 1];
+                std::max(a.corner, b.corner) < vertices.size())
+                shown.addRibbon({vertices[a.corner], vertices[b.corner]}, {a, b});
         shown.addTo(out);
     }
 }
@@ -679,6 +774,41 @@ static void cutFurther(std::vector<SceneVertex> &vertices, float furthest) {
     vertices = std::move(out);
 }
 
+void Scene::addShown(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const {
+    if (instance.flat && instance.flat <= _flats.size())
+        addFlat(instance, seen.camera, out);
+    else if (const Object *object = numbered(_objects, instance.object); object && !object->model)
+        addObject(instance, *object, seen, out);
+    else
+        addModel(instance, seen, out);
+}
+
+std::optional<std::array<float, 4>> Scene::boundsOf(const Instance &instance, int32_t to) const {
+    const auto from = _stages.find(instance.stage);
+    const auto target = _stages.find(to);
+    if (from == _stages.end() || target == _stages.end() || !from->second.active || !instance.shown)
+        return std::nullopt;
+    const Stage &seen = seenBy(from->second);
+    std::vector<Shown> shown;
+    addShown(instance, seen, shown);
+    ScreenBounds bounds;
+    for (const Shown &s : shown)
+        for (size_t i = 0; i + 2 < s.batch.vertices.size(); i += 3)
+            bounds.add({s.batch.vertices[i].place, s.batch.vertices[i + 1].place, s.batch.vertices[i + 2].place}, seen);
+    if (bounds.isEmpty())
+        return std::nullopt;
+    const Stage &wanted = seenBy(target->second);
+    std::array<float, 4> out{};
+    for (size_t i = 0; i < 2; ++i) {
+        const float by = wanted.width * (wanted.flat ? 1 : wanted.nearZ);
+        const Model::Vec3 corner = wanted.camera.at(
+            {(i ? bounds.high : bounds.low)[0] * by, (i ? bounds.low : bounds.high)[1] * by, wanted.nearZ});
+        out[2 * i] = corner[0];
+        out[2 * i + 1] = corner[1];
+    }
+    return out;
+}
+
 void Scene::clearDrawn() {
     for (auto &[number, stage] : _stages)
         stage.drawn.clear();
@@ -702,12 +832,7 @@ std::vector<SceneView> Scene::views() const {
         for (const Instance &i : _instances) {
             if (!i.shown || i.stage != number)
                 continue;
-            if (i.flat && i.flat <= _flats.size())
-                addFlat(i, seen.camera, shown);
-            else if (const Object *object = numbered(_objects, i.object); object && !object->model)
-                addObject(i, *object, seen, shown);
-            else
-                addModel(i, seen, shown);
+            addShown(i, seen, shown);
         }
         for (const SceneBatch &batch : stage->drawn) {
             Shown own;

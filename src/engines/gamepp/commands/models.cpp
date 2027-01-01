@@ -173,6 +173,7 @@ void ModelCommands::addInstances() {
     };
     change(0x5000a, [](ScriptCall &c, Scene::Instance &i) { i.stage = c.integer(kPart); });
     change(0xa000a, [](ScriptCall &c, Scene::Instance &i) { i.placed = placedOf(c.at(kPart)); });
+    change(0xa000f, [](ScriptCall &, Scene::Instance &i) { i.placed = {}; });
     change(0xf0000, [](ScriptCall &c, Scene::Instance &i) { i.object = c.bits(kPart); });
     change(0xf0019, [](ScriptCall &c, Scene::Instance &i) { i.motion = c.bits(kPart); });
     change(0xf0032, [](ScriptCall &c, Scene::Instance &i) { i.further.resize(std::min(c.bits(kPart), kMostParts)); });
@@ -186,9 +187,17 @@ void ModelCommands::addInstances() {
         *c.at(kPart) = uint32_t(model ? model->materials.size() : object ? object->materials.size() : 0);
     });
     change(0x140041, [](ScriptCall &c, Scene::Instance &i) { i.light = c.number(kPart); });
-    // The order of what's drawn at the same depth, always 0; and bounds, which this has no use for.
-    for (const uint32_t command : {0x140023u, 0x140025u, 0x140028u})
+    // The order of what's drawn at the same depth, which is always 0.
+    for (const uint32_t command : {0x140023u, 0x140025u})
         change(command, [](ScriptCall &, Scene::Instance &) {});
+    change(0x140028, [](ScriptCall &c, Scene::Instance &i) { i.measured = c.bits(kPart); });
+    // What the last picture drew of it, from 0x7553b5 on; here it's worked out when it's asked for.
+    change(0x14002d, [this](ScriptCall &c, Scene::Instance &i) {
+        const auto bounds = i.measured ? _scene.boundsOf(i, c.integer(kPart)) : std::nullopt;
+        *c.at(2 * kPart) = bounds.has_value();
+        for (size_t k = 0; k < 4; ++k)
+            c.at(3 * kPart)[k] = uint32_t(bounds ? int32_t((*bounds)[k]) : 0);
+    });
 }
 
 void ModelCommands::addPlaces() {
@@ -203,6 +212,8 @@ void ModelCommands::addPlaces() {
     change(0xc0005, [this](ScriptCall &c, Scene::Instance &i) {
         putVector(c.at(2 * kPart), _scene.mountOf(i, c.bits(kPart)).place);
     });
+    change(0xc000a,
+           [this](ScriptCall &c, Scene::Instance &i) { putPlaced(c.at(2 * kPart), _scene.mountOf(i, c.bits(kPart))); });
     change(0xc0014, [this](ScriptCall &c, Scene::Instance &i) {
         const Model *model = _scene.modelOf(i);
         if (!model)
@@ -308,11 +319,15 @@ void ModelCommands::addShapes() {
         for (const uint32_t i : of)
             s.sprites.push_back({.corner = i});
     });
-    const auto sprites = [this](uint32_t command, auto set) {
-        _machine.setCommand(kShapes, command, [this, set](ScriptCall &c) {
+    lines(0xf0032, [](ShapeLines &s, std::span<const uint32_t> of) {
+        for (const uint32_t i : of)
+            s.ribbons.push_back({.corner = i});
+    });
+    const auto each = [this](uint32_t command, auto list, auto set) {
+        _machine.setCommand(kShapes, command, [this, list, set](ScriptCall &c) {
             if (!_lines)
                 return;
-            std::vector<ShapeLines::Sprite> &all = _lines->sprites;
+            auto &all = _lines->*list;
             const uint32_t *from = c.at(kPart);
             const uint32_t rows = rowsAt(c, from, 1, c.bits(0) ? uint32_t(all.size()) : 1);
             for (size_t i = 0; rows && i < all.size(); ++i)
@@ -320,9 +335,12 @@ void ModelCommands::addShapes() {
         });
     };
     // As high as wide, unless that's given too.
-    sprites(0xf0029, [](ShapeLines::Sprite &s, uint32_t v) { s.width = s.height = std::bit_cast<float>(v); });
-    sprites(0xf002a, [](ShapeLines::Sprite &s, uint32_t v) { s.height = std::bit_cast<float>(v); });
-    sprites(0xf002d, [](ShapeLines::Sprite &s, uint32_t v) { s.angle = int32_t(v); });
+    each(0xf0029, &ShapeLines::sprites,
+         [](ShapeLines::Sprite &s, uint32_t v) { s.width = s.height = std::bit_cast<float>(v); });
+    each(0xf002a, &ShapeLines::sprites, [](ShapeLines::Sprite &s, uint32_t v) { s.height = std::bit_cast<float>(v); });
+    each(0xf002d, &ShapeLines::sprites, [](ShapeLines::Sprite &s, uint32_t v) { s.angle = int32_t(v); });
+    each(0xf0033, &ShapeLines::ribbons, [](ShapeLines::End &e, uint32_t v) { e.width = std::bit_cast<float>(v); });
+    each(0xf0035, &ShapeLines::ribbons, [](ShapeLines::End &e, uint32_t v) { e.across = std::bit_cast<float>(v); });
 }
 
 void ModelCommands::addMaterials() {
@@ -349,12 +367,15 @@ void ModelCommands::draw(Scene::Object &object, Drawing &drawing) {
     ScriptObject *by = _machine.object(drawing.by);
     if (!by)
         return;
-    _changed = !drawing.drawn;
-    if (!drawing.newFrame.empty())
+    _changed = drawing.newFrame.empty();
+    if (!_changed)
         _machine.drawingEvent(*by, drawing.newFrame, kEventNewFrame, {});
-    if (!_changed && !drawing.newFrame.empty())
+    if (!_changed) {
+        // As the box round a unit goes once it's no longer chosen.
+        std::ranges::fill(object.corners, ShapeCorners{});
+        std::ranges::fill(object.lines, ShapeLines{});
         return;
-    drawing.drawn = true;
+    }
     for (size_t i = 0; i < object.corners.size(); ++i) {
         object.corners[i] = {};
         _corners = &object.corners[i];

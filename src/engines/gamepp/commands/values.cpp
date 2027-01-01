@@ -28,5 +28,10 @@ Placed placedOf(const uint32_t *words) {
     out.place = vectorOf(words + 9);
     return out;
 }
+void putPlaced(uint32_t *words, const Placed &placed) {
+    for (size_t r = 0; r < 3; ++r)
+        putVector(words + 3 * r, placed.rows[r]);
+    putVector(words + 9, placed.place);
+}
 
 } // namespace reluva::gamepp
