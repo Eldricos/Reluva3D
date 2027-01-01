@@ -165,6 +165,42 @@ std::string gateReport(const GateRun &run, const GateResult &result) {
     return out;
 }
 
+std::string slowestReport(const GateResult &result, size_t count) {
+    if (!count || !result.from || result.frames.size() != result.frameMs.size() || result.frames.empty())
+        return "";
+    std::vector<size_t> order(result.frames.size());
+    for (size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](size_t a, size_t b) { return result.frameMs[a] > result.frameMs[b]; });
+    order.resize(std::min(count, order.size()));
+    std::string out = "  the slowest frames, ms:\n";
+    for (const size_t i : order) {
+        const GateSnapshot &a = i ? result.frames[i - 1] : *result.from;
+        const GateSnapshot &b = result.frames[i];
+        out += format("    frame %u, %.1f:", result.fromFrame + uint32_t(i) + 1, result.frameMs[i]);
+        for (size_t part = 0; part < x86::TimeSplit::kParts; ++part)
+            if (const double ms = perFrameMs(b.split[part] - a.split[part], 1); ms >= 1)
+                out += format(" %s %.1f;", x86::TimeSplit::name(x86::TimeSplit::Part(part)), ms);
+        const uint64_t instructions = b.instructions - a.instructions;
+        out += format(" the draw threads %.1f; %llu draws; %.2f million instructions",
+                      perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, 1),
+                      static_cast<unsigned long long>(b.draws - a.draws), double(instructions) / 1e6);
+        std::string modules;
+        for (const auto &[module, n] : b.byModule) {
+            uint64_t before = 0;
+            for (const auto &[m, k] : a.byModule)
+                if (m == module)
+                    before = k;
+            if (n > before && (n - before) * 10 >= instructions)
+                modules +=
+                    format(", %s %.2f", module.empty() ? "(no module)" : module.c_str(), double(n - before) / 1e6);
+        }
+        out += modules + "\n";
+    }
+    return out;
+}
+
 std::string refusalsReport(const std::map<std::string, uint64_t> &refused) {
     if (refused.empty())
         return "  DirectX's methods refused: none\n";

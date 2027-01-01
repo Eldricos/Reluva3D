@@ -51,6 +51,7 @@ constexpr uint64_t kFnvPrime = 0x100000001b3ull;
 constexpr uint32_t kGateFrames = 300;
 constexpr std::pair<const char *, uint32_t> kGateScenes[] = {{"m1_austria01", 41}, {"m4_infiltrate05", 200}};
 constexpr const char *kLargestMap = "m7_island03";
+constexpr size_t kGateSlowest = 5; // the slowest frames each scene lists
 
 std::string frameName(uint32_t number) {
     char name[32];
@@ -90,6 +91,7 @@ struct Settings {
     bool techniques = false;
     uint32_t from = 0;     // the frame the measurement starts at (-from); 0, the first drawn
     bool loadOnly = false; // ends at the first frame drawn
+    size_t slowest = 0;    // the slowest frames listed (-slowest)
     std::filesystem::path shots;
 };
 
@@ -155,6 +157,7 @@ Ran run(Settings settings, bool printAll) {
             result.from = now, result.fromFrame = number;
         else if (result.from) {
             result.frameMs.push_back(double(now.nanoseconds - lastPresent) / 1e6);
+            result.frames.push_back(now);
             result.to = now;
         }
         lastPresent = now.nanoseconds;
@@ -234,6 +237,7 @@ void printMeasured(const Settings &settings, const Ran &ran) {
     std::printf("%s", reluva::nightfire::refusalsReport(ran.refused).c_str());
     if (settings.techniques)
         std::printf("%s", reluva::nightfire::techniquesReport(ran.techniques).c_str());
+    std::printf("%s", reluva::nightfire::slowestReport(ran.result, settings.slowest).c_str());
 }
 
 // The gate's whole set, one run after another (TESTING.md, How to run the
@@ -256,6 +260,7 @@ int runGate(const Settings &base) {
         s.from = from;
         s.options.frames = from + kGateFrames;
         s.techniques = threads == Threads::kAuto && width == 640;
+        s.slowest = kGateSlowest;
         plan.push_back({s, ""});
     };
     for (const Caps caps : {Caps::kAll, Caps::kNoPixelShaders, Caps::kOneTexture})
@@ -322,7 +327,7 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool nightfire host <install> [-cdkey key] [-map name] [-frames N] [-from N] "
             "[-shots dir] [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
             "[-limit instructions] [-count] [-log] [-measure] [-mode WxH] [-caps all|no-pixel-shaders|one-texture] "
-            "[-draw one|auto|gpu] [-interpret] [-sound] [-techniques] [-load] [-gate]\n");
+            "[-draw one|auto|gpu] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
         return 2;
     }
     Settings settings;
@@ -363,6 +368,8 @@ int cmdHost(int argc, char **argv) {
             };
         else if (arg == "-measure")
             options.measure = true;
+        else if (arg == "-slowest" && more)
+            options.measure = true, settings.slowest = std::strtoul(argv[++a], nullptr, 10);
         else if (arg == "-techniques")
             options.measure = settings.techniques = true;
         else if (arg == "-load")
@@ -421,7 +428,7 @@ const Commands kCommands(
         {"host",
          "<install> [-cdkey key] [-map name] [-frames N] [-from N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
          "[-membank MB] [-clock N] [-limit N] [-count] [-log] [-measure] [-mode WxH] [-caps profile] [-draw threads] "
-         "[-interpret] [-sound] [-techniques] [-load] [-gate]",
+         "[-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
          "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
          "printed; tests use an obviously made-up one), with -map a map, "
          "running -frames frames (saved to -shots as TGA; -from: what those from the Nth on took): the modules and "
@@ -430,7 +437,7 @@ const Commands kCommands(
          "frame's wall clock went, the draws only the processor draws, Direct3D's refusals); -mode, -caps and -draw "
          "set the display, Direct3D 8's capabilities and its draw threads; -interpret turns native code for the x86 "
          "blocks off; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
-         "made; -load ends at the first frame drawn; -gate runs the gate's whole set "
+         "made; -slowest lists the N slowest frames and where they went; -load ends at the first frame drawn; -gate runs the gate's whole set "
          "(docs/engines/nightfire/TESTING.md). The install's folder isn't printed",
          cmdHost},
     });

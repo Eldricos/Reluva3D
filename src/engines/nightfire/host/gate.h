@@ -59,7 +59,9 @@ struct GateResult {
     std::optional<GateSnapshot> to;
     uint32_t fromFrame = 0;
     std::vector<double> frameMs; // each of its frames, on the wall clock
-    bool sound = false;          // whether underruns were counted
+    // Each of its frames as it was presented, after `from`: frameMs's, in turn.
+    std::vector<GateSnapshot> frames;
+    bool sound = false; // whether underruns were counted
     // The last frame's size, and where the triangles were drawn in the end.
     int frameWidth = 0;
     int frameHeight = 0;
@@ -91,6 +93,13 @@ const char *drawThreadsName(x86::DirectX::DrawThreads threads);
  * underruns. Nothing of the install or the CD key is in it.
  */
 std::string gateReport(const GateRun &run, const GateResult &result);
+/**
+ * The window's `count` slowest frames, the slowest first, each on a line
+ * of its own: its number and time, where its wall clock went (the parts of
+ * a millisecond or more), the draw threads' time, its draws, and its guest
+ * instructions, by the modules with a tenth of them or more.
+ */
+std::string slowestReport(const GateResult &result, size_t count);
 /** Direct3D's methods refused (DirectX::Measures::refused), a line each, or that none was. */
 std::string refusalsReport(const std::map<std::string, uint64_t> &refused);
 /** How the draws were made (DirectX::Measures::techniques), a line each, the most first. */

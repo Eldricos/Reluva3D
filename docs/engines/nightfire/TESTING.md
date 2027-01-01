@@ -161,6 +161,8 @@ input (`m1_austria01` from its 41st frame, `m4_infiltrate05` from its
 4. the load times of `m1_austria01` and `m7_island03`, with native code
    for the blocks and without.
 
+Each of the scenes lists its 5 slowest frames (`-slowest 5`).
+
 The options, for a run of one's own (`-map`, `-frames`, `-from` and
 `-cdkey` as before):
 
@@ -173,6 +175,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | `-interpret` | Native code for the x86 blocks off |
 | `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |
 | `-techniques` | With `-measure`, every draw of the run, the loading screen's too, by how it was made, by Direct3D 8's states |
+| `-slowest N` | With `-measure`, the window's N slowest frames, the slowest first: each one's number and time, where its wall clock went (the parts of 1 ms or more), the draw threads' time, its draws, and its guest instructions, by the modules with a tenth of them or more |
 | `-load` | Ends at the first frame drawn, after the map's command, and gives the load's time on both clocks |
 | `-gate` | The whole set above |
 
@@ -526,3 +529,33 @@ the `level` step its record.
   texture (8.4 of `m1_austria01`'s 250 a frame, 2 of
   `m4_infiltrate05`'s 32) on the game's thread alone, after the GPU's
   work is brought back.
+- **The worst frames** (`-slowest`, with the sound on, as the gate has
+  it): the game's own work, not Reluva's. `m1_austria01`'s worst, 144
+  to 145 ms in two runs, is its 59th frame, as the level fades in: 36.8
+  million guest instructions, 19.7 million of them in `vorbis.dll`,
+  88 to 93 ms of the game's code, as it starts decoding its music. The
+  next, 85 to 97 ms against a median of 57 to 64, are frames where
+  `vorbis.dll` decodes another part of the music, about 4 million
+  instructions every few frames, on top of the usual 8 million, with the
+  draw threads' rasterizing (waits of 30 to 60 ms, more in frames of
+  more draws); and one with 14 million instructions in `engine.dll` and
+  `game.dll`, once, a level event *(inferred)*. Timed one by one over a
+  whole run, its load too, the stand-ins taking a millisecond or more
+  in a call were the game's other threads waiting (`Sleep`,
+  `MsgWaitForMultipleObjects`), `Present` (the wait for the draw
+  threads), a draw now and then, and a few calls a handful of times
+  (`LeaveCriticalSection`, as another thread took its turn *(inferred)*,
+  `VirtualAlloc` and `LoadLibraryA`). One thing of
+  Reluva's was found, and doesn't change the frames: a texture used for
+  the first time waits for every draw queued before it's decoded, once
+  a frame in `m1_austria01` (it streams its textures in), 25 to 30 ms;
+  without the wait the time goes to the wait at `Present` instead, as
+  the draw threads have the same to draw. What would shorten the frames
+  is the game's code overlapping the draw threads: `Present` waits for
+  every draw before the frame is shown, so the game's next frame
+  doesn't start until they're done, and the draw threads have nothing
+  to draw while it runs. Flips can be shown a frame late
+  (`DirectX::presentLate`), but the renderer's device is windowed, and
+  Direct3D 8's `Present` to a window copies and waits. For
+  the music, native code for `vorbis.dll`'s decoding, as the gate's
+  sound remedy (a native `Audio.dll` first) has it.

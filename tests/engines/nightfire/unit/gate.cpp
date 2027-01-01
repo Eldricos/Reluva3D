@@ -150,12 +150,48 @@ void testLists() {
           "             2 b\n");
 }
 
+void testSlowest() {
+    nightfire::GateResult result;
+    CHECK(nightfire::slowestReport(result, 2).empty());
+    nightfire::GateSnapshot at;
+    at.nanoseconds = 1'000'000'000;
+    at.byModule = {{"a.dll", 0}, {"b.dll", 0}};
+    result.from = at;
+    result.fromFrame = 40;
+    // Three frames of 10, 30 and 20 ms, the second the game's own code.
+    const std::vector<std::pair<uint64_t, uint64_t>> each = {{1'000'000, 100}, {25'000'000, 0}, {500'000, 5}};
+    for (size_t i = 0; i < each.size(); ++i) {
+        at.nanoseconds += uint64_t(result.frameMs.size() + 1) * 10'000'000;
+        at.split[Split::kGuest] += each[i].first;
+        at.split[Split::kDrawWait] += 2'000'000;
+        at.drawThreadNanoseconds += 7'000'000;
+        at.draws += 10 * (i + 1);
+        at.instructions += 3'000'000 + each[i].second * 1'000'000;
+        at.byModule[0].second += 3'000'000;
+        at.byModule[1].second += each[i].second * 1'000'000;
+        result.frames.push_back(at);
+    }
+    result.frameMs = {10, 30, 20};
+    CHECK(nightfire::slowestReport(result, 0).empty());
+    CHECK(nightfire::slowestReport(result, 2) ==
+          "  the slowest frames, ms:\n"
+          "    frame 42, 30.0: the program's code 25.0; waiting for drawing 2.0; the draw threads 7.0; 20 draws; "
+          "3.00 million instructions, a.dll 3.00\n"
+          "    frame 43, 20.0: waiting for drawing 2.0; the draw threads 7.0; 30 draws; 8.00 million instructions, "
+          "a.dll 3.00, b.dll 5.00\n");
+    CHECK(nightfire::slowestReport(result, 9).find("    frame 41, 10.0: the program's code 1.0;") != std::string::npos);
+    // Frames that don't match their times aren't listed.
+    result.frames.pop_back();
+    CHECK(nightfire::slowestReport(result, 2).empty());
+}
+
 const test::Suite kSuite("nightfire.unit.gate",
                          {
                              {"percentile", [](const std::filesystem::path &) { testPercentile(); }},
                              {"options", [](const std::filesystem::path &) { testOptions(); }},
                              {"report", [](const std::filesystem::path &) { testReport(); }},
                              {"lists", [](const std::filesystem::path &) { testLists(); }},
+                             {"slowest", [](const std::filesystem::path &) { testSlowest(); }},
                          });
 
 } // namespace

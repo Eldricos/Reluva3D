@@ -143,7 +143,9 @@ Each phase ends with something that runs, is tested and is committed.
      frames the same; in the container `m1_austria01` went from 15.1
      frames a second to 18.0, its frame then the game's code and the
      draw threads' rasterizing. The second: the tool sets up the GPU,
-     untested, as the container has none
+     untested, as the container has none. The third: the worst frames,
+     listed by `-slowest`, are the game's own, decoding its music in
+     `vorbis.dll` as the level starts and every few frames after
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
