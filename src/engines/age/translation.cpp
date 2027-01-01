@@ -8,6 +8,7 @@
 #include "engines/age/filesystem.h"
 #include "common/help_translation.h"
 #include "engines/age/own_text.h"
+#include "engines/age/ui/front_end.h"
 #include "common/pe.h"
 #include "common/text.h"
 #include "graphics/font.h"
@@ -288,6 +289,596 @@ std::optional<std::string> pastUnlockBox(const std::string &message) {
     return std::nullopt;
 }
 
+// Reluva's own lines where they're drawn: all in Reluva's font, 6 pixels a
+// letter at scale 1, on the game's 640 x 480, with what's put in them at
+// its longest. Where the English is already past a room, the room is the
+// English's, so a translation is told only for what it adds.
+constexpr int kScreenW = 640;
+
+// What fills one of a line's %1 to %9: the longest of its sources.
+enum class From {
+    kSelf,        // the line held, where it's drawn inside another
+    kLetters,     // so many letters
+    kOwn,         // another of Reluva's own lines
+    kString,      // one of mmlang.dll's, by its number
+    kCityNames,   // the cities' names (tune/<city>.cinfo)
+    kRaceNames,   // their races' names
+    kLessonNames, // the Crash Course's lessons' (raceNames: mmlang.dll's)
+    kColours,     // the cars' colours (tune/<car>.info)
+    kKeyNames,    // a key's (keyName)
+};
+
+struct Source {
+    From from;
+    size_t count = 0;          // kLetters: how many; kString: its number
+    std::string_view own = {}; // kOwn: its English
+};
+using Slot = std::vector<Source>;
+
+Source self() {
+    return {From::kSelf};
+}
+Source letters(size_t n) {
+    return {From::kLetters, n};
+}
+Source own(std::string_view english) {
+    return {From::kOwn, 0, english};
+}
+Source gameString(size_t id) {
+    return {From::kString, id};
+}
+Source every(From group) {
+    return {group};
+}
+
+enum class Fit {
+    kWidth,   // from where it's drawn to what it would run into
+    kCentred, // drawCentred's: placed by its bytes, drawn by its letters
+    kWrap,    // wrapWords' rows, so many shown
+    kHeading, // a table's heading, over its rows' columns
+    kWidget,  // at a widget.csv box's x + 6 (FrontEnd::text and the menus'), held to its width
+};
+
+struct Room {
+    Fit fit = Fit::kWidth;
+    int pixels = 0; // kWidth, kCentred
+    int scale = 1;
+    size_t letters = 0;               // kWrap: a row's; kHeading: the whole heading's
+    size_t rows = 0;                  // kWrap
+    std::vector<size_t> columns = {}; // kHeading: the letter each column after the first starts at
+    std::string_view menu = {};       // kWidget
+    std::string_view widget = {};
+};
+
+Room width(int pixels, int scale = 1) {
+    return {Fit::kWidth, pixels, scale};
+}
+Room centred(int scale) {
+    return {Fit::kCentred, kScreenW, scale};
+}
+Room wrap(size_t letters, size_t rows) {
+    return {Fit::kWrap, 0, 1, letters, rows};
+}
+Room heading(size_t letters, std::vector<size_t> columns) {
+    return {Fit::kHeading, 0, 1, letters, 0, std::move(columns)};
+}
+Room box(std::string_view menu, std::string_view widget) {
+    return {Fit::kWidget, 0, 1, 0, 0, {}, menu, widget};
+}
+
+struct Place {
+    std::string_view english;
+    std::string_view where;
+    Room room;
+    std::vector<Slot> fills = {};  // its own %1 to %9
+    std::string_view drawn = {};   // the line it's put in, where it's drawn in another
+    std::vector<Slot> around = {}; // that line's, one of them the line held
+};
+
+// The keys' names keyName gives, each with the digits put in it.
+constexpr std::pair<std::string_view, size_t> kKeyLines[] = {
+    {"Up", 0},       {"Down", 0},      {"Left", 0},         {"Right", 0},       {"Space", 0},     {"Enter", 0},
+    {"Tab", 0},      {"Backspace", 0}, {"Insert", 0},       {"Delete", 0},      {"Home", 0},      {"End", 0},
+    {"Page Up", 0},  {"Page Down", 0}, {"Left Shift", 0},   {"Right Shift", 0}, {"Left Ctrl", 0}, {"Right Ctrl", 0},
+    {"Left Alt", 0}, {"Right Alt", 0}, {"Keypad Enter", 0}, {"Keypad .", 0},    {"Keypad %1", 1}, {"Key %1", 3},
+};
+
+std::vector<Place> makeOwnPlaces() {
+    // A driver's name is typed to 20 letters (GameMenus::handle); a
+    // player's comes in 40 bytes at most (NetSession's kMostName); a
+    // meeting server's, and an address's, are typed to 31 (NetMenus::handle).
+    const Slot driver = {letters(20)};
+    const Slot player = {letters(40)};
+    const Slot server = {letters(31)};
+    const Slot clock = {letters(7)}; // clockText's m:ss.s, from ten minutes
+    const Slot times = {own("Morning"), own("Noon"), own("Evening"), own("Night")};
+    const Slot weathers = {own("Clear"), own("Cloudy"), own("Fog"), own("Rain")};
+    const Slot kinds = {own("Blitz"), own("Circuit"), own("Checkpoint"), own("Crash Course"), own("Cruise")};
+    const Slot keys = {every(From::kKeyNames)};
+    // A ping's, its column's start: 1 to 3 digits, or via the server.
+    const Slot ping = {own("via server"), letters(3)};
+    // Busted's, by the race: Blitz's and Checkpoint's "Game over!" (their
+    // groups' 162 and 182, RaceScreen::raceMessage), else Reluva's.
+    const Slot gameOver = {gameString(162), gameString(182), own("Game over!")};
+    const int chat = 58 * font::kAdvance;                   // NetMenus::drawLobby cuts its lines to 58
+    const int netLines = kScreenW - 4;                      // RaceScreen::drawNetLines, from x 4, uncut
+    const int settings = 38 + 222 - (38 + 4);               // kSettingsBox, its lines from 4 in
+    const int results = 410 - 46;                           // RaceMenus: the box from kBoxX to the buttons at kResultX
+    const int foot = kScreenW - 4;                          // the menus' hints at their foot, from x 4
+    const int finish = kScreenW - 60;                       // RaceScreen's words at the race's end, from x 60
+    const int sessionsPing = 329 - 6 - 42 * font::kAdvance; // textscroll's row after 42 letters
+    // Customize Controls: the first key at 180 to the second at 250, the
+    // tighter, as the second has 84 to its row's bar's end.
+    const int keyColumn = 250 - 180;
+    const int controls = 70 + 500 - 300; // drawControlsList: keys at 300 in the box to 570
+    const std::string_view lobby = "the lobby's chat, which cuts it";
+    const std::string_view race = "the session's lines in a race";
+    const std::string_view message = "the network's message box";
+    const std::string_view settingsBox = "the lobby's settings";
+    const std::string_view result = "the results' box";
+    const std::string_view outcome = "the race's end, at scale 3";
+    std::vector<Place> out = {
+        // the front end's (FrontEnd::draw)
+        {"Player", "the main menu's driver", box("Main Menu", "DRIVER NAME"), {}, "%1 (Professional)", {{self()}}},
+        {"Player", "the main menu's driver", box("Main Menu", "DRIVER NAME"), {}, "%1 (Amateur)", {{self()}}},
+        {"%1 (Professional)", "the main menu's driver", box("Main Menu", "DRIVER NAME"), {driver}},
+        {"%1 (Professional)", "the driver's records, to the dialog's edge", width(50 + 540 - 76), {driver}},
+        {"%1 (Amateur)", "the main menu's driver", box("Main Menu", "DRIVER NAME"), {driver}},
+        {"%1 (Amateur)", "the driver's records, to the dialog's edge", width(50 + 540 - 76), {driver}},
+        {"%1 (Pro)", "the main menu's drivers, to the buttons at 439", width(439 - 184), {driver}},
+        {"%1 (locked)", "the race's name", box("Single Race Menu", "RACE NAME"), {{every(From::kRaceNames)}}},
+        {"%1 (locked)", "the lesson's name", box("Crash Course", "CRASH NAME"), {{every(From::kLessonNames)}}},
+        {"%1 (locked)", "the car's colour", box("Garage Menu", "CAR COLOR"), {{every(From::kColours)}}},
+        {"Changed: not recorded", "the screen, from 404", width(kScreenW - 404)},
+        {"Best: 1st", "the screen, from 404", width(kScreenW - 404)},
+        {"Best: 2nd", "the screen, from 404", width(kScreenW - 404)},
+        {"Best: 3rd", "the screen, from 404", width(kScreenW - 404)},
+        {"Best: %1th", "the screen, from 404", width(kScreenW - 404), {{letters(1)}}},
+        {"Left/Right: the city, the lesson   Enter: the garage", "the screen, from 300", width(kScreenW - 300)},
+        {"Manual", "the transmission's box", box("Garage Menu", "TRANSMISSION")},
+        {"Automatic", "the transmission's box", box("Garage Menu", "TRANSMISSION")},
+        {"Up/Down, Left/Right, Enter, Esc; U: everything open (on)", "the screen's foot", width(foot)},
+        {"Up/Down, Left/Right, Enter, Esc; U: everything open (off)", "the screen's foot", width(foot)},
+        // the options (GameMenus)
+        {"Default output", "the audio's device box", box("Audio Options", "DEVICE")},
+        {"Full Screen", "the display's box", box("Graphics Options", "DISPLAY")},
+        {"Window", "the display's box", box("Graphics Options", "DISPLAY")},
+        {"Enter: change it", "the screen, from 432", width(kScreenW - 432)},
+        {"Left/Right: which key", "the screen, from 432", width(kScreenW - 432)},
+        {"Backspace: none", "the screen, from 432", width(kScreenW - 432)},
+        {"Esc: as it was", "the screen, from 432", width(kScreenW - 432)},
+        {"Press a key", "the first key's column", width(keyColumn)},
+        {"None: this is Reluva", "the About box's PID", box("AboutMenu Menu", "PID Label")},
+        {"No replays saved yet", "the replays' list's bar", width(194 + 258 - 198)},
+        {"Up/Down, Left/Right, Enter, Esc", "the screen's foot", width(foot)},
+        // drawControlWarning's box, 300 wide inside its 2-pixel frame
+        {"NO GAME CONTROLLER", "the controller's warning at scale 2", width(300 - 4, 2)},
+        {"IS CONNECTED.", "the controller's warning at scale 2", width(300 - 4, 2)},
+        {"USE IT ANYWAY?", "the controller's warning at scale 2", width(300 - 4, 2)},
+        // the drivers' records (GameMenus::buildTable): a place in 4 letters, not cut
+        {"1st", "the records' place column", width(4 * font::kAdvance)},
+        {"2nd", "the records' place column", width(4 * font::kAdvance)},
+        {"3rd", "the records' place column", width(4 * font::kAdvance)},
+        {"4th", "the records' place column", width(4 * font::kAdvance)},
+        {"5th", "the records' place column", width(4 * font::kAdvance)},
+        {"6th", "the records' place column", width(4 * font::kAdvance)},
+        {"7th", "the records' place column", width(4 * font::kAdvance)},
+        {"8th", "the records' place column", width(4 * font::kAdvance)},
+        // its rows: the name in 26 and a space, then a place, a time and
+        // two spaces (17), or a time and its driver in 20 and a space (21);
+        // drawn at 76 on the 540 wide dialog at 50
+        {"Race                       Amateur          Professional", "the driver's records", heading(85, {27, 44})},
+        {"Race                       Amateur              Professional", "the race records", heading(85, {27, 48})},
+        // the network's menus (NetMenus)
+        {"Morning", "the time's box", box("Host Race Menu", "TIME")},
+        {"Morning", settingsBox, width(settings), {}, "%1, %2", {{self()}, weathers}},
+        {"Noon", "the time's box", box("Host Race Menu", "TIME")},
+        {"Noon", settingsBox, width(settings), {}, "%1, %2", {{self()}, weathers}},
+        {"Evening", "the time's box", box("Host Race Menu", "TIME")},
+        {"Evening", settingsBox, width(settings), {}, "%1, %2", {{self()}, weathers}},
+        {"Night", "the time's box", box("Host Race Menu", "TIME")},
+        {"Night", settingsBox, width(settings), {}, "%1, %2", {{self()}, weathers}},
+        {"Clear", "the weather's box", box("Host Race Menu", "WEATHER")},
+        {"Clear", settingsBox, width(settings), {}, "%1, %2", {times, {self()}}},
+        {"Cloudy", "the weather's box", box("Host Race Menu", "WEATHER")},
+        {"Cloudy", settingsBox, width(settings), {}, "%1, %2", {times, {self()}}},
+        {"Fog", "the weather's box", box("Host Race Menu", "WEATHER")},
+        {"Fog", settingsBox, width(settings), {}, "%1, %2", {times, {self()}}},
+        {"Rain", "the weather's box", box("Host Race Menu", "WEATHER")},
+        {"Rain", settingsBox, width(settings), {}, "%1, %2", {times, {self()}}},
+        // Another host's limit, as the host's own are mmlang.dll's 5 to 30 minutes: 5 digits.
+        {"%1 minutes", settingsBox, width(settings), {{letters(5)}}},
+        {"%1 is the host now", lobby, width(chat), {player}},
+        {"%1 is the host now", race, width(netLines), {player}},
+        {"The host plays other files than yours: other mods, their order or the game's release", lobby, width(chat)},
+        {"The host plays other files than yours: other mods, their order or the game's release", race, width(netLines)},
+        {"%1 plays other files than yours: other mods, their order or the game's release",
+         lobby,
+         width(chat),
+         {player}},
+        {"%1 plays other files than yours: other mods, their order or the game's release",
+         race,
+         width(netLines),
+         {player}},
+        {"The session is full", message, wrap(38, 4)},
+        {"The session is full", lobby, width(chat)},
+        {"The session is full", race, width(netLines)},
+        {"The game has started: wait for the lobby", message, wrap(38, 4)},
+        {"The game has started: wait for the lobby", lobby, width(chat)},
+        {"The game has started: wait for the lobby", race, width(netLines)},
+        {"The password is wrong", lobby, width(chat)},
+        {"The password is wrong", race, width(netLines)},
+        {"The host plays only with players who have its files: the same mods, in the same order", message, wrap(38, 4)},
+        {"The host plays only with players who have its files: the same mods, in the same order", lobby, width(chat)},
+        {"The host plays only with players who have its files: the same mods, in the same order", race,
+         width(netLines)},
+        {"The host didn't answer", message, wrap(38, 4)},
+        {"The host didn't answer", lobby, width(chat)},
+        {"The host didn't answer", race, width(netLines)},
+        {"The network is not available", message, wrap(38, 4)},
+        // Else the system's words for the port, which have no bound.
+        {"Playing on this computer only: %1", message, wrap(38, 4), {{own("no network")}}},
+        {"no network", message, wrap(38, 4), {}, "Playing on this computer only: %1", {{self()}}},
+        {"Can't find the meeting server %1", message, wrap(38, 4), {server}},
+        {"Can't find %1", message, wrap(38, 4), {server}},
+        {"Listed at the meeting server %1: players there can join", lobby, width(chat), {server}},
+        {"Listed at the meeting server %1: players there can join", race, width(netLines), {server}},
+        {"The meeting server %1 isn't answering", lobby, width(chat), {server}},
+        {"The meeting server %1 isn't answering", race, width(netLines), {server}},
+        // PortMapping's why, in English ("The router didn't answer UPnP or NAT-PMP"), and kNetPort.
+        {"%1: for players on the Internet, pass UDP port %2 on to this computer by hand",
+         lobby,
+         width(chat),
+         {{letters(40)}, {letters(5)}}},
+        {"%1: for players on the Internet, pass UDP port %2 on to this computer by hand",
+         race,
+         width(netLines),
+         {{letters(40)}, {letters(5)}}},
+        // UPnP or NAT-PMP; an address and port, a.b.c.d:p in 21 at most.
+        {"The router passes the port on (%1): players on the Internet join %2",
+         lobby,
+         width(chat),
+         {{letters(7)}, {letters(21), own("this computer's Internet address")}}},
+        {"The router passes the port on (%1): players on the Internet join %2",
+         race,
+         width(netLines),
+         {{letters(7)}, {letters(21), own("this computer's Internet address")}}},
+        {"this computer's Internet address",
+         lobby,
+         width(chat),
+         {},
+         "The router passes the port on (%1): players on the Internet join %2",
+         {{letters(7)}, {self()}}},
+        {"this computer's Internet address",
+         race,
+         width(netLines),
+         {},
+         "The router passes the port on (%1): players on the Internet join %2",
+         {{letters(7)}, {self()}}},
+        {"%1 pts", "the limit's box", box("Host Race Menu", "LIMIT VALUE"), {{letters(2)}}}, // 1 to 50
+        {"%1 laps", settingsBox, width(settings), {{letters(3)}}},                           // a byte's
+        {"No limit", settingsBox, width(settings)},
+        {"%1 points", settingsBox, width(settings), {{letters(5)}}}, // another host's, 16 bits
+        {"%1, %2", settingsBox, width(settings), {times, weathers}},
+        {"%1, %2", result, width(results), {kinds, {every(From::kCityNames)}}},
+        {"%1, %2", "the controls' list", width(controls), {keys, keys}},
+        // its rows: the name in 15, the car in 19 (29 without teams), the
+        // team in 9, ready in 6, each and a space, then the ping; drawn at
+        // compscroll's x + 6, 355 wide
+        {"Player          Car                 Team      Ready  Ping", "the lobby's players",
+         heading(58, {16, 36, 46, 53})},
+        {"Player          Car                           Ready  Ping", "the lobby's players", heading(58, {16, 46, 53})},
+        {"yes", "the lobby's ready column", width(6 * font::kAdvance)},
+        // the name in 16 and a space, players and 6 spaces, the event in
+        // 15 and a space, then the ping; drawn at textscroll's x + 6, 329 wide
+        {"Session          Players  Event           Ping", "the sessions' list", heading(53, {17, 26, 42})},
+        {"None on this network yet. JOIN to give an address.", "the sessions' list", width(329 - 6)},
+        // the ping, then whether it's playing, then a password or another version
+        {"via server",
+         "the sessions' ping column",
+         width(sessionsPing),
+         {},
+         "%1%2%3",
+         {{self()}, {own(" (playing)")}, {own(" (password)"), own(" (other version)")}}},
+        {" (playing)",
+         "the sessions' ping column",
+         width(sessionsPing),
+         {},
+         "%1%2%3",
+         {ping, {self()}, {own(" (password)"), own(" (other version)")}}},
+        {" (password)",
+         "the sessions' ping column",
+         width(sessionsPing),
+         {},
+         "%1%2%3",
+         {ping, {own(" (playing)")}, {self()}}},
+        {" (other version)",
+         "the sessions' ping column",
+         width(sessionsPing),
+         {},
+         "%1%2%3",
+         {ping, {own(" (playing)")}, {self()}}},
+        // above and below Reluva's meeting server field at 46, left of textscroll at 289
+        {"MEETING SERVER", "the room left of the sessions' list", width(289 - 46)},
+        {"When players can't reach each other", "the room left of the sessions' list", width(289 - 46)},
+        {"Can't find that server", "the room left of the sessions' list", width(289 - 46)},
+        {"Asking the server...", "the room left of the sessions' list", width(289 - 46)},
+        {"%1 session(s) there", "the room left of the sessions' list", width(289 - 46), {{letters(4)}}},
+        {"Port %1 unless given", "the address dialog, from 192", width(120 + 400 - 192), {{letters(5)}}},
+        {"Up/Down, Left/Right, Enter, Esc; type in the boxes", "the screen's foot", width(foot)},
+        // the results (RaceMenus)
+        {"Blitz", result, width(results), {}, "%1, %2", {{self()}, {every(From::kCityNames)}}},
+        {"Circuit", result, width(results), {}, "%1, %2", {{self()}, {every(From::kCityNames)}}},
+        {"Checkpoint", result, width(results), {}, "%1, %2", {{self()}, {every(From::kCityNames)}}},
+        {"Crash Course", result, width(results), {}, "%1, %2", {{self()}, {every(From::kCityNames)}}},
+        {"Cruise", result, width(results), {}, "%1, %2", {{self()}, {every(From::kCityNames)}}},
+        {"Failed", "the results' box at scale 2", width(results, 2)},
+        {"Time %1", result, width(results), {clock}},
+        {"Penalty %1 s", result, width(results), {{letters(3)}}},
+        {"Controls (F1 to go on)", "the controls' list", width(70 + 500 - 80)},
+        // the race (RaceScreen)
+        {"Busted! %1", outcome, width(finish, 3), {gameOver}},
+        {"Busted! %1", result, width(results), {gameOver}},
+        {"Game over!", outcome, width(finish, 3), {}, "Busted! %1", {{self()}}},
+        {"Game over!", result, width(results), {}, "Busted! %1", {{self()}}},
+        {"Wrecked! Game over!", outcome, width(finish, 3)},
+        {"Wrecked! Game over!", result, width(results)},
+        {"Lesson passed", outcome, width(finish, 3)},
+        {"Lesson passed", result, width(results)},
+        {"Lesson failed", outcome, width(finish, 3)},
+        {"Lesson failed", result, width(results)},
+        {"PENALTY %1 s", "the screen, from 2", width(kScreenW - 2), {{letters(3)}}},
+        {"Enter: next lesson   R: restart lesson   Esc: back to the menu", "the screen, from 60", width(finish)},
+        {"R: restart lesson   Enter: back to the menu", "the screen, from 60", width(finish)},
+        // its place, the name in 40, not cut: a received name is no longer
+        {"racing", "the finish's rows", width(finish), {}, "%1. %2 %3", {{letters(1)}, {letters(40)}, {self()}}},
+        {"Enter: back to the menu   I: instant replay", "the screen, from 60", width(finish)},
+        {"Enter: everyone back to the lobby", "the screen, from 60", width(finish)},
+        {"Waiting for the host (Esc: leave the session)", "the screen, from 60", width(finish)},
+        {"POLICE CHASING", "the screen at scale 2, from 4", width(kScreenW - 4, 2)},
+        // the cruise's, at scale 4; the stunt's, at its end and on its results
+        {"Busted!", "at scale 4", centred(4)},
+        {"Busted!", outcome, width(finish, 3)},
+        {"Busted!", result, width(results)},
+        {"Wrecked!", "at scale 4", centred(4)},
+        {"Wrecked!", outcome, width(finish, 3)},
+        {"Wrecked!", result, width(results)},
+        {"You fell in!", outcome, width(finish, 3)},
+        {"You fell in!", result, width(results)},
+        // after the game's "Great job! You can stop on a dime!" (204) and the time
+        {"%1 m from the end",
+         outcome,
+         width(finish, 3),
+         {{letters(3)}},
+         "%1  %2  %3",
+         {{gameString(204)}, clock, {self()}}},
+        {"%1 m from the end",
+         result,
+         width(results),
+         {{letters(3)}},
+         "%1  %2  %3",
+         {{gameString(204)}, clock, {self()}}},
+        // a network race
+        {"The gold is back where it started", "at scale 2", centred(2)},
+        // a team's (COPS, ROBBERS, BLUE, RED: 122 to 125) or a player's
+        {"%1 won",
+         outcome,
+         width(finish, 3),
+         {{gameString(122), gameString(123), gameString(124), gameString(125), letters(40)}}},
+        {"Waiting for the host", "at scale 2", centred(2)},
+        // the mode, Cops & Robbers or Cruise (79, 80), and the city
+        {"%1  (%2)",
+         "the screen, from 4",
+         width(kScreenW - 4),
+         {{gameString(79), gameString(80)}, {every(From::kCityNames)}}},
+        {"LEFT %1", "the screen at scale 2, from 4", width(kScreenW - 4, 2), {clock}},
+        {"TIME %1", "the screen at scale 2, from 4", width(kScreenW - 4, 2), {clock}},
+        // a replay, under its bar from 6
+        {"This replay has gone its own way from %1: Reluva has changed since it was saved",
+         "the screen, from 6",
+         width(kScreenW - 6),
+         {clock}},
+        {"Saved as \"%1\"", "the screen, from 6", width(kScreenW - 6), {{letters(40)}}}, // typed to 40
+        // the help viewer's (HelpViewer::draw), its buttons centred by
+        // letters; the rest of its own it never draws here, as MM2 opens
+        // the help with load(), in English: no tabs, search or printing
+        {"Up/Down, Enter: read   Esc: close", "the help's foot, to its Close button", width(523 - 24)},
+        {"Back", "the help's Back button", width(426 - 346)},
+        {"Topics", "the help's Topics button", width(517 - 432)},
+        {"Close", "the help's Close button", width(616 - 523)},
+        {"Tab: next link  Enter: follow", "the help's foot, to its Back button", width(346 - 104)},
+    };
+    for (const auto &[english, digits] : kKeyLines) {
+        const std::vector<Slot> fills = digits ? std::vector<Slot>{{letters(digits)}} : std::vector<Slot>{};
+        out.push_back({english, "the first key's column", width(keyColumn), fills});
+        out.push_back({english, "the controls' list", width(controls), fills, "%1, %2", {{self()}, keys}});
+    }
+    return out;
+}
+
+const std::vector<Place> &ownPlaces() {
+    static const std::vector<Place> kPlaces = makeOwnPlaces();
+    return kPlaces;
+}
+
+// Reluva's own lines held to where they're drawn, over a pack's words.
+class OwnRooms {
+public:
+    OwnRooms(const Archive &files, const std::vector<TranslatableText> &text,
+             const std::map<TranslationKey, std::string> &applied)
+        : _applied(applied) {
+        if (std::vector<uint8_t> csv; !files.read("tune/widget.csv", csv))
+            (void)parseWidgets(std::string(csv.begin(), csv.end()), _widgets);
+        for (const TranslatableText &line : text) {
+            _english[line.key] = line.english;
+            const auto keys = shownKeys(line.key.file);
+            if (keys.data() == std::data(kCityKeys) && line.key.key == "LocalizedName")
+                _groups[From::kCityNames].push_back(line.key);
+            else if (keys.data() == std::data(kCityKeys) && isRaceName(line.key.key))
+                _groups[From::kRaceNames].push_back(line.key);
+            else if (keys.data() == std::data(kCarKeys) && line.key.key.starts_with("Colors "))
+                _groups[From::kColours].push_back(line.key);
+            else if (line.key.file == kStrings && lesson(std::strtoul(line.key.key.c_str(), nullptr, 10)))
+                _groups[From::kLessonNames].push_back(line.key);
+        }
+    }
+
+    // What's wrong with `words` for the own line `english` where it's first past its room.
+    std::optional<std::string> told(std::string_view english, const std::string &words) const {
+        for (const Place &place : ownPlaces())
+            if (place.english == english)
+                if (auto detail = past(place, drawn(place, words), drawn(place, std::string(english))))
+                    return detail;
+        return std::nullopt;
+    }
+
+private:
+    static bool lesson(unsigned long id) {
+        const auto in = [id](uint32_t first) { return id >= first && id < first + strings::kLessonCount; };
+        return in(strings::kLondonLessons) || in(strings::kSfLessons);
+    }
+
+    std::string shown(const TranslationKey &key) const {
+        if (const auto it = _applied.find(key); it != _applied.end())
+            return it->second;
+        const auto it = _english.find(key);
+        return it == _english.end() ? std::string() : it->second;
+    }
+    std::string shownOwn(std::string_view english) const {
+        const auto it = _applied.find({std::string(kOwnTextFile), std::string(english), ""});
+        return it == _applied.end() ? std::string(english) : it->second;
+    }
+
+    // The longest of a slot's sources, `held` standing for the line held.
+    std::string longest(const Slot &slot, const std::string &held) const {
+        std::vector<std::string> all;
+        for (const Source &source : slot)
+            switch (source.from) {
+            case From::kSelf:
+                all.push_back(held);
+                break;
+            case From::kLetters:
+                all.emplace_back(source.count, 'W');
+                break;
+            case From::kOwn:
+                all.push_back(shownOwn(source.own));
+                break;
+            case From::kString:
+                all.push_back(shown({std::string(kStrings), std::to_string(source.count), ""}));
+                break;
+            case From::kKeyNames:
+                for (const auto &[name, digits] : kKeyLines)
+                    all.push_back(text::withArgs(shownOwn(name), {std::string(digits, '0')}));
+                break;
+            default:
+                if (const auto it = _groups.find(source.from); it != _groups.end())
+                    for (const TranslationKey &key : it->second)
+                        all.push_back(shown(key));
+                break;
+            }
+        std::string out;
+        for (const std::string &s : all)
+            if (font::length(s) > font::length(out))
+                out = s;
+        return out;
+    }
+
+    std::vector<std::string> filled(const std::vector<Slot> &slots, const std::string &held) const {
+        std::vector<std::string> out;
+        for (const Slot &slot : slots)
+            out.push_back(longest(slot, held));
+        return out;
+    }
+
+    // The line as it's drawn with `words`: its fill-ins at their longest, in the line it's put in.
+    std::string drawn(const Place &place, const std::string &words) const {
+        const std::string line = text::withArgs(words, filled(place.fills, {}));
+        if (place.drawn.empty())
+            return line;
+        return text::withArgs(shownOwn(place.drawn), filled(place.around, line));
+    }
+
+    std::optional<std::string> past(const Place &place, const std::string &line, const std::string &english) const {
+        const Room &room = place.room;
+        const int advance = font::kAdvance * room.scale;
+        const std::string where(place.where);
+        switch (room.fit) {
+        case Fit::kWidget: {
+            for (const Widget &w : _widgets)
+                if (w.menu == room.menu && w.name == room.widget)
+                    return pastWidth(place, line, english, w.w - 6, advance);
+            return std::nullopt;
+        }
+        case Fit::kWidth:
+            return pastWidth(place, line, english, room.pixels, advance);
+        case Fit::kCentred: {
+            // RaceScreen::drawCentred: from (the width - its bytes) / 2, as far as its letters.
+            const auto over = [&](const std::string &s) {
+                const int x = (room.pixels - int(s.size()) * advance) / 2;
+                return std::max(-x, x + int(font::length(s)) * advance - room.pixels);
+            };
+            const int by = over(line);
+            if (by <= 0 || by <= over(english))
+                return std::nullopt;
+            return "centred on the screen by its bytes " + where + ": " + std::to_string(by) + " pixels past its edge";
+        }
+        case Fit::kWrap: {
+            const auto measure = [&](const std::string &s) {
+                size_t widest = 0;
+                const auto rows = font::wrapWords(s, room.letters);
+                for (const std::string &row : rows)
+                    widest = std::max(widest, font::length(row));
+                return std::pair{widest, rows.size()};
+            };
+            const auto [widest, rows] = measure(line);
+            const auto [englishWidest, englishRows] = measure(english);
+            if (widest > std::max(room.letters, englishWidest))
+                return "a word of " + std::to_string(widest) + " letters, past the " + std::to_string(room.letters) +
+                       " of a row of " + where;
+            if (rows > std::max(room.rows, englishRows))
+                return std::to_string(rows) + " rows of " + std::to_string(room.letters) + " letters, " + where +
+                       " shows " + std::to_string(room.rows);
+            return std::nullopt;
+        }
+        case Fit::kHeading: {
+            // Each column's word ends before the space its rows leave.
+            const auto across = [](const std::string &s, size_t at) {
+                return at < font::length(s) && s[text::utf8PrefixBytes(s, at)] != ' ';
+            };
+            for (const size_t start : room.columns)
+                if (across(line, start - 1) && !across(english, start - 1))
+                    return "a word runs across the edge of " + where + "' column at letter " + std::to_string(start);
+            if (font::length(line) > std::max(room.letters, font::length(english)))
+                return std::to_string(font::length(line)) + " letters, past the " + std::to_string(room.letters) +
+                       " of " + where;
+            return std::nullopt;
+        }
+        }
+        return std::nullopt;
+    }
+
+    static std::optional<std::string> pastWidth(const Place &place, const std::string &line, const std::string &english,
+                                                int pixels, int advance) {
+        const size_t letters = font::length(line);
+        const size_t room = size_t(std::max(0, pixels) / advance);
+        const size_t englishLetters = font::length(english);
+        if (letters <= std::max(room, englishLetters))
+            return std::nullopt;
+        std::string out = std::to_string(letters) + " letters";
+        if (!place.fills.empty() || !place.drawn.empty())
+            out += ", with what's put in it at its longest";
+        out += ", past the " + std::to_string(room) + " of " + std::string(place.where);
+        if (englishLetters > room)
+            out += " (the English's " + std::to_string(englishLetters) + ")";
+        return out;
+    }
+
+    const std::map<TranslationKey, std::string> &_applied;
+    std::map<TranslationKey, std::string> _english;
+    std::map<From, std::vector<TranslationKey>> _groups;
+    std::vector<Widget> _widgets;
+};
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<std::string> typing() const override {
@@ -391,9 +982,10 @@ public:
         return Error::success();
     }
 
-    std::vector<TranslationOverflow> overlong(const Archive & /*files*/, const std::vector<TranslatableText> &text,
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
+        const OwnRooms rooms(files, text, applied);
         for (const TranslatableText &line : text) {
             const auto it = applied.find(line.key);
             if (it == applied.end())
@@ -401,6 +993,8 @@ public:
             if (line.key.file == kOwnTextFile) {
                 if (!ownTextFits(it->second))
                     out.push_back({line.key, "a line here can't hold a line's end or a tab: shown in English"});
+                else if (auto detail = rooms.told(line.key.key, it->second))
+                    out.push_back({line.key, std::move(*detail)});
                 continue;
             }
             if (line.key.file == kHelpTextFile) {

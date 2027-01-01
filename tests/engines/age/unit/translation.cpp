@@ -195,6 +195,110 @@ void testCuts(const std::filesystem::path &) {
                    }));
 }
 
+// Reluva's own lines held where they're drawn (T69): each just fitting,
+// and one letter, pixel or row more.
+void testOwnRooms(const std::filesystem::path &tmp) {
+    const auto adapter = translationAdapter();
+    auto toldOf = [&](const Archive &files, const std::map<std::string, std::string> &words) {
+        std::vector<TranslatableText> text;
+        std::map<TranslationKey, std::string> applied;
+        for (const auto &[english, translation] : words) {
+            text.push_back({{"reluva.txt", english, ""}, english, std::string(kTranslationFont)});
+            applied[{"reluva.txt", english, ""}] = translation;
+        }
+        std::vector<std::string> out;
+        for (const TranslationOverflow &o : adapter->overlong(files, text, applied))
+            out.push_back(o.key.key);
+        return out;
+    };
+    const DirectoryArchive none;
+    auto told = [&](const std::map<std::string, std::string> &words) { return toldOf(none, words); };
+    auto repeat = [](std::string_view s, size_t n) {
+        std::string out;
+        for (size_t i = 0; i < n; ++i)
+            out += s;
+        return out;
+    };
+    // From x 432 to the screen's edge: 34 letters.
+    CHECK(told({{"Enter: change it", std::string(34, 'x')}}).empty());
+    CHECK(told({{"Enter: change it", std::string(35, 'x')}}) == std::vector<std::string>{"Enter: change it"});
+    // At scale 2 from x 4: 53.
+    CHECK(told({{"POLICE CHASING", std::string(53, 'x')}}).empty());
+    CHECK(told({{"POLICE CHASING", std::string(54, 'x')}}).size() == 1);
+    // A driver's name of 20 in the main menu's list, 42 to its buttons.
+    CHECK(told({{"%1 (Pro)", "%1" + std::string(22, 'x')}}).empty());
+    CHECK(told({{"%1 (Pro)", "%1" + std::string(23, 'x')}}).size() == 1);
+    // In "%1, %2" with the longest weather, in the lobby's 36.
+    CHECK(told({{"Morning", std::string(28, 'x')}}).empty());
+    CHECK(told({{"Morning", std::string(29, 'x')}}).size() == 1);
+    CHECK(told({{"Morning", std::string(20, 'x')}, {"Cloudy", std::string(14, 'y')}}).empty());
+    CHECK(told({{"Morning", std::string(20, 'x')}, {"Cloudy", std::string(15, 'y')}}).size() == 2);
+    // The cruise's, centred at scale 4 by bytes: 26 of them.
+    CHECK(told({{"Busted!", std::string(26, 'x')}}).empty());
+    CHECK(told({{"Busted!", std::string(27, 'x')}}).size() == 1);
+    CHECK(told({{"Busted!", repeat("\xc3\xa9", 13)}}).empty());
+    CHECK(told({{"Busted!", repeat("\xc3\xa9", 14)}}).size() == 1);
+    // The message box: rows of 38, four of them.
+    CHECK(told({{"The network is not available", std::string(38, 'x')}}).empty());
+    CHECK(told({{"The network is not available", std::string(39, 'x')}}).size() == 1);
+    const std::string row(38, 'x');
+    CHECK(told({{"The network is not available", row + " " + row + " " + row + " " + row}}).empty());
+    CHECK(told({{"The network is not available", row + " " + row + " " + row + " " + row + " x"}}).size() == 1);
+    // A heading's words inside their columns, and the whole in the lobby's 58.
+    const std::string players = "Player          Car                 Team      Ready  Ping";
+    const std::string rest = players.substr(16);
+    CHECK(told({{players, std::string(15, 'x') + " " + rest}}).empty());
+    CHECK(told({{players, std::string(16, 'x') + rest}}) == std::vector<std::string>{players});
+    CHECK(told({{players, players + "x"}}).empty());
+    CHECK(told({{players, players + "xx"}}).size() == 1);
+    // Already past the first key's column in English: held to its 12.
+    CHECK(told({{"Keypad Enter", std::string(12, 'x')}}).empty());
+    CHECK(told({{"Keypad Enter", std::string(13, 'x')}}).size() == 1);
+    CHECK(told({{"Keypad Enter", "Keypad Enter"}, {"Press a key", std::string(11, 'x')}}).empty());
+    CHECK(told({{"Press a key", std::string(12, 'x')}}).size() == 1);
+    // A help's button, centred: 80 wide.
+    CHECK(told({{"Back", std::string(13, 'x')}}).empty());
+    CHECK(told({{"Back", std::string(14, 'x')}}).size() == 1);
+    // Never drawn in MM2.
+    CHECK(told({{"Contents", std::string(200, 'x')}}).empty());
+
+    // A widget.csv box's width less 6, only where the game's files have it.
+    std::filesystem::create_directories(tmp / "game" / "tune");
+    CHECK(writeFile(tmp / "game" / "tune" / "widget.csv", bytesOf("MENU NAME,ID,WIDGET NAME,ID,X,Y,W,H,DESC\r\n"
+                                                                  "Garage Menu,8,TRANSMISSION,14,404,348,123,21,\r\n"
+                                                                  "Garage Menu,8,CAR COLOR,2,404,315,205,19,\r\n"
+                                                                  "Main Menu,1,DRIVER NAME,4,177,128,205,24,\r\n"
+                                                                  "Single Race Menu,7,RACE NAME,4,404,66,205,24,\r\n"
+                                                                  "Crash Course,39,CRASH NAME,1,404,150,205,24,\r\n"
+                                                                  "Audio Options,3,DEVICE,7,404,66,205,29,\r\n"
+                                                                  "Graphics Options,4,DISPLAY,7,404,66,205,24,\r\n"
+                                                                  "AboutMenu Menu,34,PID Label,2,130,180,300,18,\r\n"
+                                                                  "Host Race Menu,11,LIMIT VALUE,16,526,171,81,19,\r\n"
+                                                                  "Host Race Menu,11,TIME,25,404,314,123,24,\r\n"
+                                                                  "Host Race Menu,11,WEATHER,28,404,347,123,21,\r\n")));
+    DirectoryArchive game;
+    CHECK(!game.open(tmp / "game"));
+    CHECK(toldOf(game, {{"Manual", std::string(19, 'x')}}).empty());
+    CHECK(toldOf(game, {{"Manual", std::string(20, 'x')}}).size() == 1);
+    CHECK(told({{"Manual", std::string(20, 'x')}}).empty());
+
+    // Every line of Reluva's own is held somewhere, or is one MM2 never draws.
+    std::vector<std::string> all;
+    for (const std::string_view line : ownLines())
+        all.emplace_back(line);
+    std::map<std::string, std::string> each;
+    for (const std::string &line : all)
+        each[line] = line + std::string(120, 'x') + " " + std::string(120, 'x');
+    const auto everyOne = toldOf(game, each);
+    CHECK(everyOne.size() == all.size() - 12);
+    for (const std::string &line : all)
+        if (std::find(everyOne.begin(), everyOne.end(), line) == everyOne.end())
+            CHECK(line == "Contents" || line == "Index" || line == "Find" || line == "Type a keyword" ||
+                  line == "Search help text" || line == "No matching topics" || line == "Save for Print" ||
+                  line == "Tab/Enter: follow link" || line == "Saved for print" || line == "Couldn't save for print" ||
+                  line == "Open this HTML file in a browser and choose Print." || line == "Done");
+}
+
 void testFillStrings(const std::filesystem::path &) {
     const auto adapter = translationAdapter();
     std::vector<uint8_t> out;
@@ -495,5 +599,6 @@ static const reluva::test::Suite kSuite("age.unit.translation", {
                                                                     {"fill help", testFillHelp},
                                                                     {"fill rewards", testFillRewards},
                                                                     {"cuts", testCuts},
+                                                                    {"own rooms", testOwnRooms},
                                                                     {"say", testSay},
                                                                 });
