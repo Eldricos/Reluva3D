@@ -281,6 +281,40 @@ void testRibbons(const std::filesystem::path &) {
     CHECK(glowing[0].batches.size() == 1 && glowing[0].batches[0].adds && glowing[0].batches[0].blended);
 }
 
+void testBacks(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    scene.stage(1).active = true;
+    Scene::Material water;
+    water.slide = {0.25f, -0.5f};
+    Scene::Object o;
+    o.materials = {scene.addMaterial(water)};
+    o.parts = {{}};
+    ShapeCorners corners;
+    corners.places = {{0, 0, 4}, {1, 1, 4}, {1, 0, 4}};
+    corners.uvs = {{0, 0}, {1, 1}, {1, 0}};
+    ShapeLines lines;
+    lines.triangles = {0, 1, 2};
+    o.corners = {corners};
+    o.lines = {lines};
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.object = scene.addObject(o);
+    const uint32_t number = scene.addInstance(i);
+    const auto shown = [&] {
+        const std::vector<SceneView> views = scene.views();
+        return views.empty() || views[0].batches.empty() ? std::vector<SceneVertex>() : views[0].batches[0].vertices;
+    };
+    const size_t before = shown().size();
+    scene.instance(number)->backwards = true;
+    CHECK(before + shown().size() == 3);
+    scene.instance(number)->backwards = before == 0;
+    // Six frames on, its picture has slid one and a half times across.
+    scene.setTextureFrame(6);
+    CHECK(shown().size() == 3 && shown()[0].uv[0] == 0.5f && shown()[0].uv[1] == 0);
+}
+
 void testBounds(const std::filesystem::path &) {
     const GameFiles files;
     Scene scene(files);
@@ -449,6 +483,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText}
                                                               {"shapes", testShapes},
                                                               {"lines", testLines},
                                                               {"ribbons", testRibbons},
+                                                              {"backs", testBacks},
                                                               {"bounds", testBounds},
                                                               {"files", testFiles},
                                                               {"draw", testDraw}});

@@ -90,6 +90,11 @@ void PictureCommands::addStages() {
     // The older way to say where the camera is, which the sounds go by.
     for (const uint32_t command : {0x140001u, 0x14000au})
         _machine.setCommand(kRender, command, nothing);
+    // Lights and colours of before, which the program ignores (0x58c5e0).
+    for (const uint32_t command : {0x11000au, 0x11000fu, 0x110010u, 0x1e0000u, 0x1e000au})
+        _machine.setCommand(kRender, command, nothing);
+    _machine.setCommand(kRender, 0x1e0014, [this](ScriptCall &c) { _scene.setDetail(c.number(0)); });
+    _machine.setCommand(kRender, 0x1e001e, [this](ScriptCall &c) { _scene.setTextureFrame(c.number(0)); });
     _machine.setSystemVariable(kStages, 100, [] { return 1; }); // whether there's a 3D card
 
     _machine.setCommand(kStages, 0x50000,
@@ -172,9 +177,24 @@ void PictureCommands::addLights() {
         if (Scene::Light *l = _scene.light(c.bits(0)))
             l->colour = colourOf(c.bits(kPart));
     });
-    _machine.setCommand(kLight, 0xa000a, [this](ScriptCall &c) {
-        if (Scene::Light *l = _scene.light(c.bits(0)))
-            l->place = vectorOf(c.at(kPart));
+    _machine.setCommand(kLight, 0xa0006, [this](ScriptCall &c) {
+        if (Scene::Light *l = _scene.light(c.bits(0))) {
+            l->colour = colourOf(c.bits(kPart));
+            for (size_t i = 0; i < 3; ++i)
+                l->colour[i] *= c.number(2 * kPart);
+        }
+    });
+    // Where it is, or for a directional one where it shines to.
+    for (const uint32_t command : {0xa0000u, 0xa000au})
+        _machine.setCommand(kLight, command, [this](ScriptCall &c) {
+            if (Scene::Light *l = _scene.light(c.bits(0)))
+                l->place = vectorOf(c.at(kPart));
+        });
+    _machine.setCommand(kLight, 0xa000f, [this](ScriptCall &c) {
+        if (Scene::Light *l = _scene.light(c.bits(0))) {
+            l->inner = c.number(kPart);
+            l->outer = c.number(2 * kPart);
+        }
     });
 }
 
@@ -345,6 +365,7 @@ void PictureCommands::addInstances() {
     change(0xf001e,
            [this](ScriptCall &c, Scene::Instance &i) { i.animation = _scene.animationOf(pathOf(c.bits(kPart))); });
     change(0x140005, [](ScriptCall &c, Scene::Instance &i) { i.materials[c.bits(kPart)] = c.bits(2 * kPart); });
+    change(0x140016, [](ScriptCall &c, Scene::Instance &i) { i.backwards = c.bits(kPart); });
     change(0x140014, [](ScriptCall &c, Scene::Instance &i) { i.testDepth = c.bits(kPart); });
     change(0x14001e, [](ScriptCall &c, Scene::Instance &i) { i.fade = c.number(kPart); });
 }

@@ -129,6 +129,7 @@ Model::Vec3 Placed::seen(const Model::Vec3 &v) const {
 struct Scene::Shown {
     SceneBatch batch;
     float distance = 0;
+    bool backwards = false; ///< It's the triangles seen from their backs that show.
 
     /** Those of the triangles that are seen from their front. */
     void add(const std::vector<SceneVertex> &vertices, const std::vector<uint16_t> &triangles, bool bothSides,
@@ -138,7 +139,7 @@ struct Scene::Shown {
                 continue;
             const std::array<const SceneVertex *, 3> corner = {&vertices[triangles[t]], &vertices[triangles[t + 1]],
                                                                &vertices[triangles[t + 2]]};
-            if (!bothSides && turnedTo(corner[0]->place, corner[1]->place, corner[2]->place, flat) > 0)
+            if (!bothSides && (turnedTo(corner[0]->place, corner[1]->place, corner[2]->place, flat) > 0) != backwards)
                 continue;
             for (const SceneVertex *v : corner)
                 batch.vertices.push_back(*v);
@@ -227,9 +228,10 @@ struct Scene::Shown {
 
     /** If there's any of it. */
     void addTo(std::vector<Shown> &out) {
-        // By its picture's name, whatever its material says (0x724f8c).
+        // By its picture's name, whatever its material says (0x724f70).
         if (isAdded(batch.texture))
             batch.adds = batch.blended = true;
+        batch.keyed = batch.keyed || isKeyed(batch.texture);
         if (batch.vertices.empty())
             return;
         for (const SceneVertex &v : batch.vertices)
@@ -499,6 +501,11 @@ Placed Scene::mountOf(const Instance &instance, uint32_t mount) const {
     return out;
 }
 
+std::array<float, 2> Scene::slidBy(const Material &material) const {
+    // By the part of a picture that's left over (0x6d8511).
+    return {std::fmod(_textureFrame * material.slide[0], 1.0f), std::fmod(_textureFrame * material.slide[1], 1.0f)};
+}
+
 void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const {
     const Model *near = modelOf(instance);
     if (!near)
@@ -508,7 +515,7 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
     const Model::Vec3 away = less(instance.placed.place, seen.camera.place);
     for (const Instance::Further &f : instance.further)
         if (const Model *m = this->model(f.model);
-            m && dot(away, away) >= f.squared && m->joints.size() == near->joints.size())
+            m && dot(away, away) >= f.squared * _detail * _detail && m->joints.size() == near->joints.size())
             shows = m;
     const Model &model = *shows;
     const std::vector<JointPose> pose = poseOfInstance(instance, model);
@@ -542,12 +549,13 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
         colour[3] *= instance.fade;
         shown.batch.blended = shown.batch.blended || instance.fade < 1;
 
+        const std::array<float, 2> slid = instead ? slidBy(*instead) : std::array<float, 2>{};
         const std::vector<PlacedVertex> placed = placeVertices(model, part, pose);
         std::vector<SceneVertex> vertices(placed.size());
         for (size_t v = 0; v < placed.size(); ++v) {
             const Model::Vec3 at = instance.placed.at(placed[v].place);
             vertices[v].place = seen.camera.seen(at);
-            vertices[v].uv = list.vertices[v].uv;
+            vertices[v].uv = {list.vertices[v].uv[0] + slid[0], list.vertices[v].uv[1] + slid[1]};
             SceneColour own = colour;
             if (instance.shaded && _shade.columns > 0)
                 std::fill_n(own.begin(), 3, _shade.at(at));
@@ -555,6 +563,7 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
             if (list.hasNormals)
                 vertices[v].colour = lit(instance, own, instead, at, unit(instance.placed.turned(placed[v].normal)));
         }
+        shown.backwards = instance.backwards;
         shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides, seen.flat);
         shown.addTo(out);
     }
@@ -578,6 +587,7 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
             shown.batch.texture = material->texture;
             shown.batch.adds = material->adds;
         }
+        const std::array<float, 2> slid = material ? slidBy(*material) : std::array<float, 2>{};
         std::vector<SceneVertex> vertices(corners.places.size());
         for (size_t v = 0; v < vertices.size(); ++v) {
             SceneVertex &vertex = vertices[v];
@@ -585,6 +595,8 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
             vertex.place = seen.camera.seen(at);
             if (!corners.uvs.empty())
                 vertex.uv = corners.uvs[std::min(v, corners.uvs.size() - 1)];
+            for (size_t k = 0; k < 2; ++k)
+                vertex.uv[k] += slid[k];
             if (!corners.colours.empty())
                 vertex.colour = corners.colours[std::min(v, corners.colours.size() - 1)];
             if (material) {
@@ -595,6 +607,7 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
             }
             vertex.colour[3] *= instance.fade;
         }
+        shown.backwards = instance.backwards;
         shown.add(vertices, lines.triangles, material && material->bothSides, seen.flat);
         for (size_t i = 0; i + 1 < lines.lines.size(); i += 2)
             if (lines.lines[i] < vertices.size() && lines.lines[i + 1] < vertices.size())
@@ -610,6 +623,9 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
     }
 }
 
+bool isKeyed(const std::string &picture) {
+    return text::toLower(picture).starts_with("ck_");
+}
 bool isAdded(const std::string &picture) {
     return text::toLower(picture).starts_with("ad_");
 }

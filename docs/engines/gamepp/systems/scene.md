@@ -47,6 +47,9 @@ radii *i* and *o* gives at a distance *d*, up to *o*:
 *(inferred)*: it's Direct3D's own form, and agrees with the hosted game's
 picture for the front end's two, which have *i* = 0.
 
+A light can be moved (`0xa0000`), given other radii (`0xa000f`), or a
+colour and how many times it (`0xa0006` *(inferred)*).
+
 A Color is four bytes, red first; red, green and blue go to 127, alpha to
 255 (0x8703f0 is white). In a flat object they're doubled, so that 127 is
 254 of 255.
@@ -63,7 +66,9 @@ sides ([rto.md](../formats/rto.md#a-material)).
 An instance can show an object (`0x220`) instead: a file's model, or a
 list of parts, each some corners, how they're joined, and a material. It
 can have further models, each from a distance of the camera on, given
-squared.
+squared. The distances are times the detail that the player's options set
+(`0x389`/`0x1e0014`, 0x862748). `0x21f`/`0x140016` has the triangles facing
+away drawn instead, for what a script has mirrored.
 
 What moves it is an animation (`0x222`) of up to two others: the first,
 the second, or both mixed, by how much of the second. Each has its own
@@ -114,7 +119,9 @@ as large as before.
 A material (`0x223`) has a colour, one for the light from all round, one
 of its own light, a texture, and how it's laid over what's behind: by its
 alpha, or added to it, which a picture's name alone can say
-([radar.md](radar.md#pictures-by-their-names)). A shape has no normals, so one that's lit takes
+([radar.md](radar.md#pictures-by-their-names)). Its picture can slide, as
+water's does (`0x223`/`0xf0008`): so much across and down in a frame of the
+textures' own clock, which a script sets (`0x389`/`0x1e001e`, 0x6d8511). A shape has no normals, so one that's lit takes
 only the light from all round *(inferred)*.
 
 How much of the light reaches an instance (`0x21f`/`0x140041`) is taken as

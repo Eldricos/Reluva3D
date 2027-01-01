@@ -56,6 +56,7 @@ struct SceneBatch {
 };
 /** Whether a picture is added to what's behind it, by how its name starts (0x724f8c). */
 bool isAdded(const std::string &picture);
+bool isKeyed(const std::string &picture);
 /** Whether a picture is how much of a colour shows, by its name's start too (0x67f286). */
 bool isBrightAsAlpha(const std::string &picture);
 /** Whether it's how much black shows, by how dark it is: the same way (0x725006). */
@@ -100,7 +101,8 @@ public:
         bool blended = false;
         bool adds = false; ///< To what's behind it.
         bool bothSides = false;
-        bool isLit = false; ///< For a shape without normals: it goes dark, but for the light from all round.
+        std::array<float, 2> slide{}; ///< How far across and down its picture moves in one of setTextureFrame's.
+        bool isLit = false;           ///< For a shape without normals: it goes dark, but for the light from all round.
     };
     /** A part of a flat object, shown by itself. */
     struct Group {
@@ -163,8 +165,9 @@ public:
         float frame = 0;
         float fade = 1;
         bool testDepth = true;
-        bool shaded = false;   ///< Lit by the shade rather than its own colours.
-        bool measured = false; ///< Its bounds are to be known.
+        bool shaded = false;    ///< Lit by the shade rather than its own colours.
+        bool backwards = false; ///< Its triangles are seen from their backs.
+        bool measured = false;  ///< Its bounds are to be known.
         Placed placed;
         std::map<uint32_t, uint32_t> materials; ///< Instead of the model's, by their numbers in it.
     };
@@ -258,6 +261,11 @@ public:
      */
     std::optional<std::array<float, 4>> boundsOf(const Instance &instance, int32_t to) const;
 
+    /** How much further off models keep their detail: their distances for having less are multiplied by it. */
+    void setDetail(float detail) { _detail = detail; }
+    /** How far the pictures that slide have got, for all of them (Material::slide). */
+    void setTextureFrame(float frame) { _textureFrame = frame; }
+
     /** What scripts still have the numbers of. */
     struct Kept {
         std::set<uint32_t> instances{};
@@ -280,6 +288,7 @@ private:
     struct Shown;
     /** Whatever it is that the instance shows. */
     void addShown(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
+    std::array<float, 2> slidBy(const Material &material) const;
     void addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
     void addObject(const Instance &instance, const Object &object, const Stage &seen, std::vector<Shown> &out) const;
     void addFlat(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;
@@ -292,6 +301,8 @@ private:
 
     const GameFiles &_files;
     std::map<int32_t, Stage> _stages;
+    float _detail = 1;
+    float _textureFrame = 0;
     std::vector<Light> _lights;
     std::vector<Material> _materials;
     std::vector<Flat> _flats;

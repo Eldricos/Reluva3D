@@ -176,6 +176,7 @@ void ModelCommands::addInstances() {
     change(0xa000f, [](ScriptCall &, Scene::Instance &i) { i.placed = {}; });
     change(0xf0000, [](ScriptCall &c, Scene::Instance &i) { i.object = c.bits(kPart); });
     change(0xf0019, [](ScriptCall &c, Scene::Instance &i) { i.motion = c.bits(kPart); });
+    change(0xf0023, [](ScriptCall &, Scene::Instance &i) { i.animation = i.motion = 0; });
     change(0xf0032, [](ScriptCall &c, Scene::Instance &i) { i.further.resize(std::min(c.bits(kPart), kMostParts)); });
     change(0xf003c, [this](ScriptCall &c, Scene::Instance &i) {
         if (const uint32_t which = c.bits(kPart); which < i.further.size())
@@ -263,6 +264,7 @@ void ModelCommands::addPlaces() {
             putVector(out + 3 * i, {right ? high[0] : low[0], i >= 4 ? high[1] : low[1], ahead ? high[2] : low[2]});
         }
     });
+    _machine.setCommand(kAnimationFile, 0x0, [](ScriptCall &) {}); // ready for the card, which here it always is
     _machine.setCommand(kAnimationFile, 0x5, [this](ScriptCall &c) {
         const Animation *a = _scene.animation(_scene.animationOf(pathOf(c.bits(0))));
         *c.at(kPart) = a ? uint32_t(a->frames.size()) : 0;
@@ -357,6 +359,8 @@ void ModelCommands::addMaterials() {
     change(0xa000a, [](ScriptCall &, Scene::Material &) {}); // the shine, which isn't drawn
     change(0xa000f, [](ScriptCall &c, Scene::Material &m) { m.emissive = colourOf(c.bits(kPart)); });
     change(0xa0014, [](ScriptCall &c, Scene::Material &m) { m.isLit = c.bits(kPart); });
+    change(0x5000f, [](ScriptCall &, Scene::Material &) {}); // whether it has the shine
+    change(0xf0008, [](ScriptCall &c, Scene::Material &m) { m.slide = {c.number(kPart), c.number(2 * kPart)}; });
     change(0xf0000, [this](ScriptCall &c, Scene::Material &m) {
         const ScriptResource *r = _machine.templates().resource(c.bits(kPart));
         m.texture = r ? r->file : std::string();
