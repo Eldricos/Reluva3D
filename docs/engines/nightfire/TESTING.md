@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `nightfire.unit.archive` | The game's archive, on archives built in the test: a two-level tree with a stored file, a compressed one (a zlib stream of two stored deflate blocks) and an empty folder, every file read back, with its offset, the folders, the depth and the directory's digest; names in any case, with `/` or `\` between folders, folders not taken for files; refused with the reason given: a bad header, a file too short for one, a byte of a name changed (the digest), a trailer not giving 16, cut short in the data and in the directory, a name running past the end of the file and into the trailer, a name over 255 characters, a stored file's sizes differing, stored sizes not filling the data, a wrong name pool, a compressed flag of 2, an unpacked size deflate can't reach, a folder without a name, names `..` and with a `\`, folders nested 33 deep (32 opens); opened but its compressed file refused, named: a bad zlib header, a changed byte (the Adler-32), a reserved block type, an unpacked size one more and one less than the stream's; the game's files from an install (`Bond/Assets.007` in capitals), a loose file winning over the archive's of the same name in another case, the archive's own and a loose one alone read, the archive itself among the loose files, the loose files alone without the archive, and a damaged archive or no `bond` folder failing with nothing left open; and 300 damaged copies refused or read without harm |
+| `nightfire.unit.blocks` | The native block fits, on made-up blocks and tables: other steps and other colours left to the routine; one alpha, its ends met and the fit stopped before a pass, its instructions counted by the routine's stretches, the x87 stack as it was and the last compare's codes left; half 0 and half 1 fitted at once; six steps leaving 0 and 1 to their own, the ends as they start; a spread of alphas in 6 and 8 steps, at 53 bits and 24, the ends' bits and the instructions as the fits work them out; one colour, the box with no size; black and white along the box's diagonal, the last colour at the last step; red against green along the other, the green ends swapped; a spread of colours in 3 and 4, at 53 bits and 24, likewise; and code other than the renderer's, at a moved base, left as it is in each mode |
 | `nightfire.unit.detection` | Recognising the game's releases: the engine registered; nothing in an empty folder; the four key files with made-up contents found as an unknown release, not as 1.0; nothing found with any one of the four left out, `Bond.exe` there; nothing found a folder down, or with `bond/`'s files laid out at the top; names in any letter case, folders' too; its icon candidates, `Bond.exe` then `engine.dll`, and none for another game |
 | `nightfire.unit.gate` | The gate's sums, on made-up measurements: percentiles by the nearest rank, of values out of order, the smallest at 0 and the largest at 1, fractions outside them taken to them, 0 of none, a single value at every rank; `-mode`'s sizes, 1 to 4096 by 1 to 4096, refused with a side missing, 0, over 4096, a letter, a sign, a leading 0, a capital X, a third side or nothing; the capability profiles and the draw threads by name, both ways, and unknown ones refused; the report's text whole: the run's settings, the load on both clocks, the window's frames a second and instructions, the frames' size, the percentiles and worst, each part of the split a frame from the window's first snapshot to its last, the draw threads and mixing, the draws, the underruns and stale blocks, the instructions a frame by module, a module that ran none left out; without sound, underruns not counted; a GPU asked for and not found said so, and not when it was; the refusals by name, and none; the techniques most first, ties by name |
 | `nightfire.unit.host` | The host, on made-up DLLs (the emulator's test DLL at the bases the game's modules ask for): the placement rule, the first room at or above a base in 64 KB steps, a base off a boundary taken to the next, no room before the end; the launcher's seven modules mapped in its order, `engine.dll` at 0x43000000, `RenderD3D.dll` moved past its image to 0x44bb0000, the three that share 0x10000000 with `Platform.dll` one after another from 0x10010000, `GUI.dll` at its own base, in a 2 GiB space; the start stopping, as the made-up `Platform.dll` has no memory bank, before the renderer, a map asked for or any frame, with the engine's heap at 0x20000000; a module missing from the install refused, naming it; the CD key: one of 1 to 255 characters with no blank at either end taken, an empty one, a blank one, one of 256 and one with a blank at an end not, and the game not started without one, saying why, before any instruction runs; the registry's region, `EN` as text, and the six display values as DWORDs, the size given, vertical sync off from Reluva's setting and on without it, a desktop with room for the window, and the region read as the engine reads it; files written to the install's `bond/`, the current folder and the drive's root, and to the per-user folder, all in the save folder and none in the install, the current folder the drive's root, an install's file read in another letter case, and a copy written over it read back first, the install's own unchanged; Winsock started as the engine starts it (version 1.1), a socket made, bound and set not to block, a datagram sent and lost, nothing to receive, the machine's own name found at 127.0.0.1 and another name not, a connection refused, the sockets closed and Winsock stopped; and the offline network itself: a port taken, an address no interface has, a port given for port 0, the bytes lost counted, a closed socket refused; measuring: nothing measured unless asked, the split empty and the snapshot's instructions the host's; asked, with the sound, native code for the blocks off, one texture and one thread, Direct3D's measures there and the DllMains' time the program's code's, no underruns and no map's command |
@@ -219,6 +220,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-01 | English 1.0 | Linux | The gate's third round of remedies in a container ([round 3](#the-gates-measurements-in-a-container-round-3)): the drives' questions to the file system cut, untested on Windows; the music's start found to be the game's own thread's work; `RenderD3D.dll`'s block fits run natively, every call of `m1_austria01`'s and `m7_island03`'s loads checked against the routines with `-texture-blocks compare`, the loads from 25.4 seconds to 21.1 and from 39.7 to 32.0; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, on a slower day |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's set after round 2 ([round 2](#the-gate-on-the-reference-machine-round-2)): `m1_austria01` 27.9 frames a second, `m4_infiltrate05` 53.1, without pixel shaders 30.3 and 58.8; the worst frames the autosave's file calls and the music's start; `m7_island03`'s load 38.5 seconds |
 | 2027-01-01 | English 1.0 | Linux | The gate's second round of remedies in a container ([round 2](#the-gates-measurements-in-a-container-round-2)): the worst frames' stand-ins named, folders' names kept; a windowed `Present` shown a `Present` late; on a software Vulkan device, vertex shaders on the draw threads for the GPU; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, `m1_austria01` 25.6 frames a second, `m4_infiltrate05` 50.1 |
 | 2027-01-01 | English 1.0 | Linux | The gate's remedies in a container ([after the remedies](#the-gates-measurements-in-a-container-after-the-remedies)): vertices shaded on the draw threads, the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end; the slowest frames listed; the loads' hot code in `RenderD3D.dll` found by page |
@@ -789,3 +791,93 @@ Loads: `m1_austria01` 25.4 seconds with native code for the blocks,
 - **What this names next:** Reluva's file calls on Windows; whether the
   music's thread can run beside the game's; then the loads. The gate's
   worst frame is kept as it is, one-off events counted.
+
+#### The gate's measurements in a container, round 3
+
+2027-01-01, indicative only: the same kind of 4-thread Linux container
+and build as [round 2](#the-gates-measurements-in-a-container-round-2),
+the remedies the [reference machine's round 2](#the-gate-on-the-reference-machine-round-2)
+names. On the instruction clock, 200 frames of `m1_austria01` and 260
+of `m4_infiltrate05` gave the same checksums of their pixels before
+and after each, and the `level` step its record.
+
+- **Reluva's file calls, for Windows:** the drives now ask the host's
+  file system as little as they can, as each question costs tens of
+  microseconds on Windows ([windows.md](../../common/x86/windows.md)).
+  On Windows and macOS, whose file systems ignore case, a folder's
+  names once read are taken without asking again. `-slowest` gives each
+  frame's files opened, paths asked about and folders read, searched
+  and made. In the container, with the Windows and macOS way tried:
+  the autosave asked 70 questions of the file system and read 3
+  folders, where that way had asked 257 and read 20; the music's start
+  searched 1 folder, not 36, and asked 107 questions, not 394 (Linux's
+  own way, which still looks at folders' times, 375). `CloseHandle` is
+  `fclose`, with nothing flushed to the disk; the 7 to 55 ms it took on
+  the reference machine may be Windows Defender scanning the file just
+  written, which isn't worked around. **Untested on Windows.**
+- **The music's start:** the 19.7 million instructions of `vorbis.dll`
+  in that frame run on the game's own thread. Counted by thread, frame
+  68 of `m1_austria01` (on the wall clock) ran 36.8 million
+  instructions on the main thread, and the two threads the game had
+  just made, above normal priority, 17 each, as they waited in
+  `MsgWaitForMultipleObjects`. One of them then decodes as the music
+  plays, 13.9 million instructions over frames 68 to 100, about 4
+  million every few frames *(inferred)*, taking its turns from the
+  main thread by its priority. Reluva runs guest threads one at a time
+  on its one processor, by design: one set of registers and one cache
+  of decoded and native code, stand-ins whose state isn't guarded, and
+  memory with no rules for two writers, so that on the instruction
+  clock every run is the same. To run a thread beside the game's would
+  take a second processor core over the same memory, the stand-ins
+  locked, the cache's invalidation made safe between the two, and the
+  instruction clock still running them one at a time: too much for
+  this round. Nothing was changed; had it been, the decoding thread's
+  turns would save about 20 ms in the frames it decodes in, and the
+  start nothing, as that's the game's own thread's work. The start's
+  `FindFirstFileA` and `CreateFileA` are Reluva's lookups, cut as above.
+- **The loads:** the renderer's two routines that fit a block's alphas
+  and colours as it compresses its textures now run natively,
+  bit for bit as in the emulator, checked so on every call of
+  `m1_austria01`'s and `m7_island03`'s loads with `-texture-blocks
+  compare` ([research/texture-blocks.md](research/texture-blocks.md)):
+
+  | Load | Routines run (`-texture-blocks emulated`) | Native | Their calls |
+  |---|---|---|---|
+  | `m1_austria01` | 25.4 seconds | 21.1 | 808,954 |
+  | `m7_island03` | 39.7 seconds | 32.0 | 1,295,642 |
+
+  The instructions counted are the same either way. On the
+  instruction clock the routine runs where a thread's slice comes among
+  its instructions, a fifth of the calls. What's left of the loads is
+  the rest of the game's code, with the 2.2 billion instructions of
+  `m1_austria01`'s in the next page of `RenderD3D.dll`'s, not looked
+  at in this round.
+- **The pixel-shader draws on the processor:** not done in this round.
+- **The whole set again** (`-gate`, sound on), beside
+  [round 2's](#the-gates-measurements-in-a-container-round-2) (another
+  day):
+
+  | Run | Frames a second, round 2 and now | Median, 99th, worst (ms), now |
+  |---|---|---|
+  | `m1_austria01`, 640×480, all | 25.6, 18.9 | 50.1, 101.6, 184.1 |
+  | `m4_infiltrate05`, 640×480, all | 50.1, 34.0 | 28.5, 40.7, 53.6 |
+  | `m1_austria01`, no pixel shaders | 27.0, 20.8 | 46.0, 85.8, 185.9 |
+  | `m4_infiltrate05`, no pixel shaders | 43.6, 32.7 | 29.7, 42.9, 48.8 |
+  | `m1_austria01`, one texture | 25.0, 16.9 | 56.9, 109.4, 210.6 |
+  | `m4_infiltrate05`, one texture | 21.2, 16.8 | 58.3, 77.7, 121.8 |
+  | `m1_austria01`, 1024×768, all | 13.1, 9.6 | 102.2, 229.1, 252.8 |
+  | `m4_infiltrate05`, 1024×768, all | 20.9, 13.9 | 71.1, 93.5, 158.2 |
+  | `m1_austria01`, `-draw gpu` | 8.7, 6.2 | 162.8, 206.4, 214.2 |
+  | `m4_infiltrate05`, `-draw gpu` | 17.2, 14.0 | 72.0, 97.5, 100.9 |
+
+  The container was slower that day, not the build: `m1_austria01`
+  with the build before this round gave 21.5 frames a second (300
+  frames, sound on) where round 2's gave 25.6, and the game's code ran
+  at 149 million instructions a second in the first run. So the set
+  isn't to be compared with round 2's run by run. Loads:
+  `m1_austria01` 23.7 seconds with native code for the blocks, 72.5
+  without; `m7_island03` 31.2 and 100.2 (round 2's: 23.5 and 70.0,
+  36.9 and 110.4). No underruns. The slowest frame of
+  `m1_austria01`'s first run is the music's start, 133.9 ms of the
+  game's code; its autosave asked 379 questions of the file system and
+  read 11 folders for names, on Linux's way.

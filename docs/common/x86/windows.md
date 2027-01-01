@@ -412,7 +412,10 @@ a host folder:
   questions, folders read, searched and made, and files opened, by
   every process. Nightfire's autosave, with the Windows and macOS way
   tried in a Linux container, asked 70 questions and read 3 folders,
-  where that way had asked 257 and read 20 before;
+  where that way had asked 257 and read 20 before. A file closed after
+  it's written (`CloseHandle` is `fclose`, with no flush to the disk)
+  can still take milliseconds on Windows, as Windows Defender may scan it
+  then; that's the system's, and isn't worked around;
 - a path stays on its drive: `..` at the top is the top, as on Windows,
   and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own

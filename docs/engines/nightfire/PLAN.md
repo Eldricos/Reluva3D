@@ -176,7 +176,15 @@ Each phase ends with something that runs, is tested and is committed.
      no-go
      ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-2)).
      Next: Reluva's file calls on Windows, the music's thread, then the
-     loads.
+     loads. **Round 3, in the container:** the drives ask the host's
+     file system as little as they can, a folder's names once read
+     taken without asking on Windows, untested there; the music's start
+     is the game's own thread's work, and guest threads run one at a
+     time by design, so left as it is; `RenderD3D.dll`'s two block fits
+     run natively, bit for bit, checked on every call of two maps'
+     loads, `m7_island03`'s load from 39.7 seconds to 32.0 there
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-3)).
+     Next: the gate again on the reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
