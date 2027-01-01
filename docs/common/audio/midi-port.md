@@ -77,7 +77,7 @@ once (`snd_seq_event_output_direct`).
   - message lengths;
   - the choice: an output that isn't there gives the engine's own
     instruments and an error; the first output, where this machine has
-    one;
+    one and it opens (Windows' CI machine lists its GS synthesizer);
   - the launcher's rows, the output's needed only by its choice.
 - `tests/common/midi_out.cpp` (`common.unit.midi_out`, *port*): a
   program's midiOutShortMsg, running status and midiOutLongMsg through

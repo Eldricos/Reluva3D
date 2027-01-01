@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -98,10 +99,13 @@ void testChoice() {
     CHECK(none && !none.message.empty());
     CHECK(chosen && !chosen->port() && chosen->frequencyModulation());
     const Error first = choice::instruments({{settings::kMidiSynth, choice::kPort}}, choice::kGeneral, chosen);
-    if (outputs.empty()) {
-        CHECK(first && chosen && !chosen->port());
+    // An output can be listed and still not open: Windows lists its own
+    // synthesizer on a machine with no sound device to play it on.
+    if (first) {
+        std::fprintf(stderr, "the first output didn't open: %s\n", first.message.c_str());
+        CHECK(!first.message.empty() && chosen && !chosen->port());
     } else {
-        CHECK(!first && chosen && chosen->port() && chosen->port()->name() == outputs[0]);
+        CHECK(!outputs.empty() && chosen && chosen->port() && chosen->port()->name() == outputs[0]);
     }
     std::shared_ptr<audio::MidiPort> port;
     CHECK(audio::host_midi::open("No Such Output 7", port) && !port);
