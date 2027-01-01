@@ -39,7 +39,7 @@ scan's verdict says which a game needs:
 | `kHostThreads` | `useHostThreads()` | Threads, each on a host thread, and the run that ends as the program ends the process |
 | `kEraGdi` | `useEraGdi()` | The era's GDI and palette calls |
 | `kXpCalls` | `provideXpCalls()` | The calls of the later releases, and the settings files' |
-| `kMsvcr70`, `kMsvcr71`, `kMsvcr80`, `kMsvcp60` | `addMsvcr70()`, `addMsvcr71()`, `addMsvcr80()`, `loadMsvcp60()` | The later C and C++ runtimes |
+| `kMsvcr70`, `kMsvcr71`, `kMsvcr80`, `kMsvcp60`, `kMsvcp71` | `addMsvcr70()`, `addMsvcr71()`, `addMsvcr80()`, `loadMsvcp60()`, `loadMsvcp71()` (with `addMsvcr71()`) | The later C and C++ runtimes |
 | `kDirectX8` | `Machine::directX8` | DirectX 8's Direct3D, DirectInput and DirectSound |
 | `kA3d` | `Machine::a3d` | A sound card with A3D |
 | `kDirectMusic`, `kDirectShow` | `Machine::directMusicMixer`, `Machine::directShowMixer` | DirectMusic, and DirectShow's films |

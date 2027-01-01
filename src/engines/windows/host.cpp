@@ -19,6 +19,7 @@
 #include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/msvcp60.h"
+#include "emulation/x86/msvcp71.h"
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/win32.h"
 #include "emulation/x86/windows_version.h"
@@ -226,13 +227,18 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     x86::addMsvcrt(process);
     if (setup.parts & kMsvcr70)
         x86::addMsvcr70(process);
-    if (setup.parts & kMsvcr71)
+    if (setup.parts & (kMsvcr71 | kMsvcp71))
         x86::addMsvcr71(process);
     if (setup.parts & kMsvcr80)
         x86::addMsvcr80(process);
     if (setup.parts & kMsvcp60) {
         const x86::Win32Process::Module *m = nullptr;
         if (Error e = x86::loadMsvcp60(process, m))
+            return e;
+    }
+    if (setup.parts & kMsvcp71) {
+        const x86::Win32Process::Module *m = nullptr;
+        if (Error e = x86::loadMsvcp71(process, m))
             return e;
     }
     x86::MediaLibraries::Machine pc;

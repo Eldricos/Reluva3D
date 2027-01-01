@@ -25,7 +25,8 @@ graphics, sound and input libraries alone and stays as it was.
     `Machine::voodooOpenGl`, `Machine::directMusicMixer`,
     `Machine::directShowMixer`, `provideXpCalls()`,
     `useUnicodeWindows()` (with the XP-era calls), `addMsvcr70()`,
-    `addMsvcr71()`, `addMsvcr80()`, `loadMsvcp60()` and `Winsock`. The parts are tried in
+    `addMsvcr71()`, `addMsvcr80()`, `loadMsvcp60()`, `loadMsvcp71()`
+    (with `addMsvcr71()`, whose functions it imports) and `Winsock`. The parts are tried in
     that order, and the first that has it is named;
   - *does nothing*: Glide's functions that are there and do nothing
     (`_grSplash@20`);
@@ -183,8 +184,8 @@ for each part, with that part turned on: fifteen processes with every
 native function there is room for (`Cpu::kMostNatives`), made once, in
 about a second together. An import is asked of each in turn, as binding
 would find it (`Win32Process::importable`: a stand-in, or one given only
-when imported), or among the exports of Reluva's own MSVCP60 where it's
-loaded. A COM class counts as there if creating it gives any answer but
+when imported), or among the exports of Reluva's own MSVCP60 or MSVCP71
+where it's loaded. A COM class counts as there if creating it gives any answer but
 "no such class", an interface if a stand-in registers it.
 
 The IDs are found by their 16 bytes anywhere in each file, and the

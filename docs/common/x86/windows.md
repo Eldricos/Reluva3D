@@ -5,8 +5,8 @@
 `src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp`, `msvcr7*.cpp`, `msvcr80.cpp`
 and `com.cpp`: a Windows process for programs run in the
 [x86 emulator](README.md), with stand-ins for the parts of Windows and the C runtime they call. DirectX, A3D and the
-C++ library have pages of their own ([directx.md](directx.md),
-[a3d.md](a3d.md), [msvcp60.md](msvcp60.md)).
+C++ libraries have pages of their own ([directx.md](directx.md),
+[a3d.md](a3d.md), [msvcp60.md](msvcp60.md), [msvcp71.md](msvcp71.md)).
 
 ## What Reluva supports
 
@@ -2038,11 +2038,12 @@ What `atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and
 `_gcvt`, starting other programs, pipes, and the console's input (it's
 always at its end). Calling one names it as missing.
 
-Their C++ libraries, MSVCP70.dll and MSVCP71.dll, aren't there. Programs
-derive from these classes and build them inline, so a stand-in must lay
-them out as the real ones did. MSVCP60's layouts were measured from the
-games' own code ([msvcp60.md](msvcp60.md)), and no game of ours imports
-the later ones to measure theirs from.
+Programs derive from the C++ library's classes and build them inline, so
+a stand-in must lay them out as the real ones did. MSVCP71.dll is our own
+DLL, with its layouts measured from Star Trek: Legacy's code
+([msvcp71.md](msvcp71.md)), as MSVCP60's were from LEGO Alpha Team's
+([msvcp60.md](msvcp60.md)). MSVCP70.dll isn't there: no game of ours
+imports it to measure its layouts from.
 
 ### Visual C++ 2005's runtime (MSVCR80)
 
@@ -2080,7 +2081,7 @@ what 2005 added, as Microsoft's page for each function gives it:
 Not there: `sscanf_s` and its like, whose `%s` takes a size, `qsort_s`,
 `rand_s`, and `_except_handler4_common`. A program built with /MD may
 import that last one for its exception frames *(guessed)*; none of ours
-does yet. Nor is `MSVCP80.dll`, for the reason MSVCP71 isn't. It comes
+does yet. Nor is `MSVCP80.dll`, for the reason MSVCP70 isn't. It comes
 inside Microsoft's `vcredist_x86.exe`, not beside the game.
 
 ## Sources and checks

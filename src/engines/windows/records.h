@@ -47,6 +47,7 @@ enum Part : uint32_t {
     // 3dfxgl.dll, and a Voodoo with Glide whose video filter its frames go
     // through; the scan sees only a library the game loads by name.
     kVoodooOpenGl = 1u << 16,
+    kMsvcp71 = 1u << 17, // loadMsvcp71(), with addMsvcr71()
 };
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */

@@ -13,6 +13,7 @@
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/media_needs.h"
 #include "emulation/x86/msvcp60.h"
+#include "emulation/x86/msvcp71.h"
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/winsock.h"
 
@@ -68,6 +69,13 @@ const Part kParts[] = {
      [](Win32Process &p) {
          const Win32Process::Module *m = nullptr;
          (void)loadMsvcp60(p, m);
+     }},
+    // Its imports are MSVCR71's, which each part's process needs of its own.
+    {"loadMsvcp71()", nullptr,
+     [](Win32Process &p) {
+         addMsvcr71(p);
+         const Win32Process::Module *m = nullptr;
+         (void)loadMsvcp71(p, m);
      }},
     {"Winsock", nullptr, nullptr},
 };
@@ -208,7 +216,7 @@ struct Probe {
     }
 
     // Whether an import binds here: to a stand-in, or to Reluva's own DLL
-    // loaded as a module (msvcp60.dll).
+    // loaded as a module (msvcp60.dll, msvcp71.dll).
     bool has(const std::string &dll, const std::string &name) const {
         if (process.importable(dll, name))
             return true;
