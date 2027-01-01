@@ -40,6 +40,7 @@ struct SceneVertex {
     Model::Vec3 place{}; ///< As the camera sees it: x right, y up, z ahead.
     std::array<float, 2> uv{};
     SceneColour colour{1, 1, 1, 1}; ///< Lit; the texture is multiplied by it.
+    float clear = 1;                ///< How much of it isn't in the fog.
 };
 
 /** Triangles drawn at once. */
@@ -63,6 +64,7 @@ struct SceneView {
     float width = 1;   ///< Of the picture: at a distance of 1, or all of it when flat.
     float nearZ = 1;
     float farZ = 1000;
+    std::array<float, 3> fog{}; ///< Its colour; black for what's added.
     std::vector<SceneBatch> batches{};
 };
 
@@ -158,8 +160,19 @@ public:
         float frame = 0;
         float fade = 1;
         bool testDepth = true;
+        bool shaded = false; ///< Lit by the shade rather than its own colours.
         Placed placed;
         std::map<uint32_t, uint32_t> materials; ///< Instead of the model's, by their numbers in it.
+    };
+    /** How much light there is by where it is in x and z, in cells. */
+    struct Shade {
+        int32_t columns = 0; ///< 0 for none: everything has its own colours.
+        int32_t rows = 0;
+        std::array<float, 2> least{};
+        std::array<float, 2> cells{}; ///< To a unit of length.
+        std::vector<float> light;     ///< By rows; what's outside has the nearest's.
+
+        float at(const Model::Vec3 &place) const;
     };
     struct Stage {
         int32_t order = 0;
@@ -168,6 +181,8 @@ public:
         float width = 1;
         float nearZ = 1;
         float farZ = 1000;
+        float fog = 0; ///< The share of its depth that it fills, up to the furthest.
+        std::array<float, 3> fogColour{};
         Placed camera;
         std::optional<SceneColour> background;
         std::vector<SceneBatch> drawn; ///< Besides the instances, placed in the stage.
@@ -246,6 +261,8 @@ public:
     /** Everything to draw now, the furthest stage first. */
     std::vector<SceneView> views() const;
 
+    void setShade(Shade shade) { _shade = std::move(shade); }
+
 private:
     struct Shown;
     void addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const;
@@ -263,6 +280,7 @@ private:
     std::vector<Light> _lights;
     std::vector<Material> _materials;
     std::vector<Flat> _flats;
+    Shade _shade;
     std::vector<Instance> _instances;
     std::vector<Object> _objects;
     std::vector<Motion> _motions;

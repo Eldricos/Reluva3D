@@ -51,12 +51,12 @@ std::string LandscapeCommands::pathOf(uint32_t resource) const {
 }
 
 void LandscapeCommands::addMaps() {
-    // The land, whose model is hidden where nobody has been; it's shown whole (0x5e5ce0).
+    // The land, which is dark where nobody of the player's has been (0x5e5ce0).
     _machine.setCommand(kLand, 0x0, [this](ScriptCall &c) {
         Scene::Object o;
         o.model = _scene.modelOf(pathOf(c.bits(2 * kPart)));
         Scene::Instance i;
-        i.shown = true;
+        i.shown = i.shaded = true;
         i.stage = c.integer(kPart);
         i.object = _scene.addObject(std::move(o));
         *c.at(0) = _scene.addInstance(std::move(i));

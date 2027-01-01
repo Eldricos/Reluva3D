@@ -114,6 +114,18 @@ void PictureCommands::addStages() {
     _machine.setCommand(kStages, 0x50019,
                         [this](ScriptCall &c) { _scene.stage(c.integer(0)).background = colourOf(c.bits(kPart)); });
     _machine.setCommand(kStages, 0x5001a, [this](ScriptCall &c) { _scene.stage(c.integer(0)).background.reset(); });
+    _machine.setCommand(kStages, 0x5002f, [this](ScriptCall &c) { _scene.stage(c.integer(0)).fog = 0; });
+    _machine.setCommand(kStages, 0x50030, [this](ScriptCall &c) {
+        Scene::Stage &s = _scene.stage(c.integer(0));
+        s.fog = c.number(2 * kPart) * 0.01f;
+        const SceneColour colour = colourOf(c.bits(kPart));
+        for (size_t k = 0; k < 3; ++k) {
+            // Only the top four bits are kept, for both halves (0x77f830).
+            constexpr uint32_t kTwice = 0x11;
+            const auto bits = uint32_t(std::clamp(colour[k], 0.0f, 1.0f) * 255);
+            s.fogColour[k] = float((bits >> 4) * kTwice) / 255;
+        }
+    });
     _machine.setCommand(kStages, 0x50037,
                         [this](ScriptCall &c) { _scene.stage(c.integer(0)).extends = c.integer(kPart); });
     _machine.setCommand(kStages, 0x5003c, [this](ScriptCall &c) {

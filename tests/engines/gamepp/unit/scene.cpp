@@ -115,6 +115,32 @@ void testStages(const std::filesystem::path &) {
 }
 
 // A square of three dimensions, drawn by a script.
+void testFar(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    Scene::Stage &stage = scene.stage(1);
+    stage.active = true;
+    stage.farZ = 10;
+    stage.fog = 0.5f;
+    stage.fogColour = {0, 0, 1};
+    SceneBatch batch;
+    for (const Model::Vec3 &place : {Model::Vec3{0, 0, 5}, {0, 4, 7.5f}, {0, 0, 15}})
+        batch.vertices.push_back({.place = place, .uv = {place[2], 0}});
+    stage.drawn = {batch};
+    const std::vector<SceneView> views = scene.views();
+    CHECK(views[0].fog[2] == 1 && views[0].batches.size() == 1);
+    // The corner past the furthest depth is cut off, which leaves four.
+    const std::vector<SceneVertex> &cut = views[0].batches[0].vertices;
+    CHECK(cut.size() == 6 && cut[0].clear == 1);
+    for (const SceneVertex &v : cut)
+        CHECK(v.place[2] <= 10 && std::fabs(v.uv[0] - v.place[2]) < 1e-4f);
+    // By how far it is, which is more than its depth, and then along the edge to the last, all fog.
+    CHECK(std::fabs(cut[1].clear - 0.3f) < 1e-4f && std::fabs(cut[2].clear - 0.2f) < 1e-4f);
+    CHECK(std::fabs(cut[5].clear - 0.5f) < 1e-4f);
+    stage.farZ = 4;
+    CHECK(scene.views()[0].batches.empty());
+}
+
 void testShapes(const std::filesystem::path &) {
     const GameFiles files;
     Scene scene(files);
@@ -291,6 +317,9 @@ void testFiles(const std::filesystem::path &dir) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite(
-    "gamepp.unit.scene",
-    {{"text", testText}, {"stages", testStages}, {"shapes", testShapes}, {"files", testFiles}, {"draw", testDraw}});
+static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText},
+                                                              {"stages", testStages},
+                                                              {"far", testFar},
+                                                              {"shapes", testShapes},
+                                                              {"files", testFiles},
+                                                              {"draw", testDraw}});

@@ -7,6 +7,7 @@
 //   reluva-tests gamepp.unit.radar
 
 #include "engines/gamepp/game_files.h"
+#include "engines/gamepp/world/known_land.h"
 #include "engines/gamepp/world/radar.h"
 #include "engines/gamepp/world/unit_register.h"
 
@@ -129,6 +130,26 @@ void testDrawn(const std::filesystem::path &) {
     CHECK(drawn.empty());
 }
 
+void testKnownLand(const std::filesystem::path &) {
+    UnitRegister units;
+    CHECK(shadeOf(units).columns == 0);
+    units.start({0, 0}, {40, 30}, 4, 3, 2, 0, nullptr);
+    CHECK(clearOf(units) == std::vector<uint8_t>(12, 0));
+    // What one senses is known from the next frame on.
+    UnitRegister::Watcher watcher;
+    watcher.place = {15, 0, 15};
+    watcher.scan = 1;
+    units.add(1, watcher);
+    units.add(2, watcher);
+    const std::vector<uint8_t> clear = clearOf(units);
+    CHECK(clear[5] == 255);
+    const Scene::Shade shade = shadeOf(units);
+    CHECK(shade.columns == 4 && shade.rows == 3);
+    CHECK(shade.at({15, 0, 15}) > shade.at({35, 0, 15}) && shade.at({15, 0, 15}) <= 1);
+    CHECK(shade.at({-100, 0, 15}) == shade.at({0, 0, 15}) && shade.at({100, 0, 100}) == shade.at({39, 0, 29}));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.radar", {{"places", testPlaces}, {"drawn", testDrawn}});
+static const reluva::test::Suite kSuite("gamepp.unit.radar",
+                                        {{"places", testPlaces}, {"drawn", testDrawn}, {"known_land", testKnownLand}});

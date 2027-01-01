@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/world/radar.h"
 
+#include "engines/gamepp/world/known_land.h"
+
 #include "engines/gamepp/world/landscapes.h"
 #include "engines/gamepp/world/unit_register.h"
 
@@ -145,18 +147,14 @@ SceneBatch Radar::square(const std::array<float, 4> &rect, const std::array<floa
 SceneBatch Radar::unknown() {
     const int columns = std::min(_units.columns(), kFogSize);
     const int rows = std::min(_units.rows(), kFogSize);
-    std::vector<uint8_t> known(size_t(columns) * size_t(rows));
-    for (int row = 0; row < rows; ++row)
-        for (int column = 0; column < columns; ++column) {
-            constexpr std::array<uint8_t, 3> kClear{0, 127, 255};
-            known[size_t(row) * size_t(columns) + size_t(column)] = kClear[_units.known(column, row)];
-        }
+    std::vector<uint8_t> known = clearOf(_units);
+    const auto wide = size_t(_units.columns());
     if (!known.empty() && (!_fogPicture || known != _known)) {
         _known = known;
         for (int row = 0; row < rows; ++row)
-            blur(known.data() + size_t(row) * size_t(columns), columns, 1);
+            blur(known.data() + size_t(row) * wide, columns, 1);
         for (int column = 0; column < columns; ++column)
-            blur(known.data() + column, rows, columns);
+            blur(known.data() + column, rows, int(wide));
         auto picture = std::make_shared<image::Image>();
         picture->w = picture->h = kFogSize;
         picture->rgba.resize(size_t(kFogSize) * kFogSize * 4);
@@ -168,7 +166,7 @@ SceneBatch Radar::unknown() {
             for (int x = 0; x < kFogSize; ++x) {
                 // The picture's top row is the furthest in z.
                 const int row = rows - 1 - nearest(y, rows);
-                const uint8_t clear = known[size_t(row) * size_t(columns) + size_t(nearest(x, columns))];
+                const uint8_t clear = known[size_t(row) * wide + size_t(nearest(x, columns))];
                 picture->pixel(x, y)[3] = uint8_t(255 - clear);
             }
         _fogPicture = std::move(picture);
@@ -197,7 +195,10 @@ SceneBatch Radar::seen(const Scene &scene, const HeightMap *ground) const {
     constexpr float kFurthest = -1000;
     constexpr float kBottom = 1560; // where the panel starts
     struct Edge {
-        float x, y, u, v;
+        float x;
+        float y;
+        float u;
+        float v;
     };
     constexpr std::array<Edge, 11> kEdges{{{0, 0, 0, 0},
                                            {400, 0, 0.125f, 0},

@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/native_game.h"
 
+#include "engines/gamepp/world/known_land.h"
+
 #include "engines/gamepp/formats/script_libraries.h"
 
 #include <algorithm>
@@ -76,6 +78,7 @@ void NativeGame::draw() {
     _models->drawShapes();
     _landscape->drawSky();
     _radar->draw();
+    _scene->setShade(shadeOf(_units->units()));
 }
 
 void NativeGame::moveMouse(float x, float y) {

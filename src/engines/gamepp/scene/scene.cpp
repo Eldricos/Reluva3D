@@ -302,6 +302,13 @@ uint32_t Scene::fontOf(const std::string &path) {
     });
 }
 
+float Scene::Shade::at(const Model::Vec3 &place) const {
+    const auto cell = [](float by, int32_t count) { return size_t(std::clamp(by, 0.0f, float(count - 1))); };
+    const size_t column = cell((place[0] - least[0]) * cells[0], columns);
+    const size_t row = cell((place[2] - least[1]) * cells[1], rows);
+    return light[row * size_t(columns) + column];
+}
+
 SceneColour Scene::lit(const Instance &instance, const SceneColour &colour, const Material *material,
                        const Model::Vec3 &place, const std::optional<Model::Vec3> &normal) const {
     SceneColour out{0, 0, 0, colour[3]};
@@ -443,9 +450,12 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
             const Model::Vec3 at = instance.placed.at(placed[v].place);
             vertices[v].place = seen.camera.seen(at);
             vertices[v].uv = list.vertices[v].uv;
-            vertices[v].colour = colour;
+            SceneColour own = colour;
+            if (instance.shaded && _shade.columns > 0)
+                std::fill_n(own.begin(), 3, _shade.at(at));
+            vertices[v].colour = own;
             if (list.hasNormals)
-                vertices[v].colour = lit(instance, colour, instead, at, unit(instance.placed.turned(placed[v].normal)));
+                vertices[v].colour = lit(instance, own, instead, at, unit(instance.placed.turned(placed[v].normal)));
         }
         shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides, seen.flat);
         shown.addTo(out);
@@ -620,6 +630,45 @@ Model::Vec3 Scene::convert(int32_t from, const Model::Vec3 &point, int32_t to) c
     return target.camera.at({across * wide, up * wide, ahead});
 }
 
+// Direct3D's fog by the corner, as the program sets it up: by how far they are, not only ahead.
+static void addFog(std::vector<SceneVertex> &vertices, float from, float to) {
+    for (SceneVertex &v : vertices)
+        v.clear = std::clamp((to - std::sqrt(dot(v.place, v.place))) / (to - from), 0.0f, 1.0f);
+}
+
+// What's past the furthest depth isn't shown, and a renderer needn't see to it.
+static void cutFurther(std::vector<SceneVertex> &vertices, float furthest) {
+    const auto isPast = [&](const SceneVertex &v) { return v.place[2] > furthest; };
+    if (std::none_of(vertices.begin(), vertices.end(), isPast))
+        return;
+    std::vector<SceneVertex> out;
+    for (size_t i = 0; i + 2 < vertices.size(); i += 3) {
+        std::vector<SceneVertex> kept;
+        for (size_t k = 0; k < 3; ++k) {
+            const SceneVertex &from = vertices[i + k];
+            const SceneVertex &to = vertices[i + (k + 1) % 3];
+            if (!isPast(from))
+                kept.push_back(from);
+            if (isPast(from) == isPast(to))
+                continue;
+            const float much = (furthest - from.place[2]) / (to.place[2] - from.place[2]);
+            SceneVertex cut = from;
+            const auto mix = [&](auto &a, const auto &b) {
+                for (size_t n = 0; n < a.size(); ++n)
+                    a[n] += (b[n] - a[n]) * much;
+            };
+            mix(cut.place, to.place);
+            mix(cut.uv, to.uv);
+            mix(cut.colour, to.colour);
+            cut.clear += (to.clear - from.clear) * much;
+            kept.push_back(cut);
+        }
+        for (size_t k = 2; k < kept.size(); ++k)
+            out.insert(out.end(), {kept[0], kept[k - 1], kept[k]});
+    }
+    vertices = std::move(out);
+}
+
 std::vector<SceneView> Scene::views() const {
     std::vector<std::pair<int32_t, const Stage *>> stages;
     for (const auto &[number, stage] : _stages)
@@ -631,6 +680,7 @@ std::vector<SceneView> Scene::views() const {
     for (const auto &[number, stage] : stages) {
         const Stage &seen = seenBy(*stage);
         SceneView view{.flat = seen.flat, .width = seen.width, .nearZ = stage->nearZ, .farZ = stage->farZ};
+        view.fog = stage->fogColour;
         if (stage->background)
             view.batches.push_back(backgroundOf(view, *stage->background));
         std::vector<Shown> shown;
@@ -664,8 +714,15 @@ std::vector<SceneView> Scene::views() const {
                 return b.batch.blended;
             return a.batch.blended && a.distance > b.distance;
         });
-        for (Shown &s : shown)
-            view.batches.push_back(std::move(s.batch));
+        for (Shown &s : shown) {
+            if (!view.flat) {
+                if (stage->fog > 0)
+                    addFog(s.batch.vertices, view.farZ * (1 - stage->fog), view.farZ);
+                cutFurther(s.batch.vertices, view.farZ);
+            }
+            if (!s.batch.vertices.empty())
+                view.batches.push_back(std::move(s.batch));
+        }
         for (SceneBatch &b : view.batches)
             b.brightAsAlpha = b.brightAsAlpha || isBrightAsAlpha(b.texture);
         out.push_back(std::move(view));

@@ -69,10 +69,18 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                                                                   : textures.find(batch.texture);
             for (size_t i = 0; i + 2 < batch.vertices.size(); i += 3) {
                 std::vector<soft3d::ViewVertex> shape;
+                // The rasterizer has no room for both an alpha and the fog. What's
+                // added has black fog, which its colours can have themselves, and
+                // the rest that's seen through has one amount of it all over.
+                float clear = 1;
+                if (batch.blended && !batch.adds)
+                    clear = (batch.vertices[i].clear + batch.vertices[i + 1].clear + batch.vertices[i + 2].clear) / 3;
                 for (size_t k = i; k < i + 3; ++k) {
                     const SceneVertex &v = batch.vertices[k];
-                    shape.push_back({v.place[0], v.place[1], v.place[2], v.uv[0], v.uv[1], v.colour[3], v.colour[0],
-                                     v.colour[1], v.colour[2]});
+                    const float own = batch.adds ? v.clear : 1;
+                    shape.push_back({v.place[0], v.place[1], v.place[2], v.uv[0], v.uv[1],
+                                     batch.blended ? v.colour[3] : v.clear, v.colour[0] * own, v.colour[1] * own,
+                                     v.colour[2] * own});
                 }
                 const auto shade = [&](int, int, float u, float v, float alpha, float r, float g, float b,
                                        uint8_t *out) {
@@ -89,9 +97,12 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                         return false;
                     const std::array<float, 3> light{r, g, b};
                     const float behind = batch.adds ? 1 : 1 - see;
-                    for (size_t k = 0; k < 3; ++k)
-                        out[k] =
-                            uint8_t(std::clamp(c[k] * light[k] * see + float(out[k]) * behind + 0.5f, 0.0f, 255.0f));
+                    const float isClear = batch.blended ? clear : alpha;
+                    for (size_t k = 0; k < 3; ++k) {
+                        const float fog = batch.adds ? 0 : view.fog[k] * 255 * (1 - isClear);
+                        const float own = c[k] * light[k] * isClear + fog;
+                        out[k] = uint8_t(std::clamp(own * see + float(out[k]) * behind + 0.5f, 0.0f, 255.0f));
+                    }
                     out[3] = 255;
                     return !batch.blended;
                 };

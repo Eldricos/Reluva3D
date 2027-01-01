@@ -39,6 +39,7 @@ reluva_add_engine(gamepp
         script/members.cpp
         script/operators.cpp
         script/templates.cpp
+        world/known_land.cpp
         world/landscapes.cpp
         world/radar.cpp
         world/routes.cpp

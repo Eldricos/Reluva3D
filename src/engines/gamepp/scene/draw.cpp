@@ -101,6 +101,7 @@ Error SceneRenderer::fillMesh(const std::vector<SceneView> &views) {
                 gfx::Vertex &to = vertices.emplace_back();
                 std::copy_n(v.place.begin(), 3, to.pos);
                 std::copy_n(v.uv.begin(), 2, to.uv);
+                to.uv2[0] = v.clear;
                 for (size_t k = 0; k < 4; ++k)
                     to.color[k] = byteOf(v.colour[k]);
             }
@@ -143,6 +144,9 @@ Error SceneRenderer::draw(const std::vector<SceneView> &views) {
             call.rgbSource = gfx::ColorSource::kVertex;
             call.alphaSource = gfx::ColorSource::kVertex;
             call.state.cull = gfx::Cull::kNone; // the scene leaves out what's turned away
+            call.vertexFog = true;
+            if (!batch.adds)
+                call.tableFogColor = {view.fog[0], view.fog[1], view.fog[2]};
             if (batch.keyed)
                 call.state.alphaTest = gfx::AlphaTest::kGe128;
             if (batch.blended) {
