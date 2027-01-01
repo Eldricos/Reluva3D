@@ -123,16 +123,24 @@ void print(const Stack &stack) {
         symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
         symbol->MaxNameLen = 400;
         DWORD64 past = 0;
-        if (module && SymFromAddr(GetCurrentProcess(), at, &past, symbol))
-            std::fprintf(stderr, "  %s+0x%llx  %s+0x%llx\n", name,
-                         static_cast<unsigned long long>(at - reinterpret_cast<DWORD64>(module)), symbol->Name,
-                         static_cast<unsigned long long>(past));
-        else if (module)
-            std::fprintf(stderr, "  %s+0x%llx\n", name,
-                         static_cast<unsigned long long>(at - reinterpret_cast<DWORD64>(module)));
-        else
+        if (!module) {
             std::fprintf(stderr, "  0x%llx, in no module: code written as it ran\n",
                          static_cast<unsigned long long>(at));
+            continue;
+        }
+        std::fprintf(stderr, "  %s+0x%llx", name,
+                     static_cast<unsigned long long>(at - reinterpret_cast<DWORD64>(module)));
+        if (SymFromAddr(GetCurrentProcess(), at, &past, symbol))
+            std::fprintf(stderr, "  %s+0x%llx", symbol->Name, static_cast<unsigned long long>(past));
+        IMAGEHLP_LINE64 line{};
+        line.SizeOfStruct = sizeof line;
+        DWORD column = 0;
+        // A call returns to the instruction after it, which may be of the next line.
+        if (SymGetLineFromAddr64(GetCurrentProcess(), at - 1, &column, &line)) {
+            const char *folder = std::strrchr(line.FileName, '\\');
+            std::fprintf(stderr, "  (%s:%lu)", folder ? folder + 1 : line.FileName, line.LineNumber);
+        }
+        std::fputc('\n', stderr);
     }
 }
 
@@ -142,7 +150,7 @@ DWORD WINAPI writeReport(void *from) {
     if (r.code)
         std::fprintf(stderr, " (0x%08lx at %p)", r.code, r.address);
     std::fprintf(stderr, ", on thread %lu\n", r.thread);
-    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_FAIL_CRITICAL_ERRORS);
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_LOAD_LINES | SYMOPT_DEFERRED_LOADS | SYMOPT_FAIL_CRITICAL_ERRORS);
     SymInitialize(GetCurrentProcess(), nullptr, TRUE);
     std::fprintf(stderr, "where it stopped:\n");
     print(r.stack);

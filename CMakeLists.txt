@@ -20,6 +20,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # whatever the system's code page.
 if(MSVC)
     add_compile_options(/bigobj /utf-8)
+    # The lines a release build's code comes from, for a crash's report
+    # (src/devtools/crash_report.h). Visual C++ has no option for these
+    # alone, and everything for its debugger makes the build much larger.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        add_compile_options($<$<CONFIG:Release>:-gline-tables-only>)
+    endif()
     # Visual Studio's "x64-Release" configuration is CMake's RelWithDebInfo,
     # whose defaults are made for debugging: /Ob1 inlines only what's
     # marked inline, and /INCREMENTAL links every call through a jump stub.

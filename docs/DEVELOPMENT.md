@@ -92,8 +92,10 @@ the player.
 - **When it crashes on Windows**, it writes why and where to stderr
   (`src/devtools/crash_report.h`): a line starting `Reluva stopped:`, then
   the calls that led there, and the last C++ exception with where it was
-  thrown. The functions' names come from `reluva-tool.pdb`, beside the
-  program. In PowerShell, `*> crash.txt` after a command keeps it all in a
+  thrown. The names and lines come from `reluva-tool.pdb`, beside the
+  program; a release build by Visual C++ itself has no lines, and only
+  some of the names, so build with Clang (`x64-clang-release`) or as
+  `RelWithDebInfo` for them. In PowerShell, `*> crash.txt` after a command keeps it all in a
   file.
 - **Where the commands are.** The ones for any game (bytes, Windows DLLs,
   detecting and importing games, AVI movies and CD images' audio tracks)
