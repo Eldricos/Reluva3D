@@ -895,6 +895,7 @@ void Device::drawClipVertices(uint32_t primitive, std::vector<ClipVertex> v, con
         return;
     }
     if (primitive >= 4 && primitive <= 6) {
+        widenExtents(primitive, v, order);
         drawTriangles(primitive, std::move(v), std::move(order));
         target->touched();
         if (depth)
@@ -1275,6 +1276,26 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
 // threads, in turn with the draws before them, while the program goes on
 // (setting them up here took a fifth of LEGO Island's thread); with
 // DirectX::DrawThreads::kOne, here and now.
+void Device::widenExtents(uint32_t primitive, const std::vector<ClipVertex> &vertices,
+                          const std::vector<uint32_t> &order) {
+    constexpr uint32_t kExtents = 2 | 4; // D3DCLIPSTATUS_EXTENTS2 and 3
+    constexpr size_t kFirst = 2;
+    if (version8 || !_widensExtents || !(clipStatus[0] & kExtents))
+        return;
+    std::vector<std::array<ClipVertex, 3>> triangles;
+    setup().addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), triangles);
+    for (const auto &triangle : triangles)
+        for (const ClipVertex &v : triangle) {
+            const float at[3] = {v.x, v.y, v.z};
+            for (size_t i = 0; i < 3; ++i) {
+                uint32_t &least = clipStatus[kFirst + 2 * i];
+                uint32_t &most = clipStatus[kFirst + 2 * i + 1];
+                least = std::bit_cast<uint32_t>(std::min(asFloat(least), at[i]));
+                most = std::bit_cast<uint32_t>(std::max(asFloat(most), at[i]));
+            }
+        }
+}
+
 void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order) {
     drawBatch();
     const DirectX::DrawThreads mode = drawMode();

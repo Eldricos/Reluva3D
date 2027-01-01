@@ -457,7 +457,11 @@ public:
     static constexpr size_t kClipPlanes = 6;
     std::array<std::array<float, 4>, kClipPlanes> clipPlanes{};
     ///@}
-    std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
+    /**
+     * A D3DCLIPSTATUS, as SetClipStatus gives it: flags, status, then the
+     * least and most x, y and z on the screen, which what's drawn widens.
+     */
+    std::array<uint32_t, 8> clipStatus{};
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
     struct StateBlock {
@@ -649,6 +653,11 @@ private:
     const DecodedTexture *_bound[8]{};
     using PixelConfig = Draw::PixelConfig;
     using StageConfig = Draw::StageConfig;
+    /** Widens the clip status's extents, if it has any, to what of these triangles is on the screen. */
+    void widenExtents(uint32_t primitive, const std::vector<ClipVertex> &vertices, const std::vector<uint32_t> &order);
+
+    static constexpr uint32_t kDoNotUpdateExtents = 8; // D3DDP_DONOTUPDATEEXTENTS
+    bool _widensExtents = true;                        // as the last draw's flags say
     PixelConfig _cfg;
     // An 8-bit target's palette, and which entry each colour gets: taken
     // for a draw, once the palette has the colours it needs.

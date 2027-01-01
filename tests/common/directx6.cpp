@@ -428,6 +428,45 @@ void testGeometry() {
     CHECK(s.cpu.read32(results) == 0 && s.cpu.read32(results + 4) == 1 && s.cpu.read32(results + 8) == 0x1000);
 }
 
+// What's drawn widens the clip status's extents, but for what's off the
+// screen, or what's drawn with D3DDP_DONOTUPDATEEXTENTS.
+void testExtents() {
+    constexpr uint32_t kDoNotUpdateExtents = 8;
+    constexpr uint32_t kPlaceAndColour = 0x42;
+    Scene s(x86::DirectX::DrawThreads::kOne);
+    s.state(22, 1); // CULLMODE: none
+    s.volume(-1, 1, 2, 2);
+    const uint32_t v = s.memory(64);
+    const auto draw = [&](float left, float right, uint32_t flags) {
+        for (uint32_t i = 0; i < 4; ++i) {
+            s.cpu.write32(v + 16 * i, bits(i % 2 ? right : left));
+            s.cpu.write32(v + 16 * i + 4, bits(i < 2 ? 0.5f : -0.5f));
+            s.cpu.write32(v + 16 * i + 8, bits(0.5f));
+        }
+        CHECK(s.call(s.device, "DrawPrimitive", {kStrip, kPlaceAndColour, v, 4, flags}) == 0);
+    };
+    const uint32_t status = s.memory(32);
+    const auto start = [&](uint32_t flags) {
+        s.cpu.write32(status, flags);
+        for (uint32_t i = 0; i < 3; ++i) {
+            s.cpu.write32(status + 8 + 8 * i, bits(1000));
+            s.cpu.write32(status + 12 + 8 * i, bits(-1000));
+        }
+        CHECK(s.call(s.device, "SetClipStatus", {status}) == 0);
+    };
+    const auto at = [&](uint32_t i) { return std::bit_cast<float>(s.cpu.read32(status + 8 + 4 * i)); };
+    start(2);
+    draw(-0.5f, 0, 0);
+    draw(-1, -0.5f, kDoNotUpdateExtents);
+    CHECK(s.call(s.device, "GetClipStatus", {status}) == 0);
+    CHECK(at(0) == 16 && at(1) == 32 && at(2) == 12 && at(3) == 36 && at(4) == 0.5f && at(5) == 0.5f);
+    draw(0, 5, 0);
+    CHECK(s.call(s.device, "GetClipStatus", {status}) == 0 && at(0) == 16 && at(1) == 64);
+    start(0);
+    draw(-0.5f, 0, 0);
+    CHECK(s.call(s.device, "GetClipStatus", {status}) == 0 && at(0) == 1000);
+}
+
 // A square facing the viewer, lit by the viewport's light with a material.
 void testLights() {
     Scene s(x86::DirectX::DrawThreads::kOne);
@@ -506,6 +545,7 @@ static const test::Suite
                {"stencil", [](const std::filesystem::path &) { testStencil(x86::DirectX::DrawThreads::kOne); }},
                {"texture stages", [](const std::filesystem::path &) { testStages(x86::DirectX::DrawThreads::kOne); }},
                {"geometry", [](const std::filesystem::path &) { testGeometry(); }},
+               {"extents", [](const std::filesystem::path &) { testExtents(); }},
                {"lights", [](const std::filesystem::path &) { testLights(); }},
                {"on the GPU", [](const std::filesystem::path &) { testOnGpu(); }},
            });

@@ -206,6 +206,7 @@ void Device::prepareLegacyDraw(uint32_t fvf, uint32_t flags) {
     rampMaterial = lit != nullptr;
     rampShades = lit ? lit->shades : 0;
     renderStates[kRsLighting] = VertexLayout(fvf).normal && lit && !(flags & kDoNotLight) ? 1 : 0;
+    _widensExtents = !(flags & kDoNotUpdateExtents);
 }
 
 bool Device::readStrided(Cpu &c, uint32_t fvf, uint32_t data, uint32_t count, std::vector<uint8_t> &out) {

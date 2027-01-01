@@ -602,6 +602,8 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
             c.write32(c.arg(1), 1);
         return kDDOk;
     }
+    if (m.starts_with("Draw"))
+        _widensExtents = !(c.arg(m.starts_with("DrawIndexed") ? 7 : 5) & kDoNotUpdateExtents);
     // DrawPrimitive(type, fvf, vertices, count, flags)
     if (m == "DrawPrimitive") {
         draw(c.arg(1), c.arg(2), c.arg(3), uint32_t(VertexLayout(c.arg(2)).size), c.arg(4), 0, 0);
@@ -631,7 +633,9 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     }
     if (m == "SetClipStatus" || m == "GetClipStatus") {
         const uint32_t p = c.arg(1);
-        for (uint32_t i = 0; i < 6; ++i)
+        if (!c.valid(p, uint32_t(4 * clipStatus.size())))
+            return kDDErrInvalidParams;
+        for (uint32_t i = 0; i < clipStatus.size(); ++i)
             if (m == "SetClipStatus")
                 clipStatus[i] = c.read32(p + 4 * i);
             else

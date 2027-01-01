@@ -92,7 +92,11 @@ are the SDK headers' (`directx/interfaces.cpp`).
     the texture handle is ignored, as `SetTexture` is there instead;
   - light states, `GetStats` (all zeros), `SwapTextureHandles`,
     `ComputeSphereVisibility`, and descriptions of the size asked for (172,
-    204 or 252 bytes).
+    204 or 252 bytes);
+  - the clip status: what's drawn widens the extents that `SetClipStatus`
+    gave, unless the draw's flags say not to, so that `GetClipStatus` tells
+    what part of the screen it filled. Star Wars: Force Commander finds what
+    the mouse points at by it. Its status flags stay as they were set.
 - **Viewports, lights and materials as objects** (Direct3D 1 to 3,
   `directx/legacy.cpp`):
   - a viewport's area, and the part of the clip volume it shows
