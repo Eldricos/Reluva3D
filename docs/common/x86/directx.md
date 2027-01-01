@@ -232,6 +232,9 @@ How it's kept quick, each change giving the same pixels:
   done at once (with one thread, or on the GPU) first waits for those
   still queued for the threads, so changing it as the program runs keeps
   the draws in order.
+- Lines and points are drawn on those threads too, each thread its own rows
+  of them, in turn with the triangles. Galaxy Angel's battles are
+  full of lines, each of which would otherwise wait for all that's queued.
 - Threads with nothing to draw sleep, and are woken only once the draws
   given since come to 32K pixels (by their bounding boxes), or something
   waits for them; those awake take each draw as it comes. Waking them for
@@ -258,9 +261,10 @@ How it's kept quick, each change giving the same pixels:
   tables (`ArgbConverter`), also for presenting a frame.
 - With SSE2 (every x86-64 build), rows go four pixels at a time
   (`Draw::span4`) where a draw's pixels take the quick stages into a
-  16- or 32-bit RGB target, with no colour key, the usual blend or
-  none, and linear, vertex or no fog: all of LEGO Alpha Team's. The depth
-  test on a 16-bit buffer, bilinear or point sampling of wrapping
+  16- or 32-bit RGB target, with no colour key, any blend of two plain
+  factors (`D3DBLEND` 1 to 10) or none, and linear, vertex or no fog: all of
+  LEGO Alpha Team's and Galaxy Angel's. The depth
+  test on a 16-bit buffer, the alpha test, bilinear or point sampling of wrapping
   power-of-two textures (`sample4`, 16-bit channels), the stages, fog,
   blending and the conversion to the target are each the scalar code's
   operations in the same order, so the same bits (no fused

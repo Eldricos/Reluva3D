@@ -135,8 +135,9 @@ constexpr uint32_t kOpBumpLuminance = 23;
 constexpr uint32_t kOpMultiplyAdd = 25;
 constexpr uint32_t kOpBlend = 26;
 constexpr uint32_t kArgConstant = 6;
-constexpr uint32_t kArgTemp = 5;        // Direct3D 8's temporary register
-constexpr int kAttributes = 8 + 2 * 10; // diffuse, specular, ClipVertex::tex
+constexpr uint32_t kArgTemp = 5;                      // Direct3D 8's temporary register
+constexpr int kAttributes = 8 + 2 * 10;               // diffuse, specular, ClipVertex::tex
+constexpr int kSteps = (2 + kAttributes + 3) / 4 * 4; // with z and 1/w, in whole groups of four
 
 float asFloat(uint32_t v) {
     float f;
@@ -917,6 +918,7 @@ void Device::drawClipVertices(uint32_t primitive, std::vector<ClipVertex> v, con
     default:
         break;
     }
+    drawStrokes();
     target->touched();
     if (depth)
         depth->touched();
@@ -1027,6 +1029,8 @@ struct DrawQueue {
         // Or a primitive's lit vertices, their triangles set up by the
         // first thread to come to them, for all.
         std::shared_ptr<Primitives> primitives = {};
+        // Or lines and points.
+        std::vector<Draw::Stroke> strokes = {};
     };
     explicit DrawQueue(DirectX::DrawThreads) {
         const int n = std::clamp(int(std::thread::hardware_concurrency()), 1, 8);
@@ -1092,6 +1096,8 @@ struct DrawQueue {
                 j.fill(0, 1);
             for (const auto &t : j.primitives ? j.primitives->triangles() : j.triangles)
                 j.draw.rasterize(r, t[0], t[1], t[2]);
+            if (!j.strokes.empty())
+                j.draw.stroke(r, j.strokes);
         }
     }
 
@@ -1123,6 +1129,8 @@ private:
                 job->fill(band, bands);
             for (const auto &t : job->primitives ? job->primitives->triangles() : job->triangles)
                 job->draw.rasterize(r, t[0], t[1], t[2]);
+            if (!job->strokes.empty())
+                job->draw.stroke(r, job->strokes);
             job.reset();
             lock.lock();
             ++_passed[size_t(band)];
@@ -1451,17 +1459,8 @@ void Device::line(const ClipVertex &a0, const ClipVertex &b0) {
             return;
         a = project(a), b = project(b);
     }
-    finishDraws(); // drawn here and now: after the draws before
-    const Draw d = current();
-    Draw::Raster r; // lines and points: the largest mip level
-    d.prepareSamplers(r);
     const int steps = std::max(1, int(std::max(std::fabs(b.x - a.x), std::fabs(b.y - a.y))));
-    float attr[kAttributes];
-    for (int i = 0; i <= steps; ++i) {
-        const ClipVertex p = lerp(a, b, float(i) / float(steps));
-        d.attributesOf(p, attr);
-        d.pixel(r, int(std::lround(p.x)), int(std::lround(p.y)), p.z, p.w > 0 ? 1 / p.w : 1, attr);
-    }
+    _strokes.push_back({a, b, steps});
 }
 
 void Device::point(const ClipVertex &a0) {
@@ -1475,13 +1474,43 @@ void Device::point(const ClipVertex &a0) {
                 return;
         a = project(a);
     }
-    finishDraws();
-    const Draw d = current();
-    Draw::Raster r;
-    d.prepareSamplers(r);
+    _strokes.push_back({a, a, 0});
+}
+
+// The lines and points so far: on the draw threads, in turn with the draws
+// before them; with one thread, or the GPU, here and now.
+void Device::drawStrokes() {
+    if (_strokes.empty())
+        return;
+    const std::vector<Draw::Stroke> strokes = std::exchange(_strokes, {});
+    const DirectX::DrawThreads mode = drawMode();
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
+        finishDraws();
+        Draw::Raster r;
+        current().stroke(r, strokes);
+        return;
+    }
+    if (!_queue)
+        _queue = std::make_shared<DrawQueue>(mode);
+    double area = 0;
+    for (const Draw::Stroke &each : strokes)
+        area += each.steps + 1;
+    _queue->push({current(), {}, area, {}, {}, strokes});
+}
+
+void Draw::stroke(Raster &r, const std::vector<Stroke> &strokes) const {
+    std::fill(std::begin(r.lod), std::end(r.lod), 0.0f); // the largest mip level
+    prepareSamplers(r);
     float attr[kAttributes];
-    d.attributesOf(a, attr);
-    d.pixel(r, int(std::lround(a.x)), int(std::lround(a.y)), a.z, a.w > 0 ? 1 / a.w : 1, attr);
+    for (const Stroke &each : strokes)
+        for (int i = 0; i <= each.steps; ++i) {
+            const ClipVertex p = each.steps ? lerp(each.from, each.to, float(i) / float(each.steps)) : each.from;
+            const int y = int(std::lround(p.y));
+            if (r.bands > 1 && (y >> 3) % r.bands != r.band) // another thread's row
+                continue;
+            attributesOf(p, attr);
+            pixel(r, int(std::lround(p.x)), y, p.z, p.w > 0 ? 1 / p.w : 1, attr);
+        }
 }
 
 void Draw::attributesOf(const ClipVertex &v, float *attributes) const {
@@ -1600,7 +1629,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
         for (int k = 0; k < count; ++k)
             values[i][2 + k] = attr[i][k];
     }
-    float fx[2 + kAttributes];
+    float fx[kSteps]{};
     float fy[2 + kAttributes];
     float f0[2 + kAttributes];
     for (int k = 0; k < n; ++k) {
@@ -1611,7 +1640,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
     float flatColors[8];
     for (int k = 0; k < 8; ++k)
         flatColors[k] = attr[0][k] / a.w; // the first vertex's colours
-    float row[2 + kAttributes];
+    float row[kSteps]{};
     float here[kAttributes];
     const bool quick = span4Fits();
     for (int y = y0; y <= y1; ++y) {
@@ -1679,10 +1708,11 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
 bool Draw::span4Fits() const {
 #ifdef RELUVA_SPAN4
     const PixelConfig &cf = cfg;
+    auto isPlain = [](uint32_t factor) { return factor >= 1 && factor <= 10; };
     return cf.simpleStages && !cf.beyond7 && !(cf.stencilMask && cf.zBytes == 2) && !cf.colorKey && !cf.stencil &&
            !cf.keep && cf.logicOp < 0 && !cf.stipple &&
            (cf.target == PixelConfig::Target::kRgb565 || cf.target == PixelConfig::Target::kRgb888) &&
-           (!cf.blend || (cf.srcBlend == 5 && cf.destBlend == 6)) &&
+           (!cf.blend || (isPlain(cf.srcBlend) && isPlain(cf.destBlend))) &&
            (!cf.fog || cf.fogTableMode == 0 || cf.fogTableMode == 3);
 #else
     return false;
@@ -1702,6 +1732,27 @@ __m128i weights(__m128i w, bool high) {
     const __m128i w16 = _mm_packs_epi32(w, w);          // w0 w1 w2 w3 w0 w1 w2 w3
     const __m128i pairs = _mm_unpacklo_epi16(w16, w16); // w0 w0 w1 w1 w2 w2 w3 w3
     return high ? _mm_unpackhi_epi32(pairs, pairs) : _mm_unpacklo_epi32(pairs, pairs);
+}
+// compare, four at a time.
+__m128 compare4(uint32_t func, __m128 a, __m128 b) {
+    switch (func) {
+    case 1:
+        return _mm_setzero_ps();
+    case 2:
+        return _mm_cmplt_ps(a, b);
+    case 3:
+        return _mm_cmpeq_ps(a, b);
+    case 4:
+        return _mm_cmple_ps(a, b);
+    case 5:
+        return _mm_cmpgt_ps(a, b);
+    case 6:
+        return _mm_cmpneq_ps(a, b);
+    case 7:
+        return _mm_cmpge_ps(a, b);
+    default:
+        return _mm_castsi128_ps(_mm_set1_epi32(-1));
+    }
 }
 // sample's mix on 16-bit channels: (p (256 - w) + q w) >> 8.
 __m128i mix16(__m128i p, __m128i q, __m128i w) {
@@ -1801,16 +1852,27 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
         return _mm_div_ps(_mm_cvtepi32_ps(_mm_and_si128(_mm_srli_epi32(t, shift), _mm_set1_epi32(0xff))), of255);
     };
     const bool rgb565 = cf.target == PixelConfig::Target::kRgb565;
-    alignas(16) float lane[2 + kAttributes][4];
+    bool usesSpecular = cf.specular || cf.fog;
+    for (int st = 0; st < stages; ++st)
+        for (const uint8_t source : cf.stage[st].source)
+            usesSpecular = usesSpecular || source == 4;
+    const bool readsTarget = cf.blend && (cf.destBlend != 1 || cf.srcBlend > 6);
+    alignas(16) float lane[kSteps][4];
     alignas(16) uint32_t texel[4];
     alignas(16) int32_t out[3][4];
     alignas(16) float dst[3][4];
     for (; x + 3 <= last; x += 4) {
-        for (int i = 0; i < 4; ++i)
-            for (int k = 0; k < n; ++k) {
-                lane[k][i] = row[k];
-                row[k] += fx[k];
-            }
+        for (int k = 0; k < n; k += 4) {
+            const __m128 step = _mm_loadu_ps(fx + k);
+            __m128 a = _mm_loadu_ps(row + k);
+            __m128 b = _mm_add_ps(a, step);
+            __m128 c = _mm_add_ps(b, step);
+            __m128 d = _mm_add_ps(c, step);
+            _mm_storeu_ps(row + k, _mm_add_ps(d, step));
+            _MM_TRANSPOSE4_PS(a, b, c, d);
+            _mm_store_ps(lane[k], a), _mm_store_ps(lane[k + 1], b);
+            _mm_store_ps(lane[k + 2], c), _mm_store_ps(lane[k + 3], d);
+        }
         uint8_t *zAt[4];
         uint32_t zNew[4];
         bool pass[4];
@@ -1866,6 +1928,10 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
                 zAt[i] = base + 2 * i, zNew[i] = zs[i];
                 passing += pass[i] = oks[i] != 0;
             }
+        } else if (!cf.zTest && x >= 0 && y >= 0 && x + 3 < cf.targetWidth && y < cf.targetHeight) {
+            for (int i = 0; i < 4; ++i)
+                zAt[i] = nullptr, pass[i] = true;
+            passing = 4;
         } else
             for (int i = 0; i < 4; ++i) {
                 Depth its;
@@ -1879,7 +1945,7 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
         const __m128 inv = _mm_and_ps(_mm_div_ps(one, rhw), _mm_cmpneq_ps(rhw, zero));
         __m128 here[kAttributes];
         for (int k = 0; k < count; ++k)
-            here[k] = _mm_mul_ps(_mm_load_ps(lane[2 + k]), inv);
+            here[k] = k < 4 || k >= 8 || usesSpecular ? _mm_mul_ps(_mm_load_ps(lane[2 + k]), inv) : zero;
         if (cf.flat)
             for (int k = 0; k < 8; ++k)
                 here[k] = _mm_set1_ps(flatColors[k]);
@@ -1925,11 +1991,13 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
             for (int i = 0; i < 3; ++i)
                 current[i] = _mm_min_ps(_mm_add_ps(current[i], here[4 + i]), one); // std::min(1, v)
         if (cf.alphaTest) {
-            alignas(16) float a[4];
-            _mm_store_ps(a, current[3]);
+            const __m128 a = _mm_cvtepi32_ps(floor4(_mm_add_ps(_mm_mul_ps(current[3], of255), half)));
+            const int passed = _mm_movemask_ps(compare4(cf.alphaFunc, a, _mm_set1_ps(cf.alphaRef)));
+            passing = 0;
             for (int i = 0; i < 4; ++i)
-                if (pass[i] && !compare(cf.alphaFunc, float(floorInt(a[i] * 255 + 0.5f)), cf.alphaRef))
-                    pass[i] = false;
+                passing += pass[i] = pass[i] && (passed >> i & 1);
+            if (!passing)
+                continue;
         }
         if (cf.fog) {
             __m128 f = here[7]; // the specular alpha: the vertices' fog
@@ -1950,46 +2018,73 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
         for (int i = 0; i < 4; ++i)
             at[i] = cf.targetAt + uint32_t(y * cf.targetPitch) + uint32_t(x + i) * bytes;
         __m128 o[3] = {current[0], current[1], current[2]};
-        if (cf.blend) {
+        __m128 there[3] = {zero, zero, zero};
+        if (readsTarget && rgb565) {
             const Fractions &fr = kFractions;
             for (int i = 0; i < 4; ++i) {
-                uint32_t raw = 0;
-                std::memcpy(&raw, at[i], bytes);
-                if (rgb565)
-                    dst[0][i] = fr.of31[raw >> 11 & 31], dst[1][i] = fr.of63[raw >> 5 & 63],
-                    dst[2][i] = fr.of31[raw & 31];
-                else
-                    dst[0][i] = fr.of255[raw >> 16 & 0xff], dst[1][i] = fr.of255[raw >> 8 & 0xff],
-                    dst[2][i] = fr.of255[raw & 0xff];
+                uint16_t raw = 0;
+                std::memcpy(&raw, at[i], 2);
+                dst[0][i] = fr.of31[raw >> 11 & 31], dst[1][i] = fr.of63[raw >> 5 & 63], dst[2][i] = fr.of31[raw & 31];
             }
-            const __m128 a = current[3];
-            const __m128 ia = _mm_sub_ps(one, current[3]);
             for (int i = 0; i < 3; ++i)
-                o[i] = _mm_add_ps(_mm_mul_ps(current[i], a), _mm_mul_ps(_mm_load_ps(dst[i]), ia));
+                there[i] = _mm_load_ps(dst[i]);
+        } else if (readsTarget) {
+            const __m128i raw = _mm_loadu_si128(reinterpret_cast<const __m128i *>(at[0]));
+            there[0] = fractions(raw, 16), there[1] = fractions(raw, 8), there[2] = fractions(raw, 0);
+        }
+        if (cf.blend) {
+            // blendFactor: these targets have no alpha, which counts as 1.
+            auto times = [&](uint32_t factor, __m128 v, int i) {
+                switch (factor) {
+                case 1:
+                case 8:
+                    return _mm_mul_ps(v, zero);
+                case 3:
+                    return _mm_mul_ps(v, current[i]);
+                case 4:
+                    return _mm_mul_ps(v, _mm_sub_ps(one, current[i]));
+                case 5:
+                    return _mm_mul_ps(v, current[3]);
+                case 6:
+                    return _mm_mul_ps(v, _mm_sub_ps(one, current[3]));
+                case 9:
+                    return _mm_mul_ps(v, there[i]);
+                case 10:
+                    return _mm_mul_ps(v, _mm_sub_ps(one, there[i]));
+                default:
+                    return v;
+                }
+            };
+            for (int i = 0; i < 3; ++i)
+                o[i] = _mm_add_ps(times(cf.srcBlend, current[i], i), times(cf.destBlend, there[i], i));
         }
         if (rgb565) {
             _mm_store_si128(reinterpret_cast<__m128i *>(out[0]), channel(o[0], 31));
             _mm_store_si128(reinterpret_cast<__m128i *>(out[1]), channel(o[1], 63));
             _mm_store_si128(reinterpret_cast<__m128i *>(out[2]), channel(o[2], 31));
-        } else
-            for (int i = 0; i < 3; ++i)
-                _mm_store_si128(reinterpret_cast<__m128i *>(out[i]), channel(o[i], 255));
-        for (int i = 0; i < 4; ++i) {
-            if (!pass[i])
-                continue;
-            if (rgb565) {
-                const uint16_t v = uint16_t(uint32_t(out[0][i]) << 11 | uint32_t(out[1][i]) << 5 | uint32_t(out[2][i]));
+        } else {
+            __m128i v = _mm_or_si128(
+                _mm_or_si128(_mm_slli_epi32(channel(o[0], 255), 16), _mm_slli_epi32(channel(o[1], 255), 8)),
+                channel(o[2], 255));
+            auto *to = reinterpret_cast<__m128i *>(at[0]);
+            if (passing < 4) {
+                const __m128i mask = _mm_setr_epi32(-int(pass[0]), -int(pass[1]), -int(pass[2]), -int(pass[3]));
+                v = _mm_or_si128(_mm_and_si128(mask, v), _mm_andnot_si128(mask, _mm_loadu_si128(to)));
+            }
+            _mm_storeu_si128(to, v);
+        }
+        for (int i = 0; i < 4 && rgb565; ++i) {
+            const uint16_t v = uint16_t(uint32_t(out[0][i]) << 11 | uint32_t(out[1][i]) << 5 | uint32_t(out[2][i]));
+            if (pass[i])
                 std::memcpy(at[i], &v, 2);
-            } else {
-                const uint32_t v = uint32_t(out[0][i]) << 16 | uint32_t(out[1][i]) << 8 | uint32_t(out[2][i]);
-                std::memcpy(at[i], &v, 4);
-            }
-            if (zAt[i] && cf.zWrite) {
-                if (cf.zBytes == 2)
-                    std::memcpy(zAt[i], &zNew[i], 2);
-                else
-                    std::memcpy(zAt[i], &zNew[i], cf.zBytes);
-            }
+        }
+        for (int i = 0; i < 4 && cf.zWrite; ++i) {
+            if (!pass[i] || !zAt[i])
+                continue;
+            if (cf.zBytes == 2)
+                std::memcpy(zAt[i], &zNew[i], 2);
+            else
+                std::memcpy(zAt[i], &zNew[i], cf.zBytes);
         }
     }
 #else

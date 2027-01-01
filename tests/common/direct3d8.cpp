@@ -701,6 +701,85 @@ void testStates(Threads threads) {
     CHECK(h.drawn(100, 100) == 0 && h.drawn(500, 100) == 0xffffff);
 }
 
+// Every blend of two plain factors, with and without an alpha test, drawn
+// whole (four pixels at a time) as in strips too narrow for that.
+void testBlends(Threads threads) {
+    Harness h(threads);
+    constexpr uint32_t kAcross = 24;
+    constexpr uint32_t kDown = 10;
+    const uint32_t texture = h.texture(8, 8, 1, 21, [&](uint32_t at, uint32_t pitch) { // A8R8G8B8
+        for (uint32_t y = 0; y < 8; ++y)
+            for (uint32_t x = 0; x < 8; ++x)
+                h.cpu.write32(at + y * pitch + 4 * x,
+                              (x * 36) << 24 | (y * 36) << 16 | (255 - x * 30) << 8 | 77 * (x % 3));
+    });
+    CHECK(h.on(kSetTexture, {0, texture}) == 0);
+    h.stage(1, 4); // COLOROP: MODULATE by the vertices' colour
+    h.stage(2, 2);
+    h.stage(4, 4);
+    h.stage(5, 2);
+    h.stage(16, 2); // MAGFILTER: linear
+    h.state(7, 0);  // ZENABLE
+    h.state(24, 100);
+    h.state(25, 5); // ALPHAFUNC: GREATER
+    const auto viewport = [&](uint32_t x, uint32_t width) {
+        CHECK(h.on(kSetViewport, {h.words({x, 0, width, kDown, 0, bits(1)})}) == 0);
+    };
+    const auto picture = [&](uint32_t blend, uint32_t test, uint32_t strip) {
+        h.clear(0xff406080u);
+        h.state(27, blend != 0);
+        h.state(19, blend & 0xff);
+        h.state(20, blend >> 8);
+        h.state(15, test);
+        for (uint32_t x = 0; x < kAcross; x += strip) {
+            viewport(x, strip);
+            h.quad(0, 0, float(kAcross), float(kDown), 0xe0ffc080u);
+        }
+        viewport(0, kWidth);
+        std::vector<uint32_t> out;
+        const uint32_t target = h.made(kGetRenderTarget, {});
+        CHECK(h.call(target, 9, {h.out, 0, 0x10}) == 0); // LockRect: READONLY
+        const uint32_t pitch = h.cpu.read32(h.out);
+        const uint32_t at = h.cpu.read32(h.out + 4);
+        for (uint32_t y = 0; y < kDown; ++y)
+            for (uint32_t x = 0; x < kAcross; ++x)
+                out.push_back(h.cpu.read32(at + y * pitch + 4 * x) & 0xffffff);
+        CHECK(h.call(target, 10, {}) == 0);
+        h.call(target, kRelease, {});
+        return out;
+    };
+    for (uint32_t source = 1; source <= 10; ++source)
+        for (uint32_t destination = 1; destination <= 10; ++destination)
+            for (const uint32_t test : {0u, 1u}) {
+                const uint32_t blend = destination << 8 | source;
+                const std::vector<uint32_t> whole = picture(blend, test, kAcross);
+                const std::vector<uint32_t> strips = picture(blend, test, 3);
+                CHECK(std::equal(whole.begin(), whole.end(), strips.begin(),
+                                 [](uint32_t a, uint32_t b) { return near(a, b); }));
+            }
+    // ONE and ZERO copy, whatever's there.
+    h.clear(0xffffffu);
+    CHECK(picture(0x102, 0, kAcross) == picture(0, 0, kAcross));
+}
+
+// Lines drawn in turn with the triangles before and after them.
+void testLines(Threads threads) {
+    Harness h(threads);
+    h.state(7, 0);
+    h.clear(0);
+    for (int round = 0; round < 3; ++round) {
+        h.quad(-0.5f, -0.5f, 99.5f, 99.5f, 0xffff0000u);
+        std::vector<uint32_t> ends;
+        for (const auto &[x, y] : {std::pair{5.0f, 5.0f}, {90.0f, 90.0f}, {5.0f, 70.0f}, {90.0f, 70.0f}})
+            for (const uint32_t w : {bits(x), bits(y), bits(0.5f), bits(1), 0xffffffffu})
+                ends.push_back(w);
+        CHECK(h.on(kSetVertexShader, {0x44}) == 0 && h.on(kDrawPrimitiveUP, {2, 2, h.words(ends), 20}) == 0);
+        h.quad(49.5f, -0.5f, 99.5f, 99.5f, 0xff0000ffu);
+    }
+    CHECK(h.drawn(5, 5) == 0xffffff && h.drawn(30, 30) == 0xffffff && h.drawn(40, 70) == 0xffffff);
+    CHECK(h.drawn(31, 30) == 0xff0000 && h.drawn(60, 60) == 0xff && h.drawn(60, 70) == 0xff);
+}
+
 // Shaders' tokens (d3d8types.h).
 enum Registers : uint32_t {
     kTemp = 0,
@@ -1577,6 +1656,8 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"points", onBoth<testPoints>},
                                                       {"targets", onBoth<testTargets>},
                                                       {"states", onBoth<testStates>},
+                                                      {"blends", onBoth<testBlends>},
+                                                      {"lines", onBoth<testLines>},
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},
                                                       {"shaderobjects", onBoth<testShaderObjects>},

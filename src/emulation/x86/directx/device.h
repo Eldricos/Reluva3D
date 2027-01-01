@@ -318,6 +318,14 @@ struct Draw {
      * pixels of `r`'s rows whose centres are inside, or on a top or left edge.
      */
     void rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) const;
+    /** A line, projected, by its pixels; with no steps, a point. */
+    struct Stroke {
+        ClipVertex from;
+        ClipVertex to;
+        int steps = 0;
+    };
+    /** Draws lines and points, one after another: their pixels on `r`'s rows. */
+    void stroke(Raster &r, const std::vector<Stroke> &strokes) const;
     /**
      * One pixel: stencil and depth tests, texture stages, alpha test, fog,
      * blending.
@@ -360,8 +368,8 @@ private:
     // A cube's texel in a direction.
     uint32_t sampleCube(const Raster &r, int stage, float x, float y, float z) const;
     // Whether span4 can draw this draw's pixels: quick stages, no colour
-    // key, no stencil, a 16- or 32-bit RGB target, the usual blend or none,
-    // linear or vertex fog or none.
+    // key, no stencil, a 16- or 32-bit RGB target, a blend of two plain
+    // factors or none, linear or vertex fog or none.
     bool span4Fits() const;
     // Pixels x on of row y four at a time, while four fit up to `last`,
     // exactly as one at a time: `row` (z, 1/w, the attributes over w) is
@@ -629,6 +637,8 @@ private:
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
+    std::vector<Draw::Stroke> _strokes; // a draw's, from line() and point()
+    void drawStrokes();
     TriangleSetup setup() const;
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
