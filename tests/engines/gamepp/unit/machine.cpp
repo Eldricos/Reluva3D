@@ -304,7 +304,10 @@ void testObjects(const std::filesystem::path &dir) {
     ScriptObject *made = w.machine->object(w.value(o, "Made", kObjectID));
     CHECK(made && made->is->name() == "Two" && w.value(*made, "A") == 8 && w.machine->objects().size() == 2);
     CHECK(w.machine->call(o, "Unmake") && w.machine->call(o, "Ask") && w.value(o, "A") == 1);
-    CHECK(w.machine->objects().size() == 1 && w.machine->unsupported().empty());
+    // It isn't stopped by that line of its own.
+    o.data[o.is->slot(kVariable, kObjectID, "Made")->offset] = o.id;
+    CHECK(w.machine->call(o, "Unmake") && w.machine->objects().size() == 1 && !o.stopped);
+    CHECK(w.machine->unsupported().empty());
 }
 
 // What every PC in a game between players has, on two machines.
@@ -749,10 +752,10 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"switch", testSwitch},
                                                                 {"arguments", testArguments},
                                                                 {"threads", testThreads},
+                                                                {"ended_threads", testEndedThreads},
                                                                 {"kept", testKept},
                                                                 {"inherited", testInherited},
                                                                 {"objects", testObjects},
-                                                                {"ended_threads", testEndedThreads},
                                                                 {"shared", testShared},
                                                                 {"events", testEvents},
                                                                 {"commands", testCommands},

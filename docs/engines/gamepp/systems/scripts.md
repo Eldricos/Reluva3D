@@ -87,6 +87,7 @@ handlers of each:
 | Run Thread | Nothing if the thread's been run and not stopped since, even one that has reached its end (0x6c0190) |
 | Stop Thread | One that stops itself does no more lines (0x5c5420) |
 | Change State | The thread starts at the state's first line, at once if it's its own, and also after its end; nothing if it's been stopped (0x6c0360) |
+| Stop Object | Nothing if it's the object whose line it is, which Stop Self is for (0x5c7780) |
 | Boot Object Message | The new object's number is stored, then its message called |
 
 ### Working things out

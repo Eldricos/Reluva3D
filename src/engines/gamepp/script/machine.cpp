@@ -734,7 +734,8 @@ void ScriptMachine::runThreads(ScriptFrame &frame, std::span<const uint32_t> w) 
     }
     case kStopObject:
         if (w.size() > kPartWords)
-            if (ScriptObject *o = object(*part(frame, w.subspan(1))))
+            // Not itself, which an A-wing that looks for its pilot finds (0x5c7780).
+            if (ScriptObject *o = object(*part(frame, w.subspan(1))); o && o != &self)
                 stop(*o);
         return;
     case kStopSelf:
