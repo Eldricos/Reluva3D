@@ -250,6 +250,23 @@ program's group move below has it.
   shot down; passed within 150, they come up first, as the program's
   do, and the turrets fire at them while the Diamond is left whole
   *(confirmed)*.
+- **The last 400:** a ship sent to a point follows its way only while
+  its middle is further than 400 from the point, through the air
+  (0x4277b1, 0x5e997c). Nearer, it leaves the way, lead point and all,
+  and flies straight at the point, its way kept but not followed. It
+  plans its way again if the point has moved more than 300 from where
+  it planned it to (0x5e9978, +0x80). Both numbers are set at 0x4246c0
+  by a flag (0x617cf4): 400 and 300 as the program ran A Line in the
+  Sand, 600 and 500 with the flag *(from the code)*. There
+  `attack_force1_3`'s lead point stopped moving on at 95.205, 399.0
+  from Sensor1's middle, and from then it steered for that middle,
+  (1242, 40.4, 2840). Its partner, 80 behind, did so by 96.0. So each
+  steered for the same point by a different way, which decides which
+  of them turns away from the other: the partner did, and
+  `attack_force1_3` stopped at (1242, 10, 2552) *(confirmed)*. Reluva
+  drops a ship's way at 400 the same, and its `attack_force1_3` stops
+  at (1248, 2557). Kept to its way, it turned away east from its
+  partner instead, and stopped at (1342, 2584) *(confirmed)*.
 
 - **`fastphys.odf`:** the program reads it as a physics class of its
   own (0x617cfc), and from a ship's first move on flies every ship by

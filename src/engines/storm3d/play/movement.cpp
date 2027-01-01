@@ -294,6 +294,15 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
     // big ship doesn't circle a corner it can't turn tightly enough to
     // touch, and none cuts across what its way goes round.
     constexpr float kStepOn = 10;
+    // Within 400 of its end, from its middle through the air, it leaves its
+    // way and flies straight at it (0x4277b1, 0x5e997c, set at 0x4246ef).
+    constexpr float kStraight = 400;
+    if (ship.goal && !ship.route.empty()) {
+        const gfx::Vec3 &end = *ship.goal;
+        if (std::hypot(end[0] - ship.at[0] - lift[0], end[1] - ship.at[1] - lift[1], end[2] - ship.at[2] - lift[2]) <=
+            kStraight)
+            ship.route.clear();
+    }
     while (ship.goal && !ship.route.empty() &&
            std::hypot(ship.route.front()[0] - ship.at[0], ship.route.front()[2] - ship.at[2]) < physics.lead) {
         float step = kStepOn;
