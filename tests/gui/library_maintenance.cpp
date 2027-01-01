@@ -268,6 +268,7 @@ void testMetadata(const fs::path &) {
                                                             {"botf", "botf"},
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
+                                                            {"director", "battlegammon"},
                                                             {"idtech3", "stvef"},
                                                             {"ikusa", "galaxyangel"},
                                                             {"ishell", "crystalkey"},
@@ -357,6 +358,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
+        {"director", "battlegammon", "Battlegammon"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"ikusa", "galaxyangel", "Galaxy Angel (ギャラクシーエンジェル)"},
         {"simant", "simant", "SimAnt"},
@@ -410,6 +412,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"ishell", "crystalkey", Group::kLauncherOnly},
         // Not played yet, so its controls haven't been looked at.
         {"ikusa", "galaxyangel", Group::kUnreviewed},
+        {"director", "battlegammon", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -468,6 +471,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"botf", "botf"},
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
+                                                            {"director", "battlegammon"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
@@ -546,8 +550,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age",        "awe", "idtech3",   "ikusa", "ishell",
-                                           "netimmerse", "nfs", "phoenixvr", "sith",  "unreal"};
+    const std::set<std::string> several = {"age",        "awe", "director",  "idtech3", "ikusa", "ishell",
+                                           "netimmerse", "nfs", "phoenixvr", "sith",    "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);
