@@ -211,6 +211,96 @@ void testLike(const std::filesystem::path &) {
     CHECK(edit::withTag(level, 9).sectors.empty());
 }
 
+// Regular shapes: a square's corners exact, an octagon's each a whole unit within half a unit of its circle, drawn as
+// a sector; too few or too many sides, too small for its sides, or past the map's edge, refused.
+void testRegularShape(const std::filesystem::path &) {
+    std::string error;
+    CHECK(edit::regularShape({0, 0}, {64, 0}, 4, error) == std::vector<Vec2>({{64, 0}, {0, 64}, {-64, 0}, {0, -64}}));
+    const std::vector<Vec2> eight = edit::regularShape({32, 32}, {96, 32}, 8, error);
+    CHECK(eight.size() == 8);
+    for (const Vec2 p : eight) {
+        CHECK(p.x == std::floor(p.x) && p.y == std::floor(p.y));
+        CHECK(std::fabs(length(p - Vec2{32, 32}) - 64) < 0.71f);
+    }
+    Level level;
+    edit::SectorStyle style;
+    const int s = edit::drawSector(level, eight, style, error);
+    CHECK(s != kNone && level.sectors[size_t(s)].walls.size() == 8 && level.sectorAt({32, 32}) == s);
+    for (const int sides : {2, 65}) {
+        CHECK(edit::regularShape({0, 0}, {64, 0}, sides, error).empty());
+        CHECK(error == "A shape has 3 to 64 sides.");
+    }
+    CHECK(edit::regularShape({0, 0}, {5, 0}, 64, error).empty() && error == "That's too small for 64 sides.");
+    CHECK(edit::regularShape({32600, 0}, {32900, 0}, 6, error).empty() &&
+          error == "That would go past the map's edge.");
+}
+
+// The south wall of a room 256 by 128 bent out, into 4 pieces with a bulge of 32: its middle 32 south of the wall's,
+// each corner within half a unit of the circle through the ends and middle, the room still closed and facing in, and
+// the textures going on along it. Bent in with a thing in the way, too far, across another room, into too many
+// pieces: refused, the map as it was. A wall between two rooms bent: both still closed.
+void testCurve(const std::filesystem::path &) {
+    // The wall along y = 0, and which way a bulge goes south along it: the front is on its left.
+    const auto southWall = [](const Level &level) {
+        for (size_t i = 0; i < level.walls.size(); ++i)
+            if (level.start(level.walls[i]).y == 0 && level.end(level.walls[i]).y == 0)
+                return int(i);
+        return int(kNone);
+    };
+    Level level;
+    const int a = room(level, {0, 0}, {256, 128});
+    const bool right = sidesFit(level, true);
+    const int south = southWall(level);
+    CHECK(south != kNone);
+    level.walls[size_t(south)].frontSide.offsetX = 8;
+    const float out = level.start(level.walls[size_t(south)]).x == 0 ? 32.0f : -32.0f;
+    std::string error;
+    const std::vector<int> pieces = edit::curveWall(level, south, 4, out, error);
+    CHECK(pieces.size() == 4 && error.empty());
+    CHECK(hasVertex(level, {128, -32}) && level.sectorAt({128, -16}) == a);
+    const Vec2 centre{128, 240}; // of the circle through the ends and (128, -32): its radius (128² + 32²) / 64
+    float along = 8;
+    for (const int w : pieces) {
+        CHECK(std::fabs(length(level.start(level.walls[size_t(w)]) - centre) - 272) < 0.71f);
+        CHECK(std::fabs(level.walls[size_t(w)].frontSide.offsetX - along) < 0.01f);
+        along += length(level.end(level.walls[size_t(w)]) - level.start(level.walls[size_t(w)]));
+        CHECK(level.walls[size_t(w)].front == a);
+    }
+    CHECK(sidesFit(level, right) && level.sectors[size_t(a)].walls.size() == 7);
+
+    Level in;
+    room(in, {0, 0}, {256, 128});
+    in.things.push_back({"grunt", {128, 8}, 90});
+    const int wall = southWall(in);
+    const std::vector<Vec2> kept = in.vertices;
+    CHECK(edit::curveWall(in, wall, 4, -out, error).empty());
+    CHECK(error == "A thing would be left outside every sector." && in.vertices == kept && in.walls.size() == 4);
+    CHECK(edit::curveWall(in, wall, 4, 129, error).empty() && in.vertices == kept);
+    CHECK(edit::curveWall(in, wall, 65, 32, error).empty() && error == "A curve has 2 to 64 pieces.");
+    room(in, {0, -64}, {256, -16});
+    CHECK(edit::curveWall(in, wall, 4, out, error).empty());
+    CHECK(error.starts_with("The curve would cross wall "));
+    Level small;
+    room(small, {0, 0}, {32, 32});
+    CHECK(edit::curveWall(small, southWall(small), 64, 8, error).empty() &&
+          error == "The wall's too short for 64 pieces.");
+
+    Level two;
+    const int left = room(two, {0, 0}, {128, 128});
+    const int east = room(two, {128, 0}, {256, 128});
+    int shared = kNone;
+    for (size_t i = 0; i < two.walls.size(); ++i)
+        if (two.walls[i].twoSided())
+            shared = int(i);
+    CHECK(shared != kNone);
+    // Into the room to the east, whichever of the two is in front.
+    const float intoEast =
+        (two.walls[size_t(shared)].front == left) == (two.start(two.walls[size_t(shared)]).y == 0) ? 32.0f : -32.0f;
+    CHECK(edit::curveWall(two, shared, 8, intoEast, error).size() == 8);
+    CHECK(two.sectorAt({150, 64}) == left && two.sectorAt({170, 64}) == east && two.sectorAt({100, 64}) == left);
+    CHECK(sidesFit(two, sidesFit(two, true)));
+}
+
 static const test::Suite
     kSuite("strata.unit.shapes",
            {
@@ -219,6 +309,8 @@ static const test::Suite
                {"things", [](const std::filesystem::path &tmp) { testThings(tmp); }},
                {"gradient", [](const std::filesystem::path &tmp) { testGradient(tmp); }},
                {"like", [](const std::filesystem::path &tmp) { testLike(tmp); }},
+               {"regular shape", [](const std::filesystem::path &tmp) { testRegularShape(tmp); }},
+               {"curve", [](const std::filesystem::path &tmp) { testCurve(tmp); }},
            });
 
 } // namespace

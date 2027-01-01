@@ -8,11 +8,15 @@
 
 #include "engines/strata/editor/editor.h"
 
+#include "common/config.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
 
 namespace reluva::strata {
 
@@ -84,6 +88,7 @@ void Editor::open(const std::string &name) {
     _popup = Popup::kNone;
     _typing.reset();
     _3d = false;
+    loadTracing();
     // The whole map in view, or the grid's middle for a new one.
     const Box &b = _level.bounds();
     if (!_level.vertices.empty() && !b.empty()) {
@@ -899,6 +904,118 @@ void Editor::backUp() {
     _changedAt.reset();
     if (Error e = saveMap(backupFile(_mapName, "auto"), _level, _content.textures))
         status("Not backed up: " + e.message);
+}
+
+namespace {
+
+// The largest tracing picture read, either way: one of 8192 by 8192 is 256 MB as RGBA.
+constexpr int kMostTracingPixels = 8192;
+
+std::string settingText(float v) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.6g", double(v));
+    return buf;
+}
+
+float settingNumber(const std::string &s, float fallback) {
+    char *end = nullptr;
+    const float v = std::strtof(s.c_str(), &end);
+    return end == s.c_str() || !std::isfinite(v) ? fallback : v;
+}
+
+} // namespace
+
+void Editor::loadTracing() {
+    _tracing = {};
+    _tracingImage = {};
+    Config ini;
+    if (ini.load(_content.project.folder(kTracingFolder) / "tracing.ini"))
+        return;
+    const std::string &m = _mapName;
+    _tracing.file = ini.get(m, "image");
+    _tracing.left = settingNumber(ini.get(m, "left"), 0);
+    _tracing.top = settingNumber(ini.get(m, "top"), 0);
+    _tracing.scale = std::clamp(settingNumber(ini.get(m, "scale"), 1), kMinTracingScale, kMaxTracingScale);
+    _tracing.opacity = std::clamp(int(settingNumber(ini.get(m, "opacity"), 50)), 0, 100);
+    _tracing.shown = ini.get(m, "shown", "yes") != "no";
+    if (!_tracing.file.empty())
+        readTracingImage();
+}
+
+void Editor::saveTracing() {
+    const auto folder = _content.project.folder(kTracingFolder);
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    Config ini;
+    if (Error e = ini.load(folder / "tracing.ini")) {
+        status("Can't keep the tracing picture's settings: " + e.message);
+        return;
+    }
+    const std::string &m = _mapName;
+    if (_tracing.file.empty()) {
+        ini.removeSection(m);
+    } else {
+        ini.set(m, "image", _tracing.file);
+        ini.set(m, "left", settingText(_tracing.left));
+        ini.set(m, "top", settingText(_tracing.top));
+        ini.set(m, "scale", settingText(_tracing.scale));
+        ini.set(m, "opacity", std::to_string(_tracing.opacity));
+        ini.set(m, "shown", _tracing.shown ? "yes" : "no");
+    }
+    if (Error e = ini.save())
+        status("Can't keep the tracing picture's settings: " + e.message);
+}
+
+bool Editor::readTracingImage() {
+    _tracingImage = {};
+    const std::string &name = _tracing.file;
+    // A name, not a path: the picture is one in the tracing folder.
+    if (name.empty() || name.find_first_of("/\\:") != std::string::npos || name == "." || name == "..") {
+        status("Give the name of a picture in the project's " + std::string(kTracingFolder) + " folder.");
+        return false;
+    }
+    std::ifstream in(_content.project.folder(kTracingFolder) / name, std::ios::binary);
+    const std::vector<uint8_t> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!in.good() && !in.eof()) {
+        status("Can't read " + name + " in the " + std::string(kTracingFolder) + " folder.");
+        return false;
+    }
+    if (data.empty()) {
+        status("There's no picture " + name + " in the " + std::string(kTracingFolder) + " folder.");
+        return false;
+    }
+    image::Image img;
+    if (Error e = image::decode(data, img)) {
+        status("Can't read " + name + ": " + e.message);
+        return false;
+    }
+    if (img.w > kMostTracingPixels || img.h > kMostTracingPixels) {
+        status(name + " is too large to trace: " + std::to_string(kMostTracingPixels) + " pixels across at most.");
+        return false;
+    }
+    _tracingImage = std::move(img);
+    return true;
+}
+
+void Editor::curveSelected() {
+    if (_mode != Mode::kWalls || _selection.empty())
+        return;
+    change();
+    std::set<int> pieces;
+    for (const int wi : std::vector<int>(_selection.begin(), _selection.end())) {
+        std::string error;
+        const std::vector<int> walls = edit::curveWall(_level, wi, _curvePieces, _curveBulge, error);
+        if (walls.empty()) {
+            unchange();
+            status("Can't curve wall " + std::to_string(wi) + ": " + error);
+            return;
+        }
+        pieces.insert(walls.begin(), walls.end());
+    }
+    changed();
+    _selection = pieces;
+    _clickOrder.clear();
+    status("Curved into " + std::to_string(pieces.size()) + " walls.");
 }
 
 void Editor::offerBackup() {

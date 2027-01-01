@@ -131,6 +131,14 @@ void Editor::drawGrid() {
     }
 }
 
+void Editor::drawTracing() {
+    if (!_tracing.shown || _tracingImage.w == 0)
+        return;
+    const Vec2 corner = toScreen({_tracing.left, _tracing.top});
+    _canvas.image(_tracingImage, corner.x, corner.y, _tracing.scale * _zoom, _tracing.opacity * 255 / 100, 0, _toolbarH,
+                  _w - _panelW, _h - _statusH - _toolbarH);
+}
+
 void Editor::drawThing(const Thing &t, bool selected, bool hover) {
     Canvas &c = _canvas;
     const int def = _content.things.find(t.type);
@@ -191,6 +199,7 @@ void Editor::drawMap() {
     const int bottom = _h - _statusH;
     c.fill(0, _toolbarH, right, bottom - _toolbarH, {14, 17, 21, 255});
     drawGrid();
+    drawTracing();
     const int hover = _drag.active || _popup != Popup::kNone ? kNone : hovered();
 
     // Sectors selected or under the mouse, filled a row at a time between their walls' crossings.
@@ -396,7 +405,21 @@ void Editor::drawMap() {
             c.shadowed(int(m.x) + 4, int(m.y) + 4, lengthText(length(b - a)), 13 * _u, {255, 255, 255, 255});
         }
     }
-    if (_drag.active && _drag.box) {
+    if (_drag.active && _drag.box && _tool == Tool::kShape) {
+        std::string error;
+        const std::vector<Vec2> corners = edit::regularShape(_drag.start, _drag.now, _shapeSides, error);
+        for (size_t i = 0; i < corners.size(); ++i) {
+            const Vec2 a = toScreen(corners[i]);
+            const Vec2 b = toScreen(corners[(i + 1) % corners.size()]);
+            c.line(a.x, a.y, b.x, b.y, {120, 255, 140, 255});
+        }
+        const Vec2 m = toScreen(_drag.start);
+        c.fill(int(m.x) - 2, int(m.y) - 2, 5, 5, {120, 255, 140, 255});
+        const std::string text = corners.empty() ? error
+                                                 : std::to_string(_shapeSides) + " sides, " +
+                                                       lengthText(length(_drag.now - _drag.start)) + " to a corner";
+        c.shadowed(int(m.x) + 8, int(m.y) + 8, text, 14 * _u, {255, 255, 255, 255});
+    } else if (_drag.active && _drag.box) {
         const Vec2 a = toScreen(_drag.start);
         const Vec2 b = toScreen(_drag.now);
         const int x0 = int(std::min(a.x, b.x));

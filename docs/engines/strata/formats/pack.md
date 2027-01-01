@@ -35,7 +35,7 @@ makes the same pack, byte for byte.
 | `strata.ini` | Must be there, at the top: a pack without it isn't a game |
 | `maps/`, `textures/`, `sprites/`, `sounds/`, `music/`, `demos/`, `things.ini`, `textures.ini`, `captions.txt` | As the project's folder has them |
 | Anything else in the project's folder (`icon.png`, `readme.txt`) | Kept, though the game doesn't read it |
-| Not packed | `prefabs/` and `backups/`, which only the editor uses; anything whose name starts with `.` (`.git/`); other packs; folders linked from elsewhere |
+| Not packed | `prefabs/`, `backups/` and `tracing/`, which only the editor uses; anything whose name starts with `.` (`.git/`); other packs; folders linked from elsewhere |
 
 A pack holds at most 20,000 files and 1 GiB, well under what a zip
 archive without Zip64 can.

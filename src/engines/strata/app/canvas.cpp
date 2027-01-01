@@ -197,6 +197,35 @@ void Canvas::sprite(const SpriteFrame &f, const Palette &palette, int x, int y, 
     }
 }
 
+void Canvas::image(const image::Image &img, float x, float y, float scale, int opacity, int clipX, int clipY, int clipW,
+                   int clipH) {
+    if (img.w <= 0 || img.h <= 0 || scale <= 0 || opacity <= 0)
+        return;
+    const int x0 = std::max({0, clipX, int(std::floor(x))});
+    const int y0 = std::max({0, clipY, int(std::floor(y))});
+    const int x1 = std::min({_s->w, clipX + clipW, int(std::ceil(x + float(img.w) * scale))});
+    const int y1 = std::min({_s->h, clipY + clipH, int(std::ceil(y + float(img.h) * scale))});
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    // Each screen column's column of the picture, worked out once for every row.
+    std::vector<int> columns(size_t(x1 - x0));
+    for (int col = x0; col < x1; ++col)
+        columns[size_t(col - x0)] = std::clamp(int(std::floor((float(col) + 0.5f - x) / scale)), -1, img.w);
+    for (int row = y0; row < y1; ++row) {
+        const int iy = int(std::floor((float(row) + 0.5f - y) / scale));
+        if (iy < 0 || iy >= img.h)
+            continue;
+        uint8_t *p = _s->row(row) + x0 * 4;
+        for (int col = x0; col < x1; ++col, p += 4) {
+            const int ix = columns[size_t(col - x0)];
+            if (ix < 0 || ix >= img.w)
+                continue;
+            const uint8_t *q = img.pixel(ix, iy);
+            blend(p, {q[0], q[1], q[2], uint8_t(q[3] * std::min(opacity, 255) / 255)});
+        }
+    }
+}
+
 void Canvas::texture(const Texture &t, const Palette &palette, int x, int y, int w, int h, uint32_t tick) {
     if (t.width <= 0 || t.height <= 0)
         return;

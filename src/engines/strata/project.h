@@ -32,6 +32,8 @@ constexpr const char *kPrefabsFolder = "prefabs";
  * left out of a packed game as its prefabs are.
  */
 constexpr const char *kBackupsFolder = "backups";
+/** The folder of pictures the editor draws under maps to trace over, and its settings for them; not packed. */
+constexpr const char *kTracingFolder = "tracing";
 /** The file in a project's folder that changes the things' numbers (docs/engines/strata/formats/things.md). */
 constexpr const char *kThingsFile = "things.ini";
 

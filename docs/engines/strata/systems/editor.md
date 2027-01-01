@@ -80,6 +80,12 @@ every other takes from seconds to more than a minute.
   clicking the first again or with Enter. Backspace takes back a corner.
   The side being drawn shows its length and direction.
 - **Rectangle** (R): a sector dragged out as a rectangle.
+- **Shape** (N): a regular shape dragged out from its middle to one of
+  its corners, with as many sides as the panel's *Sides of shapes* says
+  (3 to 64; 8 to begin with, and many for a round room or pillar). Its
+  corners are rounded to whole units, so 4 sides dragged along the grid
+  give a square on it, and it shows its sides and size as it's dragged.
+  One too small for its sides to be a unit long is refused.
 - **Measure** (M): a line dragged out from one point to another, showing
   its length and direction (0 degrees east, 90 north), snapped as a
   corner is; it changes nothing, and stays until the next one or Escape.
@@ -97,6 +103,19 @@ While corners are dragged, every wall one end of which moves shows its
 length, 24 at most. A dragged corner snaps to another corner near the
 mouse, never to itself or another being dragged, so it goes smoothly
 with the mouse.
+
+A wall selected in Walls mode is bent into an arc under **Curve**, at the
+end of its panel: **Pieces** (2 to 64) says how many walls it becomes,
+of equal turn, and **Bulge (out, or - in)** how far the arc's middle
+is from the wall's, at most half its length, a half circle: out of its
+front sector, a room's wall bowed outwards, or, less than 0, into it.
+The ends stay where they are and the new corners are rounded to whole
+units; the pieces keep the wall's settings, its textures carried on from
+one to the next, and are left selected. With several walls selected,
+each is bent the same way. A curve that would cross another wall, leave
+a thing outside every sector or have a piece under a unit long is
+refused, the map as it was; an opening's arc bends into the sector on
+its other side.
 
 A new sector drawn beside another shares their wall as an opening; one
 drawn inside another is a platform, pit or pillar in it, its walls
@@ -295,6 +314,24 @@ and the view moved to it, in the mode in use if anything there has it,
 else sectors, walls or things, the status line saying how many more
 have it in the other modes. **Things of a kind** and **Walls with a
 special** select those chosen from the lists.
+
+### Tracing a picture
+
+A picture can be drawn under the 2D map to trace over: a plan, a sketch, a
+scan of graph paper. It's a PNG, JPEG, BMP, TGA or TIFF in the project's
+`tracing/` folder, of at most 8192 pixels either way, named on the
+panel's **Tracing picture**, last with nothing selected. Its south-west
+corner goes at the map's 0, 0 to begin with, a map unit a pixel, half
+see-through; **West edge** and **North edge** (the wheel moving each a
+grid step), **Units a pixel** (halved or doubled by the wheel) and
+**Opacity (%)** put it where it's wanted. I, or **Hide (I)**, hides and
+shows it, and **Remove picture** takes it away. It's drawn over the grid
+and under everything else, never in the 3D view, and changes nothing in
+the map: its settings aren't undone, and are kept at once, for each map,
+in `tracing/tracing.ini`, read again as the map opens. A packed game
+leaves the folder out. A picture that can't be read, or a name with a
+folder in it, is refused, saying why, and the picture stays as it was.
+A map renamed or deleted leaves its settings behind.
 
 ### Backups
 

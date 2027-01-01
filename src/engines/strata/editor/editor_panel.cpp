@@ -106,6 +106,7 @@ void Editor::drawToolbar() {
     add("Select", 58, [this] { _tool = Tool::kSelect, _polygon.clear(); }, !_3d && _tool == Tool::kSelect);
     add("Draw", 50, [this] { _3d = false, _tool = Tool::kPolygon, _polygon.clear(); }, !_3d && _tool == Tool::kPolygon);
     add("Rectangle", 82, [this] { _3d = false, _tool = Tool::kRectangle; }, !_3d && _tool == Tool::kRectangle);
+    add("Shape", 54, [this] { _3d = false, _tool = Tool::kShape; }, !_3d && _tool == Tool::kShape);
     add(
         "Measure", 72, [this] { _3d = false, _tool = Tool::kMeasure, _measure.reset(); },
         !_3d && _tool == Tool::kMeasure);
@@ -263,6 +264,17 @@ void Editor::confirm(const std::string &text, std::function<void()> yes, std::fu
 
 // The panel: what's selected, its settings changed on all of the selection at once.
 void Editor::drawPanel() {
+    const size_t from = _nextHits.size();
+    const int asked = _panelScroll;
+    panelContents();
+    // Scrolled past its end, it's laid out again where the clamp puts it, so what's drawn is where it's clicked.
+    if (_panelScroll != asked) {
+        _nextHits.erase(_nextHits.begin() + long(from), _nextHits.end());
+        panelContents();
+    }
+}
+
+void Editor::panelContents() {
     const int x = _w - _panelW;
     _canvas.fill(x, _toolbarH, _panelW, _h - _toolbarH - _statusH, kBack);
     _canvas.fill(x, _toolbarH, 1, _h - _toolbarH - _statusH, kLine);
@@ -334,17 +346,24 @@ void Editor::panelMap(int &y) {
         y, "Light", std::to_string(_style.sector.light),
         [this](const std::string &s) { _style.sector.light = std::clamp(std::atoi(s.c_str()), 0, 255); },
         [this](int d) { _style.sector.light = std::clamp(_style.sector.light + d * 16, 0, 255); });
+    textField(
+        y, "Sides of shapes", std::to_string(_shapeSides),
+        [this](const std::string &s) {
+            _shapeSides = std::clamp(std::atoi(s.c_str()), edit::kMinSides, edit::kMaxSides);
+        },
+        [this](int d) { _shapeSides = std::clamp(_shapeSides + d, edit::kMinSides, edit::kMaxSides); });
     heading(y, "New things");
     const int def = _content.things.find(_thingType);
     field(y, "Kind", def == kNone ? _thingType : _content.things[def].label,
           [this] { chooseThing([this](const std::string &t) { _thingType = t; }); });
     y += int(8 * _u);
     const float size = 14 * _u;
-    for (const std::string &line :
-         _canvas.wrap("Draw a sector with D (corner by corner) or R (a rectangle); a sector drawn inside another is a "
-                      "platform or a pit in it, drawn against one shares the wall as an opening. Things mode: "
-                      "double-click to place. Select with a click, Shift to add, or drag a box.",
-                      size, _panelW - int(24 * _u))) {
+    for (
+        const std::string &line : _canvas.wrap(
+            "Draw a sector with D (corner by corner), R (a rectangle) or N (a shape); a sector drawn inside another is a "
+            "platform or a pit in it, drawn against one shares the wall as an opening. Things mode: "
+            "double-click to place. Select with a click, Shift to add, or drag a box.",
+            size, _panelW - int(24 * _u))) {
         _canvas.text(_w - _panelW + int(12 * _u), y, line, size, kDim);
         y += _canvas.lineHeight(size);
     }
@@ -402,6 +421,75 @@ void Editor::panelMap(int &y) {
                            status(std::to_string(found.size()) + " walls with that special.");
                        });
                    }}});
+    panelTracing(y);
+}
+
+void Editor::panelTracing(int &y) {
+    heading(y, "Tracing picture");
+    textField(y, "Picture (in " + std::string(kTracingFolder) + "/)", _tracing.file.empty() ? "(none)" : _tracing.file,
+              [this](const std::string &s) {
+                  const Tracing was = _tracing;
+                  _tracing.file = s;
+                  if (!readTracingImage()) {
+                      _tracing = was;
+                      readTracingImage();
+                      return;
+                  }
+                  // A new picture starts with its south-west corner at the map's 0, 0, a unit a pixel.
+                  if (was.file.empty()) {
+                      _tracing.scale = 1;
+                      _tracing.left = 0;
+                      _tracing.top = float(_tracingImage.h);
+                  }
+                  _tracing.shown = true;
+                  saveTracing();
+                  status("Tracing " + s + ", " + std::to_string(_tracingImage.w) + " by " +
+                         std::to_string(_tracingImage.h) + " pixels.");
+              });
+    if (_tracing.file.empty())
+        return;
+    // Each changes the picture's settings, kept at once: they aren't the map's, to undo.
+    const auto set = [this](const std::function<void()> &fn) {
+        fn();
+        saveTracing();
+    };
+    textField(
+        y, "West edge", number(_tracing.left),
+        [this, set](const std::string &s) { set([&] { parseNumber(s, _tracing.left); }); },
+        [this, set](int d) { set([&] { _tracing.left += float(d * _grid); }); });
+    textField(
+        y, "North edge", number(_tracing.top),
+        [this, set](const std::string &s) { set([&] { parseNumber(s, _tracing.top); }); },
+        [this, set](int d) { set([&] { _tracing.top += float(d * _grid); }); });
+    textField(
+        y, "Units a pixel", number(_tracing.scale),
+        [this, set](const std::string &s) {
+            set([&] {
+                float v = _tracing.scale;
+                if (parseNumber(s, v))
+                    _tracing.scale = std::clamp(v, kMinTracingScale, kMaxTracingScale);
+            });
+        },
+        [this, set](int d) {
+            set([&] {
+                _tracing.scale = std::clamp(_tracing.scale * (d > 0 ? 2.0f : 0.5f), kMinTracingScale, kMaxTracingScale);
+            });
+        });
+    textField(
+        y, "Opacity (%)", std::to_string(_tracing.opacity),
+        [this, set](const std::string &s) {
+            set([&] { _tracing.opacity = std::clamp(std::atoi(s.c_str()), 0, 100); });
+        },
+        [this, set](int d) { set([&] { _tracing.opacity = std::clamp(_tracing.opacity + d * 10, 0, 100); }); });
+    buttonRow(
+        y, {{_tracing.shown ? "Hide (I)" : "Show (I)", [this, set] { set([&] { _tracing.shown = !_tracing.shown; }); }},
+            {"Remove picture", [this, set] {
+                 set([&] {
+                     _tracing = {};
+                     _tracingImage = {};
+                 });
+                 status("No tracing picture.");
+             }}});
 }
 
 const std::vector<std::pair<std::string, std::string>> &editorKeys() {
@@ -413,6 +501,8 @@ const std::vector<std::pair<std::string, std::string>> &editorKeys() {
         {"Drag and drop", "What's dropped joins what it touches; Escape mid-drag puts it back"},
         {"D", "Draw a sector corner by corner: Enter or the first corner ends it, Backspace takes one back"},
         {"R", "Draw a sector as a rectangle"},
+        {"N", "Draw a sector as a regular shape, dragged from its middle to a corner"},
+        {"I", "Show or hide the tracing picture"},
         {"M", "Measure: the length and direction of a line dragged out"},
         {"K", "Cut: a sector split in two by a line dragged from wall to wall"},
         {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
@@ -725,6 +815,17 @@ void Editor::panelWalls(int &y) {
                   w.brokenTex == kNone ? std::string("(none)") : _content.textures.name(w.brokenTex),
                   [this, each] { chooseTexture([each](int t) { each([&](Wall &x) { x.brokenTex = t; }); }, false); });
     }
+    heading(y, "Curve");
+    textField(
+        y, "Pieces", std::to_string(_curvePieces),
+        [this](const std::string &s) {
+            _curvePieces = std::clamp(std::atoi(s.c_str()), edit::kMinPieces, edit::kMaxPieces);
+        },
+        [this](int d) { _curvePieces = std::clamp(_curvePieces + d, edit::kMinPieces, edit::kMaxPieces); });
+    textField(
+        y, "Bulge (out, or - in)", number(_curveBulge), [this](const std::string &s) { parseNumber(s, _curveBulge); },
+        [this](int d) { _curveBulge += float(d * 8); });
+    buttonRow(y, {{"Curve", [this] { curveSelected(); }}});
     heading(y, "Select the same");
     buttonRow(y, {{"Same special", [this] { selectLike(edit::Same::kSpecial); }},
                   {"Same tag", [this] { selectLike(edit::Same::kTag); }}});

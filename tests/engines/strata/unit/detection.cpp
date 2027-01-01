@@ -77,7 +77,7 @@ void testVerify(const std::filesystem::path &tmp) {
     CHECK(engine->verifyGameFiles("project", tmp / "game"));
 }
 
-// The starter project, packed: its files bar prefabs, the editor's backups, hidden ones and packs, by name, the same
+// The starter project, packed: its files bar prefabs, the editor's backups and tracing pictures, hidden ones and packs, by name, the same
 // each time.
 std::vector<strata::PackFile> packedDemo(const std::filesystem::path &tmp) {
     const auto dir = tmp / "project";
@@ -86,6 +86,8 @@ std::vector<strata::PackFile> packedDemo(const std::filesystem::path &tmp) {
     std::ofstream(dir / "prefabs" / "crate.smap") << "strata-map 1\n";
     std::filesystem::create_directories(dir / "backups");
     std::ofstream(dir / "backups" / "map01-1.smap") << "strata-map 1\n";
+    std::filesystem::create_directories(dir / "tracing");
+    std::ofstream(dir / "tracing" / "tracing.ini") << "[map01]\nimage=plan.png\n";
     std::filesystem::create_directories(dir / ".git");
     std::ofstream(dir / ".git" / "HEAD") << "ref\n";
     std::ofstream(dir / ".notes") << "mine\n";
@@ -110,8 +112,8 @@ void testPacked(const std::filesystem::path &tmp) {
     CHECK(std::find(names.begin(), names.end(), "strata.ini") != names.end());
     CHECK(std::find(names.begin(), names.end(), "maps/map01.smap") != names.end());
     for (const std::string &n : names)
-        CHECK(n.rfind("prefabs/", 0) != 0 && n.rfind("backups/", 0) != 0 && n.rfind(".git", 0) != 0 && n != ".notes" &&
-              n != "old.SPAK");
+        CHECK(n.rfind("prefabs/", 0) != 0 && n.rfind("backups/", 0) != 0 && n.rfind("tracing/", 0) != 0 &&
+              n.rfind(".git", 0) != 0 && n != ".notes" && n != "old.SPAK");
 
     size_t count = 0;
     CHECK(!strata::writePack(tmp / "project", tmp / "game" / "Outpost.SPAK", &count));
@@ -138,7 +140,8 @@ void testPacked(const std::filesystem::path &tmp) {
         unpackedAt = unpacked.dir();
         CHECK(!played.readFromPack && played.pack == p.pack && played.dir == unpackedAt);
         CHECK(std::filesystem::is_regular_file(played.mapFile("map02")));
-        CHECK(!std::filesystem::exists(unpackedAt / "prefabs") && !std::filesystem::exists(unpackedAt / "backups"));
+        CHECK(!std::filesystem::exists(unpackedAt / "prefabs") && !std::filesystem::exists(unpackedAt / "backups") &&
+              !std::filesystem::exists(unpackedAt / "tracing"));
         CHECK(played.title == "Outpost Strata" && played.maps().size() == 3);
     }
     CHECK(!unpackedAt.empty() && !std::filesystem::exists(unpackedAt.parent_path()));

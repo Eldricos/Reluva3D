@@ -88,4 +88,40 @@ struct Tagged {
 };
 Tagged withTag(const Level &level, int tag);
 
+/** How many sides a regular shape may have: a circle is drawn as one of many. */
+///@{
+constexpr int kMinSides = 3;
+constexpr int kMaxSides = 64;
+///@}
+
+/**
+ * The corners of a regular shape of `sides` sides about `centre`, the
+ * first at `corner` and the rest counter-clockwise from it, each rounded
+ * to a whole unit, so 4 sides square to the grid give a square on it.
+ * @return None, with why in `error`, when it's too small for its sides
+ *         to be a unit long, or would go past the map's edge.
+ */
+std::vector<Vec2> regularShape(Vec2 centre, Vec2 corner, int sides, std::string &error);
+
+/** How many pieces curveWall() may make of a wall. */
+///@{
+constexpr int kMinPieces = 2;
+constexpr int kMaxPieces = 64;
+///@}
+
+/**
+ * Bends a wall into an arc of a circle through its ends, in `pieces`
+ * walls of equal turn, their corners rounded to whole units. The pieces
+ * keep the wall's settings, their textures carried on from one to the
+ * next.
+ * @param bulge How far the arc's middle is from the wall's, in map units:
+ *     away from its front sector when positive (a room's wall bowed out),
+ *     into it when negative; at most half the wall's length, a half circle.
+ * @return The walls it is now, from its first end to its second; none,
+ *         the map as it was, with why in `error`, when an arc would cross
+ *         another wall, leave a thing outside every sector, go past the
+ *         map's edge, or have a piece under a unit long.
+ */
+std::vector<int> curveWall(Level &level, int wall, int pieces, float bulge, std::string &error);
+
 } // namespace reluva::strata::edit

@@ -13,6 +13,7 @@
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/world/level.h"
+#include "image/image.h"
 
 #include <filesystem>
 #include <functional>
@@ -91,9 +92,25 @@ public:
     /** The lines of editorKeys() the Help page last drew, the first and one past the last: for tests. */
     std::pair<int, int> helpShown() const { return _helpShown; }
 
+    /**
+     * A picture drawn under the 2D map to trace over (a plan, a sketch),
+     * from the project's tracing folder; kept for each map in the
+     * folder's tracing.ini, not in the map.
+     */
+    struct Tracing {
+        std::string file; // its name in the tracing folder; empty for none
+        float left = 0;   // where its west edge is on the map
+        float top = 0;    // and its north edge
+        float scale = 1;  // map units to a pixel of it
+        int opacity = 50; // percent
+        bool shown = true;
+    };
+    /** The open map's tracing picture, as it's set. */
+    const Tracing &tracing() const { return _tracing; }
+
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
-    enum class Tool { kSelect, kPolygon, kRectangle, kMeasure, kCut };
+    enum class Tool { kSelect, kPolygon, kRectangle, kShape, kMeasure, kCut };
     enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm, kPrefabs };
 
     // A place on screen that does something when clicked, found again from the last frame drawn.
@@ -181,9 +198,14 @@ private:
     void findTag(int tag);
     // A backup of map `map`: `which` is "auto" for the changes not saved, or 1 (the last save) to kBackupsKept.
     std::filesystem::path backupFile(const std::string &map, const std::string &which) const;
-    void keepSaves();   // before a save: the file it replaces kept, the older ones moved down
-    void backUp();      // the changes not saved, a while after the first of them
-    void offerBackup(); // as a map opens: its changes not saved, if they're newer than its file
+    void keepSaves();     // before a save: the file it replaces kept, the older ones moved down
+    void backUp();        // the changes not saved, a while after the first of them
+    void offerBackup();   // as a map opens: its changes not saved, if they're newer than its file
+    void curveSelected(); // the walls selected bent by the panel's pieces and bulge
+    void loadTracing();   // the open map's tracing picture, from tracing.ini
+    void saveTracing();
+    bool readTracingImage(); // the picture's file, into _tracingImage; false with the reason on the status line
+    void drawTracing();
 
     // editor_input.cpp: the mouse and the keys.
     void mouseDown(const Event &e);
@@ -210,6 +232,7 @@ private:
     // editor_panel.cpp: the toolbar, the panel and the popups.
     void drawToolbar();
     void drawPanel();
+    void panelContents(); // drawPanel()'s, once
     void drawStatus();
     void drawPopup();
     void panelVertex(int &y);
@@ -218,6 +241,9 @@ private:
     void panelThings(int &y);
     void panelMap(int &y);
     void panelShape(int &y); // turning, mirroring and scaling, for sectors and things
+    void panelTracing(int &y);
+    static constexpr float kMinTracingScale = 1.0f / 64; // map units to a pixel of the tracing picture
+    static constexpr float kMaxTracingScale = 256;
     void heading(int &y, const std::string &text);
     void field(int &y, const std::string &label, const std::string &value, std::function<void()> click,
                std::function<void(int)> wheel = {});
@@ -365,6 +391,11 @@ private:
     int _testSkill = kStandard; // F9 plays at it, and the map panel's totals are its
     bool _skillOnly = false;    // only the things on _testSkill are drawn and picked
     std::pair<int, int> _helpShown;
+    int _shapeSides = 8;  // the shape tool's
+    int _curvePieces = 8; // and Curve's
+    float _curveBulge = 32;
+    Tracing _tracing;
+    image::Image _tracingImage; // empty when there's none, or it can't be read
 };
 
 } // namespace reluva::strata

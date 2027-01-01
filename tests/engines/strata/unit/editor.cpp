@@ -7,6 +7,7 @@
 // and lining up, replacing and finding textures; and the renderer's picks,
 // which the 3D view edits by.
 
+#include "common/config.h"
 #include "common/headless_system.h"
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
@@ -20,6 +21,7 @@
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
 
+#include "image/image.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -1624,6 +1626,124 @@ void testKeyList(const std::filesystem::path &tmp) {
     CHECK(k.editor->helpShown().first == 0);
 }
 
+// N, six sides typed, and a drag from the middle out: a sector of six walls, selected. On a new map, a room's
+// south wall clicked in Walls mode and curved from the panel into 4 pieces bulging 32: its middle 32 south, one
+// step undone. The toolbar, with the Shape button, still fits the window.
+void testShapeAndCurve(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const auto game = k.editor->fieldAt("Game");
+    CHECK(game.has_value() && game->first < 1280);
+    k.editor->open("fresh");
+    k.frame();
+    k.key(key::kEscape);
+    const auto sides = scrollTo(k, "Sides of shapes");
+    CHECK(sides.has_value());
+    if (sides)
+        typeInto(k, sides->first, sides->second, "6");
+    k.key('n');
+    k.mouse(EventType::kMouseMove, {0, 0});
+    k.mouse(EventType::kMouseDown, {0, 0});
+    k.mouse(EventType::kMouseMove, {128, 0});
+    k.mouse(EventType::kMouseUp, {128, 0});
+    const Level &level = k.editor->level();
+    CHECK(level.sectors.size() == 1 && level.walls.size() == 6 && k.editor->selection() == std::set<int>{0});
+    CHECK(k.hasVertex({128, 0}) && k.hasVertex({-64, 111}));
+
+    k.key('z', keymod::kCtrl);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {0, 0});
+    k.mouse(EventType::kMouseDown, {0, 0});
+    k.mouse(EventType::kMouseMove, {256, 128});
+    k.mouse(EventType::kMouseUp, {256, 128});
+    CHECK(level.walls.size() == 4);
+    const std::string square = mapText(k);
+    k.key('2');
+    k.mouse(EventType::kMouseMove, {128, 0});
+    k.mouse(EventType::kMouseDown, {128, 0});
+    k.mouse(EventType::kMouseUp, {128, 0});
+    CHECK(k.editor->selection().size() == 1);
+    for (const auto &[label, text] : {std::pair{"Pieces", "4"}, std::pair{"Bulge (out, or - in)", "32"}}) {
+        const auto at = scrollTo(k, label);
+        CHECK(at.has_value());
+        if (at)
+            typeInto(k, at->first, at->second, text);
+    }
+    press(k, "Curve");
+    CHECK(level.walls.size() == 7 && k.hasVertex({128, -32}) && k.editor->selection().size() == 4);
+    CHECK(k.editor->statusText() == "Curved into 4 walls.");
+    k.key('z', keymod::kCtrl);
+    CHECK(mapText(k) == square);
+}
+
+// How many pixels of the map's view are red, as the tracing picture is, half see-through over the dark background.
+int redPixels(Kit &k) {
+    int n = 0;
+    for (int y = 40; y < 770; y += 2) {
+        const uint8_t *row = k.screen.row(y);
+        for (int x = 0; x < 900; x += 2)
+            n += row[x * 4] > 100 && row[x * 4 + 1] < 60 && row[x * 4 + 2] < 60;
+    }
+    return n;
+}
+
+// A red picture in the project's tracing folder, named on the panel: drawn under the map, a unit a pixel from the
+// map's 0, 0 to start with, and a map unit scaled up to 8; I hiding and showing it; kept in tracing.ini for the map,
+// read again as it opens, and no change to the map. A path, or a picture that isn't there or can't be read, refused,
+// the picture as it was; Remove taking it away.
+void testTracing(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const auto folder = k.content.project.folder(kTracingFolder);
+    std::filesystem::create_directories(folder);
+    image::Image red;
+    red.w = 32;
+    red.h = 32;
+    red.rgba.assign(size_t(32 * 32 * 4), 255);
+    for (size_t i = 0; i < red.rgba.size(); i += 4)
+        red.rgba[i + 1] = red.rgba[i + 2] = 0;
+    const std::vector<uint8_t> png = image::encodePng(red);
+    std::ofstream(folder / "plan.png", std::ios::binary)
+        .write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
+    std::ofstream(folder / "broken.png") << "not a picture";
+    const std::string before = mapText(k);
+    const int none = redPixels(k);
+    const auto name = [&](const char *text) {
+        const auto at = scrollTo(k, "Picture (in tracing/)");
+        CHECK(at.has_value());
+        if (at)
+            typeInto(k, at->first, at->second, text);
+    };
+    name("plan.png");
+    CHECK(k.editor->tracing().file == "plan.png" && k.editor->tracing().top == 32);
+    const int small = redPixels(k);
+    CHECK(small > none);
+    const auto scale = scrollTo(k, "Units a pixel");
+    CHECK(scale.has_value());
+    if (scale)
+        typeInto(k, scale->first, scale->second, "8");
+    CHECK(redPixels(k) > small * 10);
+    k.key('i');
+    CHECK(redPixels(k) == none && !k.editor->tracing().shown);
+    k.key('i');
+    CHECK(redPixels(k) > small * 10);
+    CHECK(mapText(k) == before && !k.editor->unsaved());
+
+    Config ini;
+    CHECK(!ini.load(folder / "tracing.ini"));
+    CHECK(ini.get("map01", "image") == "plan.png" && ini.get("map01", "scale") == "8");
+    k.editor->open("map01");
+    k.frame();
+    CHECK(k.editor->tracing().file == "plan.png" && k.editor->tracing().scale == 8 && redPixels(k) > small);
+
+    for (const char *bad : {"../plan.png", "gone.png", "broken.png"}) {
+        name(bad);
+        CHECK(k.editor->tracing().file == "plan.png" && redPixels(k) > small);
+    }
+    press(k, "Remove picture");
+    CHECK(k.editor->tracing().file.empty() && redPixels(k) == none);
+    Config after;
+    CHECK(!after.load(folder / "tracing.ini") && !after.hasSection("map01"));
+}
+
 static const reluva::test::Suite
     kSuite("strata.unit.editor",
            {
@@ -1633,6 +1753,8 @@ static const reluva::test::Suite
                {"find tag", [](const std::filesystem::path &tmp) { testFindTag(tmp); }},
                {"backups", [](const std::filesystem::path &tmp) { testBackups(tmp); }},
                {"key list", [](const std::filesystem::path &tmp) { testKeyList(tmp); }},
+               {"shape and curve", [](const std::filesystem::path &tmp) { testShapeAndCurve(tmp); }},
+               {"tracing", [](const std::filesystem::path &tmp) { testTracing(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
                {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},

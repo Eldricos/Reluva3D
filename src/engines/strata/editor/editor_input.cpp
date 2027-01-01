@@ -408,7 +408,7 @@ void Editor::mouseDown(const Event &e) {
         _measuring = true;
         return;
     }
-    if (_tool == Tool::kRectangle) {
+    if (_tool == Tool::kRectangle || _tool == Tool::kShape) {
         _drag = {};
         _drag.active = true;
         _drag.box = true;
@@ -486,6 +486,26 @@ void Editor::mouseUp(const Event &e) {
         status("Made sector " + std::to_string(s) + ".");
         return;
     }
+    if (_tool == Tool::kShape && d.box) {
+        if (length(d.now - d.start) < 1)
+            return;
+        std::string error;
+        const std::vector<Vec2> corners = edit::regularShape(d.start, d.now, _shapeSides, error);
+        int s = kNone;
+        change();
+        if (!corners.empty())
+            s = edit::drawSector(_level, corners, styleAt(d.start), error);
+        if (s == kNone) {
+            unchange();
+            status("Can't make that sector: " + error);
+            return;
+        }
+        _mode = Mode::kSectors;
+        changed();
+        _selection = {s};
+        status("Made sector " + std::to_string(s) + ", of " + std::to_string(_shapeSides) + " sides.");
+        return;
+    }
     if (d.box) {
         if (length(d.now - d.start) * _zoom > 3)
             boxSelect(d.start, d.now, shift(e));
@@ -528,7 +548,7 @@ void Editor::mouseMove(const Event &e) {
     if (!_drag.active)
         return;
     if (_drag.box) {
-        _drag.now = _tool == Tool::kRectangle ? snapped(_cursor) : _cursor;
+        _drag.now = _tool == Tool::kRectangle || _tool == Tool::kShape ? snapped(_cursor) : _cursor;
         return;
     }
     // Moved by whole grid steps, so what's on the grid stays on it. The dragged vertices go with the mouse, so
@@ -682,6 +702,19 @@ void Editor::keyDown(const Event &e) {
     case 'r':
         _tool = Tool::kRectangle;
         status("Drag from one corner to the other.");
+        return;
+    case 'n':
+        _tool = Tool::kShape;
+        status("Drag from the middle out to a corner; the panel's Sides of shapes says how many.");
+        return;
+    case 'i':
+        if (_tracing.file.empty()) {
+            status("There's no tracing picture: give one on the panel, under Tracing picture.");
+            return;
+        }
+        _tracing.shown = !_tracing.shown;
+        saveTracing();
+        status(_tracing.shown ? "Showing the tracing picture." : "Hiding the tracing picture.");
         return;
     case 'm':
         _tool = Tool::kMeasure;

@@ -8,6 +8,7 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/render/renderer.h"
 #include "graphics/truetype.h"
+#include "image/image.h"
 
 #include <array>
 #include <cstdint>
@@ -69,6 +70,13 @@ public:
                  int brightness = 0);
     /** A sprite frame, at `scale` screen pixels a texel, its origin at (x, y), lit to `level` (0-31). */
     void sprite(const SpriteFrame &f, const Palette &palette, int x, int y, float scale, int level = kLightLevels - 1);
+    /**
+     * A picture with its top-left corner at (x, y), each of its pixels
+     * `scale` screen pixels square, over what's there `opacity` (0-255)
+     * and by its own alpha; only within the box clipX, clipY, clipW, clipH.
+     */
+    void image(const image::Image &img, float x, float y, float scale, int opacity, int clipX, int clipY, int clipW,
+               int clipH);
     /** A texture's first frame (at `tick`, for an animated one) fitted into a box, its sides kept in proportion. */
     void texture(const Texture &t, const Palette &palette, int x, int y, int w, int h, uint32_t tick = 0);
 
