@@ -9,7 +9,7 @@ the cards. Its id is `hasbroclassic`, in `src/engines/hasbroclassic/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Parker Brothers Classic Card Games](games/classiccard/README.md) | `classiccard` | Hasbro Interactive, 1999 | Windows | English CD | Its nine games play; no network play |
+| [Parker Brothers Classic Card Games](games/classiccard/README.md) | `classiccard` | Hasbro Interactive, 1999 | Windows | English CD | Its nine games play, and over a network |
 | Milton Bradley Classic Board Games | `classicboard` | Hasbro Interactive, 1999 | Windows | | Not yet recognised; no copy of it looked at yet |
 
 The two share a program: the card games' `ClassicCard.exe` holds the board

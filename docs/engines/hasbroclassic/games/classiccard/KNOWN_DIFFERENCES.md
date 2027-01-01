@@ -10,6 +10,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([systems/game-files.md](systems/game-files.md#in-reluva)).
 - **It plays without its CD:** an install alone starts, where the original
   asks for the CD ([systems/running.md](systems/running.md#without-the-cds-files)).
+- **Over a network, only by TCP/IP:** a modem, IPX and the MSN Gaming
+  Zone aren't offered. *Modem* and *IPX* are grey, as on a computer
+  without them ([systems/network.md](systems/network.md)).
+- **Over a network, only with other copies of Reluva:** it doesn't talk to
+  Microsoft's DirectPlay, so not with the game on Windows.
 - **Full screen DirectDraw, 800 by 600 in 256 colours,** whatever an
   install was set to.
 
@@ -24,8 +29,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **No network play:** under *Multiplayer* only Hot Seat can be chosen
-  ([PLAN.md](PLAN.md#phases), phase 8).
+None known.
 
 ## Additions outside the game
 
@@ -35,4 +39,4 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The opening movies can be left out,** by an option
   ([systems/running.md](systems/running.md#opening-movies)).
 - **Pause:** leaving the window holds the game, and so does Pause/Break
-  where it's turned on.
+  where it's turned on, but not in a game over a network.

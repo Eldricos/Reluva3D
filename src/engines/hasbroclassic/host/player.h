@@ -5,6 +5,7 @@
 
 #include "audio/mixer.h"
 #include "common/events.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/pause_gate.h"
 #include "engines/hasbroclassic/formats/saves.h"
 
@@ -84,6 +85,15 @@ public:
     void setOnTurn(std::function<bool(uint32_t ms, const std::vector<uint32_t> &picture)> onTurn) {
         _onTurn = std::move(onTurn);
     }
+    /**
+     * Play over the network: where DirectPlay's sessions are played, and the
+     * machine's sockets, by which the program finds its address. Without,
+     * it has no network. Before start().
+     */
+    void setNetwork(x86::DirectPlay::Network network, std::shared_ptr<net::Sockets> sockets) {
+        _network = std::move(network);
+        _sockets = std::move(sockets);
+    }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -97,9 +107,12 @@ public:
      * threads stop at their next change-over, and its clock with them. The
      * buttons and keys held are let go first, as their releases during the
      * pause never come.
-     * @return False if it didn't stop within `timeout`, or isn't running.
+     * @return False if it didn't stop within `timeout`, isn't running, or is
+     *         in a session on the network, which wouldn't wait for it.
      */
     bool suspend(std::chrono::milliseconds timeout);
+    /** Whether it hosts or has joined a game on the network. */
+    bool inSession();
     /** Lets the game go on after suspend(). */
     void resume();
     /**
@@ -134,6 +147,8 @@ private:
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
     std::function<void(GameProcess &)> _setup;
+    x86::DirectPlay::Network _network;
+    std::shared_ptr<net::Sockets> _sockets;
     uint64_t _instructionsPerMs = 0;
     audio::SoundHandle _sound = audio::kNoSound;
     bool _withCd = true;

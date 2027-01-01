@@ -379,6 +379,10 @@ or by a test's one thread.
   - `directplay 4`: `IDirectPlay4A`, and the lobby by its class; a host's
     address is the only place searched, and without one the network's are;
     `SendEx`; and whether the program is in a session.
+- Parker Brothers Classic Card Games' `ClassicCard.exe` calls `SendEx` by
+  its place in the vtable, hosted and joined between two copies, and had
+  its table handed on when the host went
+  ([network.md](../../engines/hasbroclassic/games/classiccard/systems/network.md)).
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
@@ -388,3 +392,5 @@ or by a test's one thread.
 
 - **`sith`**: Jedi Knight's multiplayer
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`hasbroclassic`**: Parker Brothers Classic Card Games over a network
+  ([network.md](../../engines/hasbroclassic/games/classiccard/systems/network.md)).

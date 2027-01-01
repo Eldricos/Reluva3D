@@ -4,7 +4,8 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None now.
+- **The flags a session is made with**
+  ([systems/network.md](systems/network.md#its-messages)).
 
 ## Seen running, not traced in the code
 
@@ -12,6 +13,8 @@ None now.
   name ([research/trial.md](research/trial.md#again-with-the-stand-ins)).
 - **A won game of Solitaire** is counted twice in the high scores
   ([systems/scores.md](systems/scores.md#high-scores)).
+- **The numbers on its network messages** and their answers, by their
+  bytes ([systems/network.md](systems/network.md#its-messages)).
 
 ## Inferred
 
@@ -19,6 +22,9 @@ None now.
   opponents ([formats/dat.md](formats/dat.md#layout)).
 - **That the original quits cleanly on Windows,** in spite of the slip
   Reluva puts right ([systems/running.md](systems/running.md#quitting)).
+- **That the two tables can come apart on Windows too,** by a
+  *Second Chance* card in Free Parking
+  ([systems/network.md](systems/network.md#second-chance-in-free-parking)).
 
 ## Guessed
 

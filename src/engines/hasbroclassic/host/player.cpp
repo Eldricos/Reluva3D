@@ -138,13 +138,18 @@ bool Player::suspend(std::chrono::milliseconds timeout) {
     std::shared_ptr<x86::PauseGate> pause;
     {
         std::lock_guard<std::mutex> lock(_mutex);
-        if (!_game || !_pause)
+        if (!_game || !_pause || _game->directPlay().inSession())
             return false;
         pause = _pause;
         letGo(); // given when it goes on
     }
     // Not under the lock: the game's thread takes it on its way to stopping.
     return pause->suspend(timeout);
+}
+
+bool Player::inSession() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _game && _game->directPlay().inSession();
 }
 
 void Player::resume() {
@@ -179,7 +184,8 @@ bool Player::finished(bool &ended, std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir, _mixer, _withCd);
+    GameProcess game(_dir, _saveDir, _mixer, _withCd, _sockets);
+    game.directPlay().network = _network;
     if (_skipOpeningMovies)
         game.setSkipOpeningMovies();
     x86::Win32Process &process = game.process();

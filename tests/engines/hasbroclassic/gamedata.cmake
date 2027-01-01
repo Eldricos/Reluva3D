@@ -35,6 +35,9 @@
 #             solution; Cribbage goes on to the high scores, preferences
 #             and credits. whole_spades takes the longest: three minutes
 #   whole_hot_seat  Cribbage again, by two people in Hot Seat
+#   network   two copies at one table of Gin Rummy, over a network in
+#             memory (together -hurry): one hosts and the other joins, both
+#             chat, the cards are dealt, and the host's copy is stopped
 #
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record, with a checksum of each picture kept, compared with the committed one:
@@ -298,6 +301,24 @@ elseif(STEP STREQUAL "whole_hot_seat")
     play_whole(hot_seat 1500 30 .2 "${clicks}" -type 2 Tom -click 3 358 434 -click 5 307 316 -type 7 Ann
                -click 8.5 358 434 -click 11 766 580 -click 13 ${cribbage} -click 15 333 474 -click 18 147 362
                -click 21 507 349 -click 22 410 350 -click 24 767 583)
+elseif(STEP STREQUAL "network")
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}/host" "${dir}/guest")
+    # Multiplayer, TCP/IP, then forward to host; or the game listed, and
+    # forward to join. What's typed after is chat.
+    set(menus -click 5 766 580 -click 7 ${gin_rummy} -click 9 334 470 -click 11 660 360)
+    record_run(table "hosting" hasbroclassic together "${game_dir}"
+               -save "${dir}/host" -no-cd -skip-movies -hurry -for 46 -type 2 Tom -click 3 358 434 ${menus} -click 18 766 580
+               -type 31 hi -key 31.8 return -click 34 766 580 -shot 33 "${dir}/host.staging.tga"
+               -shot 45 "${dir}/host.dealt.tga"
+               -- -save "${dir}/guest" -no-cd -skip-movies -hurry -for 80 -type 2 Ann -click 3 358 434 ${menus}
+               -click 24 380 468 -click 26 766 580 -type 28.5 hey -key 29.5 return -type 42 ok -key 43 return
+               -shot 23.5 "${dir}/guest.listed.tga" -shot 45 "${dir}/guest.dealt.tga"
+               -shot 79 "${dir}/guest.alone.tga")
+    foreach(shot host.staging host.dealt guest.listed guest.dealt guest.alone)
+        record_file("table.${shot}" "${dir}/${shot}.tga")
+    endforeach()
 elseif(STEP STREQUAL "whole_rook")
     # Variations, the first of its other two; Opponents, Three Players.
     across(cards 135 500 16 500)

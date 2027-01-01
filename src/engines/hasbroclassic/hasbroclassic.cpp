@@ -6,7 +6,10 @@
 // which runs the game's own program (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/net.h"
 #include "common/settings.h"
+#include "common/system.h"
+#include "emulation/x86/dplay.h"
 #include "engines/engine.h"
 #include "engines/hasbroclassic/detection.h"
 #include "engines/hasbroclassic/game/saved_games.h"
@@ -15,6 +18,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::hasbroclassic {
@@ -23,6 +27,8 @@ namespace {
 
 // The setting for the movies it opens with: "0" leaves them out.
 const char *const kOpeningMovies = "opening_movie";
+
+constexpr uint32_t kThisMachine = 0x7f000001; // 127.0.0.1
 
 /**
  * The game running: its program played (Player), its picture shown and the
@@ -64,6 +70,7 @@ private:
                 return e;
             player.setSavedGame(std::move(save), number);
         }
+        player.setNetwork(network(), _sys.sockets());
         player.start();
         // The launcher's pause holds the program too, or its threads and
         // its clock would go on. Cleared before the player goes.
@@ -75,17 +82,26 @@ private:
         });
         struct HandshakeClear {
             System &sys;
-            ~HandshakeClear() { sys.setPauseHandshake({}); }
+            ~HandshakeClear() {
+                sys.setPauseHandshake({});
+                sys.setFocusPauseAllowed(true); // off when it's left during a session
+            }
         } handshakeClear{_sys};
         Surface screen;
         screen.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
         _sys.updateScreen(screen); // black while it loads
         std::vector<uint32_t> pixels;
         bool pointerShown = true;
+        bool inSession = false;
         while (true) {
             if (const bool shown = player.pointerShown(); shown != pointerShown) {
                 pointerShown = shown;
                 _sys.setMouseCursorVisible(shown);
+            }
+            // The others at a table on the network don't wait for a game paused.
+            if (const bool now = player.inSession(); now != inSession) {
+                inSession = now;
+                _sys.setFocusPauseAllowed(!now);
             }
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -110,6 +126,23 @@ private:
             }
             _sys.delayMillis(5);
         }
+    }
+
+    // Games are looked for on the local networks and on this machine, or at
+    // the address the player types, on the game's own TCP/IP page. No socket
+    // is opened before the player goes there.
+    x86::DirectPlay::Network network() {
+        x86::DirectPlay::Network n;
+        n.open = [this](uint16_t port) {
+            std::unique_ptr<net::UdpSocket> socket;
+            return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
+        };
+        n.resolve = [this](const std::string &host, uint32_t &ip) { return _sys.resolveHost(host, ip); };
+        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
+        for (const uint32_t ip : _sys.broadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({kThisMachine, x86::kDirectPlayPort});
+        return n;
     }
 
     static void show(const std::vector<uint32_t> &pixels, Surface &screen) {
@@ -216,6 +249,7 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resume = true;
         caps.manualPause = true;
+        caps.pauseRestriction = "Not while playing over the network: the others wouldn't wait.";
         caps.fpsRestriction = "The game's animations move on by how often its program draws, so a frame limit would "
                               "slow them down.";
         return caps;

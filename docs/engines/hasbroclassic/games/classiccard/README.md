@@ -21,9 +21,11 @@ install, and plays it by running its own program
 ([systems/running.md](systems/running.md)). The movies, the menus, the
 tutorials, saving, loading and quitting, and *Continue Game* have been
 seen to work, and each of the nine games was played to its end, in all its
-variations, by tests that click. Its speed, pictures and sound agree with
-[recordings of the original](research/recordings.md). No person has played
-one through or listened to the sound, and there's no network play. The plan is in [PLAN.md](PLAN.md).
+variations, by tests that click. Two copies play together over a network
+([systems/network.md](systems/network.md)). Its speed, pictures and sound
+agree with [recordings of the original](research/recordings.md). No person
+has played one through or listened to the sound, and no two computers have
+been tried. Over a network Free Parking's scores can come apart. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -48,11 +50,25 @@ Games...* to any other. The program keeps one for each player and game.
 
 **Settings:** *Play Opening Movies*, off, leaves out the two at the start
 and Ace's for a new player. With *Manual Pause* on, Pause/Break holds the
-game.
+game, but not one over a network.
 
 **Several people** play at one computer by *Multiplayer*, then *Hot Seat*:
 they take turns with the one mouse. The program doesn't let such a game
 be saved.
+
+**Over a network,** each player with a copy of Reluva and of the game:
+
+1. Everyone chooses the same card game, *Multiplayer*, then *TCP/IP*.
+2. One leaves *Host* chosen and goes forward.
+3. The others choose the host's game under *Current Games*, and go
+   forward. If it isn't there, *Refresh* looks again.
+4. When all are there, the host goes forward. Computers play the seats
+   left over.
+
+A host on another network isn't listed until its address is typed in *IP
+Address*, as four numbers, and **Enter** pressed. The host's router has to
+pass UDP port 47624 on to the host's computer. What's typed during a game
+is chat. Such a game can't be saved.
 
 **What its files hold** is shown by `reluva-viewer <the game's folder>`:
 its menus, pictures, fonts, sounds, movies and texts. Tab goes to the next
@@ -66,6 +82,7 @@ page.
 | [PLAN.md](PLAN.md) | The phases of the work, and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | Where its files are, on the CD and in an install; recognising and importing it |
 | [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting, *Continue Game* |
+| [systems/network.md](systems/network.md) | Playing over a network: its screens, its messages, how two copies meet |
 | [systems/scores.md](systems/scores.md) | When each game is over, and what the high scores count |
 | [formats/obj.md](formats/obj.md) | The pictures (`.obj`, `.spr`) |
 | [formats/col.md](formats/col.md) | The palette (`Classic.col`) |

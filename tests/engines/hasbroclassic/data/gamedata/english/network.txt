@@ -1,0 +1,6 @@
+table: 033758743fba5394 | second: the host has gone, hosting
+table.host.staging: 9fba8a23327244eb
+table.host.dealt: dc358f295575b570
+table.guest.listed: 5bd61c1cab56b07b
+table.guest.dealt: 7b6f11d57d5ed766
+table.guest.alone: 7e6878cc7a3cc65a

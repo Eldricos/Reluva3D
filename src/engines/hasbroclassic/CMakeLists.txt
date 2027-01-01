@@ -30,7 +30,9 @@ reluva_add_engine_tools(hasbroclassic
         tools/data.cpp
         tools/files.cpp
         tools/pages.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/script.cpp
+        tools/together.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
 reluva_add_engine_viewers(hasbroclassic
@@ -75,4 +77,5 @@ reluva_add_gamedata_test(hasbroclassic
     SCRIPT ${tests}/gamedata.cmake
     STEPS release files import data viewer games saving resume resume_decided
         whole_gin_rummy whole_free_parking whole_spades whole_rack_o whole_hearts
-        whole_rook whole_cribbage whole_mille_bornes whole_solitaire whole_hot_seat)
+        whole_rook whole_cribbage whole_mille_bornes whole_solitaire whole_hot_seat
+        network)

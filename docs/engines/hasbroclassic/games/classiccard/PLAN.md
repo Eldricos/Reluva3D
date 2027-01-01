@@ -50,7 +50,7 @@ Each phase ends with something that runs, is tested and is committed.
    a checklist in `TESTING.md`, against the original running on Windows 95
    or 98, or recordings of it. A game-files test runs scripted routes
    through all nine.
-8. **Network play:** `IDirectPlay4A` over the DirectPlay stand-in's own
+8. **Network play** (done): `IDirectPlay4A` over the DirectPlay stand-in's own
    protocol, TCP/IP only, between two copies of Reluva. Modem, IPX and
    the MSN Gaming Zone stay out, and `KNOWN_DIFFERENCES.md` says so.
 
@@ -69,9 +69,9 @@ What [each item](../../../../launcher-integration.md#checklist) comes to:
 | Import | Done |
 | Options | Done: *Play Opening Movies*. Not `DirDrawFullScreen` or `DirDrawBitDepth`: only full screen at 256 colours draws properly |
 | Documents | Done: `ReadmeCard.txt` |
-| Players and joysticks | One, by the launcher's count: Hot Seat's players take turns with one mouse, so there are no controls to share out. No joystick is read |
+| Players and joysticks | One, by the launcher's count: Hot Seat's players take turns with one mouse, so there are no controls to share out. No joystick is read. Over a network each has a copy, by the game's own screens |
 | Continue Game | Done for all nine games, by [what the program's own buttons call](systems/running.md#continue-game) |
-| Manual pause, frame rate | Done: Pause/Break, as there's no network play to hold up. No frame limit: the animations go by the program's turns, which it would slow down |
+| Manual pause, frame rate | Done: Pause/Break, but not in a game over a network, which would hold up the others. No frame limit: the animations go by the program's turns, which it would slow down |
 
 ### The playthrough
 
@@ -86,6 +86,7 @@ By scripts, in Reluva, unless it says otherwise:
 | High scores | Counted and shown ([systems/scores.md](systems/scores.md#high-scores)) |
 | Tutorials | All nine play, and a click leaves them |
 | Hot Seat | Cribbage to its end, two people taking turns |
+| Over a network | Each of the eight games joined and played by two copies on one computer, Cribbage to its end; in Free Parking the scores can come apart; not on two ([systems/network.md](systems/network.md#sources-and-checks)) |
 | Credits | Shown, and scrolled as far as the Operation heading |
 | Against the original | Speed, pictures and sound, by [recordings of each game](research/recordings.md) |
 | By a person, with the sound | Not done |

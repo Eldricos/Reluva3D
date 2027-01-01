@@ -8,7 +8,7 @@
 [quits](#quitting) and in [Mille Bornes](#carrying-a-card-in-mille-bornes), in Reluva's
 [x86 emulator](../../../../../common/x86/README.md), with Windows stood in
 for. This page says what the program does as it runs, and what Reluva
-gives it. There's no network play yet.
+gives it. Play over a network is in [network.md](network.md).
 
 ## How it works
 
@@ -142,15 +142,15 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   least 2 ms, about 450 a second, so that the animations move on every
   26 ms. The newest picture is kept for the window every 5 ms at most.
 - **Leaving the window** pauses the game: the program is held where it is,
-  its clock with it.
+  its clock with it. A game over a network goes on.
 - **Pause/Break** holds it in the same way, where *Manual Pause* is on.
 - **`mendLeaving`** puts the check and the reading at 0x4a5a18 in their
   right order, if the program's code there is as expected. Quitting from
   the **?** menu then ends the program, and goes back to the launcher.
 - **`mendCarrying`** has the loop at 0x4e2344 begin by saying that no board
   is under the pointer, if the program's code there is as expected.
-- **`DirectPlayCreate`** fails, and Windows Sockets say there's no network,
-  so only Hot Seat can be chosen under *Multiplayer*.
+- **`DirectPlayCreate`** answers that there's no such connection: it's only
+  asked for the modems ([network.md](network.md#choosing-a-connection)).
 - **The pointer's moves** that are waiting become one, as on Windows: the
   program takes one message a turn, and would trail behind a fast mouse.
 - **`reluva-tool hasbroclassic play`** plays it with no window, with

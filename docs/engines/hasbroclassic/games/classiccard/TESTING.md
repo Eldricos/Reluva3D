@@ -54,6 +54,7 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 | `resume_decided` | The same for Spades, Rook, Hearts and Cribbage, saved after the player's first decision |
 | `whole_<game>` | A whole game of each, to its end: Gin Rummy at Master, Free Parking at Average, Hearts at Expert and the rest at Beginner; Rack-O's Bonus and Rook's Regular, with three players. Cribbage goes on to the high scores, the preferences and the credits; Solitaire is given up, then won |
 | `whole_hot_seat` | Cribbage to its end by two people |
+| `network` | Two copies at one table of Gin Rummy: hosted, found and joined, chat both ways, dealt, and the host's copy stopped; the other goes on as the host |
 
 From `games` on they run on a fixed clock and date. These and the two
 before them go without the CD's files, so that a run repeats exactly, from
@@ -101,7 +102,11 @@ From the launcher, with an import from the CD:
    and the game plays on.
 9. **Hot Seat:** sign in two players, and play a game taking turns. Each
    sees only their own cards.
-10. **Pause/Break,** with *Manual Pause* on: the game and its sound stop,
+10. **Over a network,** with two computers on one network: one hosts and
+    the other joins ([README.md](README.md#using-it)); the same table at
+    both, chat each way, the window left without the game stopping, and
+    then one leaves. Again with the host's address typed.
+11. **Pause/Break,** with *Manual Pause* on: the game and its sound stop,
     and go on from there. Try it with a card held, during a deal and in a
     movie, and quit while paused.
 
@@ -109,7 +114,9 @@ From the launcher, with an import from the CD:
 
 1 January 2027, on Linux:
 
-- The game-files test's nineteen steps, twice over, with the same records.
+- The game-files test's twenty steps, with the same records.
+- All eight games between two copies on one computer, and longer games of
+  each ([systems/network.md](systems/network.md#sources-and-checks)).
 - Reluva's play, from an import, against recordings of the original: the
   speed, the pictures and the sound, by measuring them
   ([research/recordings.md](research/recordings.md)).

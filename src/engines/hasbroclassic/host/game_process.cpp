@@ -26,6 +26,7 @@ constexpr const char *kCdLabel = "PBCLASSIC";
 constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM
 constexpr uint32_t kMemory = 256u << 20;
+constexpr uint32_t kNetworkMs = 10; // between the network's answers
 
 constexpr const char *kRegistryKey = "HKEY_LOCAL_MACHINE\\Software\\Hasbro Interactive\\Classic";
 // The settings it's played with. It was made for a screen of 256 colours,
@@ -38,7 +39,8 @@ constexpr std::pair<const char *, const char *> kSettings[] = {
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer, bool withCd)
+GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer, bool withCd,
+                         std::shared_ptr<net::Sockets> sockets)
     : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(kMemory);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
@@ -77,12 +79,21 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // DirectSound by its class.
     directSound().provideVersion8();
     // Multiplayer asks for this machine's address, for TCP/IP play, before
-    // it offers Hot Seat. It's told there's no network.
-    _winsock = std::make_unique<x86::Winsock>(*_process, nullptr);
-    // DirectPlayCreate, by its number: no network play yet
-    // (KNOWN_DIFFERENCES.md), and the program goes on without.
-    constexpr uint32_t kGenericFailure = 0x80004005; // DPERR_GENERIC
-    _process->provideStdcall("DPLAYX.dll", "#1", 3, [](x86::Cpu &) { return kGenericFailure; });
+    // it offers Hot Seat.
+    _winsock = std::make_unique<x86::Winsock>(*_process, std::move(sockets));
+    // DirectPlayCreate, by its number: only called to list the modems
+    // (0x57550c), and there are none.
+    constexpr uint32_t kUnavailable = 0x887700fa; // DPERR_UNAVAILABLE
+    _process->provideStdcall("DPLAYX.dll", "#1", 3, [](x86::Cpu &) { return kUnavailable; });
+    // The network is answered between the program's own calls too, as in a
+    // movie, or the others would take it for lost.
+    _process->onSlice = [this](x86::Cpu &) {
+        const uint32_t now = _process->milliseconds();
+        if (now - _networkAt < kNetworkMs)
+            return;
+        _networkAt = now;
+        directPlay().update();
+    };
 }
 
 Error GameProcess::load() {
