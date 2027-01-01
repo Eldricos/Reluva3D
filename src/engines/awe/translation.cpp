@@ -8,6 +8,7 @@
 #include "engines/awe/formats/tables.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -640,10 +641,100 @@ public:
         GameFonts fonts;
         if (fonts.load(files, _game.fonts))
             return {};
-        return overlongTranslations(text, applied, translationMeasure(fonts, _game.dialogue.wrap));
+        std::vector<TranslationOverflow> out =
+            overlongTranslations(text, applied, translationMeasure(fonts, _game.dialogue.wrap));
+        for (const TranslatableText &line : text)
+            if (const auto found = applied.find(line.key); found != applied.end())
+                if (auto detail = _attwn ? pastAttwnPlace(fonts, line, found->second)
+                                         : pastExpressPlace(fonts, line, found->second))
+                    out.push_back({line.key, std::move(*detail)});
+        return out;
     }
 
 private:
+    // A style by its place in the game's list, as the draw code picks it.
+    static const TextStyle *styleAt(const GameFonts &fonts, size_t index) {
+        return index < fonts.styles().size() && fonts.styles()[index].font ? &fonts.styles()[index] : nullptr;
+    }
+    static int widthIn(const TextStyle &s, const std::string &text) { return s.font->width(text, s.pixels); }
+    // The widest row of `text` broken as lineRows breaks it into `width`.
+    static int widestRow(const TextStyle &s, const std::string &text, int width) {
+        int most = 0;
+        for (const std::string &row : lineRows(*s.font, s.pixels, text, width))
+            most = std::max(most, widthIn(s, row));
+        return most;
+    }
+
+    // Orient Express: an item's descriptions in the bar 420 by 48, centred
+    // both ways in font 6, its rows spilling above and below (0x41cae0); a
+    // scrapbook line wrapped and paged in font 4 on a page 410 wide
+    // (0x41e860), where only a word wider than the page runs past it. The
+    // clippings' own boxes and the entries' columns, set by the other rows,
+    // aren't held.
+    static std::optional<std::string> pastExpressPlace(const GameFonts &fonts, const TranslatableText &line,
+                                                       const std::string &written) {
+        constexpr int kBarWidth = 420;
+        constexpr int kBarHeight = 48;
+        constexpr int kPageWidth = 410;
+        const std::string &file = line.key.file;
+        if (file == "text/itemlist.txt") {
+            const TextStyle *s = styleAt(fonts, 6);
+            if (!s)
+                return std::nullopt;
+            const auto height = [&](const std::string &text) {
+                return int(lineRows(*s->font, s->pixels, text, kBarWidth).size()) * s->font->lineHeight(s->pixels);
+            };
+            const int room = std::max(kBarHeight, height(line.english));
+            if (const int h = height(written); h > room)
+                return std::to_string(h) + " pixels high, the description bar holds " + std::to_string(room);
+        } else if (file.starts_with("text/scrapbook/") && file != "text/scrapbook/clippings.txt") {
+            const TextStyle *s = styleAt(fonts, 4);
+            if (!s)
+                return std::nullopt;
+            const int room = std::max(kPageWidth, widestRow(*s, line.english, kPageWidth));
+            if (const int w = widestRow(*s, written, kPageWidth); w > room)
+                return "a word " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
+        }
+        return std::nullopt;
+    }
+
+    // And Then There Were None: an item's description one row centred in
+    // 265 (0x4187a3); a journal entry wrapped and paged at 230 (0x41ccb0),
+    // where a word wider runs past; a sub-heading as the page's title, cut
+    // at its last space that fits 230 into two rows, the second not cut
+    // again (journal.cpp).
+    static std::optional<std::string> pastAttwnPlace(const GameFonts &fonts, const TranslatableText &line,
+                                                     const std::string &written) {
+        constexpr int kDescriptionWidth = 265;
+        constexpr int kPageWidth = 230;
+        const TextStyle *s = fonts.style(line.font);
+        if (!s || !s->font)
+            return std::nullopt;
+        if (line.key.file == "text/itemlist.txt" && line.font == "font 6") {
+            const int room = std::max(kDescriptionWidth, widthIn(*s, line.english));
+            if (const int w = widthIn(*s, written); w > room)
+                return std::to_string(w) + " pixels wide, the description's row holds " + std::to_string(room);
+        } else if (line.font == "font 4" && line.key.column == "Entry") {
+            const int room = std::max(kPageWidth, widestRow(*s, line.english, kPageWidth));
+            if (const int w = widestRow(*s, written, kPageWidth); w > room)
+                return "a word " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
+        } else if (line.font == "font 5" && line.key.column == "Sub-Heading") {
+            const auto second = [&](const std::string &title) {
+                if (widthIn(*s, title) <= kPageWidth)
+                    return 0;
+                for (size_t cut = title.rfind(' '); cut != std::string::npos && cut > 0;
+                     cut = title.rfind(' ', cut - 1))
+                    if (widthIn(*s, title.substr(0, cut)) <= kPageWidth)
+                        return widthIn(*s, title.substr(cut + 1));
+                return widthIn(*s, title);
+            };
+            const int room = std::max(kPageWidth, second(line.english));
+            if (const int w = second(written); w > room)
+                return "a title's row " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
+        }
+        return std::nullopt;
+    }
+
     const GameInfo &_game;
     bool _attwn;
 

@@ -76,7 +76,11 @@ scripts compare and the player never sees.
   the letters in the same way.
 - **Measured:** a field wraps its text as it draws it (`fieldLines`). The
   check counts the lines a translation takes in the field it is shown in,
-  against the lines the field's height holds.
+  against the lines the field's height holds, and names a word wider
+  than the field, which the field clips at its edge (from the code). The
+  room is the field's width, or the English's widest row where that is
+  wider. A field's width the game adjusts as it plays (`GetDataWidth`)
+  isn't known to the check, which takes the width the document gives.
 - **Typed** (`Controls::setCodePage`): what the player types is taken as
   bytes of the pack's code page, as Windows gave the original its typing.
   A letter the code page hasn't got is left out.

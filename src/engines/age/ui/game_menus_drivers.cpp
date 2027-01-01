@@ -9,6 +9,7 @@
 
 #include "common/log.h"
 #include "engines/age/ui/game_menus.h"
+#include "engines/age/translation.h"
 
 #include "graphics/font.h"
 #include "engines/age/formats/race.h"
@@ -376,7 +377,7 @@ void GameMenus::buildTable() {
                 continue;
             const std::vector<std::string> names = raceNames(_files, city.map, kKinds[k]);
             for (size_t i = 0; i < names.size(); ++i) {
-                const std::string name = font::column(names[i], 24, true);
+                const std::string name = font::column(names[i], kRaceNameLetters, true);
                 if (stats && _record) {
                     // A place in its column by letters, not bytes: a pack's may be longer than one.
                     std::snprintf(

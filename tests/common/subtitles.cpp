@@ -302,6 +302,25 @@ int inked(const Surface &s, int x0, int y0, int x1, int y1, int least = 0) {
     return n;
 }
 
+// How wide the overlay's rows are wrapped (T63): words break at spaces,
+// and a word longer than the band runs past it.
+void testWidestRow() {
+    auto track = std::make_shared<SubtitleTrack>(std::vector<SubtitleLine>{});
+    SubtitleOverlay overlay(track, SubtitleMode::kOn, [] { return uint64_t(0); });
+    CHECK(!overlay.setFont(boxFont(letters())));
+    const int room = SubtitleOverlay::rowRoom(640, 480);
+    CHECK(room == 568);
+    const int word = overlay.widestRow("Hello", 640, 480);
+    CHECK(word > 0 && overlay.widestRow("Hello Hello", 640, 480) > word);
+    // Many words wrap into rows the band holds.
+    std::string many;
+    for (int i = 0; i < 20; ++i)
+        many += "Hello ";
+    const int wrapped = overlay.widestRow(many, 640, 480);
+    CHECK(wrapped > word && wrapped <= room);
+    CHECK(overlay.widestRow(std::string(100, 'W'), 640, 480) > room);
+}
+
 void testOverlay() {
     uint64_t now = 0;
     auto track = std::make_shared<SubtitleTrack>(std::vector<SubtitleLine>{line("voice", "Hello")});
@@ -647,6 +666,7 @@ static const reluva::test::Suite
                {"timing", [](const std::filesystem::path &) { testTiming(); }},
                {"rows", [](const std::filesystem::path &) { testRows(); }},
                {"overlay", [](const std::filesystem::path &) { testOverlay(); }},
+               {"widest row", [](const std::filesystem::path &) { testWidestRow(); }},
                {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp); }},
                {"start", [](const std::filesystem::path &tmp) { testStart(tmp); }},
                {"game's lines", [](const std::filesystem::path &tmp) { testGameLines(tmp); }},

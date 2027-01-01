@@ -299,11 +299,25 @@ public:
             const std::string shown = text::codePageToUtf8(text::toCodePage(found->second, codePage()), codePage());
             ttf::Font &font = *faces.at(fieldTypeface(*field));
             const FieldSize size = fieldSize(*field, font);
-            const int lines = int(ishell::fieldLines(font, size.size, field->number("Width"), shown).size());
+            const int width = field->number("Width");
+            const std::vector<std::string> rows = ishell::fieldLines(font, size.size, width, shown);
+            const int lines = int(rows.size());
             const int room = size.lineHeight > 0 ? field->number("Height") / size.lineHeight : 0;
+            // A word wider than the field is a line of its own, cut at the field's edge (drawText's clip).
+            const auto widest = [&](const std::vector<std::string> &of) {
+                int most = 0;
+                for (const std::string &row : of)
+                    most = std::max(most, font.width(text::trim(row), size.size));
+                return most;
+            };
+            const int rowRoom = std::max(width, widest(ishell::fieldLines(font, size.size, width, english)));
             if (lines > std::max(room, 1)) {
                 out.push_back({key, std::to_string(lines) + " lines, " + field->name + " holds " +
                                         std::to_string(std::max(room, 1))});
+                told.insert(key);
+            } else if (const int most = widest(rows); width > 0 && most > rowRoom) {
+                out.push_back({key, "a word " + std::to_string(most) + " pixels wide, cut at " + field->name + "'s " +
+                                        std::to_string(rowRoom)});
                 told.insert(key);
             }
         }

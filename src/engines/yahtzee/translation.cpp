@@ -11,6 +11,7 @@
 #include "common/pe.h"
 #include "common/resource_text.h"
 #include "common/stream.h"
+#include "emulation/x86/win32.h"
 #include "graphics/font_letters.h"
 #include "graphics/help_viewer.h"
 #include "graphics/text_letters.h"
@@ -560,6 +561,40 @@ private:
         return Error::success();
     }
 
+    // A combo box's lines (its dialog's DLGINIT, by the same number) as its
+    // closed field shows the one picked: one line from 4 pixels in to the
+    // arrow's 18 and 2 more, cut there (gdi.cpp). Its list grows to fit.
+    static std::vector<TranslationOverflow>
+    unfitComboLines(std::string_view file, const std::map<PeResourceId, std::vector<uint8_t>> &resources,
+                    uint32_t dialogName, const std::vector<uint8_t> &dialog,
+                    const std::map<TranslationKey, std::string> &applied, const font::ExtraLetters &letters) {
+        std::vector<TranslationOverflow> out;
+        const auto init = resources.find({kDialogInit, dialogName});
+        std::vector<DialogInitEntry> entries;
+        DialogLayout layout;
+        if (init == resources.end() || readDialogInit(init->second, entries) || readDialogLayout(dialog, layout))
+            return out;
+        const int baseX = layout.style & kDialogSetFont ? 6 : 8;
+        constexpr int kFieldLeaves = 4 + x86::Win32Process::kComboArrowWidth + 2;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            const TranslationKey key{std::string(file), itemKey(kDialogInit, dialogName, i), ""};
+            const auto found = applied.find(key);
+            const auto control =
+                std::find_if(layout.controls.begin(), layout.controls.end(), [&](const DialogLayout::Control &c) {
+                    return c.id == entries[i].control && c.className == "combobox";
+                });
+            if (found == applied.end() || control == layout.controls.end())
+                continue;
+            const std::string english = text::codePageToUtf8(entries[i].data, text::CodePage::kWindows1252);
+            const int room =
+                std::max(control->box.width * baseX / 4 - kFieldLeaves, kDialogFont.measure(english, letters));
+            if (const int width = kDialogFont.measure(found->second, letters); width > room)
+                out.push_back({key, std::to_string(width) + " pixels wide, the combo box's field shows " +
+                                        std::to_string(room) + ": its end cut"});
+        }
+        return out;
+    }
+
     // The dialogs' titles that don't fit, their controls made as large as their places allow.
     std::vector<TranslationOverflow> unfitLabels(const Archive &files,
                                                  const std::map<TranslationKey, std::string> &applied) const {
@@ -584,6 +619,8 @@ private:
                         items[i] = it->second;
                         translated = true;
                     }
+                for (TranslationOverflow &wide : unfitComboLines(file, resources, id.second, data, applied, letters))
+                    out.push_back(std::move(wide));
                 std::vector<uint8_t> fitted;
                 std::vector<size_t> unfit;
                 if (!translated || fitLabels(data, items, letters, fitted, &unfit))

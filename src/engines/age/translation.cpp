@@ -10,14 +10,17 @@
 #include "engines/age/own_text.h"
 #include "common/pe.h"
 #include "common/text.h"
+#include "graphics/font.h"
 #include "graphics/font_letters.h"
 #include "graphics/text_letters.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <map>
 #include <optional>
 #include <span>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -256,6 +259,35 @@ Error fillOwn(const std::map<TranslationKey, std::string> &applied, std::vector<
     return Error::success();
 }
 
+// A race's name in a city's lists, which the records' table cuts.
+bool isRaceName(std::string_view key) {
+    return key.starts_with("BlitzNames ") || key.starts_with("CircuitNames ") || key.starts_with("CheckpointNames ");
+}
+
+// What a race opened, as the results screen wraps it (RaceMenus): a word
+// longer than a row runs past it, and rows past the screen's foot aren't
+// seen. Several opened at once are joined into one, so a message alone is
+// the least it takes.
+std::optional<std::string> pastUnlockBox(const std::string &message) {
+    size_t rows = 0;
+    size_t row = 0;
+    size_t longest = 0;
+    std::istringstream words(message);
+    for (std::string word; words >> word;) {
+        const size_t letters = font::length(word);
+        longest = std::max(longest, letters);
+        if (row && row + 1 + letters > kUnlockLetters)
+            ++rows, row = 0;
+        row += (row ? 1 : 0) + letters;
+    }
+    rows += row ? 1 : 0;
+    if (longest > kUnlockLetters)
+        return "a word of " + std::to_string(longest) + " letters, past the row's " + std::to_string(kUnlockLetters);
+    if (rows > kUnlockRows)
+        return std::to_string(rows) + " rows, the screen shows " + std::to_string(kUnlockRows);
+    return std::nullopt;
+}
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<std::string> typing() const override {
@@ -381,6 +413,8 @@ public:
                 if (!fitsReward(it->second))
                     out.push_back({line.key, "a message here can't hold a line's end, nor end with a comma or a space: "
                                              "shown in English"});
+                else if (auto detail = pastUnlockBox(it->second))
+                    out.push_back({line.key, std::move(*detail)});
                 continue;
             }
             if (shownKeys(line.key.file).empty())
@@ -390,6 +424,10 @@ public:
                 out.push_back(
                     {line.key, list ? "a name here can't hold a line's end or a '|', the list's mark: shown in English"
                                     : "a name here can't hold a line's end: shown in English"});
+            else if (isRaceName(line.key.key) && font::length(it->second) > kRaceNameLetters)
+                out.push_back({line.key, std::to_string(font::length(it->second)) +
+                                             " letters, the records' table shows " + std::to_string(kRaceNameLetters) +
+                                             ": the rest is cut"});
         }
         return out;
     }

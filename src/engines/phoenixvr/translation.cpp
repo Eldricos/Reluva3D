@@ -462,6 +462,15 @@ public:
             const std::string written = shown(found->second, codePage(), kind);
             if (kind == Kind::kMessages && found->second.find('&') != std::string::npos)
                 out.push_back({line.key, "an & would end the message's text there: it is shown as +"});
+            // A tip is one row, a cell a byte, centred on the pointer (0x413a6b):
+            // wider than the screen's 640 it's cut wherever the pointer is.
+            if (kind == Kind::kTips) {
+                constexpr int kScreenWidth = 640;
+                if (const int width = int(written.size()) * font.cellWidth + 2; width > kScreenWidth)
+                    out.push_back({line.key, std::to_string(width) + " pixels wide, past the screen's " +
+                                                 std::to_string(kScreenWidth)});
+                continue;
+            }
             int room = 0;
             int lines = 0;
             if (kind == Kind::kMessages && frame.w > 0) {

@@ -33,6 +33,13 @@ namespace reluva::age {
 /** The name the game's text gives its one font, Reluva's own (TranslatableText::font). */
 inline constexpr std::string_view kTranslationFont = "reluva";
 
+/** How many letters a row of what a race opened takes on the results screen, wrapped at spaces, never cut. */
+inline constexpr size_t kUnlockLetters = 44;
+/** How many of those rows fit below its top, at 404, 13 pixels apart, above the screen's foot at 480. */
+inline constexpr size_t kUnlockRows = 6;
+/** How many letters of a race's name the records' and stats' table shows; the rest is cut. */
+inline constexpr size_t kRaceNameLetters = 24;
+
 /**
  * Whether one of mmlang.dll's strings names a font rather than saying
  * something: a name, then four numbers ("Gill Sans MT, 10, 16, 0, 400").

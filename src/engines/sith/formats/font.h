@@ -8,6 +8,8 @@
 
 #include <cstdint>
 #include <map>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::sith {
@@ -39,6 +41,10 @@ struct Font {
         auto it = glyphs.find(code);
         return it == glyphs.end() ? nullptr : &it->second;
     }
+    /** White space as the game takes it: the C library's (0x512d30, with the space mask). */
+    static bool isWhite(char ch);
+    /** A character's glyph as the game finds it: its own, else the fallback's; nullptr for white space or neither. */
+    const Glyph *drawnGlyph(char ch) const;
 };
 
 /** Reads a .sft file; fails if it's not one, or its glyphs fall outside the strip. */
@@ -46,5 +52,22 @@ Error parseFont(const std::vector<uint8_t> &data, Font &out);
 
 /** A .sft file of `font`, as parseFont reads it: its characters in ranges of consecutive codes. */
 std::vector<uint8_t> writeFont(const Font &font);
+
+/**
+ * How wide `text` is in `font`, in the font's pixels, spaced as the game
+ * spaces it (docs/engines/sith/games/jk/formats/sft.md): each glyph and the
+ * font's gap after it, white space (the C library's, a line break among it)
+ * the font's space width, a character the font lacks its fallback's; a tab
+ * is taken as a space.
+ */
+int fontTextWidth(const Font &font, std::string_view text);
+/**
+ * `text` broken into lines `width` pixels wide in `font`, as the game breaks
+ * a subtitle (0x4352c0): word by word, a word with the white space after it;
+ * a line ends before a word that would take it to `width` or past, unless
+ * it's the line's first. A line keeps the white space it ends with, which
+ * counts when it's centred; a line break is white space like any other.
+ */
+std::vector<std::string> subtitleLines(const Font &font, std::string_view text, int width);
 
 } // namespace reluva::sith

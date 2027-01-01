@@ -21,6 +21,7 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace reluva::clue::testing {
 
@@ -380,6 +381,58 @@ static void testOverlong() {
     CHECK(overlong("setup.txt", "line 1", std::string(300, 'E')) == "fits");
 }
 
+// How to Play's boxes, the front end's 60 pixels wide and the game
+// menu's 30, and the credits' 24, all in the test font.
+static Bytes scrollingResi() {
+    Bytes b = {'R', 'E', 'S', 'I', 3, 3};
+    for (uint32_t id = 0; id < 3; ++id) {
+        put32(b, id);
+        putResiText(b, "font:Afont");
+        put32(b, 1);
+        put32(b, 0);
+    }
+    for (const auto &[dialog, control, width] : {std::tuple{5, 11, 60}, {39, 3, 30}, {14, 3, 24}}) {
+        for (int i = 0; i < 9; ++i)
+            put32(b, i == 0 ? dialog : 0);
+        putResiText(b, "");
+        b.push_back(1);
+        putControl(b, 1, control, 0, 0, width, 80, 0, 2, 0, "", "");
+    }
+    return b;
+}
+
+// How to Play's topics and the credits scroll: only a word wider than a
+// box they're shown in is told, a cell of the test font 6 pixels.
+static void testOverlongScrolling() {
+    const auto adapter = translationAdapter();
+    const Files files({{"font.a", pack(drive({{"Afont", fontAnimation()}}))},
+                       {"font.res", pack(drive({{"Ibar", image100()}, {"Icolours", image200()}}))},
+                       {"dialoginfo.res", scrollingResi()},
+                       {"setup.txt", bytesOf("E\r\n")},
+                       {"eai_credits.txt", bytesOf("E\r\nEEEEEE\r\n")}});
+    const std::vector<TranslatableText> text = adapter->text(files);
+    const auto overlong = [&](const std::string &file, const std::string &key, const std::string &written) {
+        std::map<TranslationKey, std::string> applied;
+        applied[{file, key, ""}] = written;
+        const std::vector<TranslationOverflow> found = adapter->overlong(files, text, applied);
+        return found.size() == 1 && found[0].key == TranslationKey{file, key, ""} ? found[0].detail
+               : found.empty()                                                    ? std::string("fits")
+                                                                                  : std::string("other");
+    };
+    // Words wrap, however many rows they take; a word of 6 cells is past
+    // the game menu's box, not the front end's.
+    CHECK(overlong("setup.txt", "line 1", "EE EE EE EE EE EE EE EE") == "fits");
+    CHECK(overlong("setup.txt", "line 1", "EE EEEEE") == "fits");
+    CHECK(overlong("setup.txt", "line 1", "EE EEEEEE") == "a row 36 pixels wide, past its box's 30 in dialog 39");
+    CHECK(overlong("setup.txt", "line 1", std::string(11, 'E')) ==
+          "a row 66 pixels wide, past its box's 60 in dialog 5");
+    CHECK(overlong("eai_credits.txt", "line 1", "EEEE EEEE") == "fits");
+    CHECK(overlong("eai_credits.txt", "line 1", "EEEEE") == "a row 30 pixels wide, past its box's 24 in dialog 14");
+    // Or its English's widest row, if that is wider.
+    CHECK(overlong("eai_credits.txt", "line 2", "EEEEEE") == "fits");
+    CHECK(overlong("eai_credits.txt", "line 2", "EEEEEEE") == "a row 42 pixels wide, past its box's 36 in dialog 14");
+}
+
 // A PCM WAV of `frames` silent 8-bit mono samples at `rate`.
 static Bytes silentWav(uint32_t rate, uint32_t frames) {
     Bytes out;
@@ -493,6 +546,7 @@ static const reluva::test::Suite
             {"say", [](const std::filesystem::path &) { testSay(); }},
             {"font letters", [](const std::filesystem::path &) { testFontLetters(); }},
             {"too long", [](const std::filesystem::path &) { testOverlong(); }},
+            {"too wide to scroll", [](const std::filesystem::path &) { testOverlongScrolling(); }},
             {"translate files", [](const std::filesystem::path &tmp) { testTranslateFiles(tmp); }},
             {"butler's lines", [](const std::filesystem::path &) { testButlerLines(); }}});
 

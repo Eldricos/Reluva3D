@@ -7,6 +7,7 @@
 #include "common/types.h"
 #include "emulation/x86/win16.h"
 #include "graphics/area.h"
+#include "graphics/font.h"
 #include "graphics/shapes.h"
 #include "graphics/system_palette.h"
 #include "graphics/windows_font.h"
@@ -116,6 +117,13 @@ public:
 
     /** A text's size in a context's font. */
     Point measure(const DeviceContext &dc, std::string_view text);
+    /**
+     * How wide `text` (bytes in `page`) is in Reluva's own system font, as
+     * measure gives it for a control with no font of its own.
+     */
+    static int systemFontWidth(std::string_view text, text::CodePage page);
+    /** The system font's line, in pixels. */
+    static constexpr int kSystemHeight = 16;
 
     /** The handles of the objects Windows has for everyone, GetStockObject's. */
     static constexpr uint16_t stock(uint16_t number) { return uint16_t(kFirstStock + number); }
@@ -178,6 +186,8 @@ private:
     uint32_t select(uint16_t dc, uint16_t handle);
     Font makeFont(int height, int weight, bool italic, bool underline, bool strikeOut, uint8_t pitch,
                   const std::string &face) const;
+    static WindowsFont::Metrics ownMetrics(int height, uint8_t pitch, const std::string &face);
+    static font::RasterFont ownRaster(const WindowsFont::Metrics &m);
     Font &fontOf(const DeviceContext &dc);
     const Glyph &glyph(Font &font, uint8_t character) const;
     int width(Font &font, std::string_view text);

@@ -437,6 +437,14 @@ void testFill() {
     CHECK(count == 1);
 }
 
+// `n` words of `letters` A's, a space apart.
+std::string scanWords(int n, int letters) {
+    std::string out;
+    for (int i = 0; i < n; i++)
+        out += (i ? " " : "") + std::string(size_t(letters), 'A');
+    return out;
+}
+
 // The fonts' letters, a font a pack brings, and lines too long.
 void testFontsAndLength() {
     TempDir dir;
@@ -475,15 +483,19 @@ void testFontsAndLength() {
         {{"combat.dat/b.txt", "subtitle", ""}, std::string(111, 'A')}, // 111 letters of 110
         {{kScreen, "line 6", ""}, std::string(60, 'A')},               // 600, and 12 spaces before it
         {{kScreen, "line 4", ""}, std::string(60, 'A')},               // 600, centred from 10 spaces to none
-        {{kUniverse, "Amargosa", "ShortScan"}, std::string(500, 'A')}, // the scanner wraps
-        {{kStates, "SetText Long Fleet3", ""}, std::string(500, 'A')},
+        // The scanner wraps and scrolls: only a word wider than its 153
+        // pixels is cut, 19 letters fitting and 20 not.
+        {{kUniverse, "Amargosa", "ShortScan"}, scanWords(25, 19) + "~" + scanWords(3, 19)},
+        {{kStates, "SetText Long Fleet3", ""}, scanWords(2, 19) + " " + std::string(20, 'A')},
     };
     const auto overlong = adapter->overlong(files, text, applied);
     auto flagged = [&](const TranslationKey &key) {
         return std::any_of(overlong.begin(), overlong.end(),
                            [&](const TranslationOverflow &o) { return o.key == key; });
     };
-    CHECK(overlong.size() == 3);
+    CHECK(overlong.size() == 4);
+    CHECK(!flagged({kUniverse, "Amargosa", "ShortScan"}));
+    CHECK(flagged({kStates, "SetText Long Fleet3", ""}));
     CHECK(!flagged({verid, "subtitle", ""}));
     CHECK(flagged({kSub, "subtitle", ""}));
     CHECK(flagged({"combat.dat/b.txt", "subtitle", ""}));
@@ -492,11 +504,13 @@ void testFontsAndLength() {
     for (const TranslationOverflow &o : overlong)
         if (o.key.file == kSub)
             CHECK(o.detail == "640 pixels wide, the line holds 632");
+        else if (o.key.file == kStates)
+            CHECK(o.detail == "a row 160 pixels wide, cut at the scanner's box, which is 153");
     applied[{verid, "subtitle", ""}] = std::string(64, 'A');
-    CHECK(adapter->overlong(files, text, applied).size() == 4);
+    CHECK(adapter->overlong(files, text, applied).size() == 5);
     // Combat's line holds 110 letters, every one of them.
     applied[{"combat.dat/b.txt", "subtitle", ""}] = std::string(110, 'A');
-    CHECK(adapter->overlong(files, text, applied).size() == 3);
+    CHECK(adapter->overlong(files, text, applied).size() == 4);
 
     // A pack's fonts by the game's names; nothing else of it.
     TempDir pack;

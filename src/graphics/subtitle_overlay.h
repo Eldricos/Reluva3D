@@ -74,6 +74,14 @@ public:
     /** The letters of `text` the font lacks, each once, in order. */
     std::u32string missingLetters(std::string_view text) const;
     /**
+     * How wide the widest row of `text` is, wrapped as draw wraps it into a
+     * picture `width` by `height`; a row wider than rowRoom is a word the
+     * wrap can't break, which runs past the band.
+     */
+    int widestRow(std::string_view text, int width, int height);
+    /** The widest a row is wrapped to in a picture `width` by `height`. */
+    static int rowRoom(int width, int height);
+    /**
      * Draws what is said now into `over` (RGBA32, as clear as it's left
      * between calls): white letters on a dark band, centred, a 20th of its
      * height from its bottom, or just above the rows kept clear.
@@ -130,5 +138,13 @@ std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const ContentSession 
  */
 Error subtitleLettersLacking(const Archive *pack, const std::vector<SubtitleLine> &lines, bool speaker,
                              std::vector<std::pair<std::string, std::u32string>> &out, std::string &fontName);
+
+/**
+ * The lines of `lines` with a row wider than the overlay wraps to at 640 by
+ * 480 (SubtitleOverlay::widestRow), each with that row's width, in the same
+ * font as subtitleLettersLacking; `room` the width it wraps to.
+ */
+Error subtitlesTooWide(const Archive *pack, const std::vector<SubtitleLine> &lines, bool speaker,
+                       std::vector<std::pair<std::string, int>> &out, int &room);
 
 } // namespace reluva

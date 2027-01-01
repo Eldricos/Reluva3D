@@ -501,6 +501,10 @@ public:
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
+        Font subtitles;
+        std::vector<uint8_t> fontBytes;
+        const bool haveSubtitles = !files.read("ui/sft/" + std::string(kSubtitleFont) + ".sft", fontBytes) &&
+                                   !parseFont(fontBytes, subtitles) && !subtitles.strip.cels.empty();
         for (const std::string &name : files.list()) {
             if (!isTable(name))
                 continue;
@@ -528,9 +532,32 @@ public:
                     out.push_back({key, std::to_string(written.size() - room(entries[i])) + " bytes past the " +
                                             std::to_string(kStringLineBytes) +
                                             " of its line the game reads: cut short"});
+                else if (name == "ui/cutstrings.uni" && haveSubtitles)
+                    if (auto detail = pastSubtitleArea(subtitles, written))
+                        out.push_back({key, std::move(*detail)});
             }
         }
         return out;
+    }
+
+private:
+    // A cut scene's subtitle in Jedi Knight's area below the picture, (10,
+    // 360) 620 by 120, broken as the game breaks it (0x4352c0): a row past
+    // the area's foot is cut there (0x434cca), and a word wider than the
+    // area, a row of its own, runs past its sides.
+    static std::optional<std::string> pastSubtitleArea(const Font &font, const std::string &written) {
+        constexpr int kAreaWidth = 620;
+        constexpr int kAreaHeight = 120;
+        const int pitch = font.strip.cels[0].h + font.gap;
+        const int rowsRoom = pitch > 0 ? kAreaHeight / pitch : 0;
+        const std::vector<std::string> rows = subtitleLines(font, written, kAreaWidth);
+        if (rowsRoom > 0 && int(rows.size()) > rowsRoom)
+            return std::to_string(rows.size()) + " rows, the cut scene's area holds " + std::to_string(rowsRoom);
+        for (const std::string &row : rows)
+            if (const int width = fontTextWidth(font, text::trim(row)); width > kAreaWidth)
+                return "a row " + std::to_string(width) + " pixels wide, past the cut scene's " +
+                       std::to_string(kAreaWidth);
+        return std::nullopt;
     }
 
 protected:

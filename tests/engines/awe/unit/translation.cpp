@@ -16,6 +16,7 @@
 #include "common/text.h"
 
 #include "tests/support/content_fixture.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 
@@ -309,6 +310,83 @@ void testFonts(const stdfs::path &tmp) {
     CHECK(!translated->has("interface/fonts/new.ttf"));
 }
 
+// A font of a box for each of the printable ASCII letters, space too.
+std::string printableFont() {
+    std::vector<uint32_t> codes;
+    for (uint32_t c = ' '; c <= '~'; c++)
+        codes.push_back(c);
+    const std::vector<uint8_t> font = boxFont(codes);
+    return {font.begin(), font.end()};
+}
+
+// Orient Express's places, in the box font: an item's descriptions in
+// the bar 420 by 48, a scrapbook line's words on the page's 410.
+void testExpressPlaces(const stdfs::path &tmp) {
+    const stdfs::path game = tmp / "game";
+    writeGame(game);
+    writeFile(game / "Interface" / "Fonts" / "calist.ttf", printableFont());
+    std::vector<std::string> fonts = {"Font\tSize\tBold\tShadow\tUse"};
+    for (int i = 0; i < 7; i++)
+        fonts.push_back("Calisto MT\t12\tnormal\tnone\tstyle " + std::to_string(i));
+    writeFile(game / "Text" / "fonts.txt", table(fonts));
+    writeFile(game / "Text" / "Scrapbook" / "clues.txt", table({"Name\tText\tTranslation", "c1\tA clue.\t0"}));
+    DirectoryArchive files;
+    CHECK(!files.open(game));
+    const auto adapter = translationAdapter(*findGame("motoe"));
+    const auto lines = adapter->text(files);
+    const TranslationKey knife{"text/itemlist.txt", "knife", "In-game Item Description"};
+    const TranslationKey clue{"text/scrapbook/clues.txt", "c1", "Text"};
+    const auto told = [&](const TranslationKey &key, const std::string &written) {
+        const auto out = adapter->overlong(files, lines, {{key, written}});
+        CHECK(out.size() <= 1 && (out.empty() || out[0].key == key));
+        return out.empty() ? std::string() : out[0].detail;
+    };
+    std::string words;
+    for (int i = 0; i < 40; i++)
+        words += "mot ";
+    CHECK(told(knife, "Un couteau.").empty());
+    CHECK(told(knife, words + words + words) == "160 pixels high, the description bar holds 48");
+    CHECK(told(clue, words + words + words).empty());
+    CHECK(told(clue, std::string(60, 'x')) == "a word 469 pixels wide, past the page's 410");
+}
+
+// And Then There Were None's places, in the box font: an item's
+// description one row of 265, a journal entry's words on the page's 230,
+// a sub-heading's second row.
+void testAttwnPlaces(const stdfs::path &tmp) {
+    const stdfs::path game = tmp / "attwn";
+    writeFile(game / "Text" / "itemlist.txt",
+              table({"Item\tItem Name\tWhere\tActs\t2 Handed\tNotes\tIn-game Item Description\tExamine",
+                     "1\trope\tboat\t1\t0\t\t\"A rope.\"\tgeneral"}));
+    writeFile(game / "Text" / "journal" / "general.txt",
+              table({"Sub-Heading\tCondition\tEntry", "The Island\t0\tSoldier Island, off Devon."}));
+    for (const char *font : {"arial.ttf", "arialn.ttf", "rulyrrg_.ttf"})
+        writeFile(game / "Interface" / "Fonts" / font, printableFont());
+    DirectoryArchive files;
+    CHECK(!files.open(game));
+    const auto adapter = translationAdapter(*findGame("attwn"));
+    const auto lines = adapter->text(files);
+    const TranslationKey rope{"text/itemlist.txt", "rope", "In-game Item Description"};
+    const TranslationKey heading{"text/journal/general.txt", "The Island", "Sub-Heading"};
+    const TranslationKey entry{"text/journal/general.txt", "The Island", "Entry"};
+    const auto told = [&](const TranslationKey &key, const std::string &written) {
+        const auto out = adapter->overlong(files, lines, {{key, written}});
+        CHECK(out.size() <= 1 && (out.empty() || out[0].key == key));
+        return out.empty() ? std::string() : out[0].detail;
+    };
+    std::string words;
+    for (int i = 0; i < 40; i++)
+        words += "mot ";
+    CHECK(told(rope, "Une corde.").empty());
+    CHECK(told(rope, words) == "1042 pixels wide, the description's row holds 265");
+    CHECK(told(entry, words + words).empty());
+    CHECK(told(entry, std::string(40, 'x')) == "a word 365 pixels wide, past the page's 230");
+    CHECK(told(heading, "L'ile").empty());
+    // Cut at a space into two rows, the second not cut again.
+    CHECK(told(heading, words.substr(0, 4 * 12)).empty());
+    CHECK(told(heading, words) == "a title's row 1240 pixels wide, past the page's 230");
+}
+
 // As the inventory takes a cell's quotes off after the table's (0x41b220).
 std::string ends(std::string s) {
     if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
@@ -421,4 +499,6 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"fonts", testFonts},
                                                                     {"prints", testPrints},
                                                                     {"attwn", testAttwn},
+                                                                    {"orient express places", testExpressPlaces},
+                                                                    {"attwn places", testAttwnPlaces},
                                                                 });

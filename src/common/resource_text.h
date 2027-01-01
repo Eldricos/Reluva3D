@@ -76,6 +76,8 @@ struct DialogLayout {
         std::string className;
         uint32_t style = 0;
         Box box;
+        /** The id the program knows it by (a DLGINIT entry's control). */
+        uint32_t id = 0;
     };
     uint32_t style = 0;
     Box box;
@@ -84,6 +86,12 @@ struct DialogLayout {
 
 /** The template's layout (DLGTEMPLATE or DLGTEMPLATEEX); fails for one cut short. */
 Error readDialogLayout(const std::vector<uint8_t> &dialog, DialogLayout &out);
+
+/**
+ * A Windows 3 template's layout, as readDialogLayout's: the classes named
+ * by number given by their names ("static"); fails for one cut short.
+ */
+Error readWin3DialogLayout(const std::vector<uint8_t> &dialog, DialogLayout &out);
 
 /**
  * The dialog with the places in `layout`, its own and each control's;

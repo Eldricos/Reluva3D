@@ -18,6 +18,7 @@
 #include <iterator>
 #include <optional>
 #include <set>
+#include <span>
 
 namespace reluva::clue {
 
@@ -464,9 +465,14 @@ public:
                 if (const auto detail = tooLongInDialog(data, fonts, resi, line.key.key, english, written))
                     out.push_back({line.key, *detail});
                 break;
+            case Kind::kRules:
+            case Kind::kCredits:
+                if (const auto detail =
+                        tooWideInBoxes(data, fonts, resi, kindOf(line.key.file) == Kind::kRules, english, written))
+                    out.push_back({line.key, *detail});
+                break;
             default:
-                // How to Play's topics and the credits scroll; Reluva's own
-                // lines go in many boxes.
+                // Reluva's own lines go in many boxes, with what fills %1 known only as it plays.
                 break;
             }
         }
@@ -519,6 +525,40 @@ private:
         const int roomLines = std::max(box.h / std::max(1, font->lineHeight()), englishLines);
         if (control.type == ResiControl::kText && box.h > 0 && !scrolls && lines > roomLines)
             return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
+        return std::nullopt;
+    }
+
+    // How to Play's topics (the front end's and the game menu's) and the
+    // credits wrap at spaces and scroll, and are never cut: only a row left
+    // wider than its box, a word too long, runs past its edge.
+    static std::optional<std::string> tooWideInBoxes(const GameData &data, const Fonts &fonts, const Resi &resi,
+                                                     bool rules, const std::string &english,
+                                                     const std::string &written) {
+        struct Box {
+            int dialog;
+            int control;
+        };
+        static constexpr Box kRulesBoxes[] = {{5, 11}, {39, 3}};
+        static constexpr Box kCreditsBox[] = {{14, 3}};
+        const auto boxes = rules ? std::span<const Box>(kRulesBoxes) : std::span<const Box>(kCreditsBox);
+        for (const Box &at : boxes) {
+            const ResiDialog *dialog = resi.dialog(at.dialog);
+            const ResiControl *control = dialog ? dialog->control(at.control) : nullptr;
+            const BitmapFont *font = control ? fonts.get(control->font) : nullptr;
+            if (!font)
+                continue;
+            const DialogView view(data, fonts, *dialog);
+            const auto widest = [&](const std::string &text) {
+                int width = 0;
+                for (const std::string &row : view.wrap(*control, text))
+                    width = std::max(width, font->width(row));
+                return width;
+            };
+            const int room = std::max(view.rectOf(*control).w, widest(english));
+            if (const int width = widest(written); room > 0 && width > room)
+                return "a row " + std::to_string(width) + " pixels wide, past its box's " + std::to_string(room) +
+                       " in dialog " + std::to_string(at.dialog);
+        }
         return std::nullopt;
     }
 

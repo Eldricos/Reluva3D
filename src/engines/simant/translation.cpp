@@ -9,6 +9,7 @@
 #include "common/resource_text.h"
 #include "common/help_translation.h"
 #include "common/text.h"
+#include "emulation/x86/win16_gdi.h"
 #include "graphics/font_letters.h"
 #include "graphics/text_letters.h"
 #include "engines/simant/database.h"
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <system_error>
 #include <utility>
@@ -536,9 +538,11 @@ public:
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
         std::map<std::string, ProgramLine> program;
-        if (std::vector<uint8_t> bytes; !files.read(kProgramFile, bytes))
+        if (std::vector<uint8_t> bytes; !files.read(kProgramFile, bytes)) {
             for (ProgramLine &own : programLines(bytes))
                 program.emplace(programKey(own.words), std::move(own));
+            out = unfitDialogWords(bytes, applied);
+        }
         for (const TranslatableText &line : text) {
             const auto found = applied.find(line.key);
             if (found == applied.end())
@@ -569,6 +573,98 @@ public:
     }
 
 private:
+    // The dialogs' words in the controls Reluva's Win16 draws them in, in
+    // its system font (it takes no other: win16_dialog.cpp), a dialog unit
+    // 2 pixels across and down: a static text wrapped at spaces, a push
+    // button's one line, each cut at the control's edge.
+    std::vector<TranslationOverflow> unfitDialogWords(const std::vector<uint8_t> &program,
+                                                      const std::map<TranslationKey, std::string> &applied) const {
+        constexpr uint32_t kNoPrefix = 0x80;
+        constexpr int kUnitPixels = 2;
+        std::vector<TranslationOverflow> out;
+        NeImage image;
+        if (parseNe(program, image))
+            return out;
+        const auto width = [this](const std::string &words) {
+            return x86::Win16Gdi::systemFontWidth(words, packCodePage());
+        };
+        for (const NeImage::Resource &dialog : image.resources) {
+            if (!dialog.type.is(kDialogResource))
+                continue;
+            const std::vector<uint8_t> bytes(program.begin() + std::ptrdiff_t(dialog.offset),
+                                             program.begin() + std::ptrdiff_t(dialog.offset + dialog.size));
+            DialogLayout layout;
+            std::vector<std::string> english;
+            if (readWin3DialogLayout(bytes, layout) || readWin3DialogText(bytes, english) ||
+                english.size() != layout.controls.size() + 1)
+                continue;
+            for (size_t i = 0; i < layout.controls.size(); ++i) {
+                const DialogLayout::Control &control = layout.controls[i];
+                const TranslationKey key{kProgramFile, dialogKey(dialog.id, i + 1), ""};
+                const auto found = applied.find(key);
+                const bool isStatic = control.className == "static" && (control.style & 0x1f) <= 2;
+                const bool isPush = control.className == "button" && (control.style & 0xf) <= 1;
+                if (found == applied.end() || (!isStatic && !isPush))
+                    continue;
+                const int box = control.box.width * kUnitPixels;
+                // Its rows and the widest, in the pack's bytes or the game's English.
+                const auto measure = [&](std::string words, int &widest) {
+                    if (!(isStatic && (control.style & kNoPrefix)))
+                        words = withoutAmpersands(words);
+                    std::vector<std::string> rows =
+                        isStatic ? wrappedAsStatic(words, box, width) : std::vector<std::string>{words};
+                    widest = 0;
+                    for (const std::string &row : rows)
+                        widest = std::max(widest, width(row));
+                    return rows;
+                };
+                // Some of the game's own words are a little over in Reluva's font.
+                int room = 0;
+                const size_t englishRows = measure(english[i + 1], room).size();
+                room = std::max(room, box);
+                int widest = 0;
+                const std::vector<std::string> rows = measure(text::toCodePage(found->second, packCodePage()), widest);
+                const int rowsRoom =
+                    std::max<int>(int(englishRows), control.box.height * kUnitPixels / x86::Win16Gdi::kSystemHeight);
+                if (widest > room)
+                    out.push_back({key, std::to_string(widest) + " pixels wide, the control holds " +
+                                            std::to_string(room) + ": cut at its edge"});
+                else if (isStatic && int(rows.size()) > std::max(rowsRoom, 1))
+                    out.push_back({key, std::to_string(rows.size()) + " lines, the control holds " +
+                                            std::to_string(std::max(rowsRoom, 1))});
+            }
+        }
+        return out;
+    }
+    // "&File" shown as "File", "&&" as "&" (Win16User::withoutMnemonic).
+    static std::string withoutAmpersands(const std::string &words) {
+        std::string out;
+        for (size_t i = 0; i < words.size(); ++i) {
+            if (words[i] == '&' && i + 1 < words.size())
+                ++i;
+            out += words[i];
+        }
+        return out;
+    }
+    // As a static text's paint breaks its words (Win16User::staticProcedure).
+    static std::vector<std::string> wrappedAsStatic(const std::string &words, int room,
+                                                    const std::function<int(const std::string &)> &width) {
+        std::vector<std::string> lines;
+        for (const std::string &line : text::split(words, '\n')) {
+            std::string row;
+            for (const std::string &next : text::split(line, ' ')) {
+                const std::string longer = row.empty() ? next : row + ' ' + next;
+                if (!row.empty() && width(longer) > room) {
+                    lines.push_back(std::exchange(row, next));
+                    continue;
+                }
+                row = longer;
+            }
+            lines.push_back(row);
+        }
+        return lines;
+    }
+
     bool programWordsFit(const ProgramLine &line, const std::string &translation) const {
         return conversions(line.english) == conversions(translation);
     }

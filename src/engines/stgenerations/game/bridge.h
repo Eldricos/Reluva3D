@@ -44,6 +44,8 @@ public:
     static const int kFleets = 25;
     /** How wide a subtitle's line is, in pixels: the status line's, less a margin. */
     static const int kSubtitleWidth = kWidth - 8;
+    /** How wide the scanner's text is, in pixels: its box from the panel's x 100 to 253. */
+    static const int kScanTextWidth = 153;
 
     /** What the player did that the campaign must act on. */
     struct Event {

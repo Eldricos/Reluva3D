@@ -207,6 +207,37 @@ void testOverlong() {
     CHECK(translationAdapter()->overlong(files, {}, {{key("B"), "Test fine"}}).empty());
 }
 
+// The cut scenes' subtitles in their area, 620 by 120: in a font of an H
+// 7 pixels wide and 40 high, three rows of it, and 88 H's to a row.
+void testOverlongSubtitles() {
+    Font font;
+    font.spaceWidth = 7;
+    font.fallback = 'H';
+    font.glyphs['H'] = {0, 7};
+    font.strip.bitsPerPixel = 8;
+    font.strip.cels.push_back({7, 40, std::vector<uint8_t>(7 * 40, 1)});
+    const std::string table = "MSGS 1\r\n\"CUT_1\" 0 \"Test\"\r\nEND\r\n";
+    const Files files({{"ui/cutstrings.uni", bytesOf(table)}, {"ui/sft/subtitlefont.sft", writeFont(font)}});
+    const TranslationKey cut{"ui/cutstrings.uni", "CUT_1", ""};
+    const auto told = [&](const std::string &written) {
+        const auto out = translationAdapter()->overlong(files, {}, {{cut, written}});
+        CHECK(out.size() <= 1 && (out.empty() || out[0].key == cut));
+        return out.empty() ? std::string() : out[0].detail;
+    };
+    CHECK(told("HHH HHH").empty());
+    CHECK(told(std::string(88, 'H')).empty());
+    // A word wider than the area, a row of its own.
+    CHECK(told(std::string(89, 'H')) == "a row 623 pixels wide, past the cut scene's 620");
+    // Words of 350 pixels, one to a row: a fourth row is past the area's foot.
+    const std::string word(50, 'H');
+    CHECK(told(word + " " + word + " " + word).empty());
+    CHECK(told(word + " " + word + " " + word + " " + word) == "4 rows, the cut scene's area holds 3");
+    // Without the font, nothing is measured.
+    CHECK(translationAdapter()
+              ->overlong(Files({{"ui/cutstrings.uni", bytesOf(table)}}), {}, {{cut, std::string(89, 'H')}})
+              .empty());
+}
+
 // A font of `ranges` of characters, each glyph 2 pixels wide.
 ByteList makeFont(const std::vector<std::pair<uint16_t, uint16_t>> &ranges) {
     ByteList out = makeHeader("SFNT", {10, 0, 4, 32, uint32_t(ranges.size())}, 40);
@@ -517,6 +548,7 @@ static const reluva::test::Suite kSuite("sith.unit.translation",
                                             {"text", [](const stdfs::path &) { testText(); }},
                                             {"fill", [](const stdfs::path &) { testFill(); }},
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},
+                                            {"cut scenes", [](const stdfs::path &) { testOverlongSubtitles(); }},
                                             {"letters", [](const stdfs::path &) { testLetters(); }},
                                             {"fonts for text", [](const stdfs::path &) { testFontForText(); }},
                                             {"text files", testTextFiles},

@@ -27,7 +27,7 @@ const int kPanelTop = 362;
 // The text and scanner display's corner (GUI (0,6)).
 const int kScannerX = 0;
 const int kScannerY = 368;
-const Rect kTextArea(100, 368, 253, 464);
+const Rect kTextArea(100, 368, 100 + Bridge::kScanTextWidth, 464);
 const Rect kStatusLine(0, 466, 640, 480);
 const Rect kMapArea(0, 0, 640, kMapHeight);
 // The stardate's digits (GUI (485,35)).

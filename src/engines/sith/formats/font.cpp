@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 
+#include <cctype>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -82,6 +83,55 @@ std::vector<uint8_t> writeFont(const Font &font) {
     const std::vector<uint8_t> strip = writeBitmap(font.strip);
     out.insert(out.end(), strip.begin(), strip.end());
     return out;
+}
+
+bool Font::isWhite(char ch) {
+    return std::isspace(static_cast<unsigned char>(ch)) != 0;
+}
+
+const Font::Glyph *Font::drawnGlyph(char ch) const {
+    if (isWhite(ch))
+        return nullptr;
+    const Glyph *g = glyph(uint8_t(ch));
+    return g ? g : glyph(fallback);
+}
+
+int fontTextWidth(const Font &font, std::string_view text) {
+    int w = 0;
+    for (const char ch : text) {
+        if (Font::isWhite(ch))
+            w += font.spaceWidth;
+        else if (const Font::Glyph *g = font.drawnGlyph(ch))
+            w += g->width + font.gap;
+        else
+            w += font.gap;
+    }
+    return w;
+}
+
+std::vector<std::string> subtitleLines(const Font &font, std::string_view text, int width) {
+    std::vector<std::string> lines;
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t end = at; // the line so far: words and the white space after each
+        int taken = 0;
+        for (size_t i = at; i < text.size();) {
+            size_t wordEnd = i;
+            while (wordEnd < text.size() && !Font::isWhite(text[wordEnd]))
+                ++wordEnd;
+            const int word = fontTextWidth(font, text.substr(i, wordEnd - i));
+            if (end > at && taken + word >= width)
+                break;
+            size_t spaceEnd = wordEnd;
+            while (spaceEnd < text.size() && Font::isWhite(text[spaceEnd]))
+                ++spaceEnd;
+            taken += word + fontTextWidth(font, text.substr(wordEnd, spaceEnd - wordEnd));
+            end = i = spaceEnd;
+        }
+        lines.emplace_back(text.substr(at, end - at));
+        at = end;
+    }
+    return lines;
 }
 
 } // namespace reluva::sith

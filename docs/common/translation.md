@@ -103,6 +103,21 @@ come from `interface.txt` (the placard's *Save Game* is `ingamemenu2`).
 The names of the game's controls and Reluva's error messages are
 Reluva's interface, not the game's, and stay as they are.
 
+**Where it's drawn (T63).** The check now holds an item's description
+(`itemlist.txt`, font 6) and the journal's lines to their places too,
+from the program (from the code):
+
+- `itemlist.txt` in style 6 fills the item bar, 420 by 48 (0x41cae0):
+  named when its rows' height is more than 48, or the English's where
+  that is more;
+- the scrapbook's pages (every file but `clippings.txt`) in style 4,
+  410 wide (0x41e860): named for a word wider than the page.
+
+Not measured: the fingerprint card (font 12, 115 by 136), the
+clippings' boxes, the placard (`ingamemenu2`, one row on `placard.tga`,
+about 270 wide), the map's bar and the entries' columns, whose places
+aren't traced yet.
+
 ### And Then There Were None
 
 Its tables have no Translation column the game reads: its dialogue's
@@ -157,6 +172,17 @@ So in the journal `Ý ý ÿ`, and Extended-A's letters with an acute
 Extended-A's with any other accent, Arial's. ATTWN's English has no
 letter its fonts lack (its quotes, dashes and ellipses are in each), so
 it draws as before.
+
+**Where it's drawn (T63).** The check holds an item's description and
+the journal's words to their places, from the program (from the code):
+
+- `itemlist` in font 6: one row of 265 (0x4187a3);
+- a journal's entry in font 4, column `Entry`: a word wider than 230
+  (0x41ccb0);
+- a sub-heading in font 5, whose second row is wider than 230.
+
+Not measured: the interface's tabs (76, 66, 64 and 61 wide) and the
+options, whose fonts aren't traced.
 
 ### Star Trek Generations
 
@@ -239,6 +265,12 @@ paragraph break (`Bridge::startScan`), not a letter: its font is named
 
 Not translated: the menus' and the HUD's labels, which are pictures,
 and the file names in `UNIVERSE.INI`.
+
+**The scanner (T63).** A scan's text is wrapped at spaces into the
+scanner's box, 153 pixels from the panel's x 100 to 253
+(`Bridge::kScanTextWidth`, shared by the bridge and the check); a `~`
+starts a paragraph. The check names a scan with a row wider than the
+box, a word the wrap can't break.
 
 ### Clue
 
@@ -328,6 +360,13 @@ none), only the files it changes, and that folder is the top layer
 the game reads. Not translated: the pictures (the cards, the logo),
 the players' names and chat, and the launcher's list of saved games.
 
+**How to Play and the credits (T63).** Their words are wrapped in the
+dialog's box as the game wraps them (`DialogView::wrap`): How to Play in
+dialog 5's control 11 and dialog 39's control 3, the credits in dialog
+14's control 3. The check names a row wider than its box, or than the
+English's widest where that is wider. Reluva's own lines go in many
+boxes, what fills each known only as it plays, so they aren't measured.
+
 ### The Fallen
 
 The Fallen keeps its English in Unreal's `.int` files, read by section
@@ -410,6 +449,10 @@ none), only the files it changes, and that folder is the top layer the
 game reads. Not translated: the textures with words in them (the
 menus' buttons), the movies, the speech, and Unreal's own `Language=`
 setting, which Reluva doesn't follow (`.int` only).
+
+**Not known (T63).** Where each line is drawn is set by `DS9_Hud`'s
+compiled scripts (their `ClipX` and `CurX`), which aren't traced, so no
+width is measured.
 
 ### Harbinger
 
@@ -549,6 +592,17 @@ above the mods. Not translated: the pictures with words in them (the
 menus' titles), the cut scenes' sound, the levels' voices without a
 string.
 
+**The cut scenes (T63).** `ui/cutstrings.uni`'s lines are drawn in
+`ui/sft/subtitlefont.sft` in an area 620 by 120 (0x4352c0, 0x434cca;
+[smk.md](../engines/sith/games/jk/formats/smk.md)). The check wraps each
+in that font, rows the font's height and gap apart, and names a line
+with more rows than the area holds, or a row wider than 620.
+
+Not known: where the menus, the HUD, the credits, `sithstrings` and
+`cogstrings` are drawn, which the code doesn't say; Mysteries of the
+Sith's `COG_` subtitles, whose area's bottom isn't traced (620 wide is
+taken); and the font "Paused" is drawn in.
+
 ### Elite Force
 
 Elite Force's text is in `ext_data/*.dat` in its pk3s, read by its
@@ -632,6 +686,10 @@ the launcher hands the start); the files it changes are made in memory,
 not on disk. Not translated: the pictures with words in them, and the
 voices.
 
+**Not known (T63).** Elite Force has no `.menu` files or layout data,
+and its fonts' gap and scale on each screen aren't on file, so no width
+can be measured.
+
 ### Midtown Madness 2
 
 Reluva draws Midtown Madness 2 itself: its menus, results and HUD are
@@ -710,6 +768,26 @@ Reluva's own English (its fallbacks and about 26 lines of its own, as
 network's chat, are sent in UTF-8 but cut by byte at the network's
 limits.
 
+**What the check measures (T63).** The lines the check calls "too long
+for where it's drawn" above are those it can't write: a line end, a
+`|`, a comma or a space at the end, a tab. It holds lines to Reluva's
+own cuts too:
+
+- a race's name in a city's lists (`BlitzNames`, `CircuitNames`,
+  `CheckpointNames`) past the records' table's 24 letters
+  (`kRaceNameLetters`), where it's cut;
+- a rewards message, wrapped at spaces into rows of 44 letters
+  (`kUnlockLetters`) as the results screen wraps it: a word longer than
+  a row, or more than the 6 rows (`kUnlockRows`) the screen shows below
+  the box's top. Several messages opened at once are joined, so one
+  alone is the least it takes.
+
+The counts are Reluva's own, shared with the screens, not the game's.
+The lobby's car name (cut at 19), the network messages (4 rows of 38)
+and the results' columns aren't measured: no table says which of
+`mmlang.dll`'s strings go there. The English held up as its own
+translation fits. The made-up pack has 11 race names too long.
+
 ### LEGO Alpha Team
 
 Reluva runs LEGO Alpha Team's own program, which reads its text from six
@@ -770,6 +848,10 @@ mission cards' titles); the voices; the program's own text. The
 program's `toupper` and `isspace` are the emulator's C library's,
 ASCII only (T27's audit): a line the game puts in capitals would keep a
 non-ASCII letter as it is (not measured).
+
+**Not known (T63).** The size and wrap of every window are in
+`LoadComp.dll` or a UI file not yet identified, so no width is
+measured.
 
 ### Ultimate Yahtzee
 
@@ -847,6 +929,17 @@ page. The tools name one with `--translation <folder>`
 Not translated: the words in pictures (the scorecards, the tables'
 plaques; about 59 a language); the help file; Reluva's own Save and
 Load dialog, English in every edition.
+
+**The combo boxes (T63).** A combo box's lines (its `DLGINIT`) are
+held to the field the box shows them in: the box's width in pixels,
+less its margins and the arrow's button (4 + `kComboArrowWidth` + 2),
+or the English's widest where that is wider, in the dialog's font. A
+longer line has its end cut. Four lines of the made-up pack's are 2
+pixels over. `DialogLayout`'s controls now carry their ids to find the
+box a `DLGINIT` fills.
+
+Not known: where the string tables' 532 strings are drawn, whose
+rectangles are set as the game plays.
 
 ### The Need for Speeds
 
@@ -949,6 +1042,14 @@ the letters with none are told. A pack's own `HUD.FSH` is used as it is.
 Not translated: the words in pictures (NFS III's titles' and HUD's,
 NFS II SE's 27 a language); the programs' start-up messages; the
 two-byte fonts' mode (Chinese, Japanese and Korean, later).
+
+**Not known (T63).** NFS III's `.mnu` files give no widths, but for
+three text boxes in `instcar.mnu`, and the cars' table isn't studied.
+NFS II SE's `text.eng` gives each line's x, style and font, so only the
+screen's edge is known (640 less x for a line from its left, x for one
+from its right, twice the nearer for a centred one); lines at x 0 are
+placed by code, size 24 picks no font, and whether a line is clipped
+isn't known. Neither is measured yet.
 
 ### A translation pack
 
@@ -1466,6 +1567,16 @@ committed. A font that isn't TrueType is passed over. As the game
 starts, its log says how many lines and in which font, and how many
 have letters the font lacks; with no font, nothing is shown, and it says
 so.
+
+**What the check measures.** `translation-check` wraps each subtitle as
+the overlay wraps it at 640 by 480 (`SubtitleOverlay::widestRow`, rows
+of at most `rowRoom`, 568 pixels: nine tenths of the width less the
+band's margins) and lists a line with a row wider than that: a word the
+wrap can't break, which runs past the band. A line's length isn't
+measured: the overlay pages it two rows at a time. It measures in the
+font the overlay would draw in, the pack's `subtitles.ttf` or else the
+system's, so without a `subtitles.ttf` the result depends on the
+machine the check runs on.
 
 **A profile's setting.** `subtitles` under `[content]` in the profile's
 own file (`ContentProfile::subtitles`, `ContentManager::setSubtitles`):

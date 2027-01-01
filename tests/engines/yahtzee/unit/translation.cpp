@@ -505,6 +505,29 @@ void testDialogLabels(const stdfs::path &) {
     CHECK(adapter->overlong(files, {}, {{{"yahtzee.exe", "dialog 9.1", ""}, longLine}}).empty());
 }
 
+// A combo box's lines as its closed field shows the one picked: 60 units
+// of 2 pixels, less 4 before and the arrow's 18 and 2 after, are 96.
+void testComboLines(const stdfs::path &) {
+    const std::vector<uint8_t> combo = layoutDialog({{0x3, {10, 10, 60, 50}, 0x85, u""}});
+    Files files;
+    files.files[std::string(kProgram)] = test::resourceProgram(
+        {{{5, 9}, combo}, {{240, 9}, writeDialogInit({{1, 0x403, "Computer"}, {1, 0x403, "Me"}})}});
+    const auto adapter = translationAdapter();
+    const TranslationKey first{"yahtzee.exe", "combo 9.0", ""};
+    const std::string fits = "Ordinateur";
+    const std::string wide = "L'ordinateur de la maison, le plus fort";
+    CHECK(kDialogFont.measure(fits) <= 96 && kDialogFont.measure(wide) > 96);
+    CHECK(adapter->overlong(files, {}, {{first, fits}}).empty());
+    const std::vector<TranslationOverflow> told =
+        adapter->overlong(files, {}, {{first, wide}, {{"yahtzee.exe", "combo 9.1", ""}, "Moi"}});
+    CHECK(told.size() == 1);
+    if (told.size() == 1) {
+        CHECK(told[0].key == first);
+        CHECK(told[0].detail ==
+              std::to_string(kDialogFont.measure(wide)) + " pixels wide, the combo box's field shows 96: its end cut");
+    }
+}
+
 // A pack whose font.ttf can't be read: a dialog it writes is measured
 // with the pack's letters, so it isn't written.
 void testDialogLettersFail(const stdfs::path &dir) {
@@ -641,6 +664,7 @@ static const reluva::test::Suite kSuite("yahtzee.unit.translation", {
                                                                         {"conversions", testConversions},
                                                                         {"dialog labels", testDialogLabels},
                                                                         {"dialog letters", testDialogLettersFail},
+                                                                        {"combo box lines", testComboLines},
                                                                         {"programs", testTranslatePrograms},
                                                                         {"own text", testOwnText},
                                                                     });

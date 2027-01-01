@@ -249,7 +249,7 @@ Error readLayout(const std::vector<uint8_t> &dialog, DialogLayout &out, LayoutPl
         }
         places.controls.push_back(c.at);
         control.box = box();
-        c.at += extended ? 4 : 2; // the id
+        control.id = extended ? c.u32() : c.u16();
         control.className = className(c);
         skipNumberOrText(c); // the title
         c.at += c.u16();     // its creation data
@@ -445,6 +445,75 @@ Error readWin3Dialog(const std::vector<uint8_t> &dialog, std::vector<Win3Piece> 
 }
 
 } // namespace
+
+Error readWin3DialogLayout(const std::vector<uint8_t> &dialog, DialogLayout &out) {
+    constexpr uint8_t kIsNumber = 0xff;
+    constexpr uint8_t kClassNumber = 0x80;
+    static constexpr const char *kClasses[] = {"button", "edit", "static", "listbox", "scrollbar", "combobox"};
+    out = {};
+    size_t at = 0;
+    bool failed = false;
+    const auto byte = [&]() -> uint8_t {
+        if (at >= dialog.size()) {
+            failed = true;
+            return 0;
+        }
+        return dialog[at++];
+    };
+    const auto word = [&] { return uint16_t(byte() | byte() << 8); };
+    const auto string = [&] {
+        std::string value;
+        while (!failed)
+            if (const uint8_t c = byte(); c)
+                value += char(c);
+            else
+                break;
+        return value;
+    };
+    // A name, or 0xff and a number.
+    const auto name = [&] {
+        if (at < dialog.size() && dialog[at] == kIsNumber)
+            at += 3;
+        else
+            string();
+    };
+    const auto box = [&] {
+        DialogLayout::Box b;
+        b.x = int16_t(word());
+        b.y = int16_t(word());
+        b.width = int16_t(word());
+        b.height = int16_t(word());
+        return b;
+    };
+    out.style = uint32_t(word()) | uint32_t(word()) << 16;
+    const uint8_t count = byte();
+    out.box = box();
+    name();   // the menu
+    string(); // the class
+    string(); // the caption
+    if (out.style & kDialogSetFont) {
+        word();
+        string();
+    }
+    for (uint8_t i = 0; i < count && !failed; ++i) {
+        DialogLayout::Control control;
+        control.box = box();
+        control.id = word();
+        control.style = uint32_t(word()) | uint32_t(word()) << 16;
+        if (at < dialog.size() && dialog[at] >= kClassNumber) {
+            const size_t known = byte() - kClassNumber;
+            control.className = known < std::size(kClasses) ? kClasses[known] : "#" + std::to_string(known);
+        } else {
+            control.className = text::toLower(string());
+        }
+        name(); // the title
+        at += byte();
+        out.controls.push_back(std::move(control));
+    }
+    if (failed || at > dialog.size())
+        return Error::fail("The dialog is cut short");
+    return Error::success();
+}
 
 Error readWin3DialogText(const std::vector<uint8_t> &dialog, std::vector<std::string> &out) {
     std::vector<Win3Piece> pieces;

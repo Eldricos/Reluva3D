@@ -156,6 +156,45 @@ void testFillTune(const std::filesystem::path &) {
     CHECK((told == std::vector<std::string>{"tune/london.cinfo|BlitzNames 2", "tune/vpbug.info|Description"}));
 }
 
+// The cuts Reluva's own screens make (T63): a race's name in the records'
+// table by letters, not bytes; what a race opened, wrapped into its box.
+void testCuts(const std::filesystem::path &) {
+    const auto adapter = translationAdapter();
+    const std::string cyrillic24 = [] {
+        std::string out;
+        for (int i = 0; i < 24; ++i)
+            out += "\xd0\x96";
+        return out;
+    }();
+    const std::vector<TranslatableText> text = {
+        {{"tune/london.cinfo", "BlitzNames 1", ""}, "Blitz One", std::string(kTranslationFont)},
+        {{"tune/london.cinfo", "BlitzNames 2", ""}, "Blitz Two", std::string(kTranslationFont)},
+        {{"tune/london.cinfo", "LocalizedName", ""}, "London", std::string(kTranslationFont)},
+        {{"race/london/london_rewards.csv", "row 1", ""}, "A car", std::string(kTranslationFont)},
+        {{"race/london/london_rewards.csv", "row 2", ""}, "A paint job", std::string(kTranslationFont)},
+        {{"race/london/london_rewards.csv", "row 3", ""}, "A race", std::string(kTranslationFont)},
+    };
+    std::string longMessage;
+    for (int i = 0; i < 80; ++i)
+        longMessage += i ? " word" : "word";
+    const std::map<TranslationKey, std::string> applied = {
+        {{"tune/london.cinfo", "BlitzNames 1", ""}, cyrillic24},
+        {{"tune/london.cinfo", "BlitzNames 2", ""}, cyrillic24 + "x"},
+        {{"tune/london.cinfo", "LocalizedName", ""}, std::string(40, 'L')},
+        {{"race/london/london_rewards.csv", "row 1", ""}, "Ein Auto, und noch eins"},
+        {{"race/london/london_rewards.csv", "row 2", ""}, std::string(45, 'x')},
+        {{"race/london/london_rewards.csv", "row 3", ""}, longMessage},
+    };
+    std::vector<std::string> told;
+    for (const TranslationOverflow &o : adapter->overlong(DirectoryArchive(), text, applied))
+        told.push_back(o.key.key + ": " + o.detail);
+    CHECK((told == std::vector<std::string>{
+                       "BlitzNames 2: 25 letters, the records' table shows 24: the rest is cut",
+                       "row 2: a word of 45 letters, past the row's 44",
+                       "row 3: 9 rows, the screen shows 6",
+                   }));
+}
+
 void testFillStrings(const std::filesystem::path &) {
     const auto adapter = translationAdapter();
     std::vector<uint8_t> out;
@@ -455,5 +494,6 @@ static const reluva::test::Suite kSuite("age.unit.translation", {
                                                                     {"fill own text", testFillOwnText},
                                                                     {"fill help", testFillHelp},
                                                                     {"fill rewards", testFillRewards},
+                                                                    {"cuts", testCuts},
                                                                     {"say", testSay},
                                                                 });

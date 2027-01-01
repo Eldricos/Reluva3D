@@ -435,6 +435,17 @@ int cmdTranslationCheck(int argc, char **argv) {
             }
             list("subtitles with letters their font can't draw", items, all);
             spokenProblems += lacking.size();
+            // The overlay pages a line two rows a time, so only a word it can't break is lost.
+            std::vector<std::pair<std::string, int>> wide;
+            int room = 0;
+            if (!subtitlesTooWide(read.files.get(), shown, true, wide, room)) {
+                items.clear();
+                for (const auto &[name, width] : wide)
+                    items.push_back(name + ": a row " + std::to_string(width) + " pixels wide, past the " +
+                                    std::to_string(room) + " the band wraps to at 640 by 480");
+                list("subtitles with a word too wide for the band", items, all);
+                spokenProblems += wide.size();
+            }
         }
     }
     const size_t problems =

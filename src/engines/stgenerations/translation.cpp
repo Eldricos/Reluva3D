@@ -480,8 +480,6 @@ public:
                     written = centred(place->second, written);
             }
             const bool subtitle = line.key.key == kSubtitleKey;
-            if (line.font == kScanFont)
-                continue; // the scanner's text is wrapped and scrolled
             if (line.font == kCombatFont) {
                 if (written.size() > SpaceCombat::kMessageLetters)
                     out.push_back({line.key, std::to_string(written.size()) + " letters, the line holds " +
@@ -494,6 +492,19 @@ public:
                 if (loadFont(*this, files, line.font, loaded, made))
                     continue;
                 font = fonts.emplace(line.font, std::move(loaded)).first;
+            }
+            // The scanner's text is wrapped and scrolled, so only a word wider
+            // than its box is lost, cut at its edge (Bridge::finishScan).
+            if (line.font == kScanFont) {
+                int widest = 0;
+                for (const std::string &paragraph : text::split(written, '~'))
+                    for (const std::string &row : font->second.wordWrap(text::trim(paragraph), Bridge::kScanTextWidth))
+                        widest = std::max(widest, font->second.getStringWidth(row));
+                if (widest > Bridge::kScanTextWidth)
+                    out.push_back({line.key, "a row " + std::to_string(widest) +
+                                                 " pixels wide, cut at the scanner's box, which is " +
+                                                 std::to_string(Bridge::kScanTextWidth)});
+                continue;
             }
             const int room = !subtitle                   ? kScreenWidth
                              : line.font == kStellarFont ? Bridge::kSubtitleWidth

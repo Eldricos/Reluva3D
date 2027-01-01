@@ -171,6 +171,24 @@ void testOverlong(const stdfs::path &tmp) {
     CHECK(two.size() == 1 && two[0].detail.rfind("2 lines", 0) == 0);
 }
 
+// A word wider than the field is a line of its own, cut at the field's 100 pixels.
+void testOverlongWord(const stdfs::path &tmp) {
+    writeGame(tmp / "game");
+    std::unique_ptr<Archive> files;
+    CHECK(!textFiles(tmp / "game", {}, files));
+    if (!files)
+        return;
+    const auto adapter = translationAdapter();
+    const TranslationKey key{kFieldsFile, "Hello \"you\"", ""};
+    CHECK(adapter->overlong(*files, adapter->text(*files), {{key, "Bonjour"}}).empty());
+    const auto over = adapter->overlong(*files, adapter->text(*files), {{key, "Anticonstitutionnellement"}});
+    CHECK(over.size() == 1);
+    if (over.size() == 1) {
+        CHECK(over[0].key == key);
+        CHECK(over[0].detail == "a word 138 pixels wide, cut at oField's 100");
+    }
+}
+
 // A field's byte drawn in each code page: a letter of each.
 void testDrawn(const stdfs::path &tmp) {
     const std::string main = "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oField];\nend;\n" +
@@ -228,6 +246,7 @@ static const reluva::test::Suite kSuite("ishell.unit.translation", {
                                                                        {"text", testText},
                                                                        {"translate files", testTranslateFiles},
                                                                        {"overlong", testOverlong},
+                                                                       {"overlong word", testOverlongWord},
                                                                        {"drawn in the code page", testDrawn},
                                                                        {"typed in the code page", testTyped},
                                                                        {"saved games' names", testSavedNames},

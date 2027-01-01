@@ -184,11 +184,31 @@ whose name it can't spell isn't listed.
 
 `reluva-tool translation-check` tells a list's string past 255 bytes,
 a program line longer than the English's bytes, one whose `%`s differ,
-the help's lines that don't fit, and the letters that can't be drawn:
-for the game's words, by "the game's fonts", a letter all four must
-draw; for the rest, by "Windows' fonts", Reluva's.
-The dialogs' controls aren't widened: a longer word is cut where the
-control ends.
+a help's line whose pictures or links differ from the English's, and
+the letters that can't be drawn: for the game's words, by "the game's
+fonts", a letter all four must draw; for the rest, by "Windows' fonts",
+Reluva's. The help's lines aren't measured: the help viewer wraps and
+scrolls them.
+
+The dialogs' words are held to their controls (from the code). The
+dialogs' controls aren't widened, and Reluva's Win16 draws them in its
+own system font, so the check measures in that font
+(`Win16Gdi::systemFontWidth`, 16 pixels a row), in the pack's code
+page. A dialog unit is 2 pixels across and down. A static text is
+wrapped at spaces, as `Win16User::staticProcedure` wraps it, and named
+when a row is wider than the control or there are more rows than its
+height holds; a push button's one line is named when it is wider. A
+`&` that marks a key isn't drawn, so it isn't counted. The room is the
+control's, or the English's where that is larger: two of the English's
+words are a pixel wider than their box in Reluva's font. The English
+held up as its own translation then fits. The made-up pack has four
+dialog lines too long, in Load and Save As.
+
+What can't be known: the game's own words in its bitmap fonts (the
+speech bubbles, the info texts, the ribbon) are placed by the program's
+own code, whose rooms aren't traced, and the WINGANT and MWINNT
+windows' titles are drawn where Windows puts them. The message boxes,
+menus and help are Reluva's own and grow, wrap or scroll to fit.
 
 ## Sources and checks
 
@@ -196,13 +216,15 @@ control ends.
   a packed one among them, and the lists', texts' and menus' words;
   `simant.unit.translation` checks the lines a pack reads, what fill
   writes (Mac Roman, a written `\n`, a CR, an untranslated line in a
-  pack's code page), the check and its two fonts, and a pack written as
-  a layer with the fonts to `0xFF`; `simant.unit.fonts` writes a font
+  pack's code page), the check and its two fonts, a dialog's words held
+  to their controls (*dialogs fit*: a static's rows, a button's width),
+  and a pack written as a layer with the fonts to `0xFF`; `simant.unit.fonts` writes a font
   back as it was read, makes a code page's letters from it, and writes
   one for a code page, a letter built and a byte with none drawing the
   missing glyph; `common.unit.windows_resources` (*win3
   dialog text*) and `common.unit.windows_formats` (*16-bit
-  executables*) check a Windows 3 dialog's words and a resource moved.
+  executables*) check a Windows 3 dialog's words, its controls' places
+  and classes, and a resource moved.
 - **With the game's files:** the `translation` step exports a pack in
   French, checks it, and checks the English as its own translation.
   The `translation-play` step plays the tutorial and save scripts with

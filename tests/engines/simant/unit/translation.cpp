@@ -266,12 +266,64 @@ void testNames(const stdfs::path &) {
     CHECK(!adapter->fill("simantw.exe", other, {}, out) && out == other);
 }
 
+// A program with one dialog (T63): a static of one row, a push button, a
+// static of two rows, each 40 dialog units wide, 80 pixels.
+Bytes programWithDialog() {
+    Bytes dialog = {0, 0, 0, 0x80, 3, 0, 0, 0, 0, 200, 0, 100, 0, 0, 0};
+    const auto text = [&](std::string_view words) {
+        dialog.insert(dialog.end(), words.begin(), words.end());
+        dialog.push_back(0);
+    };
+    const auto control = [&](uint16_t y, uint16_t height, uint8_t id, uint8_t kind, uint8_t className,
+                             std::string_view words) {
+        dialog.insert(dialog.end(),
+                      {0, 0, uint8_t(y), 0, 40, 0, uint8_t(height), 0, id, 0, 0, 0, kind, 0x50, className});
+        text(words);
+        dialog.push_back(0);
+    };
+    text("Box");
+    control(0, 8, 1, 0, 0x82, "Name");
+    control(10, 14, 2, 1, 0x80, "&OK");
+    control(30, 16, 3, 0, 0x82, "Two words");
+    test::TestModule m;
+    m.name = "SIMANTW";
+    m.segments = {{.data = Bytes(16, 0x90)}};
+    m.resources = {{.type = 5, .id = 1, .data = dialog}};
+    return test::buildNe(m);
+}
+
+// The dialogs' words against their controls, in Reluva's system font.
+void testDialogsFit(const stdfs::path &tmp) {
+    writeGame(tmp / "game");
+    write(tmp / "game" / "SIMANTW.EXE", programWithDialog());
+    const std::unique_ptr<Archive> files = textFiles(tmp / "game", {});
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> lines = adapter->text(*files);
+    const auto key = [](std::string_view place) { return TranslationKey{"simantw.exe", std::string(place), ""}; };
+    CHECK(std::count_if(lines.begin(), lines.end(),
+                        [](const TranslatableText &line) { return line.key.key.starts_with("dialog 1."); }) == 4);
+    // The English fits; the button's '&' isn't drawn.
+    CHECK(adapter->overlong(*files, lines, applied({{key("dialog 1.1"), "Name"}, {key("dialog 1.2"), "&OK"}})).empty());
+    const std::vector<TranslationOverflow> over = adapter->overlong(*files, lines,
+                                                                    applied({{key("dialog 1.1"), "Name of the hill"},
+                                                                             {key("dialog 1.2"), "&Abbrechen jetzt"},
+                                                                             {key("dialog 1.3"), "Zwei Worte"}}));
+    CHECK(over.size() == 2);
+    if (over.size() == 2) {
+        // The static wraps to rows its height doesn't hold; the button is one line, cut.
+        CHECK(over[0].key.key == "dialog 1.1" && over[0].detail == "2 lines, the control holds 1");
+        CHECK(over[1].key.key == "dialog 1.2" &&
+              over[1].detail.ends_with(" pixels wide, the control holds 80: cut at its edge"));
+    }
+}
+
 const reluva::test::Suite kSuite("simant.unit.translation", {
                                                                 {"text", testText},
                                                                 {"fill", testFill},
                                                                 {"overlong", testOverlong},
                                                                 {"translate files", testTranslateFiles},
                                                                 {"names", testNames},
+                                                                {"dialogs fit", testDialogsFit},
                                                             });
 
 } // namespace

@@ -146,6 +146,18 @@ std::u32string SubtitleOverlay::missingLetters(std::string_view text) const {
     return out;
 }
 
+int SubtitleOverlay::rowRoom(int width, int height) {
+    return width * 9 / 10 - 2 * std::max(2, subtitlePixels(height) / 6);
+}
+
+int SubtitleOverlay::widestRow(std::string_view text, int width, int height) {
+    const auto pixels = float(subtitlePixels(height));
+    int widest = 0;
+    for (const std::string &row : _font.wrap(text, pixels, rowRoom(width, height)))
+        widest = std::max(widest, _font.width(row, pixels));
+    return widest;
+}
+
 bool SubtitleOverlay::draw(Surface &over) {
     if (_mode == SubtitleMode::kOff || !_track || !_font.loaded() || over.format != PixelFormat::kRGBA32 ||
         over.w <= 0 || over.h <= 0)
@@ -156,7 +168,7 @@ bool SubtitleOverlay::draw(Surface &over) {
         return false;
     const auto pixels = float(subtitlePixels(over.h));
     const int pad = std::max(2, subtitlePixels(over.h) / 6);
-    const int widest = over.w * 9 / 10 - 2 * pad;
+    const int widest = rowRoom(over.w, over.h);
     const std::vector<std::string> rows =
         subtitleRows(shown, now, _mode, [&](const std::string &text) { return _font.wrap(text, pixels, widest); });
     if (rows.empty())
@@ -287,6 +299,28 @@ Error subtitleLettersLacking(const Archive *pack, const std::vector<SubtitleLine
     for (const SubtitleLine &line : lines)
         if (std::u32string lacks = overlay.missingLetters((speaker ? line.speaker : "") + line.text()); !lacks.empty())
             out.emplace_back(subtitleLineName(line), std::move(lacks));
+    return Error::success();
+}
+
+Error subtitlesTooWide(const Archive *pack, const std::vector<SubtitleLine> &lines, bool speaker,
+                       std::vector<std::pair<std::string, int>> &out, int &room) {
+    out.clear();
+    // The games the overlay serves show 640 by 480, and the wrap scales with the picture.
+    constexpr int kWidth = 640;
+    constexpr int kHeight = 480;
+    room = SubtitleOverlay::rowRoom(kWidth, kHeight);
+    std::vector<uint8_t> bytes;
+    std::string fontName;
+    if (Error e = subtitleFont(pack, bytes, fontName))
+        return e;
+    SubtitleOverlay overlay(nullptr, SubtitleMode::kOn, [] { return uint64_t(0); });
+    if (Error e = overlay.setFont(std::move(bytes)))
+        return Error::fail(fontName + ": " + e.message);
+    for (const SubtitleLine &line : lines) {
+        const std::string text = speaker && !line.speaker.empty() ? line.speaker + ": " + line.text() : line.text();
+        if (const int width = overlay.widestRow(text, kWidth, kHeight); width > room)
+            out.emplace_back(subtitleLineName(line), width);
+    }
     return Error::success();
 }
 

@@ -56,6 +56,11 @@ sound aren't on file: a translator works from listening to it.
   the screen's letter buttons are a picture. No words of the game are
   drawn with them, so there are none for a pack to change, and a pack's
   other letters can't be typed there; the check says so.
+- **Measured:** the subtitles, by the shared check of the overlay
+  (*Subtitles over a game* in
+  [translation.md](../../../../../common/translation.md)): a word the
+  band can't break and that runs past it is named. The overlay pages a
+  line two rows at a time, so a line's length is never cut.
 - **The play tool** (`reluva-tool scoobydoo play ... -translation <pack>
   [-subtitles off|on|speaker]`): plays with a pack's subtitles, prints
   each line as it comes up and goes, and draws them in its shots.

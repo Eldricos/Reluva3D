@@ -9,6 +9,7 @@
 
 #include "common/log.h"
 #include "engines/age/ui/screen.h"
+#include "engines/age/translation.h"
 
 #include "audio/decode.h"
 #include "graphics/font.h"
@@ -313,13 +314,12 @@ void RaceScreen::drawResults() {
     if (!_unlockMessage.empty()) {
         constexpr int kX = 290;
         constexpr int kY = 404;
-        constexpr size_t kWide = 44; // letters, a translation's in UTF-8
         std::istringstream words(_unlockMessage);
         std::string word;
         std::string text;
         int lineY = kY;
         while (words >> word) {
-            if (!text.empty() && font::length(text) + 1 + font::length(word) > kWide) {
+            if (!text.empty() && font::length(text) + 1 + font::length(word) > kUnlockLetters) {
                 font::drawText(_overlay, kX, lineY, text, {255, 255, 120});
                 lineY += font::kLineHeight + 2;
                 text.clear();

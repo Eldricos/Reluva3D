@@ -149,6 +149,22 @@ void testOverlong(const stdfs::path &tmp) {
     CHECK(over.size() == 2);
 }
 
+// A tip is one row of 8-pixel cells and 2 more: 79 letters fit the screen's 640, 80 don't.
+void testOverlongTips(const stdfs::path &tmp) {
+    writeGame(tmp / "game");
+    const std::unique_ptr<Archive> files = textFiles(Folder(tmp / "game"));
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> lines = adapter->text(*files);
+    const std::vector<TranslationOverflow> over = adapter->overlong(
+        *files, lines,
+        applied({{{kTipsFile, "Options", ""}, std::string(79, 'o')}, {{kTipsFile, "Quit", ""}, std::string(80, 'q')}}));
+    CHECK(over.size() == 1);
+    if (over.size() == 1) {
+        CHECK(over[0].key.key == "Quit");
+        CHECK(over[0].detail == "642 pixels wide, past the screen's 640");
+    }
+}
+
 void testTranslateFiles(const stdfs::path &tmp) {
     const auto game = tmp / "game";
     writeGame(game);
@@ -268,6 +284,7 @@ const reluva::test::Suite kSuite("phoenixvr.unit.translation", {
                                                                    {"text", testText},
                                                                    {"fill", testFill},
                                                                    {"overlong", testOverlong},
+                                                                   {"overlong tips", testOverlongTips},
                                                                    {"translate files", testTranslateFiles},
                                                                    {"font", testFont},
                                                                });

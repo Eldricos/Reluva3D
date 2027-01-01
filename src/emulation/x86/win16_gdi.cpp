@@ -85,7 +85,6 @@ void Win16Gdi::addStock() {
     put(6, Pen{.color = 0xffffff});
     put(7, Pen{});
     put(8, Pen{.style = shapes::PenStyle::kNull});
-    constexpr int kSystemHeight = 16;
     constexpr int kFixedHeight = 12;
     for (const uint16_t fixed : {10, 11}) // OEM_FIXED_FONT, ANSI_FIXED_FONT
         put(fixed, makeFont(kFixedHeight, kNormalWeight, false, false, false, kFixedPitch, ""));
@@ -644,7 +643,6 @@ void Win16Gdi::provideBitmaps() {
 // at the height asked for.
 Win16Gdi::Font Win16Gdi::makeFont(int height, int weight, bool italic, bool underline, bool strikeOut, uint8_t pitch,
                                   const std::string &face) const {
-    constexpr int kUsualHeight = 16;
     Font f;
     // Above 0 it's the whole line's, below 0 without the room for accents.
     const auto off = [&](const WindowsFont &font) {
@@ -656,29 +654,51 @@ Win16Gdi::Font Win16Gdi::makeFont(int height, int weight, bool italic, bool unde
             if (!font->isVector() && text::equalsIgnoreCase(font->metrics().face, face) &&
                 (!f.own || off(*font) < off(*f.own)))
                 f.own = font;
-    if (f.own) {
-        f.metrics = f.own->metrics();
-    } else {
-        // In a line of 16: capitals of 10, 3 above them for accents, 3 below.
-        const int line = std::clamp(height == 0 ? kUsualHeight : height < 0 ? -height * 16 / 13 : height, 6, 200);
-        f.metrics.face = face.empty() ? "System" : face;
-        f.metrics.height = line;
-        f.metrics.ascent = line * 13 / 16;
-        f.metrics.internalLeading = line * 3 / 16;
-        f.metrics.averageWidth = std::max(4, line * 7 / 16);
-        f.metrics.maxWidth = line;
-        f.metrics.pitchAndFamily = (pitch & 3) == kFixedPitch ? 0 : 1; // set: not fixed
-        f.metrics.firstChar = 32;
-        f.metrics.lastChar = 255;
-        f.metrics.defaultChar = '?';
-        f.metrics.breakChar = ' ';
-    }
+    f.metrics = f.own ? f.own->metrics() : ownMetrics(height, pitch, face);
     if (weight >= kBoldWeight)
         f.metrics.weight = std::max(f.metrics.weight, weight);
     f.metrics.italic |= italic;
     f.metrics.underline |= underline;
     f.metrics.strikeOut |= strikeOut;
     return f;
+}
+
+WindowsFont::Metrics Win16Gdi::ownMetrics(int height, uint8_t pitch, const std::string &face) {
+    constexpr int kUsualHeight = 16;
+    WindowsFont::Metrics m;
+    // In a line of 16: capitals of 10, 3 above them for accents, 3 below.
+    const int line = std::clamp(height == 0 ? kUsualHeight : height < 0 ? -height * 16 / 13 : height, 6, 200);
+    m.face = face.empty() ? "System" : face;
+    m.height = line;
+    m.ascent = line * 13 / 16;
+    m.internalLeading = line * 3 / 16;
+    m.averageWidth = std::max(4, line * 7 / 16);
+    m.maxWidth = line;
+    m.pitchAndFamily = (pitch & 3) == kFixedPitch ? 0 : 1; // set: not fixed
+    m.firstChar = 32;
+    m.lastChar = 255;
+    m.defaultChar = '?';
+    m.breakChar = ' ';
+    return m;
+}
+
+font::RasterFont Win16Gdi::ownRaster(const WindowsFont::Metrics &m) {
+    const bool fixed = !(m.pitchAndFamily & 1);
+    return {.advance = std::max(4, m.averageWidth),
+            .capHeight = std::max(4, m.ascent - m.internalLeading),
+            .spacing = fixed ? font::Spacing::kFixed : font::Spacing::kProportional,
+            .face = font::Face::kDefault,
+            .weight = m.weight >= kBoldWeight ? font::Weight::kBold : font::Weight::kRegular};
+}
+
+int Win16Gdi::systemFontWidth(std::string_view text, text::CodePage page) {
+    const WindowsFont::Metrics m = ownMetrics(kSystemHeight, 0, "");
+    const font::RasterFont raster = ownRaster(m);
+    int total = 0;
+    for (const char c : text)
+        if (uint8_t(c) >= ' ')
+            total += raster.measure(text::codePageToUtf8({&c, 1}, page));
+    return total;
 }
 
 Win16Gdi::Font &Win16Gdi::fontOf(const DeviceContext &dc) {
@@ -708,11 +728,7 @@ const Win16Gdi::Glyph &Win16Gdi::glyph(Font &font, uint8_t character) const {
     } else if (character >= ' ') {
         const std::string utf8 = text::codePageToUtf8({reinterpret_cast<const char *>(&character), 1}, codePage);
         const bool fixed = !(m.pitchAndFamily & 1);
-        const font::RasterFont raster{.advance = std::max(4, m.averageWidth),
-                                      .capHeight = std::max(4, m.ascent - m.internalLeading),
-                                      .spacing = fixed ? font::Spacing::kFixed : font::Spacing::kProportional,
-                                      .face = font::Face::kDefault,
-                                      .weight = m.weight >= kBoldWeight ? font::Weight::kBold : font::Weight::kRegular};
+        const font::RasterFont raster = ownRaster(m);
         g.width = fixed ? m.averageWidth : raster.measure(utf8);
         g.pixels.resize(size_t(g.width) * size_t(m.height));
         Surface s;

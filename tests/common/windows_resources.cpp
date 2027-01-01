@@ -567,6 +567,17 @@ void testWin3DialogText() {
     CHECK(writeWin3DialogText(dialog, {"Ouvrir", "Nom"}, out));
     CHECK(writeWin3DialogText(dialog, {std::string("Ou\0vrir", 7), "Nom", ""}, out));
     CHECK(readWin3DialogText(std::vector<uint8_t>(dialog.begin(), dialog.begin() + 30), text));
+    // Its places (T63), for the check of what fits: a class by number
+    // named, by name in lower case.
+    DialogLayout layout;
+    CHECK(!readWin3DialogLayout(dialog, layout) && layout.box.width == 150 && layout.controls.size() == 2);
+    if (layout.controls.size() == 2) {
+        const DialogLayout::Control &label = layout.controls[0];
+        CHECK(label.className == "static" && label.id == 400 && label.style == 0x50020000);
+        CHECK(label.box.x == 5 && label.box.width == 60 && label.box.height == 10);
+        CHECK(layout.controls[1].className == "myclass");
+    }
+    CHECK(readWin3DialogLayout(std::vector<uint8_t>(dialog.begin(), dialog.begin() + 30), layout));
 }
 
 // A template's places and classes read and written (T41), as the
@@ -624,7 +635,7 @@ void testDialogLayout() {
     CHECK(layout.box.x == 5 && layout.box.y == 6 && layout.box.width == 100 && layout.box.height == 50);
     if (layout.controls.size() == 1) {
         const DialogLayout::Control &edit = layout.controls[0];
-        CHECK(edit.className == "edit" && edit.style == 0x50000003);
+        CHECK(edit.className == "edit" && edit.style == 0x50000003 && edit.id == 7);
         CHECK(edit.box.x == 1 && edit.box.y == 2 && edit.box.width == 30 && edit.box.height == 10);
         layout.controls[0].box.width = -1;
         CHECK(!writeDialogLayout(ex, layout, out) && !readDialogLayout(out, again));
