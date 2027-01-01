@@ -119,6 +119,13 @@ extended. The facts themselves are on their pages, each with its source.
   build giving each of a module's code pages an area of its own, the
   pages the time goes to are found, then read; so the loads' hot code in
   `RenderD3D.dll` ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
+- **Native stand-ins for hot routines, checked against them:** a routine
+  read in its disassembly is done again in C++, an x87 operation at a
+  time as the emulator does them, and matched by a hash of its bytes, no
+  byte of it kept. A compare mode runs the routine, from a copy, on every
+  call and checks its results, registers, x87 state and instructions
+  against the stand-in's
+  ([research/texture-blocks.md](research/texture-blocks.md)).
 - **Confidence:** facts are *from the code*, *inferred* or, when a
   survey checked every retail file of a kind, *confirmed*. What the
   modules do in the emulator is seen running, but in the launcher's

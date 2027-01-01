@@ -197,6 +197,21 @@ Ran run(Settings settings, bool printAll) {
         std::printf("frames' checksum: %016llx\n", static_cast<unsigned long long>(checksum));
         std::printf("frames of one colour: %u\n", plain);
     }
+    const reluva::nightfire::TextureBlocks::Counts &blocks = host.textureBlocks();
+    if (blocks.native || blocks.emulated) {
+        std::printf("RenderD3D.dll's block fits: %llu native, %llu run", static_cast<unsigned long long>(blocks.native),
+                    static_cast<unsigned long long>(blocks.emulated));
+        if (options.textureBlocks == reluva::nightfire::TextureBlocks::Mode::kCompare)
+            std::printf(", %llu compared (%llu with a thread's slice among them, their instructions not), %llu "
+                        "differed%s%s",
+                        static_cast<unsigned long long>(blocks.compared),
+                        static_cast<unsigned long long>(blocks.uncounted),
+                        static_cast<unsigned long long>(blocks.differed), blocks.difference.empty() ? "" : ": ",
+                        blocks.difference.c_str());
+        std::printf("\n");
+        for (const auto &[what, calls] : blocks.differences)
+            std::printf("  %s differed in %llu\n", what.c_str(), static_cast<unsigned long long>(calls));
+    }
     if (settings.count) {
         std::printf("instructions by module:\n");
         for (const auto &[module, instructions] : host.instructionsByModule())
@@ -328,7 +343,7 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool nightfire host <install> [-cdkey key] [-map name] [-frames N] [-from N] "
             "[-shots dir] [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
             "[-limit instructions] [-count] [-log] [-measure] [-mode WxH] [-caps all|no-pixel-shaders|one-texture] "
-            "[-draw one|auto|gpu] [-present-now] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
+            "[-draw one|auto|gpu] [-present-now] [-interpret] [-texture-blocks native|emulated|compare] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
         return 2;
     }
     Settings settings;
@@ -380,7 +395,20 @@ int cmdHost(int argc, char **argv) {
             options.sound = true;
         else if (arg == "-interpret")
             options.nativeBlocks = false;
-        else if (arg == "-gate")
+        else if (arg == "-texture-blocks" && more) {
+            const std::string mode = argv[++a];
+            using Mode = reluva::nightfire::TextureBlocks::Mode;
+            if (mode == "native")
+                options.textureBlocks = Mode::kNative;
+            else if (mode == "emulated")
+                options.textureBlocks = Mode::kEmulated;
+            else if (mode == "compare")
+                options.textureBlocks = Mode::kCompare;
+            else {
+                std::fprintf(stderr, "-texture-blocks takes native, emulated or compare\n");
+                return 2;
+            }
+        } else if (arg == "-gate")
             gate = true;
         else if (arg == "-present-now")
             presentNow = true;
@@ -437,7 +465,7 @@ const Commands kCommands(
         {"host",
          "<install> [-cdkey key] [-map name] [-frames N] [-from N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
          "[-membank MB] [-clock N] [-limit N] [-count] [-log] [-measure] [-mode WxH] [-caps profile] [-draw threads] "
-         "[-present-now] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
+         "[-present-now] [-interpret] [-texture-blocks mode] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
          "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
          "printed; tests use an obviously made-up one), with -map a map, "
          "running -frames frames (saved to -shots as TGA; -from: what those from the Nth on took): the modules and "
@@ -446,7 +474,8 @@ const Commands kCommands(
          "frame's wall clock went, the draws only the processor draws, Direct3D's refusals); -mode, -caps and -draw "
          "set the display, Direct3D 8's capabilities and its draw threads; on the wall clock each Present shows the "
          "frame before, the drawing going on while the game works out the next, unless -present-now; -interpret turns native code for the x86 "
-         "blocks off; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
+         "blocks off; -texture-blocks native, emulated or compare: RenderD3D.dll's block fits natively (the default), "
+         "run, or run and checked against the native fits; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
          "made; -slowest lists the N slowest frames and where they went; -load ends at the first frame drawn; -gate runs the gate's whole set "
          "(docs/engines/nightfire/TESTING.md). The install's folder isn't printed",
          cmdHost},

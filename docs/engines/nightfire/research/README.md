@@ -13,7 +13,8 @@ both discs' descriptors: the plain modules read in their disassembly, and every
 file of each kind surveyed. **Nothing of the game had been run** when
 they were written, but for [launcher.md](launcher.md), which also
 reads the demo's own launcher and says what the retail modules did in
-Reluva's emulator; no installer was run, and nothing under Windows.
+Reluva's emulator, and [texture-blocks.md](texture-blocks.md), checked
+against the routines as they ran there; no installer was run, and nothing under Windows.
 The notes rest on no more
 of `Bond.exe`, which SafeDisc wraps, than its PE headers, its icon, its
 `.rdata` and its import table, which lies in `stxt371` and is read there
@@ -41,7 +42,7 @@ module's code. *Inferred*: only a string or constant was found, or it
 follows from other facts. *Confirmed*: checked on every retail file of the
 kind (every map, every PNG, and so on). *Guessed* and *published* as the
 standard has them. *Seen running*: in Reluva's emulator (launcher.md
-only).
+and texture-blocks.md only).
 
 Names come from the modules' own exports, RTTI and strings, or are the
 notes' own words; no name or layout is taken from any SDK or other
@@ -55,4 +56,5 @@ engine's source.
 | [bsp.md](bsp.md) | The BSP version 42 maps: header, lumps and records, the lightmap size rule, visibility, the entity lump, and what the maps name |
 | [formats.md](formats.md) | Every other format: models (what is known), PNG, sprites, materials and shaders, sounds and lip-sync marks, music, the text files, node graphs and waypoints, movies |
 | [emulator-imports.md](emulator-imports.md) | Every import checked against Reluva's x86 stand-ins, and what else the game needs of the emulator |
+| [texture-blocks.md](texture-blocks.md) | The renderer's two routines that fit a block's alphas and colours as it compresses its textures: their arguments, how they work, what they leave, the native stand-ins and how they were checked |
 | [discs-and-install.md](discs-and-install.md) | The install's parts, the signatures, the discs' descriptors and file systems, later releases |

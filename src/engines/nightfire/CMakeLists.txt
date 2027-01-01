@@ -12,6 +12,7 @@ reluva_add_engine(nightfire
         host/gate.cpp
         host/layout.cpp
         host/offline_network.cpp
+        host/texture_blocks.cpp
         import.cpp
         nightfire.cpp)
 
@@ -30,13 +31,14 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/nightfire)
 reluva_add_engine_tests(nightfire
     SOURCES
         ${tests}/unit/archive.cpp
+        ${tests}/unit/blocks.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gate.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archive unit.detection unit.gate unit.host unit.import engine)
+        unit.archive unit.blocks unit.detection unit.gate unit.host unit.import engine)
 
 # Its engine test with the game's own files (tests/engines/nightfire/gamedata.cmake):
 # RELUVA_NIGHTFIRE=<the game's install> ctest -L gamedata. See

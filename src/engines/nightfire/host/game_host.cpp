@@ -233,6 +233,9 @@ Error GameHost::load() {
         const Module *m = nullptr;
         if (Error e = _process->load(name, file, m))
             return Error::fail(name + ": " + e.message);
+        if (fs::toLower(name) == "renderd3d.dll" &&
+            !_textureBlocks.install(*_cpu, *m, _options.textureBlocks, _options.instructionsPerMs != 0) && _options.log)
+            _options.log("RenderD3D.dll's block fits aren't the expected code: left to run");
         _launcherModules.push_back(m);
     }
     return Error::success();

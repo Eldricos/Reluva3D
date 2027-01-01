@@ -8,6 +8,7 @@
 #include "emulation/x86/win32.h"
 #include "engines/nightfire/host/gate.h"
 #include "engines/nightfire/host/layout.h"
+#include "engines/nightfire/host/texture_blocks.h"
 
 #include <atomic>
 #include <cstdint>
@@ -97,6 +98,9 @@ public:
         // Native code for the x86 blocks (x86::Cpu::jitOn); off, every
         // instruction is interpreted.
         bool nativeBlocks = true;
+        // RenderD3D.dll's block fits, as it compresses its textures: native
+        // stand-ins, the routines run, or both, each checked (TextureBlocks).
+        TextureBlocks::Mode textureBlocks = TextureBlocks::Mode::kNative;
         // The sound card's output mixed as it plays and taken at real time,
         // as a device would take it, nothing heard, and its underruns
         // counted: for the wall clock (instructionsPerMs 0). Off, the
@@ -146,6 +150,8 @@ public:
     uint64_t engineFrames() const;
     /** The instructions run, in all. */
     uint64_t instructions() const;
+    /** What the block fits' stand-ins did (Options::textureBlocks). */
+    const TextureBlocks::Counts &textureBlocks() const { return _textureBlocks.counts(); }
     /** The datagrams the engine sent, all lost. */
     size_t datagramsLost() const;
     /** Where the engine's heap is, and its size (the engine's start's second and third arguments). */
@@ -181,6 +187,7 @@ private:
     std::shared_ptr<OfflineNetwork> _network;
     std::unique_ptr<x86::Winsock> _winsock;
     std::vector<const x86::Win32Process::Module *> _launcherModules; // in launcherModules()'s order
+    TextureBlocks _textureBlocks;
     uint64_t _idleMs = 0;
     Stop _stop;
     uint32_t _heapBase = 0;

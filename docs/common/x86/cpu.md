@@ -125,7 +125,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   limit, then comes as the next instruction starts, a little later than
   it would have. Where that matters, as on an instruction clock whose
   other threads see the time, the native asks first (`dueWithin`) and
-  lets the routine run instead.
+  lets the routine run instead (RenderD3D.dll's block fits, in
+  [research/texture-blocks.md](../../engines/nightfire/research/texture-blocks.md)).
 - **The wall clock's time split by what it went on** (`Cpu::split`, an
   `x86::TimeSplit` of `time_split.h`), for finding where a hosted game's
   time goes: `call()` is the program's code and a native function a
