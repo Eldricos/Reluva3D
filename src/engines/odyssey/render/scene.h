@@ -171,6 +171,16 @@ std::array<gfx::Vec3, 2> cameraAxes(const gfx::Vec3 &forward);
  * time. Its meshes are made by load() and destroyed with it or by
  * release(); the renderer and the texture cache must outlive them.
  */
+/** A node turned over its pose, about where it stands, with all below it: a head looking. */
+struct NodeTurn {
+    int node = -1;   ///< -1 for none
+    float yaw = 0;   ///< radians about the model's up axis, anticlockwise from above
+    float pitch = 0; ///< radians about its right, up positive
+};
+
+/** The matrix that turns as `NodeTurn` says about `point`, leaving it where it is. */
+gfx::Mat4 turnedAbout(const gfx::Vec3 &point, float yaw, float pitch);
+
 class SceneModel {
 public:
     /** An animation it can play: its own, or a supermodel's. */
@@ -217,7 +227,7 @@ public:
      * Poses it as animation `index` has it `time` seconds in (looping);
      * -1 for its rest pose.
      */
-    void pose(int index, float time);
+    void pose(int index, float time, const NodeTurn &turn = {});
     /**
      * Sets its face, over the pose, between two of lip-sync's 16 mouth
      * shapes: `talk`, a model's animation of that name, has one shape a
@@ -309,6 +319,7 @@ private:
     void drawEmitters(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const DrawOptions &options) const;
     void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
     void skin(Mesh &mesh);
+    void turnNode(const NodeTurn &turn);
     // Draws a mesh's reflection over `drawn`, its own draw just made.
     void reflect(gfx::Renderer3D &renderer, const TextureCache::Texture &texture, const gfx::DrawCall &drawn,
                  Reflections share, float time) const;

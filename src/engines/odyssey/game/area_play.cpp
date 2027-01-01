@@ -755,6 +755,7 @@ void AreaPlay::update(float seconds) {
     }
     follow(seconds);
     walkCreatures(seconds);
+    look();
     playAnimations(seconds);
     playCut(seconds);
     moveLips(seconds);
@@ -1055,6 +1056,7 @@ void AreaPlay::showConversation(float seconds) {
         endCut();
     if (!c || !_painter) {
         stopVoice();
+        stopLooks();
         _dialog.reset();
         return;
     }
@@ -1116,9 +1118,9 @@ std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
 
 // As a line begins its speaker and listener turn to each other (0x628fc8,
 // 0x6293a0): one whose orientation a script locked stays, one whose head
-// it locked faces the other, and the rest turn only what their head
-// can't, by the angle past their appearance's head_arc_h, or 40 degrees,
-// and one more (0x60a540, 0x6291a1). Only creatures turn.
+// looks (AreaPlay::look) turns only what it can't, by the angle past its
+// appearance's head_arc_h, or 40 degrees, and one more (0x60a540,
+// 0x6291a1), and the rest face the other. Only creatures turn.
 void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
     const GameObject *o = _world->find(who);
     const GameObject *other = _world->find(toward);
@@ -1135,13 +1137,21 @@ void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
         return;
     const float facing = player ? _facing : maths::atan2(o->info.orientation[1], o->info.orientation[0]);
     const float to = maths::atan2(dy, dx);
+    // Only a head that tracks, with the other within 10 m, looks
+    // (0x610be0, asked so from 0x62930a); else the body turns all the way.
+    const bool looks = !_world->headLocked(who) && _area->cell("appearance", o->info.appearance, "headtrack") == "1" &&
+                       dx * dx + dy * dy < 100;
+    if (looks)
+        _looks[who] = toward;
+    else
+        _looks.erase(who);
     float off = to - facing;
     while (off > 3.14159265f)
         off -= 2 * 3.14159265f;
     while (off < -3.14159265f)
         off += 2 * 3.14159265f;
     float turn = off;
-    if (!_world->headLocked(who)) {
+    if (looks) {
         const std::string cell = _area->cell("appearance", o->info.appearance, "head_arc_h");
         const float arc = cell.empty() ? 40 : std::strtof(cell.c_str(), nullptr);
         const float past = std::abs(off) / kRadiansPerDegree - arc - 1;
@@ -1157,6 +1167,54 @@ void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
     } else {
         p->place = placement(feet, now - 3.14159265f / 2);
     }
+}
+
+// A looking head's hturn_g, or the appearance's headbone, turns to the
+// other's camerahook, no further than head_arc_h across and head_arc_v
+// up or down, or 40 and 30 degrees (0x610be0, 0x60a540, 0x60a5f0). The
+// program passes 0.25 with them, perhaps a rate; here it turns at once.
+void AreaPlay::look() {
+    for (auto it = _looks.begin(); it != _looks.end();) {
+        Area::Placed *p = cutPlaced(it->first);
+        const GameObject *o = _world->find(it->first);
+        const std::optional<gfx::Vec3> at = cameraHook(it->second);
+        if (!p || !p->model || !o || !at) {
+            if (p)
+                p->look = {};
+            it = _looks.erase(it);
+            continue;
+        }
+        const std::string bone = _area->cell("appearance", o->info.appearance, "headbone");
+        const int node = p->model->model().find(bone.empty() ? "hturn_g" : bone);
+        NodeTurn t;
+        if (node >= 0) {
+            p->model->pose(p->animation, p->animationTime >= 0 ? p->animationTime : 0);
+            const gfx::Mat4 from = gfx::multiply(p->place, p->model->nodeMatrix(node));
+            // Into the model's space: its axes are the placement's columns.
+            const float d[3] = {(*at)[0] - from[12], (*at)[1] - from[13], (*at)[2] - from[14]};
+            const float x = d[0] * p->place[0] + d[1] * p->place[1] + d[2] * p->place[2];
+            const float y = d[0] * p->place[4] + d[1] * p->place[5] + d[2] * p->place[6];
+            const float z = d[0] * p->place[8] + d[1] * p->place[9] + d[2] * p->place[10];
+            const auto arc = [&](const char *column, float otherwise) {
+                const std::string cell = _area->cell("appearance", o->info.appearance, column);
+                return (cell.empty() ? otherwise : std::strtof(cell.c_str(), nullptr)) * kRadiansPerDegree;
+            };
+            const float across = arc("head_arc_h", 40);
+            const float upDown = arc("head_arc_v", 30);
+            t.node = node;
+            t.yaw = std::clamp(maths::atan2(-x, y), -across, across);
+            t.pitch = std::clamp(maths::atan2(z, std::sqrt(x * x + y * y)), -upDown, upDown);
+        }
+        p->look = t;
+        ++it;
+    }
+}
+
+void AreaPlay::stopLooks() {
+    for (const auto &[who, toward] : _looks)
+        if (Area::Placed *p = cutPlaced(who))
+            p->look = {};
+    _looks.clear();
 }
 
 // The camerahook of a creature, the player, a door or a placeable where

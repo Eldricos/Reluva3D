@@ -252,15 +252,24 @@ traced. Each turn is by 0x4ccbb0, the one `SetFacing` and
 - it isn't a creature, or a value at its creature's +0x20c, not
   known, isn't above 0.
 
-One whose head `SetLockHeadFollowInDialog` (routine 506) locked, in the
-list at +0xb48 tested by 0x627bf0, turns all the way to the other. The
-rest turn only when the angle between their facing and the other is
-more than the `head_arc_h` of their `appearance.2da` row, or 40 degrees
-without one (0x60a540), and then by that angle less the arc and one
-more degree (0x6291a1) *(from the code)*: the head is to turn the rest
-*(inferred)*. The Endar Spire's appearances have 30, one has 40.
-Trask, at the end of his walk, faces the player, as the recording
-shows *(confirmed)*.
+Before it turns, one whose head `SetLockHeadFollowInDialog` (routine
+506) didn't lock, in the list at +0xb48 tested by 0x627bf0, is asked to
+look at the other within 10 m (0x62930a). That's 0x610be0, which looks
+only if the `headtrack` of its `appearance.2da` row is set and the other
+is within the range. It then turns the bone that `headbone` names, or
+`hturn_g`, to the other's `camerahook`, within `head_arc_h` across and
+`head_arc_v` up or down, 40 and 30 degrees without them (0x60a540,
+0x60a5f0). It passes 0.25 with them, not known *(from the code)*. One
+that looks turns only when the angle between its facing and the other
+is more than `head_arc_h`, and then by that angle less the arc and one
+more degree (0x6291a1); one that doesn't look turns all the way
+*(from the code)*.
+
+In `appearance.2da`, 111 rows track, the party's and the player's among
+them, `headbone` is empty in every row, and the arcs are 30 across and
+15 up and down, but for one row. Trask, at the end of his walk, faces
+the player, and the player's face is seen over the replies, as the
+recording shows *(confirmed)*.
 
 ### Animated cut-scenes
 
@@ -372,8 +381,10 @@ skills in the `_VAL` labels, isn't traced.
   replies, while listed, are shot with the player speaking to the
   line's speaker, at the first's angle *(inferred)*. Each line, and
   the replies, turn their two sides to each other as above, the turn
-  toward the other *(inferred)*; the heads don't follow, and +0x20c
-  isn't tested. A creature walking faces where it goes. Angle 4 stands
+  toward the other *(inferred)*, and +0x20c isn't tested. A head turns
+  to its look at once, about up then about its right, and stops
+  looking when the conversation ends *(guessed)*. A creature walking
+  faces where it goes. Angle 4 stands
   where the last line's camera stood, where the program stands at the
   last placed camera's eye; the two agree after a line of angle 6
   *(guessed)*. A 5, and a 3 after a 3,
@@ -480,7 +491,8 @@ skills in the `_VAL` labels, isn't traced.
   cameras kept by 0x623250 from the GIT's reader at 0x505c7d and set at
   0x6b58f0; `dialoganimations.2da` read with `odyssey 2da`.
 - *(from the code)*: the turns at 0x628fc8 and 0x6293a0, the locks'
-  routines at 0x546dc0 and 0x546e40, and the arc read at 0x60a540.
+  routines at 0x546dc0 and 0x546e40, the arcs read at 0x60a540 and
+  0x60a5f0, and the head's look at 0x610be0.
 - *(from the code)*: the Subtitles bit read at 0x6743b7 and tested at
   0x6a3eb0 and 0x5a4173.
 - *(from the code)*: the cut-scenes' names at 0x620ea0, its table of
@@ -500,7 +512,8 @@ skills in the `_VAL` labels, isn't traced.
   off, and the third test of the bit, at 0x62a75d.
 
 - Which side of a line is at +0x170 and which at +0x174; what +0x20c
-  is; how the head follows; whether the replies' list turns anyone.
+  is; what the look's 0.25 is, and when a look ends; whether the
+  replies' list turns anyone.
 - What the scene's sight test at +0x38 counts, and the camera's path
   for `OldHitCheck`.
 - Where the program places a cut-scene's camera model and its stunts,

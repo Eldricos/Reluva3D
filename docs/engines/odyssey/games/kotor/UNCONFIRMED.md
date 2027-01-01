@@ -499,7 +499,8 @@ rest.
 - **Conversations' shots:** the second of the two sides always taken,
   nothing tested for what the camera can see, angle 4 standing where the
   last line's camera stood, the replies shot at the first's angle, the turns to
-  whom they speak with by a guessed sign, without the head following
+  whom they speak with by a guessed sign, a head turning to its look at
+  once
   ([conversations.md](systems/conversations.md#in-reluva)).
 - **The journal's screen:** the two lists by a quest's end, the sort
   button's four orders in turn

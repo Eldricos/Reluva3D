@@ -77,6 +77,7 @@ public:
         TextureCache::Texture texture;      // a creature's body texture, in place of its model's; id 0: none
         const MDLAnimation *talk = nullptr; // the face's shapes while it speaks, on its head or else its body
         LipSync::Mouth mouth;
+        NodeTurn look; // its head, turned to whom it speaks with
     };
     /** A room's walkmesh as a see-through mesh. */
     struct WalkmeshMesh {

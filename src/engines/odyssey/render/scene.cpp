@@ -603,7 +603,7 @@ void SceneModel::poseFace(const MDLAnimation &talk, int from, int to, float blen
             skin(m);
 }
 
-void SceneModel::pose(int index, float time) {
+void SceneModel::pose(int index, float time, const NodeTurn &turn) {
     stepEmitters(index, time);
     const std::vector<MDLNode> &nodes = _model.nodes();
     if (index < 0 || size_t(index) >= _animations.size()) {
@@ -630,9 +630,45 @@ void SceneModel::pose(int index, float time) {
             _posed[i] = nodes[i].parent >= 0 ? gfx::multiply(_posed[size_t(nodes[i].parent)], _locals[i]) : _locals[i];
         }
     }
+    if (turn.node >= 0 && size_t(turn.node) < nodes.size())
+        turnNode(turn);
     for (Mesh &m : _meshes)
         if (m.skinned)
             skin(m);
+}
+
+// Pitched about right, then that yawed about up.
+Mat4 turnedAbout(const Vec3 &point, float yaw, float pitch) {
+    const float cy = maths::cos(yaw);
+    const float sy = maths::sin(yaw);
+    const float cp = maths::cos(pitch);
+    const float sp = maths::sin(pitch);
+    Mat4 r = gfx::identity();
+    r[0] = cy;
+    r[1] = sy;
+    r[4] = -sy * cp;
+    r[5] = cy * cp;
+    r[6] = sp;
+    r[8] = sy * sp;
+    r[9] = -cy * sp;
+    r[10] = cp;
+    for (int k = 0; k < 3; ++k)
+        r[12 + k] = point[k] - (r[k] * point[0] + r[4 + k] * point[1] + r[8 + k] * point[2]);
+    return r;
+}
+
+// Each of the node and those below it, in the model's space.
+void SceneModel::turnNode(const NodeTurn &turn) {
+    const Mat4 &at = _posed[size_t(turn.node)];
+    const Mat4 r = turnedAbout({at[12], at[13], at[14]}, turn.yaw, turn.pitch);
+    const std::vector<MDLNode> &nodes = _model.nodes();
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        int up = int(i);
+        while (up >= 0 && up != turn.node)
+            up = nodes[size_t(up)].parent;
+        if (up == turn.node)
+            _posed[i] = gfx::multiply(r, _posed[i]);
+    }
 }
 
 // A skin's vertices moved by their bones: each the sum, by weight, of

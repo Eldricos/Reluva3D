@@ -81,7 +81,7 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
             for (const Area::Placed &p : *list) {
                 if (p.creature != creatures || !p.model)
                     continue;
-                p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time);
+                p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time, p.look);
                 if (p.talk && !p.head)
                     p.model->poseFace(*p.talk, p.mouth.from, p.mouth.to, p.mouth.blend);
                 objectOptions.lighting = &p.lighting;
@@ -164,7 +164,7 @@ void AreaView::drawShadows(const Area &area, const std::vector<Area::Placed> &mo
         const Area::Placed &p = *caster;
         const float floor = p.place[14] - 0.05f;
         // Posed again: a model is shared by all it's placed as.
-        p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time);
+        p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time, p.look);
         p.model->shadowVolume(p.place, p.lighting.shadowFrom, floor, _volume);
         if (p.head)
             p.head->shadowVolume(gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), p.lighting.shadowFrom, floor,

@@ -12,6 +12,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/area_play.h"
+#include "engines/odyssey/render/scene.h"
 #include "engines/odyssey/world/objects.h"
 #include "engines/odyssey/world/world.h"
 
@@ -467,6 +468,29 @@ void testSubtitles() {
     CHECK(subtitle("Get up!", false, true).empty() && subtitle("Get up!", false, false) == "Get up!");
 }
 
+// A head's turn keeps where it stands and takes what's before it round:
+// a quarter turn left takes ahead to the left, and one up takes it up.
+void testHeadTurn() {
+    const auto moved = [](const gfx::Mat4 &m, const gfx::Vec3 &v) {
+        return gfx::Vec3{m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12],
+                         m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13],
+                         m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]};
+    };
+    const auto near = [](const gfx::Vec3 &a, const gfx::Vec3 &b) {
+        return std::abs(a[0] - b[0]) < 1e-5f && std::abs(a[1] - b[1]) < 1e-5f && std::abs(a[2] - b[2]) < 1e-5f;
+    };
+    const float quarter = 3.14159265f / 2;
+    const gfx::Mat4 left = turnedAbout({1, 0, 1.5f}, quarter, 0);
+    CHECK(near(moved(left, {1, 0, 1.5f}), {1, 0, 1.5f}));
+    CHECK(near(moved(left, {1, 1, 1.5f}), {0, 0, 1.5f}));
+    const gfx::Mat4 up = turnedAbout({0, 0, 1.5f}, 0, quarter);
+    CHECK(near(moved(up, {0, 1, 1.5f}), {0, 0, 2.5f}));
+    // Pitched first, then yawed: up stays up whatever the yaw.
+    const gfx::Mat4 both = turnedAbout({0, 0, 0}, quarter, quarter);
+    CHECK(near(moved(both, {0, 1, 0}), {0, 0, 1}));
+    CHECK(near(moved(both, {1, 0, 0}), {0, 1, 0}));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.conversations",
@@ -480,4 +504,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"shots", [](const std::filesystem::path &) { testShots(); }},
                                             {"walk", [](const std::filesystem::path &) { testShotWalk(); }},
                                             {"subtitles", [](const std::filesystem::path &) { testSubtitles(); }},
+                                            {"heads", [](const std::filesystem::path &) { testHeadTurn(); }},
                                         });

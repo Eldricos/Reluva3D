@@ -288,6 +288,8 @@ private:
     void lineCamera();
     void startShot(uint32_t angle, ObjectId speaker, ObjectId listener, const DialogNode &node);
     void turnInLine(ObjectId who, ObjectId toward);
+    void look();
+    void stopLooks();
     std::optional<gfx::Vec3> cameraHook(ObjectId id);
     void showAnimations();
     void startWalks();
@@ -331,11 +333,12 @@ private:
         float left = 0; // seconds until it gives up
     };
     std::map<ObjectId, Walker> _walkers;
-    std::vector<std::string> _messages; // kept from one module to the next
-    float _facing = 0;                  // the player's, radians anticlockwise from east
-    float _runRate = 0;                 // metres a second
-    float _runDistance = 0;             // metres the run animation goes a loop
-    int _rest = -1;                     // the player's animations: at rest, and running
+    std::map<ObjectId, ObjectId> _looks; // who looks at whom, in conversation
+    std::vector<std::string> _messages;  // kept from one module to the next
+    float _facing = 0;                   // the player's, radians anticlockwise from east
+    float _runRate = 0;                  // metres a second
+    float _runDistance = 0;              // metres the run animation goes a loop
+    int _rest = -1;                      // the player's animations: at rest, and running
     int _run = -1;
     int _door = -1;                        // the door clicked, run to and opened
     int _used = -1;                        // the placeable clicked, run to and used
