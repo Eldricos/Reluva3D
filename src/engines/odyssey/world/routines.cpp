@@ -226,10 +226,15 @@ struct Routines {
     }
     // The nNth with the tag, case ignored, in the objects' order (guessed:
     // the program's order and case aren't traced).
+    // An empty tag finds the objects without one, such as the player: the
+    // program's list of tags (0x4c5a20) makes no exception for it. The
+    // list is filled from the objects' own code (0x4c7820), not the
+    // module's, so the module and the area aren't in it (inferred).
     static void objectByTag(World &w, ScriptCall &c) {
         int32_t nth = c.intArgument(1);
         for (const auto &o : w._objects)
-            if (!o->info.tag.empty() && text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)) && nth-- == 0) {
+            if (o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea &&
+                text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)) && nth-- == 0) {
                 c.returnObject(o->info.id);
                 return;
             }

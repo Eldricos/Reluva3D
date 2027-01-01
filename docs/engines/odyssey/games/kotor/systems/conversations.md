@@ -202,8 +202,17 @@ Entry 54 has a `Delay` of 0. Its script, `k_pend_traskdl40`, opens the
 bunk room's door, then queues `ActionPauseConversation`, a move and
 `ActionResumeConversation` for Trask *(confirmed)*. A paused
 conversation holds its line until the resume's turn comes, as
-`nwscript.nss` says *(published)*. The move's target is `GetObjectByTag("")`, which
-finds nothing here, so the pause is short.
+`nwscript.nss` says *(published)*. The move's target is
+`GetObjectByTag("")`, which finds the player, whose tag is empty, so Trask
+runs up to the player before his next line, as a recording of the game
+shows *(confirmed)*. The program's lookup (0x53bf60, then 0x4c5a20) finds
+the first entry of the module's list of tags, kept in order of tag at
++0x130, 40 bytes each with the object at +0x24, and steps on by the
+number asked; an empty tag is looked up like any other *(from the
+code)*. The list is filled by 0x4c7820, which puts an object after those
+with the same tag, and is called from the objects' own code, not the
+module's, so the module, whose `Mod_Tag` is empty in `m01aa`, isn't in it
+*(inferred)*.
 
 ### Animated cut-scenes
 
