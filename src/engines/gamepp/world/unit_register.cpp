@@ -41,6 +41,12 @@ int32_t cellAt(float from, float least, float size) {
 
 } // namespace
 
+UnitRegister::UnitRegister() {
+    _shared.fill(true);
+    for (size_t i = 0; i < size_t(kTeams); ++i)
+        _allies[i][i] = _sees[i][i] = true;
+}
+
 void UnitRegister::start(std::array<float, 2> least, std::array<float, 2> most, int32_t columns, int32_t rows,
                          int32_t teams, int32_t player, const VisibleMap *map) {
     const bool hasArea = columns > 0 && rows > 0 && most[0] > least[0] && most[1] > least[1];
@@ -66,13 +72,6 @@ void UnitRegister::start(std::array<float, 2> least, std::array<float, 2> most, 
         s.sensed.assign(cells, 0);
         if (!isSame)
             s.ever.assign(cells, 0);
-    }
-    _shared.fill(true);
-    for (size_t i = 0; i < size_t(kTeams); ++i) {
-        _allies[i].fill(false);
-        _neutral[i].fill(false);
-        _sees[i].fill(false);
-        _allies[i][i] = _sees[i][i] = true;
     }
 }
 

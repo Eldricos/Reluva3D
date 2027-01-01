@@ -46,7 +46,8 @@ Without flags or teams, the nearest is looked for only as far as one ring
 past the first with anything in it.
 
 Both an ally and a neutral are so for one team as seen from another, and
-needn't be so the other way (`0x55`, `0x64`).
+needn't be so the other way (`0x55`, `0x64`). Starting the register again
+leaves them (0x6ab650): a loaded game's scripts do that, and set no sides.
 
 ### What's seen
 

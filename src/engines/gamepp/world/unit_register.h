@@ -91,7 +91,9 @@ public:
         std::function<bool(uint32_t id)> matches; ///< Null for any.
     };
 
-    /** Starts afresh, over an area: x and z of its corners. */
+    UnitRegister();
+
+    /** Starts afresh, over an area: x and z of its corners. The teams' sides stay as they are. */
     void start(std::array<float, 2> least, std::array<float, 2> most, int32_t columns, int32_t rows, int32_t teams,
                int32_t player, const VisibleMap *map);
     bool started() const { return _columns > 0; }

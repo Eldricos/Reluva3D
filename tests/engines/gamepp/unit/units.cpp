@@ -100,6 +100,9 @@ void testRegister(const std::filesystem::path &) {
     CHECK(!r.isOpen({100, 0, 108}, 5) && r.isOpen({100, 0, 130}, 5));
     // The next frame's first clears them.
     CHECK(r.add(2, unitAt(500, 500, 15, kUs)) == 0 && r.units().size() == 1);
+    // Starting it again clears them too, but leaves the sides.
+    r.start({0, 0}, {1000, 1000}, 20, 20, 6, kUs, nullptr);
+    CHECK(r.units().empty() && r.isAlly(kThem, kUs) && r.isAlly(kUs, kUs) && !r.isAlly(kUs, kThem));
 }
 
 void testSight(const std::filesystem::path &) {
