@@ -42,14 +42,16 @@ RELUVA_LEGOCHESS=<the import's folder> ctest --test-dir build -L gamedata -R leg
 |---|---|
 | `release` | The release recognised, and *Verify Game Files* with every film |
 | `data` | Every file of the game read (`legochess check`), with the 18 leftovers that can't be; the puzzles and the opening book as listed |
+| `capture` | Another such game on the Western board, a pawn taking a pawn, with a picture every five seconds, the scene's among them. About 30 seconds |
 | `play` | The program run, DirectX at 640x480, on a clock that repeats exactly: past the films, a new player, a game for two of three moves saved; then, started again, loaded, the square moved by the arrows, and mated. The saves and a picture every ten seconds are compared. About 45 seconds |
 
 Its records are in `data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
-- The game's play beyond the `play` step's: the computer as a player, the
-  tutorial, the stories, captures, the other sets and renderers.
+- The game's play beyond the `play` and `capture` steps': the computer as
+  a player, the tutorial, the stories, the other captures, sets and
+  renderers.
 - The engine's own part in the app: the window, sound, pausing.
 - A network game, and a certificate printed by the program. What each
   needs of the emulator is in `common.unit.windows` and
@@ -106,3 +108,5 @@ In the order a player meets it:
 | December 2026 | English | Linux, `reluva-viewer` on a virtual display, with a software 3D driver, by script | Each page of the data viewer: a picture and a film; models, one of them moving; captures of both sets, through the game's camera; a puzzle; the opening book after a move. Not tried: listening to the sounds and music, dragging the view, Windows, macOS, a real 3D card |
 | December 2026 | English | Linux, two copies on one machine: `reluva-tool legochess run`, and `reluva` on virtual displays, by script | Network games: hosted, found in the list, and by the name `localhost`; played to checkmate; chat each way; resigning; one copy stopped and the other told it won. In `reluva`, a game hosted and joined, and Pause/Break doing nothing in it. Not tried: two computers, swapping sides once answered, losing focus in a network game, a saved game in one, Windows, macOS |
 | December 2026 | English | Linux, `reluva-tool` and `reluva`, by script | The three certificates printed, with the awards set by hand in the player's file; the Western one in `reluva` too. Not tried: winning an award |
+| December 2026 and January 2027 | English | Linux, `reluva-tool legochess run -control`, by script, the pictures looked at | The game played through with DirectX at 640x480. The films at the start watched through. Both stories to their awards, the Pirates one with its films, the Western one without them; a stage lost, with its film. Every session of the tutorial, in parts by several players, and the King's award at the end of the first book, the others marked done by hand. All 30 captures on the Pirates and Western boards, by each colour; castling, en passant, promotion to each piece. On Traditional, a game lost to the computer at its hardest. On Western, one won at its easiest. Stalemate, repetition, fifty moves, a time limit. The game's help, the pieces arranged, sides swapped, the flat board, settings, credits, a capture played again from the scrapbook, a game saved and loaded. One crash found, in the Pirates board's king taking a queen, and its cause mended. Not tried: any comparison with the original running, or a recording of it; a hand on the mouse; listening; the other two renderers past the board; Windows, macOS |
+| January 2027 | English | Linux, `reluva-tool legochess run` | Speed, DirectX at 640x480, from the start to the board: 93 frames a second on four processors, 45 held to one of them. Not tried: a slower computer |

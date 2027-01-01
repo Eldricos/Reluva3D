@@ -76,10 +76,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([network.md](systems/network.md)); the certificates kept as pictures
    in place of printing, on a printer the emulator now has
    ([certificates.md](systems/certificates.md)).
-8. **A full playthrough** (next), by a checklist in `TESTING.md`: every
-   mode, both stories to the end, every tutorial, each kind of capture
-   animation, on each set, against recordings of the original; then
-   speed, on a slower machine than the one tried.
+8. **A full playthrough** (done by script), by the checklist in
+   [TESTING.md](TESTING.md#a-playthrough-by-hand): both stories to the
+   end, every session of the tutorial, each capture's scene on both LEGO
+   sets, quick games on all three. Left of it, as each needs what wasn't
+   there: comparing with a recording of the original, a playthrough by
+   hand, and a slower computer.
 
 ### Risks
 
@@ -87,11 +89,11 @@ Each phase ends with something that runs, is tested and is committed.
   (English, Danish, French, German, Italian, Norwegian, Spanish); each
   may be another build of the program. Detection takes them as *unknown
   release* until seen.
-- **Speed.** DirectX gives 57 frames a second on four processors, with
-  each frame worked out by the emulated processor. A slower machine
-  hasn't been tried.
-- **What hasn't been reached:** a capture, a story, the tutorial past its
-  first room, and the Pirates and Traditional sets.
+- **Speed.** DirectX gives 93 frames a second from the start to the board
+  on four processors, and 45 held to one of them, with each frame worked
+  out by the emulated processor. A slower machine hasn't been tried.
+- **No recording of the original has been compared.** What looks right may
+  still differ from it.
 
 ## Decisions
 

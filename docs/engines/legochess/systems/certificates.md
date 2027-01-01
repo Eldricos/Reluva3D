@@ -11,7 +11,8 @@ the page as a picture in place of printing it.
 ## How it works
 
 - **The awards** (0x415360): the Western story's, the Pirates story's and
-  the King's, for the tutorial *(from the code)*. Each has its page once
+  the King's, for the tutorial's three books
+  ([tutorial.md](tutorial.md#marks-and-crowns)). Each has its page once
   won, by a number in the player's file
   ([lcs.md](../formats/lcs.md#the-player)).
 - **A click on the page's picture** asks *Print award?* (0x411180), and
@@ -38,7 +39,9 @@ the page as a picture in place of printing it.
   above.
 - **How it was checked:** the three certificates printed and looked at,
   from a player's file with the awards' numbers set by hand; the Western
-  one in `reluva` too. No award has been won by playing.
+  one in `reluva` too. Each award has been won by playing, the King's with
+  most of the tutorial marked done by hand; the Pirates one was printed
+  after it.
 - `legochess.unit.certificates`, and the `printer` case of
   `common.unit.windows_more`.
 

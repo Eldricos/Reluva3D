@@ -66,7 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `book` | The opening moves the computer knows, after others |
 | `saves` | A player's saved games, and their moves |
 | `files` | Lists a game folder's files, with their sizes |
-| `run` | Runs the program with clicks and keys at set times, and keeps pictures ([running.md](systems/running.md#trying-it)) |
+| `run` | Runs the program with clicks and keys at set times or as it's told (`-control`), and keeps pictures ([running.md](systems/running.md#trying-it)) |
 
 `reluva-tool pe-info` lists what an executable imports and exports, and
 `reluva-tool media-needs` which calls of its Windows media libraries Reluva

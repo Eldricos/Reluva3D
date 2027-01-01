@@ -23,8 +23,8 @@ Each was found in the code, and tried in the running program unless marked.
 | Shift+arrows | Rotate and tilt the board, once the view is unlocked | 0x40d51a, 0x404b80 |
 | Tab | The pointer to the next of the buttons along the top, then to the board | 0x40d8d8 |
 | F1 | Settings, in a game | 0x40d4d8 |
-| Space | Skip a film; the credits too *(from the code)* | 0x448307, 0x4106ea |
-| Escape | Leave the tutorial; a story or a lesson too *(from the code)* | 0x408647, 0x440662 |
+| Space | Skip a film, or a capture's scene | 0x448307, 0x4106ea |
+| Escape | Leave the tutorial or the credits; a story or a lesson too *(from the code)* | 0x408647, 0x440662 |
 | Delete | Delete the player chosen, once asked | 0x41490e |
 
 - **The view is unlocked** by the round button in the middle of the top,

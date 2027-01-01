@@ -141,7 +141,9 @@ reluva-tool legochess run <game folder> -save <folder> -shots <folder> \
 
 runs the program with clicks and keys at times of its clock, and keeps
 pictures. `-fixed-clock 20000` has the clock follow the instructions, so a
-run repeats exactly.
+run repeats exactly. `-control` takes commands from standard input
+instead, one a line, each answered: a click, a key, a picture, a look at
+the program's memory. It's for a script that plays by what it sees.
 
 ## Sources and checks
 

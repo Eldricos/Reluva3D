@@ -8,7 +8,7 @@ Engine id `legochess`, in `src/engines/legochess/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Plays; much of it not yet tried |
+| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Playable to the end, by script; not yet compared with the original |
 
 The CD's installer also names the game in Danish, French, German, Italian,
 Norwegian and Spanish. Only the English release has been studied.
@@ -16,11 +16,12 @@ Norwegian and Spanish. Only the English release has been studied.
 ## Where it stands
 
 The game plays: its own program runs in Reluva's x86 emulator
-([running.md](systems/running.md)). A script has made a player, played a
-quick game for two on the Western board, saved it, loaded it after
-starting again, and won it by checkmate. The computer answers a move. The
-tutorial, the stories, captures and the other two sets haven't been
-played, and nobody has yet played it by hand.
+([running.md](systems/running.md)). A script has played it through: both
+stories won, every session of the tutorial, every capture's scene on both
+LEGO boards, and games against the computer won and lost
+([TESTING.md](TESTING.md#last-checked)). Nobody has yet played it by hand,
+and it hasn't been compared with the original on a PC of its time, or a
+recording of one.
 
 Two copies play each other over a network ([network.md](systems/network.md)),
 and the certificates are kept as pictures
@@ -28,7 +29,7 @@ and the certificates are kept as pictures
 
 The launcher recognises the game, imports it from its CD, the CD's image
 or an install, and verifies its files ([game-files.md](systems/game-files.md)).
-What comes next is in [PLAN.md](PLAN.md#phases).
+What's left is in [PLAN.md](PLAN.md#phases).
 
 ## Using it
 
@@ -70,6 +71,8 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | [systems/game-files.md](systems/game-files.md) | The game's files, the CD's part in it, and how Reluva recognises, imports and verifies it |
 | [systems/running.md](systems/running.md) | What the program asks of its PC, and how Reluva runs it |
 | [systems/controls.md](systems/controls.md) | Its keys, and how Game Controls changes them |
+| [systems/chess-game.md](systems/chess-game.md) | The throne room, the board's buttons, and the game's own rules |
+| [systems/tutorial.md](systems/tutorial.md) | The tutorial's books, questions, marks and crowns |
 | [systems/network.md](systems/network.md) | Its network games |
 | [systems/certificates.md](systems/certificates.md) | Its printed certificates, kept as pictures |
 | [formats/res.md](formats/res.md) | The archives |

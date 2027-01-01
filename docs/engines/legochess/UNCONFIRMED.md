@@ -7,11 +7,6 @@ Reluva's emulator. What the first look at the files left open is in
 
 ## Read from the code, not seen running
 
-- **The stories go on without their films.** *Missing Content* says the
-  game plays without them: the code passes over a film that isn't there,
-  and the start-up was seen to, but no story has been played
-  ([game-files.md](systems/game-files.md#without-the-cd)).
-
 - **What the right button does.** One place looks at it (0x4167b7), which
   hasn't been reached. Reluva passes the button on
   ([controls.md](systems/controls.md#the-games-keys)).
@@ -19,9 +14,8 @@ Reluva's emulator. What the first look at the files left open is in
 - **What the faces' flags do** is read from the DirectX plug-in. Software
   and Glide may differ ([fmp.md](formats/fmp.md#a-surface)).
 
-- **Each award's number in the player's file** and what wins it. The
-  certificates were seen with the numbers set by hand
-  ([lcs.md](formats/lcs.md#the-player)).
+- **Two bare kings are a draw,** with stalemate's words (0x40ce30)
+  ([chess-game.md](systems/chess-game.md#draws)).
 
 ## Seen running, not traced in the code
 
@@ -62,4 +56,7 @@ Reluva's emulator. What the first look at the files left open is in
 
 ## Settled
 
-None yet.
+- **The stories go on without their films:** the Western one played so to
+  its end ([game-files.md](systems/game-files.md#without-the-cd)).
+- **Each award's number in the player's file,** and what wins it: each won
+  by playing ([lcs.md](formats/lcs.md#the-player)).
