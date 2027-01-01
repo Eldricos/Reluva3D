@@ -8,7 +8,7 @@ jobs:
   clang-cl:
     runs-on: windows-2022
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {cc: [clang-cl]}}
+    strategy: {fail-fast: false, matrix: {cc: [clang-cl, cl]}}
     steps:
       - uses: actions/checkout@v7
       - name: Configure and build
@@ -27,4 +27,4 @@ jobs:
           ENGINES: -DRELUVA_ENGINES_FILE=${{ github.workspace }}/engines-lithtech.cfg
       - name: Test
         shell: pwsh
-        run: ctest --test-dir build --output-on-failure --no-tests=error --verbose -R crash_report
+        run: ctest --test-dir build --output-on-failure --no-tests=error --verbose -R "crash_report|sampler"

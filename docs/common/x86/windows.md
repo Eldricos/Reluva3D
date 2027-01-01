@@ -61,6 +61,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     write and `+` as `fopen` opens it, end of file and error after each
     read and seek, for a program that reads the word itself rather than
     calling `feof`;
+  - `fopen`'s mode read by its first letter, `+` and `b`, and the rest
+    passed over: Mysterious Journey II's SndDrv.dll opens its log,
+    `snddrv.log`, with `"wa"`, which the C library Reluva is built with on
+    Windows ends the process for. Taken as `"w"`; what the original
+    MSVCRT.dll does with it hasn't been watched;
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 

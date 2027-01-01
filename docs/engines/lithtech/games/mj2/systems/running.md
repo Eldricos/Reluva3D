@@ -119,7 +119,10 @@ options:
 | `-files`, `-log`, `-at address`, `-calls n`, `-speed n` | to see what it does: the files opened, the calls to Windows, the registers at an address, the last calls before a failure, the speed |
 
 `reluva-tool lithtech speeds <game folder>` measures how fast the worlds
-run ([TESTING.md](../TESTING.md#speed)).
+run ([TESTING.md](../TESTING.md#speed)). `reluva-tool lithtech
+profile <game folder>` says where the time goes in three of them: the
+functions the game's thread is in, on Windows, and how fast they'd be if
+the GPU took no time.
 
 A script has a step to a line: `key name,frames`, `look x,y,frames`, `click
 x,y`, `wait frames` and `shot name`; a line that begins with `#` is a
@@ -133,8 +136,13 @@ worlds at 4 to 7 frames a second at 1024 by 768 and about 18 at 640 by
 ([directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu)):
 also the two pixel shaders, one that averages four samples of a picture
 drawn into a 256-pixel texture (`ps.1.1`, 13 worlds), and one that looks a
-cube texture up by a bump map (`ps.1.0`, 10 worlds). How fast it is on a real GPU hasn't been measured. With one that does
-nothing (`-idle-gpu`), the same Xeon runs the worlds, at 1024 by 768 where each
+cube texture up by a bump map (`ps.1.0`, 10 worlds). On a Windows PC with
+an NVIDIA GeForce RTX 2080, built by clang-cl, 7 of the 27 worlds run at 30
+frames a second or more and one (`PRISON`, 62) at 60: most at 15 to 30,
+`GALEASWRECKSUPPER` slowest at 9. That's short of
+[the plan's gate](../PLAN.md#phases), and slower than the Xeon below; why
+isn't known yet (`reluva-tool lithtech profile` is for finding out). With
+a GPU that does nothing (`-idle-gpu`), the same Xeon runs the worlds, at 1024 by 768 where each
 starts, at:
 
 | Frames a second | Worlds |

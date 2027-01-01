@@ -8,6 +8,7 @@
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "common/events.h"
 #include "common/stream.h"
+#include "devtools/sampler.h"
 #include "devtools/tool.h"
 #include "emulation/x86/com.h"
 #include "engines/lithtech/host/game_process.h"
@@ -33,6 +34,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -514,63 +516,110 @@ constexpr const char *kWorlds[] = {"AIRFIELD",
                                    "WINDYLABYRINTH",
                                    "WOODS"};
 
-// Frames a second where each world starts, once it's under way.
-int cmdSpeeds(int argc, char **argv) {
+enum class DrawnBy { kGpu, kIdleGpu, kProcessor };
+
+// Frames a second where a world starts, once it's under way; 0, with why in
+// `error`, if it isn't known. `sampler`, if there is one, over the same time.
+// What draws is printed the first time it's told of; `said` keeps that.
+double speedOf(const char *folder, const char *world, DrawnBy by, std::set<std::string> &said, std::string &error,
+               tool::Sampler *sampler = nullptr) {
     constexpr uint64_t kFirst = 60; // frames before it's timed
     constexpr double kSeconds = 4;
     constexpr double kMostSeconds = 90; // for a world, its loading in it
+    using Clock = std::chrono::steady_clock;
+    const auto since = [](Clock::time_point from) {
+        return std::chrono::duration<double>(Clock::now() - from).count();
+    };
+    GameProcess game(folder, {});
+    if (by != DrawnBy::kProcessor)
+        drawOnGpu(game, by == DrawnBy::kIdleGpu);
+    game.process().output = [&said](const std::string &text) {
+        if (text.starts_with("Reluva: ") && said.insert(text).second)
+            std::printf("%s\n", text.c_str());
+        std::fflush(stdout); // as Windows has no buffering by the line
+    };
+    const auto start = Clock::now();
+    auto from = start;
+    uint64_t frames = 0;
+    double speed = 0;
+    game.directX().presented = [&](const x86::DirectX::Frame &) {
+        if (++frames == kFirst) {
+            from = Clock::now();
+            if (sampler)
+                sampler->start();
+        }
+        const double seconds = since(from);
+        if (frames > kFirst && seconds >= kSeconds && speed == 0) {
+            speed = double(frames - kFirst) / seconds;
+            if (sampler)
+                sampler->stop();
+        }
+        if (speed > 0 || since(start) >= kMostSeconds)
+            game.cpu().requestStop();
+    };
+    Error e = game.load(std::string("+screenwidth 1024 +screenheight 768 +runworld Worlds\\") + world);
+    uint32_t exitCode = 0;
+    if (!e)
+        e = game.run(exitCode);
+    if (sampler)
+        sampler->stop();
+    error = e ? e.message : "it was too slow, or stopped";
+    return speed;
+}
+
+int cmdSpeeds(int argc, char **argv) {
     const std::string option = argc > 3 ? argv[3] : "";
     if (argc < 3 || argc > 4 || !(option.empty() || option == "-idle-gpu" || option == "-no-gpu")) {
         std::fprintf(stderr, "usage: reluva-tool lithtech speeds <game folder> [-idle-gpu or -no-gpu]\n");
         return 2;
     }
     std::printf("%zu worlds, up to a minute or so each; the frames a second they run at:\n", std::size(kWorlds));
-    std::fflush(stdout); // here and below, as Windows has no buffering by the line
-    using Clock = std::chrono::steady_clock;
-    const auto since = [](Clock::time_point from) {
-        return std::chrono::duration<double>(Clock::now() - from).count();
-    };
+    std::fflush(stdout);
+    const DrawnBy by = option == "-no-gpu"     ? DrawnBy::kProcessor
+                       : option == "-idle-gpu" ? DrawnBy::kIdleGpu
+                                               : DrawnBy::kGpu;
     size_t atLeast30 = 0;
     size_t atLeast60 = 0;
-    std::set<std::string> said; // by the DirectX stand-in, of what draws
+    std::set<std::string> said;
     for (const char *world : kWorlds) {
-        GameProcess game(argv[2], {});
-        if (option != "-no-gpu")
-            drawOnGpu(game, option == "-idle-gpu");
-        game.process().output = [&said](const std::string &text) {
-            if (text.starts_with("Reluva: ") && said.insert(text).second)
-                std::printf("%s\n", text.c_str());
-            std::fflush(stdout);
-        };
-        const auto start = Clock::now();
-        auto from = start;
-        uint64_t frames = 0;
-        double speed = 0;
-        game.directX().presented = [&](const x86::DirectX::Frame &) {
-            if (++frames == kFirst)
-                from = Clock::now();
-            const double seconds = since(from);
-            if (frames > kFirst && seconds >= kSeconds)
-                speed = double(frames - kFirst) / seconds;
-            if (speed > 0 || since(start) >= kMostSeconds)
-                game.cpu().requestStop();
-        };
-        Error e = game.load(std::string("+screenwidth 1024 +screenheight 768 +runworld Worlds\\") + world);
-        uint32_t exitCode = 0;
-        if (!e)
-            e = game.run(exitCode);
-        if (speed == 0) {
-            std::printf("%-25s not measured: %s\n", world, e ? e.message.c_str() : "it was too slow, or stopped");
-            std::fflush(stdout);
-            continue;
-        }
-        std::printf("%-25s %5.1f\n", world, speed);
+        std::string error;
+        const double speed = speedOf(argv[2], world, by, said, error);
+        if (speed > 0)
+            std::printf("%-25s %5.1f\n", world, speed);
+        else
+            std::printf("%-25s not measured: %s\n", world, error.c_str());
         std::fflush(stdout);
         atLeast30 += speed >= 30;
         atLeast60 += speed >= 60;
     }
     std::printf("of %zu worlds, at 1024 by 768: %zu at 30 frames a second or more, %zu at 60 or more\n",
                 std::size(kWorlds), atLeast30, atLeast60);
+    return 0;
+}
+
+// Where the time goes in a few worlds, slow ones and a middling one, and
+// how much of it is the GPU's: for a computer that's slower than it should be.
+int cmdProfile(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool lithtech profile <game folder>\n");
+        return 2;
+    }
+    if (!tool::Sampler::supported())
+        std::printf("the speeds only: where the time goes is for perf to say here\n");
+    std::printf("the processor runs %u threads at once\n", std::thread::hardware_concurrency());
+    std::set<std::string> said;
+    for (const char *world : {"GALEASWRECKSUPPER", "WINDYLABYRINTH", "AIRFIELD"}) {
+        std::string error;
+        const double idle = speedOf(argv[2], world, DrawnBy::kIdleGpu, said, error);
+        tool::Sampler sampler;
+        const double speed = speedOf(argv[2], world, DrawnBy::kGpu, said, error, &sampler);
+        std::printf("\n%s: %.1f frames a second, %.1f with a GPU that does nothing\n", world, speed, idle);
+        if (speed == 0)
+            std::printf("  not measured: %s\n", error.c_str());
+        else if (tool::Sampler::supported())
+            sampler.print();
+        std::fflush(stdout);
+    }
     return 0;
 }
 
@@ -589,6 +638,10 @@ const Commands kCommands(
          "the frames a second each world runs at where it starts, drawn on the GPU at 1024 by 768: a few minutes; "
          "-idle-gpu times all but the GPU's work, -no-gpu draws on the processor",
          cmdSpeeds},
+        {"profile", "<game folder>",
+         "where the time goes in three worlds, by function (on Windows), and their speed with and without the "
+         "GPU's work: about two minutes",
+         cmdProfile},
     });
 
 } // namespace

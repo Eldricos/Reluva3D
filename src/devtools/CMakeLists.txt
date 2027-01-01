@@ -27,17 +27,17 @@ target_compile_definitions(reluva-viewer PRIVATE RELUVA_BUILD_DIR="${PROJECT_BIN
                                                  RELUVA_CTEST="${CMAKE_CTEST_COMMAND}"
                                                  RELUVA_BUILD_CONFIG="$<$<BOOL:${CMAKE_CONFIGURATION_TYPES}>:$<CONFIG>>")
 
-# What a program writes when it crashes, on Windows.
-add_library(reluva_crash_report STATIC crash_report.cpp)
-target_include_directories(reluva_crash_report PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(reluva_crash_report PRIVATE reluva_warnings)
+# What a program writes when it crashes, and where its time goes, on Windows.
+add_library(reluva_diagnostics STATIC crash_report.cpp sampler.cpp symbols.cpp)
+target_include_directories(reluva_diagnostics PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(reluva_diagnostics PRIVATE reluva_warnings)
 if(WIN32)
-    target_link_libraries(reluva_crash_report PRIVATE dbghelp)
+    target_link_libraries(reluva_diagnostics PRIVATE dbghelp winmm)
 endif()
 # The functions' names, in a .pdb beside each program that uses it. /DEBUG
 # alone would also keep the code nothing uses.
 if(MSVC)
-    target_link_options(reluva_crash_report INTERFACE /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF)
+    target_link_options(reluva_diagnostics INTERFACE /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF)
 endif()
 
 # reluva-tool: the shared commands (here) and each enabled engine's
@@ -51,4 +51,4 @@ reluva_finish_tool(
     ${CMAKE_CURRENT_SOURCE_DIR}/games.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/x86.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/meeting.cpp)
-target_link_libraries(reluva-tool PRIVATE reluva_crash_report)
+target_link_libraries(reluva-tool PRIVATE reluva_diagnostics)

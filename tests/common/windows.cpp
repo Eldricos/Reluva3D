@@ -515,6 +515,14 @@ static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
         std::ifstream in(tmp / "Game" / "Out.dat", std::ios::binary);
         CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "x\r\ny\r\n");
     }
+    // Letters fopen doesn't know, which a host's ends the process for (a),
+    // or has a meaning of its own for (x).
+    for (const char *mode : {"wa", "wx"}) {
+        CHECK(!cpu.call(fn("MSVCRT.dll", "fopen"), {text("Out.dat"), text(mode)}, r) && r != 0);
+        CHECK(!cpu.call(fn("MSVCRT.dll", "fclose"), {r}, r) && r == 0);
+        CHECK(std::filesystem::file_size(tmp / "Game" / "Out.dat") == 0);
+    }
+    CHECK(!cpu.call(fn("MSVCRT.dll", "fopen"), {text("Out.dat"), text("q")}, r) && r == 0);
     // CreateFileA, a mapped view, a search, the CD's label.
     CHECK(!cpu.call(fn("KERNEL32.dll", "CreateFileA"), {text("C:\\Game\\DATA.TXT"), 0x80000000u, 1, 0, 3, 0, 0}, r) &&
           r != 0xffffffffu);
