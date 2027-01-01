@@ -260,12 +260,14 @@ if(RELUVA_BUILD_TESTS)
     # does crash.
     if(WIN32)
         add_executable(reluva-crash-test ${PROJECT_SOURCE_DIR}/tests/devtools/crash_report.cpp)
-        target_link_libraries(reluva-crash-test PRIVATE reluva_crash_report reluva_warnings)
+        target_link_libraries(reluva-crash-test PRIVATE reluva_diagnostics reluva_warnings)
         function(reluva_add_crash_test how expected)
             add_test(NAME crash_report.${how}
                 COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reluva-crash-test> -DHOW=${how}
                     -DEXPECTED=${expected} -P ${PROJECT_SOURCE_DIR}/tests/devtools/crash_report.cmake)
         endfunction()
+        add_test(NAME sampler COMMAND reluva-crash-test sample)
+        set_tests_properties(sampler PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][0-9]*\\.[0-9]%  spinForSampler")
         reluva_add_crash_test(throw "no such luck")
         reluva_add_crash_test(thread "no such luck")
         reluva_add_crash_test(abort "it ended itself")

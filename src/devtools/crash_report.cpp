@@ -5,6 +5,8 @@
 
 #ifdef _WIN32
 
+#include "devtools/symbols.h"
+
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -12,8 +14,6 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-// After windows.h, whose types it uses.
-#include <dbghelp.h>
 
 #include <atomic>
 #include <csignal>
@@ -109,37 +109,16 @@ LONG CALLBACK noteThrow(EXCEPTION_POINTERS *e) {
 
 void print(const Stack &stack) {
     for (USHORT i = 0; i < stack.count; ++i) {
-        const auto at = reinterpret_cast<DWORD64>(stack.frames[i]);
-        HMODULE module = nullptr;
-        char path[MAX_PATH] = "";
-        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               static_cast<const char *>(stack.frames[i]), &module))
-            GetModuleFileNameA(module, path, sizeof path);
-        // Only the file's name: its folder may have the user's.
-        const char *slash = std::strrchr(path, '\\');
-        const char *name = slash ? slash + 1 : path;
-        alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 400] = {};
-        auto *symbol = reinterpret_cast<SYMBOL_INFO *>(room);
-        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-        symbol->MaxNameLen = 400;
-        DWORD64 past = 0;
-        if (!module) {
-            std::fprintf(stderr, "  0x%llx, in no module: code written as it ran\n",
-                         static_cast<unsigned long long>(at));
+        const Place p = placeOf(stack.frames[i], true);
+        if (!p.module[0]) {
+            std::fprintf(stderr, "  %p, in no module: code written as it ran\n", stack.frames[i]);
             continue;
         }
-        std::fprintf(stderr, "  %s+0x%llx", name,
-                     static_cast<unsigned long long>(at - reinterpret_cast<DWORD64>(module)));
-        if (SymFromAddr(GetCurrentProcess(), at, &past, symbol))
-            std::fprintf(stderr, "  %s+0x%llx", symbol->Name, static_cast<unsigned long long>(past));
-        IMAGEHLP_LINE64 line{};
-        line.SizeOfStruct = sizeof line;
-        DWORD column = 0;
-        // A call returns to the instruction after it, which may be of the next line.
-        if (SymGetLineFromAddr64(GetCurrentProcess(), at - 1, &column, &line)) {
-            const char *folder = std::strrchr(line.FileName, '\\');
-            std::fprintf(stderr, "  (%s:%lu)", folder ? folder + 1 : line.FileName, line.LineNumber);
-        }
+        std::fprintf(stderr, "  %s+0x%llx", p.module, p.offset);
+        if (p.function[0])
+            std::fprintf(stderr, "  %s+0x%llx", p.function, p.past);
+        if (p.file[0])
+            std::fprintf(stderr, "  (%s:%lu)", p.file, p.line);
         std::fputc('\n', stderr);
     }
 }
@@ -150,8 +129,6 @@ DWORD WINAPI writeReport(void *from) {
     if (r.code)
         std::fprintf(stderr, " (0x%08lx at %p)", r.code, r.address);
     std::fprintf(stderr, ", on thread %lu\n", r.thread);
-    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_LOAD_LINES | SYMOPT_DEFERRED_LOADS | SYMOPT_FAIL_CRITICAL_ERRORS);
-    SymInitialize(GetCurrentProcess(), nullptr, TRUE);
     std::fprintf(stderr, "where it stopped:\n");
     print(r.stack);
     if (r.thrown && r.thrown->stack.count) {
