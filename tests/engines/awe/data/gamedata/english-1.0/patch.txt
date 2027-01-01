@@ -12,5 +12,5 @@ translation: out of date (the game's English changed): 0
 translation: not the game's text: 0
 translation: letters its font can't draw: 0
 translation: letters drawn in Arial, as their font lacks them (not a problem): 3149
-translation: too long for where it's drawn: 59
-translation: translation check: 59 problem(s)
+translation: too long for where it's drawn: 75
+translation: translation check: 75 problem(s)
