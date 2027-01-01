@@ -63,10 +63,13 @@ it follows as it plays (alone, it lists them).
    controller's button, Aim Freely on its right stick, Change View on another
    key. *Expect* a hole played by the controller alone, and the old inputs to do
    nothing.
-9. **The data viewer.** `reluva-viewer` on the game's folder: each page with
-   Tab, and the files of each with the arrows. *Expect* every hole whole,
-   from behind its tee. The page names the textures the archive lacks: some
-   holes and most sprites have some.
+9. **Pausing.** *Manual Pause* on, then Pause/Break with a putt's meter running
+   and with a ball rolling; the window left and come back to. *Expect* the
+   picture and the sound to stop, and to go on from the same place.
+10. **The data viewer.** `reluva-viewer` on the game's folder: each page with
+    Tab, and the files of each with the arrows. *Expect* every hole whole,
+    from behind its tee. The page names the textures the archive lacks: some
+    holes and most sprites have some.
 
 ## Last checked
 
@@ -77,3 +80,4 @@ it follows as it plays (alone, it lists them).
 | 31 December 2026 | English | Linux | Steps 2 to 4, in a scripted run of `reluva-tool lithtech play`: two games in a row for two players, all of Wood Ridge A, with the same saves. In `reluva` on a virtual display: the menu's pointer, a putt in Practice, the window closed on the hole. The sound's level was measured, not listened to |
 | 31 December 2026 | English | Linux | Steps 4 to 7, in scripted runs of `reluva-tool lithtech play`: a game for two players added to an earlier one's scores; each size, the software renderer, the volumes and the music off, set in the menu and kept; every course opened and closed; the joystick and the keys V, C, R and Q |
 | 31 December 2026 | English | Linux, Vulkan in software | The data viewer's holes, all 163 looked at, one beside the game's own picture; some of each other page. `reluva-tool lithtech` read every texture, picture, sprite, font, course, model and world |
+| 1 January 2027 | English | Linux | Steps 8 and 9 in part: the controls in scripted runs of `reluva-tool lithtech play`, the controller a made-up one; the pause, the focus and the wheel in `reluva` on a virtual display. No real controller was used. In the launcher: the icon, the details, *Verify Game Files*, each page of Game Settings, a key and the wheel added in Game Controls and used in the game, and the time played counted |

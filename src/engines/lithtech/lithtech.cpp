@@ -235,10 +235,9 @@ public:
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game doesn't save a round being played. The courses finished are kept, and "
                                  "chosen from its own menu.";
-        caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
-                                "hasn't been tried with it yet.";
-        caps.fpsRestriction = "The game's own program draws a picture for each of the display's, 60 a second; a "
-                              "shared frame cap hasn't been tested with it.";
+        caps.manualPause = true;
+        caps.fpsRestriction = "The game runs at 60 pictures a second. How a ball meets a wall depends on how far it "
+                              "goes from one to the next, so no other rate is offered.";
         return caps;
     }
 

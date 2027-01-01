@@ -227,6 +227,11 @@ written on the way out.
 - **Input** is given at each frame, one change of a key or button to a frame,
   so that a press and its release are both seen. The mouse gives its
   movement only.
+- **Pausing,** by Pause/Break or by leaving the window, holds all the program's
+  threads, its clock and its sound. It goes on from the same place, a putt's
+  meter halfway too.
+- **No other frame rate is offered.** What a frame's length changes is how a
+  ball meets a wall ([above](#a-ball-held-at-a-corner)).
 - **Leaving** asks the program to quit, and stops it if it hasn't in three
   seconds.
 
@@ -245,6 +250,9 @@ written on the way out.
   the software renderer set in the menu, and found so by a new start.
 - **The joystick and the keys by letter:** a hole turned and its view changed
   by the left stick; V, C, R and Q pressed on a hole.
+- **Pausing:** in `reluva` on a virtual display, with a key held, with a putt's
+  meter running and with a ball in the air. The picture stayed the same to
+  the pixel and the sound silent; the game was also left while paused.
 - **The lost request:** the first three holes of a course loaded with the
   main thread's clock put 3 ms forward whenever a loader was between its
   reply and the end of its request. With the priority the program asks

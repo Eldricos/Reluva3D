@@ -40,6 +40,7 @@ them. What comes next is in [PLAN.md](PLAN.md).
   controller input, for a hole and for the menus each
   ([controls.md](systems/controls.md)). A letter chosen for the menus can't be
   typed in a player's name.
+- **Pause/Break** holds the game where it is, once *Manual Pause* is on.
 - **Progress** is kept in the game's saves folder, not among its files: the
   courses finished, the hall of fame, the averages and the settings. A round
   can't be left and gone on with.

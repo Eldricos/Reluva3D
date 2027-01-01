@@ -31,6 +31,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Any control can be given another key, a mouse button or a controller's,**
   the menus' too. The original has no such setting, and a joystick only
   turned the aim and changed the view ([controls.md](systems/controls.md)).
+- **It can be paused,** by Pause/Break or by leaving the window.
 - **Every course can be opened** by *Unlock All Courses* in the launcher, with
   a switch the game has but doesn't show ([cfg.md](formats/cfg.md)).
 - **It's played from one folder without its installer.** The import takes

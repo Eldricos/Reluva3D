@@ -63,11 +63,11 @@ Each phase ends with something that runs, is tested and is committed.
    fonts, models and worlds. The DAT geometry is the hard part, and has a
    gate: all 163 worlds read to the last byte and look right drawn. The
    game doesn't wait for this phase, which can run beside 4 and 5.
-7. **The launcher checklist** (next): every item of the
+7. **The launcher checklist** (done): every item of the
    [checklist](../../../../launcher-integration.md#checklist), done or
    explained. The bindings are in the game's `default.cfg`; its manual is
    `instructions.htm`.
-8. **Testing and a playthrough:** the basic engine test on a small made-up
+8. **Testing and a playthrough** (next): the basic engine test on a small made-up
    install; the game-files test (`RELUVA_MGM2`), which loads all 162
    holes and plays a scripted route; a playthrough of every cup by a
    person, compared with the original running.
