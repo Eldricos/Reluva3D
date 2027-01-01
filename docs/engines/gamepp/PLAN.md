@@ -58,9 +58,9 @@ It's passed, so A goes on:
 
 | Condition | How it stands |
 |---|---|
-| The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, without its music ([systems/scene.md](systems/scene.md#sources-and-checks)) |
+| The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, compared without its music ([systems/scene.md](systems/scene.md#sources-and-checks)) |
 | Every script read | All 162,970 lines, with nothing unexplained; what's left are numbers of the files' own that don't change what a line does ([formats/code-bin.md](formats/code-bin.md#open-questions)) |
-| The first mission's commands | 679 commands and operators, 591 done; the other 88 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
+| The first mission's commands | 679 commands and operators, 594 done; the other 85 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
 
 ## Phases
 
@@ -92,12 +92,12 @@ Each ends with something that runs, committed with its tests and pages.
    every screen of the front end run natively, compared with the hosted
    game's. The options screen is opened only from within a mission, and
    comes with the first. [The gate](#the-gate) is passed.
-7. **A first mission** (next): the first tutorial (`T01M01`) from its briefing to
-   its end: landscape, units, orders, finding a path, turrets, combat,
-   what can be seen, radar, the camera and speech. This is the largest
-   phase, and is split into commits by system.
-8. **The game:** the other tutorials and both campaigns, the computer
-   player, saves, weather and effects, music that follows the action, and
+7. **A first mission** (done): the first tutorial (`T01M01`) from its briefing to
+   its score: landscape, units, orders, finding a path, turrets, combat,
+   what can be seen, radar, the camera, speech and music. What isn't
+   checked against the hosted game is in [UNCONFIRMED.md](UNCONFIRMED.md).
+8. **The game** (next): the other tutorials and both campaigns, the computer
+   player, saves, weather and effects, and
    every item of the
    [launcher checklist](../../launcher-integration.md#checklist).
 9. **Skirmish and multiplayer:** the 31 maps, up to 4 players over UDP

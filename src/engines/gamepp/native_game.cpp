@@ -62,8 +62,14 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _shadows = std::make_unique<ShadowCommands>(*_machine, *_scene, *_landscapes);
     _particles = std::make_unique<ParticleCommands>(*_machine, *_scene);
     _sounds = std::make_unique<SoundCommands>(*_machine, _files, *_settings);
+    _music = std::make_unique<MusicCommands>(*_machine, _files, *_settings);
     _machine->boot(*first);
     return Error::success();
+}
+
+void NativeGame::setMixer(audio::Mixer *mixer) {
+    _sounds->setMixer(mixer);
+    _music->setMixer(mixer);
 }
 
 void NativeGame::run(uint32_t milliseconds) {

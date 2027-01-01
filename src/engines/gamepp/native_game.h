@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/commands/landscape.h"
 #include "engines/gamepp/commands/models.h"
+#include "engines/gamepp/commands/music.h"
 #include "engines/gamepp/commands/particles.h"
 #include "engines/gamepp/commands/pictures.h"
 #include "engines/gamepp/commands/radar.h"
@@ -45,7 +46,7 @@ public:
     /** Starts the first object. @param saveFolder Where players and options are kept. */
     Error start(const std::filesystem::path &saveFolder);
     /** Plays its sound on a mixer, which has to outlast this, or on nothing; once started. */
-    void setMixer(audio::Mixer *mixer) { _sounds->setMixer(mixer); }
+    void setMixer(audio::Mixer *mixer);
     /** Runs the steps of so much time, and what a picture then needs. */
     void run(uint32_t milliseconds);
     /** One step, a 32nd of a second. */
@@ -94,6 +95,7 @@ private:
     std::unique_ptr<ShadowCommands> _shadows;
     std::unique_ptr<ParticleCommands> _particles;
     std::unique_ptr<SoundCommands> _sounds;
+    std::unique_ptr<MusicCommands> _music;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<int32_t, 2> _point{};
     std::array<float, 2> _pushed{}; ///< Parts of a count that pushMouse() hasn't used.

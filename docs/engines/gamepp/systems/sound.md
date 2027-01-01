@@ -3,7 +3,7 @@
 > **Status:** partial · **Code:** `src/engines/gamepp/world/sound_environment.cpp`, `src/engines/gamepp/commands/sounds.cpp` · **Checked against:** Force Commander 1.0 (US) hosted, its first tutorial · **Confidence:** from the code
 
 What's heard apart from the music: which file is played, when, how loud
-and from which side. The music isn't played yet.
+and from which side. The music is in [music.md](music.md).
 
 ## Overview
 

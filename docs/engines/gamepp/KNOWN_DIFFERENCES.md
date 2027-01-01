@@ -13,13 +13,13 @@ None yet.
 
 ## Not yet as the original
 
-- **No mission can be played to its end.** The menus run; a campaign, a
-  tutorial, a single mission or a skirmish starts, its units land and
-  walk as the original's do, its orders and radar are shown, and its
-  speakers are seen and heard. Nobody shoots yet. What's to come, and in what order, is in [PLAN.md](PLAN.md).
+- **Only the first tutorial has been played to its end.** The menus run,
+  and a campaign, a tutorial, a single mission or a skirmish starts, but
+  what the others need hasn't been tried. What's to come, and in what
+  order, is in [PLAN.md](PLAN.md).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
-- **There's no music**, and the opening movies aren't shown.
+- **The opening movies aren't shown.**
 - **The options screen can't be reached.** The game itself opens it only
   from within a mission.
 - **There's no game with other players.** *Multiplayer* finds no

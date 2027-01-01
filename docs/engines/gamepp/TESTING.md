@@ -70,6 +70,10 @@ seconds.
 - Started, it shows the main menu. A player can be made with the keyboard,
   chosen and deleted; every screen opens and goes back; *Campaign*
   shows the first tutorial's orders. The player is still there the next time.
+- The first tutorial: each thing the captain asks for, done with the mouse
+  and keys he names, brings his next; the raiders are fought off, and the
+  troopers sent to the escape pod bring *Mission success*. Esc then shows
+  the score.
 - *Import Game...* with a CD, a copy of it or its image's folder asks for
   the other CD; with both, it imports the game, which *Verify Game Files*
   then passes, and there's no *Missing Content*. *Add Game...* with a CD
@@ -96,3 +100,4 @@ seconds.
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | Every file of the kinds known read, with none refused. The data viewer's pages looked at in pictures, saved with `reluva-tool gamepp view`; not used in a window, and no sound listened to |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | All 18 cut scenes decoded, the same pixels and samples as the game's `Smush.dll` run in an emulator gives, and all 30 pieces of music unpacked. Frames of three cut scenes and both new viewer pages looked at in pictures; nothing listened to |
 | 2026-12-31 | English 1.0, an import | Linux, under Xvfb, without a graphics card (Vulkan in software) | The menus in Reluva's own window, with a mouse and keyboard given by a program: a player made and chosen, single player and its lists, a skirmish's settings, the credits, the exit question; Campaign ends with the message. Eight screens compared with the hosted game's by measure, the others by eye ([systems/scene.md](systems/scene.md#sources-and-checks)). The saved player the same byte for byte. Not tried on a real graphics card, nor by a person |
+| 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The first tutorial in Reluva, from the menus through its orders and all its lessons to *Mission success* and the score, with the mouse and keys given by a program; seen in pictures. The menus' music plays, by its loudness; nothing listened to |

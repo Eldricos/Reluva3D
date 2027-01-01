@@ -8,8 +8,12 @@ What Reluva does that hasn't been checked against the running original.
   ([formats/rpk.md](formats/rpk.md)). The game's own archives have none.
 - **How the music goes round its loops**, and the fade as it does
   ([iMUSE](../../common/audio/imuse.md)). The hosted game's sound, kept
-  while its main menu plays on, would show it.
-
+  while its main menu plays on, would show it, and how one piece makes
+  way for another ([systems/music.md](systems/music.md)).
+- **Turrets, units that fly, groups' places and jamming**
+  ([systems/movement.md](systems/movement.md),
+  [systems/units.md](systems/units.md)). The first tutorial has none, or
+  doesn't show them enough; a later mission in the hosted game would.
 - **What the scripts' operators do past the front end's.** They follow the
   program's code ([systems/scripts.md](systems/scripts.md)), but only
   those the menus use were seen to give what the hosted game shows. A
