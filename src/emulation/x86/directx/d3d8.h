@@ -222,6 +222,14 @@ private:
     // The pixel shader set, with the states it takes, for the draws that follow.
     void bindPixelShader();
     uint32_t present(Cpu &c);
+    // With DirectX::presentLate, a windowed Present (or a copying one) of
+    // `from` to `to` on the front: the frame before shown (showLate), this
+    // one's copy queued with its draws. False, having done nothing, where
+    // it can't be.
+    bool presentLate(const Rect &from, const Rect &to, uint32_t window);
+    // The frame a late Present queued, onto the front once drawn: shown,
+    // or (`shown` false) only put there, for what reads the front.
+    void showLate(bool shown);
     uint32_t copyRects(Cpu &c);
     uint32_t updateTexture(const Surface *from, Surface *to);
     uint32_t getFrontBuffer(Surface *to);
@@ -257,6 +265,17 @@ private:
     void measureDraw();
 
     Chain _chain;
+    // What a late Present (presentLate) left to show: the frame, copied in
+    // turn with the draws; where it goes, from where in the back buffer,
+    // in which window; and the draws queued through its copy.
+    struct Late {
+        std::shared_ptr<Surface> frame;
+        Rect from;
+        Rect to;
+        uint32_t window = 0;
+        uint64_t draws = 0;
+        bool pending = false;
+    } _late;
     uint32_t _vertexShader = 0; // an FVF, or a handle of _layouts (odd, as an FVF isn't)
     std::map<uint32_t, Layout8> _layouts;
     uint32_t _nextLayout = 1;

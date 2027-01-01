@@ -48,6 +48,20 @@ are the SDK headers' (`directx/interfaces.cpp`).
   draws it, after that frame's draws and before the next's, and the blt
   shows the frame before. LEGO Island's island frames are 40 to 54%
   quicker for it on four processors, the same pixels a frame later.
+  Direct3D 8's windowed `Present` (and a full screen one whose swap
+  effect copies) does the same with the draw threads and one back
+  buffer: the back buffer is copied, row by row on the draw threads, to
+  a surface of Reluva's after the frame's draws and before the next's,
+  and the `Present` shows the one copied before, stretched to its
+  window's area as ever; each `Present` still shows a frame, the first
+  the front as it is. What reads the front (`GetFrontBuffer`) has the
+  last frame put there first, and what reads the back buffer or a
+  target (`LockRect`, `CopyRects`) waits for the draws, the copy among
+  them, as before. A `Reset` drops the frame not yet shown. On one
+  thread, on the GPU, or with more back buffers, each `Present` shows
+  its own. Nightfire's `m1_austria01` went from 20.0 to 28.0 frames a
+  second for it in a Linux container with four processors, and
+  `m4_infiltrate05` from 40.2 to 50.3.
 - **Direct3D 1 and 2** (DirectX 3 and 5), on the same DirectDraw object:
   `IDirect3D` and `IDirect3D2`, listing the same RGB emulation and HAL
   devices with DirectX 5's `D3DDEVICEDESC` (204 bytes), a description for

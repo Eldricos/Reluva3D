@@ -535,17 +535,22 @@ uint32_t Device8::present(Cpu &c) {
     if (!p.windowed && !copies)
         return front.flip(c, s->interfaces.surface8);
     const Surface &back = *_chain.back.front();
-    s->finishDrawsFor(&front, &back);
     Rect to = front.bounds();
-    const uint32_t window = std::exchange(s->window, c.arg(3) ? c.arg(3) : s->window);
+    const uint32_t shownIn = c.arg(3) ? c.arg(3) : s->window;
     if (p.windowed)
-        if (const auto area = s->process.clientArea(s->window))
+        if (const auto area = s->process.clientArea(shownIn))
             to = {(*area)[0], (*area)[1], (*area)[0] + (*area)[2], (*area)[1] + (*area)[3]};
     if (c.arg(2)) { // in the client area
         const Rect r = Rect::read(c, c.arg(2));
         to = {to.left + r.left, to.top + r.top, to.left + r.right, to.top + r.bottom};
     }
-    front.copy(back, c.arg(1) ? Rect::read(c, c.arg(1)) : back.bounds(), to, false, 0, 0);
+    const Rect from = c.arg(1) ? Rect::read(c, c.arg(1)) : back.bounds();
+    if (presentLate(from, to, shownIn))
+        return kDDOk;
+    showLate(false);
+    s->finishDrawsFor(&front, &back);
+    const uint32_t window = std::exchange(s->window, shownIn);
+    front.copy(back, from, to, false, 0, 0);
     front.touched();
     s->present();
     s->window = window;
@@ -604,11 +609,71 @@ uint32_t Device8::updateTexture(const Surface *from, Surface *to) {
     return kDDOk;
 }
 
+// A windowed Present shown a Present late, as a flip is with
+// DirectX::presentLate: the frame before is shown, its drawing finished by
+// now, and this one is copied from the back buffer in turn with its draws,
+// on the draw threads, so the program works out the next frame while they
+// draw this one. Only with the draw threads and one back buffer; what
+// reads the front first puts the frame there (showLate).
+bool Device8::presentLate(const Rect &from, const Rect &to, uint32_t window) {
+    const Surface &back = *_chain.back.front();
+    const DirectX::DrawThreads mode = s->owner.drawThreads; // kGpu until a draw finds there's no GPU
+    if (!s->owner.presentLate || _chain.back.size() != 1 ||
+        (mode != DirectX::DrawThreads::kAuto && mode != DirectX::DrawThreads::kAlways))
+        return false;
+    showLate(true);
+    if (!_late.frame || _late.frame->d.width != back.d.width || _late.frame->d.height != back.d.height ||
+        _late.frame->d.format != back.d.format)
+        _late.frame = s->makeSurface(back.d.width, back.d.height, back.d.format, {kCapsSystemMemory, 0, 0, 0});
+    if (!_late.frame)
+        return false;
+    uint8_t *mem = s->cpu.pixels();
+    const uint8_t *src = mem + back.d.memory;
+    uint8_t *dst = mem + _late.frame->d.memory;
+    const int height = back.d.height;
+    const int pitch = back.d.pitch;
+    const int latePitch = _late.frame->d.pitch;
+    const size_t bytes = size_t(back.d.format.rowBytes(back.d.width));
+    queueRows(
+        [=](int band, int bands) {
+            for (int y = 0; y < height; ++y)
+                if (bands == 1 || (y >> 3) % bands == band)
+                    std::memcpy(dst + uint32_t(y * latePitch), src + uint32_t(y * pitch), bytes);
+        },
+        double(back.d.width) * double(height));
+    _late.from = from;
+    _late.to = to;
+    _late.window = window;
+    _late.draws = drawsQueued();
+    _late.pending = true;
+    return true;
+}
+
+void Device8::showLate(bool shown) {
+    Surface &front = *_chain.front;
+    if (_late.pending) {
+        finishDrawsThrough(_late.draws);
+        front.copy(*_late.frame, _late.from, _late.to, false, 0, 0);
+        front.touched();
+        _late.pending = false;
+        if (!shown)
+            return;
+    } else if (!shown) {
+        return;
+    }
+    // Shown in its window; with nothing waiting (the first, or one put
+    // there already), the front as it is.
+    const uint32_t window = std::exchange(s->window, _late.window ? _late.window : s->window);
+    s->presentShown();
+    s->window = window;
+}
+
 uint32_t Device8::getFrontBuffer(Surface *to) {
     const Surface &front = *_chain.front;
     if (!to || !to->resource || to->resource->format != kFmtA8R8G8B8 || to->d.width < front.d.width ||
         to->d.height < front.d.height)
         return kD3DErrInvalidCall;
+    showLate(false);
     s->finishDrawsFor(&front, to);
     to->copy(front, front.bounds(), front.bounds(), false, 0, 0);
     to->touched();
@@ -695,6 +760,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
         if (!c.valid(c.arg(1), 52))
             return kD3DErrInvalidCall;
         finishDraws();
+        _late = {}; // the frame a late Present left isn't shown
         PresentParameters p = PresentParameters::read(c, c.arg(1));
         Chain chain;
         const uint32_t r = makeChain(*s, focusWindow, p, chain);

@@ -1619,26 +1619,14 @@ void testCubes(Threads threads) {
     }
 }
 
+// The device released and made again in a window at (50, 60) of 40 by 20,
+// its back buffer `width` by `height`.
+void inWindow(struct Harness &h, uint32_t width, uint32_t height);
+
 // In a window: the back buffer stretched over its client area.
 void testWindowed(Threads threads) {
     Harness h(threads);
-    CHECK(h.on(kRelease, {}) == 0);
-    uint32_t r = 0;
-    const uint32_t name = h.block(8);
-    h.cpu.writeString(name, "w", 8);
-    CHECK(!h.cpu.call(h.process.provided("USER32.dll", "RegisterClassA"),
-                      {h.words({0, h.process.provided("USER32.dll", "DefWindowProcA"), 0, 0, 0, 0, 0, 0, 0, name})},
-                      r));
-    uint32_t window = 0;
-    CHECK(!h.cpu.call(h.process.provided("USER32.dll", "CreateWindowExA"),
-                      {0, name, 0, 0x90000000u, 50, 60, 40, 20, 0, 0, 0, 0}, window)); // WS_POPUP, WS_VISIBLE
-    CHECK(window);
-    const uint32_t desktop = h.process.screenBits == 16 ? kR5G6B5 : kX8R8G8B8;
-    const uint32_t v[13] = {20, 10, desktop, 1, 0, 1, window, 1, 0, 0, 0, 0, 0};
-    for (uint32_t i = 0; i < 13; ++i)
-        h.cpu.write32(h.params + 4 * i, v[i]);
-    CHECK(h.call(h.d3d, kCreateDevice, {0, 1, window, 0x20, h.params, h.out}) == 0);
-    h.device = h.cpu.read32(h.out);
+    inWindow(h, 20, 10);
     h.state(22, 1);
     h.stage(1, 3);
     h.stage(3, 0);
@@ -1652,6 +1640,73 @@ void testWindowed(Threads threads) {
     h.cpu.write32(h.params + 4, 0);
     CHECK(h.on(kReset, {h.params}) == 0);
     CHECK(h.cpu.read32(h.params) == 40 && h.cpu.read32(h.params + 4) == 20);
+}
+
+// With DirectX::presentLate and the draw threads, a windowed Present shows
+// the frame before, still one frame a Present; what reads the front buffer
+// has the last frame there first, and a lock of the back buffer what's
+// drawn; stretched or not. On one thread each shows its own.
+void testWindowedLate(Threads threads) {
+    for (const uint32_t width : {40u, 20u}) {
+        Harness h(threads);
+        h.dx.presentLate = true;
+        size_t frames = 0;
+        h.dx.presented = [&](const x86::DirectX::Frame &frame) {
+            h.shown = frame.pixels;
+            ++frames;
+        };
+        inWindow(h, width, width / 2);
+        const bool late = threads != Threads::kOne;
+        // The frame shown's colour, 1 if it isn't one.
+        const auto colour = [&] {
+            for (const uint32_t pixel : h.shown)
+                if ((pixel ^ h.shown[0]) & 0xffffff)
+                    return 1u;
+            return h.shown.empty() ? 1u : h.shown[0] & 0xffffff;
+        };
+        h.clear(0xff0000);
+        CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+        CHECK(frames == 1 && colour() == (late ? 0 : 0xff0000u));
+        h.clear(0x00ff00);
+        // The back buffer, in the desktop's format.
+        const uint32_t target = h.made(kGetRenderTarget, {});
+        CHECK(h.process.screenBits == 16 ? (h.pixel(target, 0, 1) & 0xffff) == 0x07e0
+                                         : (h.pixel(target, 0, 1) & 0xffffff) == 0x00ff00);
+        h.call(target, kRelease, {});
+        CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+        CHECK(frames == 2 && colour() == (late ? 0xff0000u : 0x00ff00u));
+        // The front buffer read: the frame just presented, put there.
+        const uint32_t image =
+            h.made(kCreateImageSurface, {uint32_t(h.process.screenWidth), uint32_t(h.process.screenHeight), kA8R8G8B8});
+        CHECK(h.on(kGetFrontBuffer, {image}) == 0);
+        CHECK((h.pixel(image, 51, 61) & 0xffffff) == 0x00ff00);
+        h.clear(0x0000ff);
+        CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+        CHECK(frames == 3 && colour() == (late ? 0x00ff00u : 0x0000ffu));
+        CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+        CHECK(frames == 4 && colour() == 0x0000ffu);
+        h.call(image, kRelease, {});
+    }
+}
+
+void inWindow(Harness &h, uint32_t width, uint32_t height) {
+    CHECK(h.on(kRelease, {}) == 0);
+    uint32_t r = 0;
+    const uint32_t name = h.block(8);
+    h.cpu.writeString(name, "w", 8);
+    CHECK(!h.cpu.call(h.process.provided("USER32.dll", "RegisterClassA"),
+                      {h.words({0, h.process.provided("USER32.dll", "DefWindowProcA"), 0, 0, 0, 0, 0, 0, 0, name})},
+                      r));
+    uint32_t window = 0;
+    CHECK(!h.cpu.call(h.process.provided("USER32.dll", "CreateWindowExA"),
+                      {0, name, 0, 0x90000000u, 50, 60, 40, 20, 0, 0, 0, 0}, window)); // WS_POPUP, WS_VISIBLE
+    CHECK(window);
+    const uint32_t desktop = h.process.screenBits == 16 ? kR5G6B5 : kX8R8G8B8;
+    const uint32_t v[13] = {width, height, desktop, 1, 0, 1, window, 1, 0, 0, 0, 0, 0};
+    for (uint32_t i = 0; i < 13; ++i)
+        h.cpu.write32(h.params + 4 * i, v[i]);
+    CHECK(h.call(h.d3d, kCreateDevice, {0, 1, window, 0x20, h.params, h.out}) == 0);
+    h.device = h.cpu.read32(h.out);
 }
 
 // What's measured: the draws, how each was made, those only the processor
@@ -1713,6 +1768,11 @@ const test::Suite kSuite("common.unit.direct3d8",
                              {"fewer caps", [](const std::filesystem::path &) { testFewerCaps(); }},
                              {"present", onBoth<testPresent>},
                              {"windowed", onBoth<testWindowed>},
+                             {"windowed late",
+                              [](const std::filesystem::path &) {
+                                  testWindowedLate(Threads::kOne);
+                                  testWindowedLate(Threads::kAlways);
+                              }},
                              {"references", onBoth<testReferences>},
                              {"textures", onBoth<testTextures>},
                              {"mipmaps", onBoth<testMipmaps>},
