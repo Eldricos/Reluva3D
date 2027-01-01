@@ -219,6 +219,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-01 | English 1.0 | Linux | The gate's second round of remedies in a container ([round 2](#the-gates-measurements-in-a-container-round-2)): the worst frames' stand-ins named, folders' names kept; a windowed `Present` shown a `Present` late; on a software Vulkan device, vertex shaders on the draw threads for the GPU; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, `m1_austria01` 25.6 frames a second, `m4_infiltrate05` 50.1 |
 | 2027-01-01 | English 1.0 | Linux | The gate's remedies in a container ([after the remedies](#the-gates-measurements-in-a-container-after-the-remedies)): vertices shaded on the draw threads, the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end; the slowest frames listed; the loads' hot code in `RenderD3D.dll` found by page |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's set again after the remedies ([After the remedies](#the-gate-on-the-reference-machine-after-the-remedies)): `m1_austria01` 20.0 frames a second on the draw threads, 16.4 on the GPU; `m4_infiltrate05` 41.9 and 63.3; vertex shading moved to the draw threads, which the game's thread then waits for |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's whole set on the reference machine ([The whole set](#the-gate-on-the-reference-machine-the-whole-set)): `reluva-tool nightfire host -gate`, 14 runs; `m4_infiltrate05` passing at 640×480, 47.5 frames a second; `m1_austria01` between a go and a no-go, 19.0, half its frame Reluva's vertex shading; the GPU runs fell back, the tool not setting up GPU compute |
@@ -661,3 +662,82 @@ seconds, `m7_island03` 44.1.
   the frame before as a flip with `presentLate` does; on the GPU,
   vertex shaders and pixel shaders run there rather than on the
   processor; then the loads.
+
+#### The gate's measurements in a container, round 2
+
+2027-01-01, indicative only: the same kind of 4-thread Linux container
+and build as [after the remedies](#the-gates-measurements-in-a-container-after-the-remedies),
+the remedies the reference machine's run names. Each is measured beside
+a run of the build before it on the same day, 300 frames from the
+gate's, sound off; on the instruction clock, 200 frames of
+`m1_austria01` (on the draw threads, on the game's thread and on the
+GPU) and 260 of `m4_infiltrate05` gave the same checksums of their
+pixels before and after each, and the `level` step its record.
+
+- **The stand-ins in the worst frames:** `-slowest` now names the other
+  stand-ins a frame spent most in. In the container, the music's start
+  and the autosave: `FindFirstFileA`, `CreateFileA`, `CreateDirectoryA`
+  and `MoveFileA`, as the game looks for loose files in several folders
+  and Reluva, finding each path's names without regard to case, read
+  every folder on the way each time. Folders' names are now kept while
+  they don't change ([windows.md](../../common/x86/windows.md)): 200
+  frames of `m1_austria01` with its load read 1,322 folders, not
+  20,664, and those frames' `CreateFileA` went from 1.1 ms to 0.5,
+  `FindFirstFileA` from 1.5 to 0.9. The rest of their time is the
+  game's own code (`vorbis.dll` starting the music). Not measured on
+  Windows, where the 50 to 115 ms were.
+- **The game's code beside the drawing:** a windowed Direct3D 8
+  `Present` shows the frame before, as a flip with `presentLate` does,
+  while nothing reads what's drawn ([directx.md](../../common/x86/directx.md)).
+  The host tool has it on the wall clock and off on the instruction
+  clock, and says so (`-present-now` turns it off):
+
+  | Run | Frames a second | Median, 95th, 99th, worst (ms) |
+  |---|---|---|
+  | `m1_austria01`, `-present-now` | 20.0 | 51.9, 61.0, 66.9, 112.8 |
+  | `m1_austria01`, a `Present` late | 28.0 | 37.4, 52.4, 59.5, 105.9 |
+  | `m4_infiltrate05`, `-present-now` | 40.2 | 23.7, 32.0, 35.2, 38.9 |
+  | `m4_infiltrate05`, a `Present` late | 50.3 | 19.6, 25.0, 28.2, 43.6 |
+
+  `m1_austria01`'s waiting for the draw threads went from 28.1 ms a
+  frame to 10.7. Frames shown a `Present` late looked right; a fade to
+  black, timed by the clock, has more frames at a higher rate.
+- **On the GPU:** a vertex shader's draws are shaded on the draw
+  threads, as without the GPU, and given to the GPU in their turn; a
+  draw it can't draw (a pixel shader's) brings back only its own target
+  and depth buffer. The container has no GPU; on a software Vulkan
+  device (Mesa's lavapipe, which draws on the processor, so this says
+  nothing of a GPU's speed), 100 frames of `m1_austria01` went from 8.5
+  frames a second to 9.9, its vertices on the game's thread from 14.4
+  ms a frame to 1.2. **Untested on a real GPU.** Pixel shaders on the
+  GPU aren't done: the kernel would need their instructions, modifiers,
+  texture addressing and cube textures, in its Metal source too
+  ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)).
+- **The loads:** not done in this round; as recorded
+  [after the remedies](#the-gates-measurements-in-a-container-after-the-remedies).
+- **The whole set again** (`-gate`, sound on, about 12 minutes), beside
+  the container's after the first remedies (another day):
+
+  | Run | Frames a second, before and after | Median, 99th, worst (ms), after |
+  |---|---|---|
+  | `m1_austria01`, 640×480, all | 16.7, 25.6 | 39.4, 69.7, 117.8 |
+  | `m4_infiltrate05`, 640×480, all | 31.0, 50.1 | 19.6, 29.3, 44.3 |
+  | `m1_austria01`, no pixel shaders | 17.9, 27.0 | 37.2, 64.8, 131.7 |
+  | `m4_infiltrate05`, no pixel shaders | 30.1, 43.6 | 22.6, 30.2, 33.8 |
+  | `m1_austria01`, one texture | 16.0, 25.0 | 40.0, 64.7, 134.6 |
+  | `m4_infiltrate05`, one texture | 21.6, 21.2 | 50.4, 59.8, 104.0 |
+  | `m1_austria01`, 1024×768, all | 10.5, 13.1 | 74.7, 145.6, 173.5 |
+  | `m4_infiltrate05`, 1024×768, all | 19.2, 20.9 | 45.4, 74.0, 102.3 |
+  | `m1_austria01`, `-draw gpu` | 18.4, 8.7 | 113.5, 153.7, 178.4 |
+  | `m4_infiltrate05`, `-draw gpu` | 33.2, 17.2 | 55.5, 88.0, 96.3 |
+
+  The `-draw gpu` runs were on the draw threads before, with no GPU,
+  and on lavapipe now, so they aren't to be compared. Loads:
+  `m1_austria01` 23.5 seconds with native code for the blocks, 70.0
+  without; `m7_island03` 36.9 and 110.4. No underruns. `m1_austria01`'s
+  frame at 640×480 is now 22.5 ms of the game's code, 1.3 of vertices
+  and 10.3 waiting for the draw threads; its slowest, frame 71, is the
+  music's start, 83.2 ms of the game's code and 5.1 of other
+  stand-ins. On the reference machine, where its frame was the game's
+  code and then the drawing, the two now overlap; only a run there can
+  say how far that goes.

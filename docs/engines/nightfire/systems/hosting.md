@@ -267,7 +267,7 @@ The reasons:
   The container has no GPU; a software Vulkan device (Mesa's lavapipe,
   which draws on the processor) ran the same, with the same frames on
   the instruction clock, but says nothing of a GPU's speed
-  ([TESTING.md](../TESTING.md)).
+  ([TESTING.md](../TESTING.md#the-gates-measurements-in-a-container-round-2)).
   **Untested on a real GPU.**
 - **What it doesn't give yet** stops the run, saying what was asked for:
   the rest of the host block's functions, and the renderer's calls back

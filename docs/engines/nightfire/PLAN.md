@@ -159,6 +159,15 @@ Each phase ends with something that runs, is tested and is committed.
      frames, the game's code overlapping the drawing, and vertex and
      pixel shaders on the GPU; then the loads
      ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-after-the-remedies)).
+     **Those are made, but the loads and the GPU's pixel shaders:** the
+     worst frames' stand-ins named by `-slowest`, the file lookups among
+     them made cheaper; a windowed `Present` showing the frame before,
+     so the game's code runs beside the drawing; on the GPU, vertex
+     shaders on the draw threads, untested on a real GPU. In the
+     container `m1_austria01` went from 16.7 frames a second to 25.6,
+     `m4_infiltrate05` from 31.0 to 50.1
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-2)).
+     Next: the gate again on the reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
