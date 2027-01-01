@@ -18,6 +18,9 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/movement.md](systems/movement.md)). One walker did, round a
   tower in the third tutorial. The code followed says so; whether the
   original's does would show in its own third tutorial.
+- **The cut scenes' sound**, how loud it is and that it keeps to the picture
+  ([systems/cut-scenes.md](systems/cut-scenes.md)): nobody has listened to
+  one in the game.
 - **Games between players** ([systems/multiplayer.md](systems/multiplayer.md)):
   two copies of the original haven't been seen playing. Two hosted ones,
   on a network of their own, would show when an order is done, and what

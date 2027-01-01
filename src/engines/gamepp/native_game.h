@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/commands/landscape.h"
 #include "engines/gamepp/commands/models.h"
+#include "engines/gamepp/commands/movies.h"
 #include "engines/gamepp/commands/music.h"
 #include "engines/gamepp/commands/particles.h"
 #include "engines/gamepp/commands/pictures.h"
@@ -56,6 +57,8 @@ public:
     void leaveOthers();
     /** Plays its sound on a mixer, which has to outlast this, or on nothing; once started. */
     void setMixer(audio::Mixer *mixer);
+    /** Plays the cut scenes from now on, instead of passing over them; once started. */
+    void showMovies() { _movies->setShown(true); }
     /** All there is of a game being played, and back. A load that fails changes nothing. */
     ///@{
     std::vector<uint8_t> save();
@@ -86,6 +89,8 @@ public:
     const NetGame &netGame() const { return _session->game(); }
     const SoundEnvironment &sounds() const { return _sounds->environment(); }
     const Scene &scene() const { return *_scene; }
+    /** What's on the screen: the scene, or a cut scene over it. */
+    std::vector<SceneView> views() const;
     bool ended() const { return _machine->ended(); }
 
 private:
@@ -121,6 +126,7 @@ private:
     std::unique_ptr<ParticleCommands> _particles;
     std::unique_ptr<SoundCommands> _sounds;
     std::unique_ptr<MusicCommands> _music;
+    std::unique_ptr<MovieCommands> _movies;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<int32_t, 2> _point{};
     std::array<float, 2> _pushed{}; ///< Parts of a count that pushMouse() hasn't used.

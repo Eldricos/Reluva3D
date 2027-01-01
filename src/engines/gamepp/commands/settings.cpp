@@ -25,7 +25,6 @@ namespace {
 
 // The libraries, and their commands by group and number.
 constexpr uint32_t kText = 0x300;
-constexpr uint32_t kSmush = 0x335;
 constexpr uint32_t kSaveGame = 0x382;
 constexpr uint32_t kPlayer = 0x383;
 constexpr uint32_t kKeyboard = 0x398;
@@ -272,6 +271,7 @@ void SettingsCommands::addPlayers() {
     _machine.setCommand(kSaveGame, 0x14, [](ScriptCall &c) { *c.at(0) = 0; });
     _machine.setCommand(kSaveGame, 0x1e, [](ScriptCall &c) { c.machine.setString(c.at(0), ""); });
 }
+
 // Those that scripts call and the program does nothing for: their function
 // is an empty one (0x58c5e0), or there's none.
 void SettingsCommands::addEmpty() {
@@ -292,7 +292,6 @@ void SettingsCommands::addEmpty() {
     for (const auto &[library, number] : kEmpty)
         _machine.setCommand(library, number, [](ScriptCall &) {});
 }
-
 
 void SettingsCommands::addSystem() {
     _machine.setCommand(kSystem, 0xf, [this](ScriptCall &c) { _cursor = c.words.empty() ? -1 : int32_t(c.words[0]); });
@@ -323,13 +322,13 @@ void SettingsCommands::addSystem() {
         const auto found = std::find(_keyboard.begin(), _keyboard.end(), c.integer(0));
         *c.at(kPart) = found != _keyboard.end() ? uint32_t(found - _keyboard.begin()) : uint32_t(kNoKey);
     });
+
     // An option the game was started with, by its name: the makers' own.
     _machine.setCommand(kNetwork, 0x5a0064, [](ScriptCall &c) { c.machine.setString(c.at(0), ""); });
     _machine.setCommand(kNetwork, 0x6e0028, [](ScriptCall &c) {
         *c.at(kPart) = std::bit_cast<uint32_t>(maths::asin(std::clamp(c.number(0), -1.0f, 1.0f)));
     });
     addEmpty();
-
 
     // Whether it's the game itself, not run from its makers' editor.
     _machine.setCommand(kFocomSystem, 0x50, [](ScriptCall &c) { *c.at(0) = 1; });
@@ -343,12 +342,6 @@ void SettingsCommands::addSystem() {
     for (const uint32_t set : {0x78u, 0x7du, 0x82u})
         _machine.setCommand(kFocomSystem, set,
                             [this](ScriptCall &c) { _settings[c.words.empty() ? 0 : c.words[0]] = c.bits(1); });
-
-    const auto nothing = [](ScriptCall &) {};
-    _machine.setCommand(kSmush, 0xa, nothing);
-    _machine.setCommand(kSmush, 0x14, nothing);
-    _machine.setCommand(kSmush, 0x1e, [](ScriptCall &c) { *c.at(0) = 0; });
-    _machine.setCommand(kSmush, 0x28, nothing);
 }
 
 } // namespace reluva::gamepp

@@ -19,6 +19,7 @@ files):
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; what every PC of a game has, on two machines; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
+| `gamepp.unit.movies` | Cut scenes: when one is over, one that isn't there, the black above and below, the picture waiting for the sound |
 | `gamepp.unit.net_game` | Games between up to four PCs on a network that loses datagrams: found, joined, played in step, the host quitting and vanishing; damaged messages |
 | `gamepp.unit.particles` | Particles: how many come and where, how they move and go from stage to stage, what's drawn of them, and the scripts' commands |
 | `gamepp.unit.radar` | The radar: where places are on it, its layers, its units, and points between two stages |
@@ -54,7 +55,7 @@ for it; skipped without either. The records are in
 | `contents` | Every file whose contents are known read, and what they hold counted; every script listed, with its commands' names and without |
 | `media` | Every cut scene and all the music decoded: their lengths and a checksum of each. It needs the cut scenes, which an import has |
 | `viewer` | A checksum of the data viewer's pages |
-| `menus` | The game's own menus run from its scripts: what the main menu, a player made and a skirmish's settings show, what they came to that isn't done, and the player's file |
+| `menus` | The game's own menus run from its scripts: what the opening's fourth movie, the main menu, a player made and a skirmish's settings show, what they came to that isn't done, and the player's file |
 | `players` | Two PCs through the game's own screens into a battle, each giving an order: what both show, and that they're in step |
 | `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
@@ -70,7 +71,10 @@ seconds.
 - *Add Game...* with the install's folder: the game is listed as Star
   Wars: Force Commander, version 1.0, English, with its icon.
 - *Verify Game Files* passes; *Manual and Documents* opens all three.
-- Started, it shows the main menu. A player can be made with the keyboard,
+- Started, it shows four movies with their sound in step, and then the main
+  menu; Space passes over one of them, Esc over all. *View Introduction*
+  plays them again.
+- It shows the main menu. A player can be made with the keyboard,
   chosen and deleted; every screen opens and goes back; *Campaign*
   shows the first tutorial's orders. The player is still there the next time.
 - The first tutorial: each thing the captain asks for, done with the mouse

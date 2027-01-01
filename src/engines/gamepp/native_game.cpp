@@ -77,6 +77,9 @@ Error NativeGame::begin(const std::filesystem::path &saveFolder) {
     _particles = std::make_unique<ParticleCommands>(*_machine, *_scene);
     _sounds = std::make_unique<SoundCommands>(*_machine, *_files, *_settings);
     _music = std::make_unique<MusicCommands>(*_machine, *_files, *_settings);
+    _movies = std::make_unique<MovieCommands>(
+        *_machine, [files = _files](const std::string &name, auto &data) { return files->readMovie(name, data); },
+        *_settings);
     return Error::success();
 }
 
@@ -106,6 +109,7 @@ Error NativeGame::load(const std::vector<uint8_t> &game) {
     // What the player has chosen isn't the saved game's.
     loaded._settings->takeChoices(*_settings);
     loaded._session->setAccess(_session->access(), _session->data());
+    loaded._movies->setShown(_movies->isShown());
     loaded._owed = _owed;
     loaded._point = _point;
     loaded._pushed = _pushed;
@@ -168,6 +172,13 @@ void NativeGame::setMixer(audio::Mixer *mixer) {
     _mixer = mixer;
     _sounds->setMixer(mixer);
     _music->setMixer(mixer);
+    _movies->setMixer(mixer);
+}
+
+std::vector<SceneView> NativeGame::views() const {
+    if (_movies->isPlaying())
+        return {_movies->view()};
+    return _scene->views();
 }
 
 void NativeGame::run(uint32_t milliseconds) {
@@ -190,10 +201,13 @@ void NativeGame::step() {
     _pictures->clearUnused(_trees->instances());
     _particles->clearUnused();
     _units->clean();
+    _movies->step();
     saveOrLoad();
 }
 
 void NativeGame::draw() {
+    if (_movies->isPlaying())
+        return;
     constexpr auto kSteps = uint32_t(ScriptMachine::kStepsAFrame);
     const auto inFrame = float(_machine->steps() % kSteps);
     _machine->draw((inFrame + float(_owed) / 1000) / float(kSteps));

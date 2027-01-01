@@ -98,7 +98,7 @@ bool writePicture(NativeGame &game, const GameFiles &files, const std::string &p
     TextureStore textures(files);
     reluva::Surface screen;
     screen.create(kPictureW, kPictureH, reluva::PixelFormat::kRGBA32);
-    paint(screen, game.scene().views(), textures);
+    paint(screen, game.views(), textures);
     for (const std::string &name : textures.missing())
         std::fprintf(stderr, "no texture %s\n", name.c_str());
     const reluva::image::Image out{screen.w, screen.h, screen.pixels};
@@ -128,11 +128,14 @@ int cmdRun(int argc, char **argv) {
     size_t pcs = 1;
     std::vector<Action> actions;
     bool log = false;
+    bool movies = false;
     bool good = argc >= 4;
     for (int i = 4; i < argc && good; ++i) {
         const bool more = i + 1 < argc;
         if (std::strcmp(argv[i], "-log") == 0)
             log = true;
+        else if (std::strcmp(argv[i], "-movies") == 0)
+            movies = true;
         else if (std::strcmp(argv[i], "-png") == 0 && more)
             picture = argv[++i];
         else if (std::strcmp(argv[i], "-saves") == 0 && more)
@@ -146,7 +149,7 @@ int cmdRun(int argc, char **argv) {
     }
     if (!good) {
         std::fprintf(stderr, "usage: reluva-tool gamepp run <game folder> <frames> [-log] [-png file] [-saves folder] "
-                             "[-pcs n] [-do \"frame:click x,y\"]...\n");
+                             "[-pcs n] [-movies] [-do \"frame:click x,y\"]...\n");
         return 2;
     }
     GameFiles files;
@@ -156,6 +159,8 @@ int cmdRun(int argc, char **argv) {
     for (size_t pc = 1; pc <= pcs && !err; ++pc) {
         NativeGame &game = *games.emplace_back(std::make_unique<NativeGame>(files));
         err = game.start(*saves ? numbered(saves, pc) : saves);
+        if (!err && movies)
+            game.showMovies();
         if (!err && pcs > 1)
             game.setNetwork({[&](uint16_t port) { return network->open(port); }, nullptr});
     }
@@ -284,10 +289,12 @@ const Commands kCommands(
       "they're all in, or by its last part: each one's library, number, address in the game's "
       "program and how many lines have it, and whether Reluva does it",
       cmdCommands},
-     {"run", "<game folder> <frames> [-log] [-png file] [-saves folder] [-pcs n] [-do \"frame:click x,y\"]...",
+     {"run",
+      "<game folder> <frames> [-log] [-png file] [-saves folder] [-pcs n] [-movies] [-do \"frame:click x,y\"]...",
       "the game's scripts by themselves from their start: what they ask for that isn't done yet; "
       "-log gives every command they come to, -png what they show at the end, -saves is where the "
       "players and options are kept, and -do clicks, or rclicks with the right button, or with key 27 or type NAME uses the keyboard; "
+      "-movies shows the cut scenes, which are over at once otherwise, and "
       "-pcs is so many of them in one network, of which 2@frame:... is done to the second",
       cmdRun}});
 

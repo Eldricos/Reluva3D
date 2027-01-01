@@ -30,7 +30,6 @@ None yet.
   [PLAN.md](PLAN.md).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
-- **The opening movies aren't shown.**
 - **Chance falls otherwise.** The computer player's name in a skirmish is
   drawn with Reluva's own random numbers, not the program's.
 - **The 1.1 patch and other releases** are found by their files' names,

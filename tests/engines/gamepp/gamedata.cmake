@@ -22,7 +22,7 @@
 #             lengths (gamepp movies and music); it takes the cut scenes to
 #             be there, as in an import (setup leaves them on the CD)
 #   viewer    the data viewer's pages, a checksum of each (gamepp view)
-#   menus     the scripts run by Reluva: the main menu, a player made and
+#   menus     the scripts run by Reluva: the opening titles, the main menu, a player made and
 #             chosen, and the skirmish's settings; what each shows, what it
 #             came to that isn't done, and the saved player (gamepp run)
 #   players   a game between two copies of Reluva through the game's own
@@ -82,6 +82,10 @@ elseif(STEP STREQUAL "menus")
     # The opening titles are over by the 60th frame.
     set(player -do "60:click 192,152" -do "90:click 450,305" -do "115:type test" -do "120:click 575,425")
     set(skirmish -do "150:click 150,127" -do "180:click 575,425" -do "215:click 200,190")
+    # The opening's fourth movie, black above and below, after three ended with Space.
+    record_run(opening "objects" gamepp run "${game_dir}" 160 -movies -saves "${out}/none" -png "${out}/opening.png"
+               -do "40:key 32" -do "80:key 32" -do "120:key 32")
+    record_file(opening.shown "${out}/opening.png")
     record_run(main "objects" gamepp run "${game_dir}" 60 -saves "${out}/none" -png "${out}/main.png")
     record_file(main.shown "${out}/main.png")
     record_run(player "objects" gamepp run "${game_dir}" 145 -saves "${out}/saves" -png "${out}/player.png" ${player})

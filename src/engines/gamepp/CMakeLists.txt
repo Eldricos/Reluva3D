@@ -9,6 +9,7 @@ reluva_add_engine(gamepp
         commands/held.cpp
         commands/landscape.cpp
         commands/models.cpp
+        commands/movies.cpp
         commands/music.cpp
         commands/particles.cpp
         commands/pictures.cpp
@@ -95,6 +96,7 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/maps.cpp
         ${tests}/unit/model.cpp
         ${tests}/unit/models.cpp
+        ${tests}/unit/movies.cpp
         ${tests}/unit/music.cpp
         ${tests}/unit/net_game.cpp
         ${tests}/unit/particles.cpp
@@ -111,7 +113,7 @@ reluva_add_engine_tests(gamepp
         ${tests}/engine.cpp
     TOPICS
         unit.commands unit.detection unit.host unit.import unit.input unit.landscape unit.machine unit.maps unit.model unit.models
-        unit.music unit.net_game unit.particles unit.radar unit.rpk unit.saved_games unit.scene unit.script unit.shadows unit.sounds unit.text unit.trees
+        unit.movies unit.music unit.net_game unit.particles unit.radar unit.rpk unit.saved_games unit.scene unit.script unit.shadows unit.sounds unit.text unit.trees
         unit.units engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):

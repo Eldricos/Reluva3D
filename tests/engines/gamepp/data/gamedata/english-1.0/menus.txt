@@ -1,3 +1,5 @@
+opening: d14d8d8706e64d5e | 3 objects after 160 frames, 0 things not done
+opening.shown: f58fe58a2450a0e7
 main: 3b25272199d2328a | 25 objects after 60 frames, 0 things not done
 main.shown: 3f805fa2d06893bf
 player: dbfca0ee93658a1f | 25 objects after 145 frames, 0 things not done

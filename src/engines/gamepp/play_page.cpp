@@ -166,6 +166,7 @@ Error PlayPage::run() {
         if (Error err = _game.resume(std::stoi(_resume)))
             return err;
     }
+    _game.showMovies();
     _system.setWindowTitle("Star Wars: Force Commander");
 
     TextureStore textures(_files);
@@ -208,7 +209,7 @@ Error PlayPage::run() {
         _game.run(uint32_t(now - before));
         before = now;
         _system.setFocusPauseAllowed(!_game.isBetweenPeople());
-        const std::vector<SceneView> views = _game.scene().views();
+        const std::vector<SceneView> views = _game.views();
         if (scene) {
             if (failed = scene->draw(views); failed)
                 break;
