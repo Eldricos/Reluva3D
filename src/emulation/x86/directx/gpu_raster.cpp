@@ -274,6 +274,7 @@ GpuRaster::Resident *GpuRaster::find(const Surface *s) {
 }
 
 Error GpuRaster::sync(const Surface *s) {
+    takeLater();
     Resident *r = find(s);
     if (!r)
         return Error::success();
@@ -284,6 +285,7 @@ Error GpuRaster::sync(const Surface *s) {
 }
 
 bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
+    takeLater();
     Resident *r = find(&s);
     if (!r)
         return false;
@@ -318,6 +320,7 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
 
 bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, const Rect &to, bool keyed,
                      uint32_t keyLow, uint32_t keyHigh) {
+    takeLater();
     Resident *t = find(&dst);
     if (!t || &dst == &src || src.d.format != dst.d.format || from.width() != to.width() ||
         from.height() != to.height() || (dst.d.format.flags & kPfPaletteIndexed8))
@@ -368,6 +371,7 @@ Error GpuRaster::sync() {
 
 bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
                       const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue, uint32_t depthMask) {
+    takeLater();
     Resident *t = target ? resident(target) : nullptr;
     Resident *z = depth ? resident(depth) : nullptr;
     // A batch draws into a target: a depth buffer alone is cleared in its
@@ -511,7 +515,21 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
     return _lastStateAt;
 }
 
+void GpuRaster::addLater(Draw d, Later triangles) {
+    _later.emplace_back(std::move(d), std::move(triangles));
+}
+
+void GpuRaster::takeLater() {
+    if (_later.empty())
+        return;
+    std::vector<std::pair<Draw, Later>> later;
+    std::swap(later, _later);
+    for (const auto &[d, triangles] : later)
+        add(d, triangles());
+}
+
 void GpuRaster::add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
+    takeLater();
     if (triangles.empty())
         return;
     Resident *target = resident(d.target);
@@ -670,6 +688,7 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
 }
 
 Error GpuRaster::flush() {
+    takeLater();
     if (!pending())
         return Error::success();
     Resident &target = *_target;

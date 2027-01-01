@@ -502,6 +502,19 @@ does too.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
   the colour key, kept while their surfaces' versions don't change, and
   started again once it's 256 MB.
+- **Direct3D 8's vertex shaders** run on the draw threads, as without the
+  GPU: a triangle draw through one is shaded there, a share of 64
+  vertices at a time, and set up by the thread that shades its last
+  share; the GPU is given it (`GpuRaster::addLater`) when it's next asked
+  for anything (a draw, a clear, a fill, a copy, a flush or a surface
+  brought back), so each draw goes to it in its turn and the program
+  goes on while the threads shade. What's drawn is the same: 200 frames
+  of Nightfire's `m1_austria01` on the instruction clock gave the same
+  pixels' checksum before and after, on a software Vulkan device
+  (Mesa's lavapipe) in a Linux container, where the vertices on the
+  game's thread went from 14.4 to 1.2 ms a frame. Drawn on the CPU,
+  those of a vertex shader without the GPU, or the draw itself where the
+  GPU can't draw it, are shaded as before.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel

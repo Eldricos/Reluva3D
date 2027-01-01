@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -54,6 +55,15 @@ public:
      * waiting flushes them first.
      */
     void add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    /** Triangles being set up elsewhere (by the draw threads): waited for when they're wanted. */
+    using Later = std::function<const std::vector<std::array<ClipVertex, 3>> &()>;
+    /**
+     * Adds a draw whose triangles aren't set up yet: they're waited for
+     * and added, in turn, before anything else is done here, so the
+     * program goes on while they're set up. `d` holds what it draws with
+     * till then, as a draw queued for the draw threads does.
+     */
+    void addLater(Draw d, Later triangles);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
      * `color` (in its format) and of the depth buffer to `depthValue`, in
@@ -81,7 +91,7 @@ public:
      */
     bool fill(const Surface &s, const Rect &to, uint32_t value);
     /** Whether draws are waiting for flush(). */
-    bool pending() const { return !_bounds.empty(); }
+    bool pending() const { return !_bounds.empty() || !_later.empty(); }
     /** Sends what's waiting to the GPU; its pixels stay there. */
     Error flush();
     /** Flushes, then brings what the GPU drew back into the surfaces' memory. */
@@ -111,6 +121,8 @@ private:
         int drawnTop = 0;             // the rows the GPU drew since the last sync
         int drawnBottom = -1;
     };
+    // The draws addLater left, added: first in each public method.
+    void takeLater();
     const TextureSlot &textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Draw &d);
     void addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
@@ -146,6 +158,7 @@ private:
     std::vector<uint32_t> _texWords;
     uint32_t _texUploaded = 0; // words already on the GPU
     std::map<const DecodedTexture *, TextureSlot> _textures;
+    std::vector<std::pair<Draw, Later>> _later; // addLater's, in turn
 };
 
 } // namespace reluva::x86::dx

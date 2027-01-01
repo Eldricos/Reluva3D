@@ -1004,13 +1004,14 @@ void testVertexShaders(Threads threads) {
 
 // Vertices shaded as they were at the draw, though the program changes
 // them, the constants and the shader before they're drawn; many at once,
-// each its own, those the indices skip left out.
+// each its own, those the indices skip left out; on the draw threads,
+// and for the GPU by them too.
 void testShadedLater(Threads threads) {
     ShaderHarness h(threads);
     constexpr uint32_t kAcross = 6;
-    constexpr uint32_t kQuads = 24;
-    constexpr uint32_t kEach = 5; // four corners, then one no index takes
-    const auto colour = [](uint32_t quad) { return (quad * 10) << 16 | (255 - quad * 10) << 8 | (quad % 2) * 255; };
+    constexpr uint32_t kQuads = 60; // of 300 vertices: shared out on the GPU too
+    constexpr uint32_t kEach = 5;   // four corners, then one no index takes
+    const auto colour = [](uint32_t quad) { return (quad * 4) << 16 | (255 - quad * 4) << 8 | (quad % 2) * 255; };
     const auto middle = [&](uint32_t quad) {
         return std::pair{(quad % kAcross * 2 + 1) * 320 / kAcross, (quad / kAcross * 2 + 1) * 240 / (kQuads / kAcross)};
     };
@@ -1034,6 +1035,7 @@ void testShadedLater(Threads threads) {
                        joined(kPlace, {5, to(kColor, 0), of(kInput, 5), of(kConst, 0)})); // mul oD0, v5, c0
     CHECK(h.on(kSetVertexShader, {shader}) == 0);
     h.clear(0);
+    h.dx.measure();
     const uint32_t at = h.words(vertices);
     CHECK(h.on(kDrawIndexedPrimitiveUP, {4, 0, kQuads * kEach, kQuads * 2, h.words(pairs), kIndex16, at, 16}) == 0);
     for (uint32_t i = 0; i < vertices.size(); ++i)
@@ -1048,6 +1050,40 @@ void testShadedLater(Threads threads) {
         const auto [x, y] = middle(quad);
         CHECK(near(h.drawn(uint32_t(x), uint32_t(y)), colour(quad)));
     }
+    // Shaded by the draw threads, the GPU's draws too.
+    CHECK((h.dx.measures()->drawThreadNanoseconds > 0) == (threads != Threads::kOne));
+}
+
+// Draws through a vertex shader in turn with what follows them, where the
+// GPU is given them later (GpuRaster::addLater): a draw over one, a clear
+// after one, and a target read that the GPU hadn't drawn into before.
+void testInTurn(Threads threads) {
+    ShaderHarness h(threads);
+    const uint32_t shader = h.vertexShader({0x20000000u, part(0, 2), part(5, 4)},
+                                           joined(kPlace, {1, to(kColor, 0), of(kInput, 5)})); // mov oD0, v5
+    const auto shadedQuad = [&](uint32_t colour) {
+        CHECK(h.on(kSetVertexShader, {shader}) == 0);
+        std::vector<uint32_t> v;
+        for (const auto &[x, y] : {std::pair{-0.5f, 0.5f}, {0.5f, 0.5f}, {-0.5f, -0.5f}, {0.5f, -0.5f}}) {
+            for (const float p : {x, y, 0.5f})
+                v.push_back(bits(p));
+            v.push_back(colour);
+        }
+        CHECK(h.on(kDrawPrimitiveUP, {5, 2, h.words(v), 16}) == 0);
+    };
+    h.clear(0);
+    shadedQuad(0xffff0000u);
+    h.quad(300, 220, 340, 260, 0xff00ff00u);
+    CHECK(h.drawn(320, 240) == 0x00ff00 && h.drawn(200, 200) == 0xff0000);
+    shadedQuad(0xffff0000u);
+    h.clear(0x0000ff);
+    CHECK(h.drawn(320, 240) == 0x0000ff);
+    const uint32_t t = h.made(kCreateTexture, {64, 64, 1, 1, kX8R8G8B8, 0}); // a render target
+    CHECK(h.call(t, 15, {0, h.out}) == 0);
+    const uint32_t surface = h.cpu.read32(h.out);
+    CHECK(h.on(kSetRenderTarget, {surface, 0}) == 0);
+    shadedQuad(0xffff00ffu);
+    CHECK((h.pixel(surface, 32, 32) & 0xffffff) == 0xff00ff);
 }
 
 // What a shader's calls answer, and what's refused.
@@ -1785,6 +1821,7 @@ const test::Suite kSuite("common.unit.direct3d8",
                              {"instructions", onBoth<testInstructions>},
                              {"vertexshaders", onBoth<testVertexShaders>},
                              {"shaded later", onBoth<testShadedLater>},
+                             {"in turn", onBoth<testInTurn>},
                              {"shaderobjects", onBoth<testShaderObjects>},
                              {"pixelarithmetic", onBoth<testPixelArithmetic>},
                              {"pixeltextures", onBoth<testPixelTextures>},

@@ -1321,13 +1321,13 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
     const DirectX::DrawThreads mode = drawMode();
     std::vector<DrawQueue::Job> job;
     job.push_back({std::move(draw), std::move(triangles), area});
-    // Drawn here or on the GPU: after what's still queued for the threads
-    // (from before drawThreads changed), as it would be drawn there.
-    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu)
-        finishQueue();
+    // Drawn here: after what's still queued for the threads (from before
+    // drawThreads changed), as it would be drawn there. On the GPU, whose
+    // draws the threads only shade, in turn with those it's waiting for.
     if (mode == DirectX::DrawThreads::kGpu && drawOnGpu(job.front().draw, job.front().triangles))
         return;
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
+        finishQueue();
         DrawQueue::draw(job, mode);
         return;
     }
@@ -1377,6 +1377,10 @@ void Device::drawLateTriangles(uint32_t primitive, std::shared_ptr<const LateVer
     if (!count || std::any_of(order.begin(), order.end(), [count](uint32_t i) { return i >= count; }))
         return;
     const DirectX::DrawThreads mode = drawMode();
+    if (mode == DirectX::DrawThreads::kGpu && GpuRaster::canDraw(current()) && !capturing() && !_projected) {
+        drawLateOnGpu(primitive, std::move(late), std::move(order));
+        return;
+    }
     // Made here where the triangles are set up here, or the vertices are
     // changed before they are (those that came projected).
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu || capturing() || _projected) {
@@ -1398,6 +1402,31 @@ void Device::drawLateTriangles(uint32_t primitive, std::shared_ptr<const LateVer
     prims->late = std::move(late);
     const double area = double(prims->order.size()) * 64; // as drawTriangles guesses it
     _queue->push({current(), {}, area, {}, std::move(prims)});
+    target->touched();
+    if (depth)
+        depth->touched();
+}
+
+// For the GPU, a draw's vertices made on the draw threads, a share at a
+// time (Primitives), and its triangles set up by the last: the GPU takes
+// them, in turn, when it's next asked for anything (GpuRaster::addLater),
+// so the program goes on meanwhile, as it does while the draw threads
+// draw. Its jobs are the draw threads' only ones with the GPU.
+void Device::drawLateOnGpu(uint32_t primitive, std::shared_ptr<const LateVertices> late, std::vector<uint32_t> order) {
+    drawBatch();
+    if (!_queue)
+        _queue = std::make_shared<DrawQueue>(DirectX::DrawThreads::kAuto, drawThreadTime());
+    auto prims = std::make_shared<Primitives>();
+    prims->setup = setup();
+    prims->primitive = primitive;
+    prims->order = std::move(order);
+    prims->late = std::move(late);
+    // As drawTriangles guesses a triangle's pixels, to wake the threads
+    // for enough at a time.
+    const double area = double(prims->order.size()) * 64;
+    _queue->push({Draw{}, {}, area, [prims](int, int) { prims->triangles(); }});
+    gpu()->addLater(current(),
+                    [prims]() -> const std::vector<std::array<ClipVertex, 3>> & { return prims->triangles(); });
     target->touched();
     if (depth)
         depth->touched();

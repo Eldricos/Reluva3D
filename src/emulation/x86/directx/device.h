@@ -597,7 +597,7 @@ protected:
     /**
      * A triangle primitive (4 to 6) drawn as drawClipVertices draws it, its
      * vertices made by `late`: on the draw threads, shared out among them,
-     * where the draw is drawn there; else here, first.
+     * where the draw is drawn there or on the GPU; else here, first.
      * @param order Into them; nothing is drawn if one is past them.
      */
     void drawLateTriangles(uint32_t primitive, std::shared_ptr<const LateVertices> late, std::vector<uint32_t> order);
@@ -668,6 +668,8 @@ private:
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
     TriangleSetup setup() const;
+    // drawLateTriangles' for the GPU: its vertices made on the draw threads, its triangles taken later.
+    void drawLateOnGpu(uint32_t primitive, std::shared_ptr<const LateVertices> late, std::vector<uint32_t> order);
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
     bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
