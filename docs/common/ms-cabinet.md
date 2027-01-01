@@ -49,4 +49,5 @@ then added the same way.
 
 ## Used by
 
-- No game yet.
+- **`gamepp`**: Force Commander's 1.1 update
+  ([update.md](../engines/gamepp/formats/update.md)).

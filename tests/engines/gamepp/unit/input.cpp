@@ -181,6 +181,19 @@ void testActions(const std::filesystem::path &) {
     CHECK(bound.push() == (std::array<float, 2>{-1, 0}));
 }
 
-const reluva::test::Suite
-    kSuite("gamepp.unit.input",
-           {{"actions", testActions}, {"keyboard", testKeyboard}, {"mouse", testMouse}, {"keys", testKeys}});
+// A saved game goes on with the files it was made with, and not with an update's.
+void testOtherFiles(const std::filesystem::path &dir) {
+    Played p(dir);
+    const std::vector<uint8_t> saved = p.game.save();
+    CHECK(!p.game.load(saved));
+    const std::vector<uint8_t> update = makeRpk({{"New/a.txt", "new"}});
+    writeMadeUp(dir, {{kPatchArchive, std::string(update.begin(), update.end())}});
+    Played updated(dir);
+    CHECK(updated.game.load(saved).message == "The saved game is from another version of the game");
+}
+
+const reluva::test::Suite kSuite("gamepp.unit.input", {{"actions", testActions},
+                                                       {"keyboard", testKeyboard},
+                                                       {"mouse", testMouse},
+                                                       {"keys", testKeys},
+                                                       {"other files", testOtherFiles}});

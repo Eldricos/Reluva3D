@@ -40,6 +40,7 @@ reluva_add_engine(gamepp
         net/link.cpp
         net/net_game.cpp
         pages/picture.cpp
+        patch.cpp
         play_page.cpp
         scene/draw.cpp
         scene/paint.cpp

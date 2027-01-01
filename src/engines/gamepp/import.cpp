@@ -5,11 +5,15 @@
 
 #include "common/fs.h"
 #include "common/iso9660.h"
+#include "common/text.h"
 #include "engines/gamepp/detection.h"
+#include "engines/gamepp/patch.h"
 
 #include <algorithm>
 #include <iterator>
+#include <memory>
 #include <system_error>
+#include <utility>
 
 namespace reluva::gamepp {
 
@@ -62,6 +66,26 @@ bool addSource(ImportPlan &plan, const stdfs::path &source, size_t &added) {
     return found;
 }
 
+// Puts the 1.1 update's files over the plan's own.
+Error addUpdate(ImportPlan &plan, const stdfs::path &file) {
+    std::vector<CabinetFile> files;
+    if (Error err = readUpdate(file, plan.game.language, files))
+        return err;
+    for (CabinetFile &f : files) {
+        ImportPlan::File made(file, f.name, f.data.size());
+        made.contents = std::make_shared<const std::vector<uint8_t>>(std::move(f.data));
+        const auto at = std::find_if(plan.files.begin(), plan.files.end(),
+                                     [&](const ImportPlan::File &p) { return text::equalsIgnoreCase(p.to, made.to); });
+        if (at == plan.files.end()) {
+            plan.files.push_back(std::move(made));
+        } else {
+            made.to = at->to;
+            *at = std::move(made);
+        }
+    }
+    return Error::success();
+}
+
 // Says which release the plan's files are and what they lack.
 void describe(ImportPlan &plan, const std::string &engineId) {
     const FileLookup files = importLookup(plan);
@@ -78,7 +102,11 @@ void describe(ImportPlan &plan, const std::string &engineId) {
     plan.notes.clear();
     if (plan.incomplete.empty() && !missing.empty())
         plan.notes.push_back("Without the game's " + missing + ", which the second CD has." + how);
-    plan.addPatchLabel.clear();
+    const bool updated = files(kPatchArchive).has_value();
+    if (updated)
+        plan.notes.push_back("With the 1.1 update.");
+    plan.addPatchLabel = updated || !files(kProgram) ? "" : "Add 1.1 Update...";
+    plan.addPatchTooltip = "LucasArts' update, FocomUpdate1_1.exe: for playing with others who have it";
     plan.addFolderLabel = plan.incomplete.empty() && missing.empty() ? "" : "Add Other Disc...";
     plan.addFolderTooltip = "The game's other CD, a copy of it, or the folder with its image";
 }
@@ -96,6 +124,18 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::pat
 
 bool addToImport(ImportPlan &plan, const stdfs::path &source, std::string &message) {
     size_t added = 0;
+    std::error_code ec;
+    if (stdfs::is_regular_file(source, ec) && text::equalsIgnoreCase(source.extension().string(), ".exe")) {
+        const bool alone = plan.files.empty();
+        if (Error err = addUpdate(plan, source)) {
+            message = err.message;
+            return false;
+        }
+        // For a game in the library already, they're all there is to the plan.
+        if (!alone)
+            describe(plan, plan.game.engineId);
+        return true;
+    }
     if (!addSource(plan, source, added)) {
         message = "none of Force Commander's CDs, nor a copy or an image of one";
         return false;

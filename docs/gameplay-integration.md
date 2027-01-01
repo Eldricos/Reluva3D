@@ -2311,7 +2311,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   CDs, their copies or images, or an install, and the cut scenes setup
   leaves on the second CD. The plan is incomplete until it has the program
   and data of the first CD and the speech of the second; an install alone
-  is complete, and its note asks for the cut scenes
+  is complete, and its note asks for the cut scenes. The 1.1 update can be
+  added from its own program, here or by *Apply Patch...*
   ([game-files.md](engines/gamepp/systems/game-files.md)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a

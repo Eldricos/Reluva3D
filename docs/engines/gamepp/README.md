@@ -10,12 +10,12 @@ its program calls Ronin's engine, which runs the game from its own scripts
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials and skirmishes play to their end, and up to 4 people can play each other; 18 of its campaigns' 21 missions have been won by a program with help, none yet by a person |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0, and 1.1 (LucasArts' update); any other by its files' names, as an unknown release | Recognised and imported; its tutorials and skirmishes play to their end, and up to 4 people can play each other; 18 of its campaigns' 21 missions have been won by a program with help, none yet by a person |
 
 ## Where it stands
 
-It recognises an install of the English 1.0 release, imports the game from
-its two CDs, checks its files, and shows its details, icon and documents
+It recognises an install of the English 1.0 and 1.1 releases, imports the
+game from its two CDs, with the 1.1 update if it's given, checks its files, and shows its details, icon and documents
 in the launcher ([systems/game-files.md](systems/game-files.md)).
 
 Started, it runs the game's front end from the game's own scripts
@@ -77,7 +77,7 @@ hand.
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts), [rto.md](formats/rto.md) (models), [rta.md](formats/rta.md) (animations), [maps.md](formats/maps.md) (landscapes), [fnt.md](formats/fnt.md) (fonts), [gtx.md](formats/gtx.md) (texts), [pro.md](formats/pro.md) (properties), [sfe.md](formats/sfe.md) (players and options) |
+| [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts), [rto.md](formats/rto.md) (models), [rta.md](formats/rta.md) (animations), [maps.md](formats/maps.md) (landscapes), [fnt.md](formats/fnt.md) (fonts), [gtx.md](formats/gtx.md) (texts), [pro.md](formats/pro.md) (properties), [sfe.md](formats/sfe.md) (players and options), [update.md](formats/update.md) (the 1.1 update) |
 | [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [scene.md](systems/scene.md) (what it shows), [landscape.md](systems/landscape.md) (the ground and the sky), [units.md](systems/units.md) (whose units are where and what they see), [movement.md](systems/movement.md) (how they move), [controls.md](systems/controls.md) (the mouse and the keys), [radar.md](systems/radar.md) (the radar), [shadows.md](systems/shadows.md) (what's under units), [particles.md](systems/particles.md) (smoke, dust and sparks), [sound.md](systems/sound.md) (sound effects and speech), [music.md](systems/music.md) (the music), [cut-scenes.md](systems/cut-scenes.md) (the movies), [mission-commands.md](systems/mission-commands.md) (what the scripts call, and what isn't done), [saved-games.md](systems/saved-games.md) (saving and loading), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

@@ -65,6 +65,23 @@ void testRead(const std::filesystem::path &tmp) {
     CHECK(!rpk.open(tmp / "test.rpk") && !rpk.read("A/x", out) && out == bytesOf("first"));
 }
 
+void testOver(const std::filesystem::path &tmp) {
+    CHECK(writeFile(tmp / "main.rpk", test::makeRpk({{"A/x", "old"}, {"A/y", "kept"}})));
+    CHECK(writeFile(tmp / "over.rpk", test::makeRpk({{"a/X", "the new"}, {"B/z", "added"}, {"b/Z", "second"}})));
+    RpkArchive rpk;
+    RpkArchive over;
+    CHECK(!rpk.open(tmp / "main.rpk") && !over.open(tmp / "over.rpk"));
+    rpk.putOver(over);
+    std::string all;
+    for (const std::string &name : rpk.list()) {
+        std::vector<uint8_t> out;
+        CHECK(!rpk.read(name, out));
+        all += name + "=" + std::string(out.begin(), out.end()) + ";";
+    }
+    CHECK(all == "A/x=the new;A/y=kept;B/z=added;" && rpk.describe() == "main.rpk");
+    CHECK(rpk.entries()[0].size == 7);
+}
+
 void testBad(const std::filesystem::path &tmp) {
     const std::vector<uint8_t> whole = test::makeRpk({{"A/B/c.txt", "text"}});
     CHECK(problem(tmp, whole).empty());
@@ -109,5 +126,5 @@ void testDamaged(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.rpk",
-                                        {{"read", testRead}, {"bad", testBad}, {"damaged", testDamaged}});
+static const reluva::test::Suite
+    kSuite("gamepp.unit.rpk", {{"read", testRead}, {"over", testOver}, {"bad", testBad}, {"damaged", testDamaged}});

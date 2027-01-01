@@ -1,12 +1,13 @@
 # Game++: archives (`.rpk`)
 
-> **Status:** decoded · **Code:** `src/engines/gamepp/formats/rpk.cpp` · **Checked on:** US retail 1.0, both of its archives · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/gamepp/formats/rpk.cpp` · **Checked on:** US retail 1.0, both of its archives, and the 1.1 update's · **Confidence:** confirmed unless marked
 
 ## Overview
 
 The game's data is in two archives in `Resource/forcecommand/`:
 `forcecommand.rpk` (9,554 files in 2,025 folders) and `Voice Lines.rpk`
-(3,421 sounds in one). Their files aren't compressed.
+(3,421 sounds in one). The 1.1 update adds `fcv1p1.rpk` (633 files). Their
+files aren't compressed.
 
 ## Layout
 
@@ -52,7 +53,9 @@ file. Neither of the game's does.
 - **Several archives are one set of files.** The program opens every
   `.rpk` in its folders and joins their directories. A file whose folder
   and name are there already is passed over (0x544867), so the first one
-  read is the one used.
+  read is the one used. `Focom.ini`'s lines are done in turn: `RPKFile`
+  (0x5007f7) opens one archive, `RPKDir` (0x500872) a folder's. The 1.1
+  update puts its `RPKFile` first, so its files are used.
 
 ## In Reluva
 
@@ -62,6 +65,7 @@ file. Neither of the game's does.
   directory is whole: every file inside it, every folder leading to the
   top. The program needs less, but a copy cut short is told by it. That's
   what Verify Game Files goes by.
+- **`putOver`** lays the update's archive over the main one.
 - `reluva-tool gamepp rpk` lists an archive, `-check` reads all of it, and
   `extract` takes files out.
 
@@ -83,5 +87,5 @@ file. Neither of the game's does.
 
 ## Open questions
 
-- Which archive the program reads first, and whether files loose in its
+- Which of a folder's archives the program reads first, and whether files loose in its
   folders come before both.

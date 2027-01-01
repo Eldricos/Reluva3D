@@ -30,6 +30,7 @@ void testUnknownRelease(const std::filesystem::path &tmp) {
     CHECK(found[0].description.find("unknown release") != std::string::npos);
     const GameTitleInfo title = engine().titleInfo("forcecommander", tmp);
     CHECK(title.name == "Star Wars: Force Commander" && title.version.empty());
+    CHECK(engine().addons("forcecommander", tmp).patch == AddonStatus::kUnsupported);
 }
 
 // Neither CD has all an install does, so neither is taken for one.

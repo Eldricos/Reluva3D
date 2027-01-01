@@ -21,7 +21,7 @@ namespace {
 
 constexpr uint32_t kSaveGame = 0x382;
 constexpr uint32_t kMagic = 0x47534647; // "GFSG"
-constexpr uint32_t kVersion = 2;        // another one's games can't be read
+constexpr uint32_t kVersion = 3;        // another one's games can't be read
 constexpr uint32_t kLongestName = 256;
 
 bool readHeader(ReadStream &in, std::string &name) {

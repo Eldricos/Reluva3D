@@ -10,6 +10,7 @@
 #include "common/log.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "common/zip.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/formats/keyboard.h"
 #include "engines/gamepp/formats/text.h"
@@ -53,6 +54,12 @@ Error GameFiles::open(const std::filesystem::path &gameFolder) {
         return Error::fail(std::string(kMainArchive) + " isn't there");
     if (Error err = _main.open(*main))
         return Error::fail(std::string(kMainArchive) + " " + err.message);
+    if (const auto patch = fs::findFile(gameFolder, kPatchArchive)) {
+        RpkArchive over;
+        if (Error err = over.open(*patch))
+            return Error::fail(std::string(kPatchArchive) + " " + err.message);
+        _main.putOver(over);
+    }
     const auto speech = fs::findFile(gameFolder, kSpeechArchive);
     if (speech)
         if (Error err = _speech.open(*speech))
@@ -61,6 +68,15 @@ Error GameFiles::open(const std::filesystem::path &gameFolder) {
     _movies = filesIn(gameFolder, kMovies, ".znm");
     _music = filesIn(gameFolder, kMusic, ".imu");
     return Error::success();
+}
+
+uint32_t GameFiles::number() const {
+    uint32_t number = 0;
+    for (const RpkArchive::Entry &e : _main.entries()) {
+        number = crc32(reinterpret_cast<const uint8_t *>(e.name.data()), e.name.size(), number);
+        number = (number << 1 | number >> 31) ^ e.size;
+    }
+    return number;
 }
 
 Error GameFiles::readMovie(const std::string &name, std::vector<uint8_t> &data) const {

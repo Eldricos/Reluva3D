@@ -24,7 +24,7 @@ public:
     /** Opens an install's or an import's archives (detection.h). The one with the speech may be missing. */
     Error open(const std::filesystem::path &gameFolder);
 
-    /** Forcecommand.rpk: everything but the speech. */
+    /** Forcecommand.rpk, with the 1.1 update's files if it's there: everything but the speech. */
     const RpkArchive &main() const { return _main; }
     /** Voice Lines.rpk; empty if it isn't there. */
     const RpkArchive &speech() const { return _speech; }
@@ -57,6 +57,8 @@ public:
     std::vector<int32_t> keyboard() const;
     /** The project's enumerations, which its scripts' lines give by number. */
     std::map<uint32_t, ScriptWords::Enumeration> enumerations() const;
+    /** A number for the main archive's files, by their names and sizes: with others, the scripts run otherwise. */
+    uint32_t number() const;
 
 private:
     std::filesystem::path _folder;

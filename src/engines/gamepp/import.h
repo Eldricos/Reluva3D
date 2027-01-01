@@ -22,7 +22,8 @@ namespace reluva::gamepp {
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source);
 
 /**
- * Adds the other CD, or an install, to a plan, from any `source` planImport takes.
+ * Adds the other CD, or an install, to a plan, from any `source` planImport
+ * takes; or the 1.1 update's files, from its FocomUpdate1_1.exe.
  * @return False, with why in `message`, if there's nothing of the game in
  * `source`, or nothing the plan hasn't got.
  */

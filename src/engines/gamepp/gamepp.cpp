@@ -5,6 +5,7 @@
 // (what the launcher knows of it and of the game) and its Engine, which
 // plays it from its own scripts (docs/engines/gamepp/PLAN.md).
 
+#include "common/fs.h"
 #include "engines/engine.h"
 #include "engines/gamepp/commands/saved_games.h"
 #include "engines/gamepp/controls.h"
@@ -54,17 +55,28 @@ public:
         return gameId == kGameId ? gamepp::missingContent(dir) : std::string();
     }
 
+    // One by the game's own setup has settings that name its archives, which its own updater has to add to.
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameAddons out;
+        const std::string version = gameId == kGameId ? knownVersion(dir) : "";
+        if (version == "1.1")
+            out.patch = AddonStatus::kInstalled;
+        else if (version == "1.0" && !fs::findFile(dir, "Resource/Focom.ini"))
+            out.patch = AddonStatus::kAvailable;
+        return out;
+    }
+
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)
             return MetaEngine::verifyGameFiles(gameId, dir);
         return verifyFiles(dir, gameFileChecks(dir));
     }
 
-    // The language comes from detection; only 1.0 is known by its files.
+    // The language comes from detection; the version is known by its files.
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)
             return {};
-        return {"Star Wars: Force Commander", "", knownRelease(dir) ? "1.0" : "", ""};
+        return {"Star Wars: Force Commander", "", knownVersion(dir), ""};
     }
 
     // The game's own icon before its launcher's.

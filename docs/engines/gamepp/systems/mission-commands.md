@@ -1,6 +1,6 @@
 # Game++: what the scripts call
 
-> **Status:** done · **Code:** `src/engines/gamepp/tools/scripts.cpp` · **Checked on:** US retail 1.0, all its scripts · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/gamepp/tools/scripts.cpp` · **Checked on:** US retail 1.0 and 1.1, all their scripts · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -20,6 +20,9 @@ come up in a mission, a skirmish or a menu.
 | `0x380` System | 0x5 0x5cd260, 0x6 0x5cd270, 0x7 0x5cd280, 0x3c 0x5cda30 | Notes on the memory used, and an optimiser's setting |
 | `0x3ac` RE3D | 0x50020 0x5af1b0, 0x50032 0x5af890 | A camera to look for faults with, and copying a stage, which no script gets to |
 | `0x1bc` Sky, an operator | 0x11b | The program has no function for it, so its six lines do nothing |
+
+1.1's scripts come to the same numbers: one command is gone, and one is
+new, for which the program has no function.
 
 Ten more commands are called that the program does nothing for: their
 function is an empty one it shares (0x58c5e0), or there's none. Reluva

@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -19,23 +20,56 @@ namespace reluva::gamepp {
 
 namespace {
 
-// focom.exe 1.0: entries of its classes' tables of functions, and what's
-// in each.
+// Entries of the program's classes' tables of functions, and what's in each.
 struct Entry {
     uint32_t address;
     uint32_t function;
 };
-constexpr Entry kSetOperator = {0x7d49b0, 0x6c6c40};   // GamePPSysLibraryOp: an operator's function
-constexpr Entry kNameOperator = {0x7d5220, 0x6d3910};  // GamePPVisLibraryOp: its name
-constexpr Entry kSetCommand = {0x7cf3e0, 0x596040};    // GamePPGlobalSysArgumentSubFunc: a command's function
-constexpr Entry kNameCommand = {0x7cf460, 0x596830};   // GamePPGlobalVisArgumentSubFunc: its name
-constexpr Entry kNameGroup = {0x7cf46c, 0x596380};     // The same: a group's name
-constexpr Entry kGiveFunctions = {0x7c4c30, 0x6fdd60}; // GamePPSysLibraryProc: its list of functions
-constexpr Entry kGiveNames = {0x7c506c, 0x6fdd70};     // GamePPVisLibraryProc: its list of names
+constexpr size_t kNameLibrarySize = 7;
+struct Release {
+    Entry setOperator;    // GamePPSysLibraryOp: an operator's function
+    Entry nameOperator;   // GamePPVisLibraryOp: its name
+    Entry setCommand;     // GamePPGlobalSysArgumentSubFunc: a command's function
+    Entry nameCommand;    // GamePPGlobalVisArgumentSubFunc: its name
+    Entry nameGroup;      // The same: a group's name
+    Entry giveFunctions;  // GamePPSysLibraryProc: its list of functions
+    Entry giveNames;      // GamePPVisLibraryProc: its list of names
+    uint32_t nameLibrary; // GamePPSysLibraryDefer's constructor, and its first two instructions
+    std::array<uint8_t, kNameLibrarySize> nameLibraryStart;
+};
+constexpr std::array<Release, 2> kReleases = {{
+    // 1.0
+    {{0x7d49b0, 0x6c6c40},
+     {0x7d5220, 0x6d3910},
+     {0x7cf3e0, 0x596040},
+     {0x7cf460, 0x596830},
+     {0x7cf46c, 0x596380},
+     {0x7c4c30, 0x6fdd60},
+     {0x7c506c, 0x6fdd70},
+     0x517af0,
+     {0x6a, 0xff, 0x68, 0x7e, 0x6e, 0x79, 0x00}},
+    // 1.1
+    {{0x7d49c0, 0x6c73f0},
+     {0x7d5230, 0x6d40c0},
+     {0x7cf3f8, 0x596a10},
+     {0x7cf478, 0x597200},
+     {0x7cf484, 0x596d50},
+     {0x7c4c30, 0x6fe470},
+     {0x7c506c, 0x69c5d0},
+     0x5179b0,
+     {0x6a, 0xff, 0x68, 0x6e, 0x79, 0x79, 0x00}},
+}};
 
-// GamePPSysLibraryDefer's constructor, and its first two instructions.
-constexpr uint32_t kNameLibrary = 0x517af0;
-constexpr std::array<uint8_t, 7> kNameLibraryStart = {0x6a, 0xff, 0x68, 0x7e, 0x6e, 0x79, 0x00};
+bool isRelease(x86::Cpu &cpu, const Release &r) {
+    for (const Entry &e :
+         {r.setOperator, r.nameOperator, r.setCommand, r.nameCommand, r.nameGroup, r.giveFunctions, r.giveNames})
+        if (!cpu.valid(e.address, 4) || cpu.read32(e.address) != e.function)
+            return false;
+    for (uint32_t i = 0; i < kNameLibrarySize; ++i)
+        if (cpu.read8(r.nameLibrary + i) != r.nameLibraryStart[i])
+            return false;
+    return true;
+}
 
 constexpr uint32_t kIdOffset = 8; // of a library's id, in the classes that have one
 
@@ -121,14 +155,10 @@ void ScriptCommands::giveList(uint32_t list, uint32_t library) {
 
 Error ScriptCommands::attach() {
     x86::Cpu &cpu = _game.cpu();
-    bool known = true;
-    for (const Entry &e :
-         {kSetOperator, kNameOperator, kSetCommand, kNameCommand, kNameGroup, kGiveFunctions, kGiveNames})
-        known = known && cpu.valid(e.address, 4) && cpu.read32(e.address) == e.function;
-    for (uint32_t i = 0; known && i < kNameLibraryStart.size(); ++i)
-        known = cpu.read8(kNameLibrary + i) == kNameLibraryStart[i];
-    if (!known)
-        return Error::fail("the script commands are only known in focom.exe 1.0");
+    const auto release =
+        std::find_if(kReleases.begin(), kReleases.end(), [&](const Release &r) { return isRelease(cpu, r); });
+    if (release == kReleases.end())
+        return Error::fail("the script commands are only known in focom.exe 1.0 and 1.1");
 
     // The natives are entered as the functions they stand before: argument
     // 0 is the return address.
@@ -152,49 +182,48 @@ Error ScriptCommands::attach() {
         }
         return 4u;
     });
-    before(kSetOperator.address, "set operator", [this](x86::Cpu &c) {
+    before(release->setOperator.address, "set operator", [this](x86::Cpu &c) {
         const uint32_t library = c.read32(self(c) + kIdOffset);
         _libraries[library].operators[c.arg(1)].address = c.arg(2);
         wrap({true, library, c.arg(1)}, c, 2);
         return 0u;
     });
-    before(kNameOperator.address, "name operator", [this](x86::Cpu &c) {
+    before(release->nameOperator.address, "name operator", [this](x86::Cpu &c) {
         _libraries[c.read32(self(c) + kIdOffset)].operators[c.arg(1)].name = c.string(c.arg(2));
         return 0u;
     });
-    before(kSetCommand.address, "set command", [this](x86::Cpu &c) {
+    before(release->setCommand.address, "set command", [this](x86::Cpu &c) {
         const uint32_t number = c.arg(1) << 16 | (c.arg(2) & 0xffff);
         ofList(self(c)).commands[number].address = c.arg(3);
         wrap({false, self(c), number}, c, 3);
         return 0u;
     });
-    before(kNameCommand.address, "name command", [this](x86::Cpu &c) {
+    before(release->nameCommand.address, "name command", [this](x86::Cpu &c) {
         ofList(self(c)).commands[c.arg(1) << 16 | (c.arg(2) & 0xffff)].name = c.string(c.arg(3));
         return 0u;
     });
-    before(kNameGroup.address, "name group", [this](x86::Cpu &c) {
+    before(release->nameGroup.address, "name group", [this](x86::Cpu &c) {
         if (c.arg(2))
             ofList(self(c)).groups[c.arg(1)] = c.string(c.arg(2));
         return 0u;
     });
-    for (const Entry &e : {kGiveFunctions, kGiveNames})
+    for (const Entry &e : {release->giveFunctions, release->giveNames})
         before(e.address, "give list", [this](x86::Cpu &c) {
             giveList(c.arg(1), c.read32(self(c) + kIdOffset));
             return 0u;
         });
 
-    const uint32_t start = code(uint32_t(kNameLibraryStart.size()) + 5);
-    for (uint32_t i = 0; i < kNameLibraryStart.size(); ++i)
-        cpu.write8(start + i, kNameLibraryStart[i]);
-    writeBranch(cpu, start + uint32_t(kNameLibraryStart.size()), kJump,
-                kNameLibrary + uint32_t(kNameLibraryStart.size()));
+    const uint32_t start = code(uint32_t(kNameLibrarySize) + 5);
+    for (uint32_t i = 0; i < kNameLibrarySize; ++i)
+        cpu.write8(start + i, release->nameLibraryStart[i]);
+    writeBranch(cpu, start + uint32_t(kNameLibrarySize), kJump, release->nameLibrary + uint32_t(kNameLibrarySize));
     const uint32_t named = code(10);
     writeBranch(cpu, named, kCall, cpu.addNative("gamepp!name library", [this](x86::Cpu &c) {
         _libraries[c.arg(2)].name = c.string(c.arg(3));
         return 0u;
     }));
     writeBranch(cpu, named + 5, kJump, start);
-    writeBranch(cpu, kNameLibrary, kJump, named);
+    writeBranch(cpu, release->nameLibrary, kJump, named);
     return Error::success();
 }
 

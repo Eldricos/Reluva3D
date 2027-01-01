@@ -24,6 +24,8 @@ inline constexpr const char *kProgram = "Resource/focom.exe";
 inline constexpr const char *kMainArchive = "Resource/forcecommand/forcecommand.rpk";
 inline constexpr const char *kSpeechArchive = "Resource/forcecommand/Voice Lines.rpk";
 ///@}
+/** What the 1.1 update adds: files of the main archive's that are used instead of those there. */
+inline constexpr const char *kPatchArchive = "Resource/forcecommand/fcv1p1.rpk";
 
 /**
  * The release of Force Commander whose files `files` finds: one known by
@@ -32,10 +34,10 @@ inline constexpr const char *kSpeechArchive = "Resource/forcecommand/Voice Lines
  */
 std::vector<DetectedGame> detectGame(const std::string &engineId, const FileLookup &files);
 
-/** Whether `dir` holds a release known by its files' hashes. */
-bool knownRelease(const std::filesystem::path &dir);
+/** The version of the game in `dir`, "1.0" or "1.1"; empty if it isn't a release known by its files' hashes. */
+std::string knownVersion(const std::filesystem::path &dir);
 
-/** The files the game in `dir` needs: its program and its two archives, which must be whole. */
+/** The files the game in `dir` needs: its program and its archives, which must be whole. */
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 /**

@@ -13,7 +13,7 @@
 #
 # Each step runs reluva-tool on the game:
 #   release   what the game is (detect)
-#   archives  every file in both archives read, each kind as a checksum of
+#   archives  every file in its archives read, each kind as a checksum of
 #             its names and contents (gamepp rpk -check)
 #   contents  every file whose contents are known read, and what they hold
 #             counted (gamepp data); every script listed as text, without
@@ -33,8 +33,8 @@
 #             call (gamepp host -commands)
 # A command that fails fails the step. The records, in
 # tests/engines/gamepp/data/gamedata/<release>/<step>.txt, hold only counts
-# and checksums. Records so far: english-1.0 (the US retail CDs, made on
-# Linux).
+# and checksums. Records so far: english-1.0 (the US retail CDs) and
+# english-1.1 (the same with the update), made on Linux.
 #
 # Environment: RELUVA_FORCECOMMANDER, the game's folder; and those of the
 # shared helpers (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
@@ -59,6 +59,9 @@ elseif(STEP STREQUAL "archives")
     set(archives "${game_dir}/Resource/forcecommand")
     record_run(data "files in" gamepp rpk "${archives}/forcecommand.rpk" -check)
     record_run(speech "files in" gamepp rpk "${archives}/Voice Lines.rpk" -check)
+    if(EXISTS "${archives}/fcv1p1.rpk")
+        record_run(update "files in" gamepp rpk "${archives}/fcv1p1.rpk" -check)
+    endif()
 elseif(STEP STREQUAL "contents")
     record_run(files "read" gamepp data "${game_dir}")
     record_run(scripts "lines" gamepp script "${game_dir}" -all -numbers)

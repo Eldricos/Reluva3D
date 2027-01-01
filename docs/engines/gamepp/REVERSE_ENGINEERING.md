@@ -18,7 +18,8 @@ extended. The facts themselves are on their pages, each with its source.
 - **The game's files:** both CDs of the US retail release, 1.0, and an
   install made from them.
 - **The executable:** that release's `focom.exe`, for its imports, its
-  text, its class names and the commands it registers.
+  text, its class names and the commands it registers; and the 1.1
+  update's program, for how it holds its files.
 - **Published write-ups:** MultimediaWiki's pages on SMUSH and VIMA, for
   what the cut scenes and music are.
 - **Not used:** any other program's source. The original has been seen

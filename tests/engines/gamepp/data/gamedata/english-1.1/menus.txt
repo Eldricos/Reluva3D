@@ -1,0 +1,9 @@
+opening: d14d8d8706e64d5e | 3 objects after 160 frames, 0 things not done
+opening.shown: f58fe58a2450a0e7
+main: 3b25272199d2328a | 25 objects after 60 frames, 0 things not done
+main.shown: 3f805fa2d06893bf
+player: dbfca0ee93658a1f | 25 objects after 145 frames, 0 things not done
+player.shown: c8731f861aa73bf0
+player.saved: 20669dfa76bdb6b6
+skirmish: c41ce85fab2b12b8 | 27 objects after 260 frames, 0 things not done
+skirmish.shown: c0383095bed9161c

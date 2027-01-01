@@ -32,7 +32,7 @@ None yet.
   triangles, which also makes them fade more evenly into the fog.
 - **Chance falls otherwise.** The computer player's name in a skirmish is
   drawn with Reluva's own random numbers, not the program's.
-- **The 1.1 patch and other releases** are found by their files' names,
+- **Releases in other languages** are found by their files' names,
   as an unknown release, and nothing more is known of them
   ([systems/game-files.md](systems/game-files.md)).
 

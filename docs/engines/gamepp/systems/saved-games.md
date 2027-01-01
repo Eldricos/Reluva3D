@@ -38,6 +38,10 @@ models, lights and text again.
 **When.** A script only asks. The saving or loading is done at the end of
 the step, when no script is in the middle of a line.
 
+**Which game it's from.** A saved game starts with a number made from the
+names and sizes of the game's files, and isn't loaded with others: one
+from 1.0 doesn't load in 1.1, as in the original.
+
 **What's kept.** Each class says what it has in one function, `keep`, which
 both writes and reads it, so that the two can't differ. Files aren't kept
 but named: the objects' templates, models, animations and fonts are read

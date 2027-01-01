@@ -56,7 +56,7 @@ bool holds(const MemoryReadStream &in, uint32_t count, uint32_t size) {
 } // namespace
 
 Error RpkArchive::open(const std::filesystem::path &path) {
-    _path = path;
+    _paths = {path};
     _entries.clear();
     _byName.clear();
     _folders = 0;
@@ -144,6 +144,25 @@ Error RpkArchive::open(const std::filesystem::path &path) {
     return Error::success();
 }
 
+void RpkArchive::putOver(const RpkArchive &other) {
+    const auto archive = uint32_t(_paths.size());
+    _paths.insert(_paths.end(), other._paths.begin(), other._paths.end());
+    for (size_t i = 0; i < other._entries.size(); ++i) {
+        Entry entry = other._entries[i];
+        const std::string name = normalizeArchiveName(entry.name);
+        if (other._byName.at(name) != i)
+            continue; // the second of a path
+        entry.archive += archive;
+        const auto [at, isNew] = _byName.emplace(name, _entries.size());
+        if (isNew) {
+            _entries.push_back(std::move(entry));
+        } else {
+            entry.name = _entries[at->second].name;
+            _entries[at->second] = std::move(entry);
+        }
+    }
+}
+
 std::vector<std::string> RpkArchive::list() const {
     std::vector<std::string> names;
     names.reserve(_entries.size());
@@ -162,12 +181,13 @@ Error RpkArchive::read(std::string_view name, std::vector<uint8_t> &out) const {
     if (it == _byName.end())
         return Error::fail(std::string(name) + " is not in " + describe());
     const Entry &e = _entries[it->second];
-    std::ifstream in(_path, std::ios::binary);
+    const std::filesystem::path &path = _paths[e.archive];
+    std::ifstream in(path, std::ios::binary);
     out.resize(e.size);
     if (!in.seekg(std::streamoff(e.offset)) ||
         !in.read(reinterpret_cast<char *>(out.data()), std::streamsize(out.size()))) {
         out.clear();
-        return Error::fail("Can't read " + e.name + " from " + _path.string());
+        return Error::fail("Can't read " + e.name + " from " + path.string());
     }
     return Error::success();
 }

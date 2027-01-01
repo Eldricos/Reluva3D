@@ -107,7 +107,7 @@ void testCommands(const std::filesystem::path &tmp) {
     GameProcess game(tmp / "game", tmp / "saves", mixer);
     x86::Cpu &cpu = game.cpu();
     ScriptCommands commands(game);
-    CHECK(commands.attach().message == "the script commands are only known in focom.exe 1.0");
+    CHECK(commands.attach().message == "the script commands are only known in focom.exe 1.0 and 1.1");
     Program program(game);
     CHECK(!commands.attach());
 

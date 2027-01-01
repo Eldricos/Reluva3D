@@ -13,8 +13,8 @@ files):
 | `gamepp.unit.commands` | A saved player's values written and read, and damaged ones; a game between players set up, asked of, started and ended; two PCs that find each other, talk and play, by the commands alone; an arcsine |
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
-| `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
-| `gamepp.unit.input` | The mouse's event, which key does what, and both turned off by a script |
+| `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks; the 1.1 update put over it, and damaged ones refused |
+| `gamepp.unit.input` | The mouse's event, which key does what, and both turned off by a script; a saved game not loaded with other files |
 | `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; lines against it; the sky's dome |
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads and how they end, inheritance, objects made and stopped, events, operators, chance; what every PC of a game has, on two machines; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
@@ -23,7 +23,7 @@ files):
 | `gamepp.unit.net_game` | Games between up to four PCs on a network that loses datagrams: found, joined, played in step, the host quitting and vanishing; damaged messages |
 | `gamepp.unit.particles` | Particles: how many come and where, how they move and go from stage to stage, what's drawn of them, and the scripts' commands |
 | `gamepp.unit.radar` | The radar: where places are on it, its layers, its units, and points between two stages |
-| `gamepp.unit.rpk` | Archives read, and damaged ones refused |
+| `gamepp.unit.rpk` | Archives read, one laid over another, and damaged ones refused |
 | `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |
 | `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |
 | `gamepp.unit.shadows` | The shadows under units: their corners on the ground, how they fade with height, and how long they last |
@@ -46,12 +46,13 @@ data viewer, with made-up files of each kind. Its record is `data/engine-record.
 `gamepp.gamedata.<step>` (`tests/engines/gamepp/gamedata.cmake`), with
 `RELUVA_FORCECOMMANDER` naming the game's folder, or the launcher's entry
 for it; skipped without either. The records are in
-`tests/engines/gamepp/data/gamedata/`, for `english-1.0`.
+`tests/engines/gamepp/data/gamedata/`, for `english-1.0`
+and `english-1.1`.
 
 | Step | What it records |
 |---|---|
 | `release` | What the game is |
-| `archives` | Every file in both archives read: how many, and a checksum of each kind's |
+| `archives` | Every file in its archives read: how many, and a checksum of each kind's |
 | `contents` | Every file whose contents are known read, and what they hold counted; every script listed, with its commands' names and without |
 | `media` | Every cut scene and all the music decoded: their lengths and a checksum of each. It needs the cut scenes, which an import has |
 | `viewer` | A checksum of the data viewer's pages |
@@ -85,6 +86,10 @@ seconds.
   the other CD; with both, it imports the game, which *Verify Game Files*
   then passes, and there's no *Missing Content*. *Add Game...* with a CD
   offers the same.
+- *Import Game...* with *Add 1.1 Update...*, and *Apply Patch...* on an
+  imported 1.0, each given `FocomUpdate1_1.exe`: the game is then version
+  1.1, and still plays. A saved game of 1.0 isn't loaded, and says so in
+  the log.
 - `reluva-tool gamepp host <the import> -seconds 200 -follow <file>`, with
   actions added to the file as it runs (`click 300x182`, a key, `shot
   <file>`): the menus, a new player, and Campaign, into Desert Training. A
@@ -128,3 +133,4 @@ seconds.
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The second and third tutorials in Reluva to *Mission success*, and the third to *Mission failure*, with the mouse and keys given by a program. All 24 missions started and ran; the campaigns led from one to the next as far as the credits with each win called for, not earned. The options' screens, help, objectives, saving and loading from a mission's menu. Dust, the land and the Empire's briefing room beside the hosted game's, by eye. Not by a person, nothing listened to, no controller, no real graphics card |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The seven skirmish maps against the computer with an idle player for 7,000 frames or more: lost on three of them, with the computer still at it on the others. One won with the makers' own message that destroys a team, and followed to the score and the menus. One saved and loaded, which went on the same. Two to four copies of Reluva through the game's own screens, on all 23 maps between people, on a network in memory and over UDP on one PC, found by searching and by address ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)). The mouse and keys given by a program. Not between two PCs, and not by a person |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | 18 of the campaigns' 21 missions won through their own scripts by a program giving their units orders through the scripts' own messages: all but the Empire's second and ninth and the Rebels' first, which weren't won. With help: no unit of the player's could be killed in any, and the enemy's could by a single hit in 13 (all but the Empire's first, sixth and seventh, and the Rebels' eighth and eleventh). The opening's movies, *View Introduction* and the first campaign's first movie looked at in pictures. Not by a person, nothing listened to |
+| 2027-01-01 | English 1.1: an import of 1.0 with the 1.1 update | Linux, without a graphics card or a window | The update put over an import with `reluva-tool gamepp import`, not from the launcher, its files the same byte for byte as another program unpacks. 15 of the missions won on 1.0 won again in the same way (not tried: the Empire's third and fifth, the Rebels' sixth), and the three not won started. The retail 1.1 program hosted for 10 seconds. Not by a person, and not between two PCs |

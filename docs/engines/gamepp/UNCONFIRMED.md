@@ -25,6 +25,8 @@ What Reluva does that hasn't been checked against the running original.
   two copies of the original haven't been seen playing. Two hosted ones,
   on a network of their own, would show when an order is done, and what
   the others see when one goes.
+- **What only the 1.1 program does** ([systems/game-files.md](systems/game-files.md#the-11-update)).
+  Reluva runs 1.1's scripts by what was worked out on 1.0's program.
 - **What the scripts' operators do past the front end's.** They follow the
   program's code ([systems/scripts.md](systems/scripts.md)), but only
   those the menus use were seen to give what the hosted game shows. A

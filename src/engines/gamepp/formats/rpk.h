@@ -25,6 +25,7 @@ public:
         std::string name; ///< Its folders and name, '/' between them, as stored.
         uint32_t offset = 0;
         uint32_t size = 0;
+        uint32_t archive = 0; ///< 0, or which of those put over it has it.
     };
 
     /**
@@ -32,11 +33,15 @@ public:
      * file, on one cut short or that doesn't fit together.
      */
     Error open(const std::filesystem::path &path);
+    /** Uses another archive's files instead of its own of the same path, and those it hasn't as well. */
+    void putOver(const RpkArchive &other);
 
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
-    std::string describe() const override { return _path.filename().string(); }
+    std::string describe() const override {
+        return _paths.empty() ? std::string() : _paths.front().filename().string();
+    }
 
     /** Every file, in the directory's order. */
     const std::vector<Entry> &entries() const { return _entries; }
@@ -44,7 +49,7 @@ public:
     size_t folders() const { return _folders; }
 
 private:
-    std::filesystem::path _path;
+    std::vector<std::filesystem::path> _paths; // its own, and those put over it
     std::vector<Entry> _entries;
     std::unordered_map<std::string, size_t> _byName; // normalized name -> _entries index
     size_t _folders = 0;

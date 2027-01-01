@@ -6,6 +6,7 @@
 //
 //   reluva-tests gamepp.unit.import
 
+#include "engines/gamepp/game_files.h"
 #include "engines/registry.h"
 
 #include "tests/engines/gamepp/install.h"
@@ -153,7 +154,48 @@ void testInstall(const stdfs::path &tmp) {
     CHECK(missing.find("Resource/Music and Resource/Movies") != std::string::npos);
 }
 
+void testUpdate(const stdfs::path &tmp) {
+    test::makeForceCommander(tmp / "install");
+    const stdfs::path update = tmp / "FocomUpdate1_1.exe";
+    CHECK(writeFile(update, test::makeUpdate(test::updateFiles())));
+    std::string message;
+    ImportPlan plan = planOf(tmp / "install");
+    CHECK(plan.addPatchLabel == "Add 1.1 Update...");
+    CHECK(engine().addToImport(plan, update, message) && plan.addPatchLabel.empty() && plan.incomplete.empty());
+    CHECK(plan.files.size() == test::firstCdInstalled().size() + 1 + 2);
+    CHECK(!runImport(plan, tmp / "updated", nullptr) && !engine().verifyGameFiles("forcecommander", tmp / "updated"));
+    gamepp::GameFiles before;
+    gamepp::GameFiles after;
+    CHECK(!before.open(tmp / "install") && !after.open(tmp / "updated") && before.number() != after.number());
+    const auto read = [](const gamepp::GameFiles &files, const char *name) {
+        std::vector<uint8_t> out;
+        return files.main().read(name, out) ? "none" : std::string(out.begin(), out.end());
+    };
+    CHECK(read(before, "Fonts/info.pro") == "made up" && read(before, "New/a.txt") == "none");
+    CHECK(read(after, "Fonts/info.pro") == "updated" && read(after, "New/a.txt") == "new");
+    std::vector<uint8_t> text;
+    CHECK(readFile(tmp / "updated" / "Update1_1.txt", text) && std::string(text.begin(), text.end()) == "English");
+
+    // For a game in the library already, its files alone.
+    ImportPlan alone;
+    alone.game = plan.game;
+    alone.game.language = "de";
+    CHECK(engine().addToImport(alone, update, message) && alone.files.size() == 3 && alone.incomplete.empty());
+
+    // Others' programs, one cut short, and one without the game's files.
+    for (const std::vector<uint8_t> &bad :
+         {std::vector<uint8_t>(200, 'x'), test::makeUpdate({{"Common\\a.txt", "another"}})}) {
+        CHECK(writeFile(update, bad));
+        CHECK(!engine().addToImport(alone, update, message) && message == "isn't Force Commander's 1.1 update");
+    }
+    std::vector<uint8_t> cut = test::makeUpdate(test::updateFiles());
+    cut.resize(cut.size() - 1);
+    CHECK(writeFile(update, cut) && !engine().addToImport(alone, update, message));
+    CHECK(message == "the cabinet is damaged or cut short" && alone.files.size() == 3);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.import",
-                                        {{"CDs", testCds}, {"images", testImages}, {"install", testInstall}});
+static const reluva::test::Suite
+    kSuite("gamepp.unit.import",
+           {{"CDs", testCds}, {"images", testImages}, {"install", testInstall}, {"update", testUpdate}});

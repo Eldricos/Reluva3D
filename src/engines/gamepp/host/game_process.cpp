@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/host/game_process.h"
 
+#include "engines/gamepp/detection.h"
+
 #include "common/fs.h"
 #include "common/stream.h"
 
@@ -33,6 +35,8 @@ constexpr const char *kSettings = "CheckAppMutex     FORCE\r\n"
                                   "Players           C:\\Resource\\Players\r\n"
                                   "Run               2 1 6\r\n"
                                   "HideLoadingPanel\r\n";
+// What the 1.1 update puts before them (0x404f73 in it).
+constexpr const char *kPatchSetting = "RPKFile           C:\\Resource\\forcecommand\\fcv1p1.rpk\r\n";
 
 } // namespace
 
@@ -42,7 +46,9 @@ GameProcess::GameProcess(const std::filesystem::path &gameFolder, const std::fil
     std::error_code ec;
     for (const char *folder : {"GameFiles", "Players", "Options"})
         std::filesystem::create_directories(saveFolder / "Resource" / folder, ec);
-    const std::string settings = kSettings;
+    std::string settings = kSettings;
+    if (fs::findFile(gameFolder, kPatchArchive))
+        settings.insert(0, kPatchSetting);
     writeFile(saveFolder / "Resource" / "Focom.ini", std::vector<uint8_t>(settings.begin(), settings.end()));
 
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgramName, true, true);

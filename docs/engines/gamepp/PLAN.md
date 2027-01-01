@@ -111,7 +111,8 @@ Each ends with something that runs, committed with its tests and pages.
 10. **Checked through** (under way): the cut scenes and the scripts' last
     commands are done, and 18 of the campaigns' 21 missions have been won by
     a program giving orders, with help. What's left: both campaigns played
-    to the end by a person beside the original, and the 1.1 patch.
+    to the end by a person beside the original. The 1.1 update is imported
+    and played ([systems/game-files.md](systems/game-files.md#the-11-update)).
 
 ### What could go wrong
 

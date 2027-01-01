@@ -1,6 +1,6 @@
 # Game++: the game's files, and telling releases apart
 
-> **Status:** partial · **Code:** `src/engines/gamepp/detection.cpp`, `src/engines/gamepp/import.cpp` · **Checked against:** the US retail release's two CDs, and an install made from them · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/detection.cpp`, `src/engines/gamepp/import.cpp` · **Checked against:** the US retail release's two CDs, an install made from them, and the 1.1 update · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -20,8 +20,31 @@ reads from the second CD.
 | Launcher | `Force.exe`, with the display options in `Resource/FocomSetup.dll` |
 | Registry | `Software\LucasArts Entertainment Company LLC\Force Commander\v1.0` |
 
-An official 1.1 patch exists *(published)*: mostly for Internet play, and
-saves of 1.0 don't load in it. Its files haven't been seen.
+### The 1.1 update
+
+LucasArts' update is of March 2000, a program that holds its files
+([update.md](../formats/update.md)):
+
+| File | What it is |
+|---|---|
+| `Resource/focom.exe` | The program, 4,943,872 bytes as before, compiled anew |
+| `Resource/forcecommand/fcv1p1.rpk` | 633 files used instead of the main archive's: 611 scripts, 16 models and animations, 4 pictures, 2 landscapes' maps of where units can go |
+| `Force.exe`, `Update1_1.txt`, `Install/Setup.TAB` | The launcher, its notes, setup's texts |
+
+Its notes name only games over the Internet, and say that 1.0's saved games
+don't load. Of the 611 scripts, 36 have other lines than before:
+
+- **Between players:** keys that the makers had left in, which threw a
+  player out, are gone; a PC waited for is shown sooner, and counts as lost
+  later; the two versions don't meet.
+- **Reinforcements:** a landing can't be called off until its craft is
+  ready, and gives command points back in fewer cases. The command points
+  are kept in a second place too, against cheating *(inferred)*.
+- **The score:** in three places where an aircraft goes, it counts as its
+  owner's loss, and not for who attacked it.
+
+Its scripts call one new command, for which the program has no function.
+The program's own changes haven't been followed.
 
 ### What's where
 
@@ -71,7 +94,7 @@ readers are shared code.
 
 ## In Reluva
 
-- **An install is recognised** by `focom.exe` and the two archives, each
+- **An install is recognised** by `focom.exe` and its archives, each
   by its size and the hash of its start. With other sizes or hashes it's
   still found, as an unknown release: Reluva says so, and doesn't promise
   it works.
@@ -83,10 +106,16 @@ readers are shared code.
   `Resource/Movies/`, 905 MB in all. It waits until it has what each CD
   alone has. An install can be imported by itself, and is told to be
   without its cut scenes.
+- **The 1.1 update** is added to an import by *Add 1.1 Update...*, or to a
+  game Reluva imported by *Apply Patch...*, from its `FocomUpdate1_1.exe`.
+  Its archive's files then stand in for the main one's. An install by the
+  game's own setup isn't offered it: its `Resource/Focom.ini` needs the
+  update's line, or the original program would miss the archive. The
+  update's own program does that, and Reluva plays the result.
 - **Missing Content** in the launcher names the cut scenes when any of the
   18 isn't in the install, and the music when the main menu's isn't: setup
   takes all of the music or none *(inferred)*.
-- **Verify Game Files** checks those three files, and that each archive
+- **Verify Game Files** checks those files, and that each archive
   has its mark at both ends and a whole directory
   ([rpk.md](../formats/rpk.md)), so a copy cut short is named.
 
@@ -107,4 +136,5 @@ readers are shared code.
 ## Open questions
 
 - What a minimum install leaves out, seen in one.
-- The files of the 1.1 patch, and of releases in other languages.
+- The files of releases in other languages.
+- What the 1.1 update's program does otherwise.

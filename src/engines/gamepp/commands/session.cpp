@@ -288,7 +288,7 @@ void SessionCommands::addChecks() {
     // checks, and passes over them (0x596250).
     for (const uint32_t command :
          {0x3c0000u, 0x3c0001u, 0x3c0014u, 0x3c012bu, 0x3c0140u, 0x46005au, 0x460064u, 0x46006eu, 0x460078u, 0x460082u,
-          0x46008cu, 0x460104u, 0x46010eu, 0x460118u, 0x460122u, 0x460131u, 0x460136u, 0x46015eu, 0x460168u})
+          0x46008cu, 0x4600d2u, 0x460104u, 0x46010eu, 0x460118u, 0x460122u, 0x460131u, 0x460136u, 0x46015eu, 0x460168u})
         _machine.setCommand(kNetwork, command, nothing);
     // The makers' checks of what runs where, and a log of the command line.
     for (const uint32_t check : {0x5a000au, 0x5a0014u, 0x5a0078u})

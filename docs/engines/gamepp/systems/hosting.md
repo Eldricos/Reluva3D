@@ -72,8 +72,8 @@ The names are the program's own. It registers each library's functions
 and, for the editor it was built with, their names, through entries of a
 few classes' tables of functions. Reluva puts a few instructions of its
 own before those, and before each function registered, so that a call is
-told of however it's made. The addresses are 1.0's, and it refuses any
-other program.
+told of however it's made. It knows 1.0's addresses, below, and 1.1's, and
+refuses any other program.
 
 | What it's told | Class | Entry |
 |---|---|---|

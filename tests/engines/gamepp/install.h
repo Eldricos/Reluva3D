@@ -8,6 +8,7 @@
 
 #include "common/bytes.h"
 #include "common/stream.h"
+#include "tests/support/ms_cabinet_writer.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/formats/rpk.h"
 
@@ -107,6 +108,43 @@ inline std::vector<MadeUpFile> firstCdSetup() {
 inline MadeUpFile speechArchive() {
     const std::vector<uint8_t> data = makeRpk({{"Voice Lines/a.wav", "speech"}});
     return {gamepp::kSpeechArchive, std::string(data.begin(), data.end())};
+}
+
+/** The 1.1 update, as its FocomUpdate1_1.exe: a program of one section, and a cabinet scrambled by `key`. */
+inline std::vector<uint8_t> makeUpdate(const std::vector<std::pair<std::string, std::string>> &files,
+                                       uint32_t key = 0x12345678) {
+    constexpr uint32_t kHeader = 64;
+    constexpr uint32_t kEnd = kHeader + 24 + 40 + 16;
+    MemoryWriteStream out;
+    out.writeFixedString("MZ", 60);
+    out.writeUint32LE(kHeader);
+    out.writeFixedString("PE", 6);
+    out.writeUint16LE(1);
+    out.writeFixedString("", 16);
+    out.writeFixedString(".text", 16);
+    out.writeUint32LE(16);
+    out.writeUint32LE(kEnd - 16);
+    out.writeFixedString("", 16 + 16);
+    out.writeString("1CNT");
+    out.writeUint32LE(key);
+    std::vector<uint8_t> cabinet = makeCabinet(files);
+    std::vector<uint32_t> numbers(256);
+    for (uint32_t &n : numbers) {
+        key = key * 0x343fd + 0x269ec3;
+        n = key >> 16 & 0x7fff;
+    }
+    for (size_t i = 0; i < cabinet.size(); ++i)
+        out.writeByte(uint8_t((cabinet[i] + (numbers[i % 256] >> 8)) ^ (numbers[i % 256] & 0xff)));
+    return out.data();
+}
+
+/** What a made-up one holds: a program, an archive that changes one file and adds one, and its text. */
+inline std::vector<std::pair<std::string, std::string>> updateFiles() {
+    const std::vector<uint8_t> data = makeRpk({{"fonts/INFO.pro", "updated"}, {"New/a.txt", "new"}});
+    return {{"Common\\Resource\\Focom.exe", "made up, 1.1"},
+            {"Common\\Resource\\forcecommand\\fcv1p1.rpk", std::string(data.begin(), data.end())},
+            {"Eng\\Update1_1.txt", "English"},
+            {"Deu\\Update1_1.txt", "Deutsch"}};
 }
 
 /** Writes each file under `dir`. */

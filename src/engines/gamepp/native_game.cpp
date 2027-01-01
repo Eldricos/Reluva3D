@@ -9,7 +9,7 @@
 
 #include "common/log.h"
 #include "common/stream.h"
-#include "common/zip.h"
+
 #include <algorithm>
 
 namespace reluva::gamepp {
@@ -92,6 +92,8 @@ std::vector<uint8_t> NativeGame::save() {
     MemoryWriteStream out;
     Serializer to(nullptr, &out);
     Snapshot s(to);
+    uint32_t number = _files->number();
+    s(number);
     keep(s);
     return out.data();
 }
@@ -103,9 +105,13 @@ Error NativeGame::load(const std::vector<uint8_t> &game) {
     MemoryReadStream in(game);
     Serializer from(&in, nullptr);
     Snapshot s(from);
+    uint32_t number = 0;
+    s(number);
+    if (number != _files->number())
+        return Error::fail("The saved game is from another version of the game");
     loaded.keep(s);
     if (s.failed() || in.pos() != in.size())
-        return Error::fail("The saved game is damaged, or from another version of the game");
+        return Error::fail("The saved game is damaged");
     // What the player has chosen isn't the saved game's.
     loaded._settings->takeChoices(*_settings);
     loaded._session->setAccess(_session->access(), _session->data());
@@ -155,13 +161,7 @@ void NativeGame::saveOrLoad() {
 }
 
 void NativeGame::setNetwork(const NetAccess &access) {
-    // The names and sizes of its files: with others, its scripts run otherwise.
-    uint32_t data = 0;
-    for (const RpkArchive::Entry &e : _files->main().entries()) {
-        data = crc32(reinterpret_cast<const uint8_t *>(e.name.data()), e.name.size(), data);
-        data = (data << 1 | data >> 31) ^ e.size;
-    }
-    _session->setAccess(access, data);
+    _session->setAccess(access, _files->number());
 }
 
 void NativeGame::leaveOthers() {
