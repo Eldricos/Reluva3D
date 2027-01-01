@@ -13,6 +13,7 @@
 #include "engines/registry.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <vector>
 
@@ -121,8 +122,26 @@ Error ContentCheck::select(bool modded) {
     return _manager.select(modded ? _modded : _empty);
 }
 
+Error ContentCheck::shareFirst() {
+    const char *file = std::getenv(kShareVariable);
+    if (!file || !*file)
+        return Error::success();
+    ContentDedupReport report;
+    if (Error err = _manager.shareIdenticalFiles(report))
+        return err;
+    std::ofstream out(std::filesystem::u8path(file), std::ios::binary | std::ios::app);
+    out << _game.target << ": " << report.files << " files looked at, " << report.shared << " shared (" << report.bytes
+        << " bytes), " << report.unsupported << " on a disk that can't share, " << report.problems.size()
+        << " problems\n";
+    for (const std::string &problem : report.problems)
+        out << "  " << problem << "\n";
+    return out ? Error::success() : Error::fail(std::string("Can't write ") + file);
+}
+
 Error ContentCheck::launch(const MetaEngine &meta, bool modded, GameTarget &out) {
     if (Error err = select(modded))
+        return err;
+    if (Error err = shareFirst())
         return err;
     ContentStart start;
     ContentStart::Step step = start.begin(_manager, meta, _game, _scratch / "saves");
@@ -156,6 +175,8 @@ Error ContentCheck::addAddOn(const MetaEngine &meta, const std::filesystem::path
 }
 
 Error ContentCheck::launchSafe(const MetaEngine &meta, GameTarget &out) {
+    if (Error err = shareFirst())
+        return err;
     ContentStart start;
     if (start.beginSafe(_manager, meta, _game, _scratch / "saves") != ContentStart::Step::kLaunch)
         return Error::fail("Safe mode didn't start: " + start.error());

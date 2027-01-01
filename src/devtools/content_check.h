@@ -83,7 +83,18 @@ public:
     /** The content system's own files: its settings, profiles and stores. */
     std::filesystem::path dataFolder() const { return _scratch / "data"; }
 
+    /**
+     * The environment variable naming a file to which, when set, each
+     * start first shares the identical files of the content system's
+     * stores (ContentManager::shareIdenticalFiles, the Mods window's Share
+     * Identical Files) and adds what it did. The step's own output is
+     * unchanged, so its record still holds (T64).
+     */
+    static constexpr const char *kShareVariable = "RELUVA_CONTENT_SHARE";
+
 private:
+    // Shares the stores' identical files first if kShareVariable is set.
+    Error shareFirst();
     std::filesystem::path _scratch;
     GameTarget _game;
     ContentManager _manager;
