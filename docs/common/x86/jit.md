@@ -319,9 +319,10 @@ comparing the interpreter, the loop and the made code to the bit among
 them, and the code thrown through by faults. With SHL's OF taken from
 the flags worked out so far, not CF alone, they don't. CI's ARM64 Linux
 job (`ubuntu-24.04-arm`) builds and tests it natively on every push and
-runs `x86-bench`; there the made code ran the integer loop 4.08 times as
-fast as the loop, the calls 2.89, the x87 1.54 and SIMD 1.11, the last
-two mostly handlers' calls *(seen, not traced)*.
+runs `x86-bench`; there the made code ran the integer loop 4.02 times as
+fast as the loop, the calls 2.94, the x87 2.10 and SIMD 1.50 (1.54 and
+1.11 when both called their handlers; the benchmark's SIMD is mostly
+arithmetic, which still does) *(seen, not traced)*.
 
 - **Confidence:** Reluva's own design.
 

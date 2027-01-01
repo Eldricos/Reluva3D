@@ -977,6 +977,7 @@ bool checkRenderScale(SdlSystem &system) {
     gfx::Renderer3D *r = nullptr;
     int first = 0;
     int resized = 0;
+    int fitted = 0;
     if (!system.init3D(kWidth, kHeight, r)) {
         auto *gpu = dynamic_cast<SdlGpuRenderer *>(r);
         const auto frame = [&] {
@@ -992,9 +993,16 @@ bool checkRenderScale(SdlSystem &system) {
         SDL_SyncWindow(system.window());
         while (system.pollEvent(ev)) {}
         resized = frame();
+        // The picture fitted to the size the window got: a system can keep
+        // a window to its screen (CI's Macs made this one 645 high).
+        int pw = 0;
+        int ph = 0;
+        SDL_GetWindowSizeInPixels(system.window(), &pw, &ph);
+        fitted = std::min(pw, ph * kWidth / kHeight);
     }
-    report(first == 2 * kWidth && resized == 3 * kWidth, "render scale: as the window, and resized",
-           std::to_string(first) + ", then " + std::to_string(resized));
+    report(first == 2 * kWidth && resized > first && resized == fitted, "render scale: as the window, and resized",
+           std::to_string(first) + ", then " + std::to_string(resized) + " (" + std::to_string(fitted) +
+               " fits the window)");
     system.setDisplayOptions({});
     system.setGraphicsOptions({});
     return ok;

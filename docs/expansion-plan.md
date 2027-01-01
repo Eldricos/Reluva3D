@@ -676,14 +676,17 @@ on ARM64), but SIMD 0.06, so SSE's arithmetic calls its handlers in a
 translated process. The macOS tests' Winsock failures came from Linux's
 loopback timing in the tests (bytes and resets there when the call
 returns; a port bound but not listening refused at once), and pass on
-macOS now. Two still fail there. The speed limit's test, a 1 MHz
-processor running a quarter of its instructions under both processors,
-ran its first two slices' and none after, its owed time left unpaid as
-the run ended: a run now pays it before it returns. The video filter's
-test fails on ARM64 alone, 3 levels off where Linux is 1, for the same
-pixels, from x = 4 on, where the dither matrix's columns repeat; the
-undithering's division is now worked out per row, not per pixel,
-which a macOS run is to show whether it settles. E35: an AArch64 JIT (XL). E35
+macOS now. The speed limit's test, a 1 MHz processor running a quarter
+of its instructions under both processors, ran its first two slices'
+and none after, its owed time left unpaid as the run ended: a run now
+pays it before it returns. The video filter's test failed on ARM64
+alone, 3 levels off where Linux is 1, for the same pixels, from x = 4
+on, where the dither matrix's columns repeat; with the undithering's
+division worked out per row, not per pixel, it passes, why it differed
+not traced. Every test passes on both processors there. The render
+check's window, asked for at 960 pixels square, was kept to 645 by the
+Mac's screen: the check now expects the picture fitted to the window's
+real size. E35: an AArch64 JIT (XL). E35
 done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
 returns and faults in A64, with the moves, the ALU (its x86 flags
 worked out from the operands), IMUL, SETcc and the jumps made, every
