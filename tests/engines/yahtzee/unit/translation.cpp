@@ -656,6 +656,112 @@ void testOwnText(const stdfs::path &dir) {
                        [](const TranslatableText &t) { return t.key.file == kHelpTextFile; }));
 }
 
+// A line of letters `font` draws exactly `width` pixels wide, of two kinds
+// of letter: so a room's last pixel is tried.
+std::string ofWidth(const font::RasterFont &font, int width) {
+    const std::string_view kinds = "Mmil.";
+    for (const char wide : kinds)
+        for (const char narrow : kinds)
+            for (int n = 0; n <= width; ++n) {
+                std::string line(size_t(n), wide);
+                while (font.measure(line) < width)
+                    line += narrow;
+                if (font.measure(line) == width)
+                    return line;
+                if (font.measure(std::string(size_t(n + 1), wide)) > width)
+                    break;
+            }
+    return {};
+}
+
+// Reluva's own lines held to where they're drawn (T69): the Save and Load
+// dialog's in its fonts, to the pixel; the help viewer's at 6 pixels a
+// letter, or 12 for its large lines, or cut to so many letters.
+void testOwnTextRooms(const stdfs::path &) {
+    Files files = gameFiles();
+    files.files[std::string(kOwnTextFile)] = bytesOf(ownTextFile(ownLines()));
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> text = adapter->text(files);
+    const auto told = [&](std::string_view english, const std::string &written) {
+        const std::vector<TranslationOverflow> found =
+            adapter->overlong(files, text, {{{std::string(kOwnTextFile), std::string(english), ""}, written}});
+        return found.size() == 1 ? found[0].detail : found.empty() ? std::string("fits") : std::string("other");
+    };
+    struct Room {
+        std::string_view english;
+        const font::RasterFont *font;
+        int room;
+    };
+    const Room kDialog[] = {
+        {"Save Game", &kDialogTitleFont, 374},
+        {"Load Game", &kDialogTitleFont, 374},
+        {"No saved games", &kDialogFont, 360},
+        {"File name", &kDialogFont, 370},
+        {"Enter a valid filename.", &kDialogFont, 370},
+        {"Choose an existing saved game.", &kDialogFont, 370},
+        {"A save with this name already exists.", &kDialogFont, 370},
+        {"Cancel", &kDialogFont, 78},
+        {"Replace", &kDialogFont, 78},
+        {"Save", &kDialogFont, 78},
+        {"Load", &kDialogFont, 78},
+    };
+    for (const Room &r : kDialog) {
+        const std::string fits = ofWidth(*r.font, r.room);
+        const std::string over = ofWidth(*r.font, r.room + 1);
+        CHECK(!fits.empty() && !over.empty());
+        CHECK(told(r.english, fits) == "fits");
+        CHECK(told(r.english, over).find(std::to_string(r.room + 1) + " pixels wide, ") == 0);
+    }
+    CHECK(told("Save Game", ofWidth(kDialogTitleFont, 375)) == "375 pixels wide, the dialog's title holds 374");
+    CHECK(told("Cancel", ofWidth(kDialogFont, 79)) == "79 pixels wide, the button holds 78");
+    // The bold title takes more than the same letters in the dialog's font.
+    const std::string plain = ofWidth(kDialogFont, 374);
+    CHECK(told("No saved games", plain) != "fits" && told("Save Game", plain) != "fits");
+
+    struct ViewerRoom {
+        std::string_view english;
+        int advance; // a letter's pixels
+        int room;
+    };
+    const ViewerRoom kViewer[] = {
+        {"Check that the save folder is writable.", 6, 540},
+        {"Saved for print", 12, 540},
+        {"Couldn't save for print", 12, 540},
+        {"Open this HTML file in a browser and choose Print.", 6, 540},
+        {"Done", 6, 90},
+        {"Contents", 6, 79},
+        {"Index", 6, 79},
+        {"Find", 6, 79},
+        {"Type a keyword", 6, 587},
+        {"Search help text", 6, 587},
+        {"No matching topics", 6, 576},
+        {"Up/Down, Enter: read   Esc: close", 6, 499},
+        {"Save for Print", 6, 116},
+        {"Back", 6, 80},
+        {"Topics", 6, 85},
+        {"Close", 6, 93},
+        {"Tab/Enter: follow link", 6, 135},
+    };
+    for (const ViewerRoom &r : kViewer) {
+        const size_t letters = size_t(r.room / r.advance);
+        CHECK(told(r.english, std::string(letters, 'x')) == "fits");
+        CHECK(told(r.english, std::string(letters + 1, 'x')) != "fits");
+    }
+    // By letters, not bytes: Ж is two.
+    CHECK(told("Close", "ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ") == "fits");
+    CHECK(told("Close", "ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ") == "96 pixels wide, the button holds 93");
+    CHECK(told("Saved for print", std::string(46, 'x')) == "552 pixels wide, the print box's line holds 540");
+    // The help's title is cut, not measured.
+    CHECK(told("Yahtzee Help", std::string(49, 'x')) == "fits");
+    CHECK(told("Yahtzee Help", std::string(50, 'x')) ==
+          "50 letters, the help's title shows its first 49: the rest is cut");
+
+    // Every line is held but the two never drawn.
+    for (const std::string_view line : ownLines()) {
+        const bool drawn = line != "Illustration unavailable." && line != "Tab: next link  Enter: follow";
+        CHECK((told(line, std::string(200, 'x')) != "fits") == drawn);
+    }
+}
 } // namespace
 
 static const reluva::test::Suite kSuite("yahtzee.unit.translation", {
@@ -667,4 +773,5 @@ static const reluva::test::Suite kSuite("yahtzee.unit.translation", {
                                                                         {"combo box lines", testComboLines},
                                                                         {"programs", testTranslatePrograms},
                                                                         {"own text", testOwnText},
+                                                                        {"own text's rooms", testOwnTextRooms},
                                                                     });

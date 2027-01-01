@@ -383,6 +383,102 @@ bool translatable(uint32_t type) {
     return type == kMenu || type == kDialog || type == kDialogInit;
 }
 
+// How a line of Reluva's own is measured where it's drawn: in the Save and
+// Load dialog's fonts, or in the help viewer's fixed font::kAdvance a
+// letter, at twice that for its larger lines, or by letters where the
+// viewer cuts a line to so many.
+enum class Measure { kDialog, kDialogTitle, kViewer, kViewerLarge, kViewerLetters };
+
+struct OwnRoom {
+    std::string_view english;
+    Measure measure;
+    int room; // pixels, or letters for kViewerLetters
+    std::string_view where;
+};
+
+// The rooms are those of gdi.cpp's Save and Load dialog, a box 394 pixels
+// wide, and of graphics/help_viewer.cpp's rectangles. Not here, as neither
+// is drawn: "Illustration unavailable." goes only into the HTML a page is
+// saved for print as, and "Tab: next link  Enter: follow" only into a
+// viewer without printing, and Yahtzee always gives it printing (host.cpp:591).
+constexpr OwnRoom kOwnRooms[] = {
+    // The title bar, from 10 pixels in to 10 before the box's right (gdi.cpp:598).
+    {"Save Game", Measure::kDialogTitle, 374, "the dialog's title"},
+    {"Load Game", Measure::kDialogTitle, 374, "the dialog's title"},
+    // The list's first row, 5 pixels in from each side of it (gdi.cpp:603).
+    {"No saved games", Measure::kDialog, 360, "the list's row"},
+    // The line above the name's field, and the one below it (gdi.cpp:617, 634).
+    {"File name", Measure::kDialog, 370, "the line"},
+    {"Enter a valid filename.", Measure::kDialog, 370, "the line"},
+    {"Choose an existing saved game.", Measure::kDialog, 370, "the line"},
+    {"A save with this name already exists.", Measure::kDialog, 370, "the line"},
+    // The buttons, centred (gdi.cpp:637, 639).
+    {"Cancel", Measure::kDialog, 78, "the button"},
+    {"Replace", Measure::kDialog, 78, "the button"},
+    {"Save", Measure::kDialog, 78, "the button"},
+    {"Load", Measure::kDialog, 78, "the button"},
+    // The list's heading, cut to half the page's letters (help_viewer.cpp:910).
+    {"Yahtzee Help", Measure::kViewerLetters, 49, "the help's title"},
+    // The print box's lines, 16 pixels in from each side (help_viewer.cpp:438, 439).
+    {"Check that the save folder is writable.", Measure::kViewer, 540, "the print box's line"},
+    {"Saved for print", Measure::kViewerLarge, 540, "the print box's line"},
+    {"Couldn't save for print", Measure::kViewerLarge, 540, "the print box's line"},
+    {"Open this HTML file in a browser and choose Print.", Measure::kViewer, 540, "the print box's line"},
+    // Its button, centred (help_viewer.cpp:445).
+    {"Done", Measure::kViewer, 90, "the button"},
+    // The tabs, from 9 pixels in (help_viewer.cpp:932).
+    {"Contents", Measure::kViewer, 79, "the tab"},
+    {"Index", Measure::kViewer, 79, "the tab"},
+    {"Find", Measure::kViewer, 79, "the tab"},
+    // The search field, from 5 pixels in (help_viewer.cpp:941).
+    {"Type a keyword", Measure::kViewer, 587, "the search field"},
+    {"Search help text", Measure::kViewer, 587, "the search field"},
+    // Under the field, to the list's scroll bar (help_viewer.cpp:944).
+    {"No matching topics", Measure::kViewer, 576, "the list's row"},
+    // The foot, to the Close button beside it (help_viewer.cpp:967).
+    {"Up/Down, Enter: read   Esc: close", Measure::kViewer, 499, "the foot"},
+    // The buttons, centred (help_viewer.cpp:914-918).
+    {"Save for Print", Measure::kViewer, 116, "the button"},
+    {"Back", Measure::kViewer, 80, "the button"},
+    {"Topics", Measure::kViewer, 85, "the button"},
+    {"Close", Measure::kViewer, 93, "the button"},
+    // After the page's "lines/lines", to the Print button (help_viewer.cpp:1022).
+    {"Tab/Enter: follow link", Measure::kViewer, 135, "the foot"},
+};
+
+// A line of Reluva's own too long for where it's drawn, and for its
+// English, were that over: what's past the room isn't shown.
+std::optional<std::string> ownTooLong(std::string_view english, std::string_view written,
+                                      const font::ExtraLetters &letters) {
+    const auto place = std::find_if(std::begin(kOwnRooms), std::end(kOwnRooms),
+                                    [&](const OwnRoom &r) { return r.english == english; });
+    if (place == std::end(kOwnRooms))
+        return std::nullopt;
+    const auto measure = [&](std::string_view s) {
+        switch (place->measure) {
+        case Measure::kDialog:
+            return kDialogFont.measure(s, letters);
+        case Measure::kDialogTitle:
+            return kDialogTitleFont.measure(s, letters);
+        case Measure::kViewer:
+            return int(font::length(s)) * font::kAdvance;
+        case Measure::kViewerLarge:
+            return int(font::length(s)) * font::kAdvance * 2;
+        case Measure::kViewerLetters:
+            return int(font::length(s));
+        }
+        return 0;
+    };
+    const int room = std::max(place->room, measure(english));
+    const int size = measure(written);
+    if (size <= room)
+        return std::nullopt;
+    if (place->measure == Measure::kViewerLetters)
+        return std::to_string(size) + " letters, " + std::string(place->where) + " shows its first " +
+               std::to_string(room) + ": the rest is cut";
+    return std::to_string(size) + " pixels wide, " + std::string(place->where) + " holds " + std::to_string(room);
+}
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<std::string> typing() const override {
@@ -522,6 +618,8 @@ public:
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out = unfitLabels(files, applied);
+        font::ExtraLetters letters;
+        (void)dialogLetters(letters); // unreadable, it's measured without: the check says so
         for (const TranslatableText &line : text) {
             const auto it = applied.find(line.key);
             if (it == applied.end())
@@ -529,6 +627,8 @@ public:
             if (line.key.file == kOwnTextFile) {
                 if (!ownTextFits(it->second))
                     out.push_back({line.key, "a line here can't hold a line's end or a tab: shown in English"});
+                else if (const auto detail = ownTooLong(line.english, it->second, letters))
+                    out.push_back({line.key, *detail});
                 continue;
             }
             if (line.key.file == kHelpTextFile) {
