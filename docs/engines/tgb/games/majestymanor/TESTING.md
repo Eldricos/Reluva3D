@@ -9,11 +9,13 @@
 
 | Suite | What it checks |
 |---|---|
+| `tgb.unit.controls` | What the mouse, keys and a controller give the game, as bound by default and by the player; typing; focus lost while clicking |
 | `tgb.unit.detection` | The engine is there, and doesn't take an empty folder for a game |
 | `tgb.unit.scripts` | A script's code taken apart; wrong and damaged ones refused; the objects a script writes |
 | `tgb.unit.compiler` | A script of 435 pieces compiles to the original's code and line marks; messages; scripts nested very deep; damaged ones; numbers and text |
 | `tgb.unit.machine` | Six scripts log what they do in the original; scripts that never end; compiled ones; files written; damaged code run |
-| `tgb.unit.interface` | Controls and dialogs tell the scripts what they do in the original, over 41 steps of clicks and keys; fading; where text goes; pages of text; blending and stretching; letters from another font; saves encrypted; the pointer; controls of senseless sizes, and ones removed by their own scripts |
+| `tgb.unit.interface` | Controls and dialogs tell the scripts what they do in the original, over 41 steps of clicks and keys; who the keys go to, over 16 steps; fading; where text goes; pages of text; blending and stretching; letters from another font; saves encrypted; the pointer; controls of senseless sizes, and ones removed by their own scripts |
+| `tgb.unit.players` | The investigators listed for Continue Game, newest first, and a made-up menu gone through to each; ones that aren't there |
 | `tgb.unit.scene` | What scenes and sprites answer, and what the mouse tells them, as in the original; sprites turned over, rotated, tinted and off the window; graphs; particles made and moved; an effect played, mounted and stopped; pictures of the same name, and buttons that come back on, as in the original |
 | `tgb.unit.sound` | What the sounds' functions answer, as in the original; how loud they are; their length; a song heard, turned down and stopped |
 | `tgb.unit.formats` | The pictures' key and pictures; fonts; the particle effect; rooms; damaged ones refused |
@@ -32,7 +34,8 @@ object's number in brackets is `(id)`.
 `tgb.engine` (`tests/engines/tgb/engine.cpp`), without the game's files.
 It makes a small game of its own, with a file of each kind and one room.
 It plays it: a name is written, a lamp in the room clicked, a button
-pressed, and the name is in the saves. Then it takes the data viewer through every page of it. What each shows is
+pressed, and the name is in the saves. It plays it again with a controller
+alone. Then it takes the data viewer through every page of it. What each shows is
 checked against the test's record (`data/engine-record.txt`).
 
 ### The game-files test
@@ -52,6 +55,7 @@ RELUVA_MAJESTYMANOR=/path/to/the/game ctest --test-dir build -L gamedata
 | `play` | The game, from its logos through a new player to the choice of rooms, the options and back, with a checksum of each screen (`data/routes/choice-of-rooms.txt`) |
 | `room` | From the logos into the bathroom: the instructions, a thing found with its orbs, a hint (`data/routes/bathroom.txt`) |
 | `rooms` | Each of the 19 rooms as its scripts make it, and one in the flashlight's darkness (`data/routes/rooms.txt`) |
+| `resume` | A player made, then gone on with as Continue Game does (`data/routes/resume.txt`) |
 | `whole` | The whole game, by a script that looks at the screen and clicks: every day with its bonus round, the attic, the culprit, the ending and the credits. It runs out of time, clicks wrongly, asks for hints, leaves and comes back (`data/routes/whole-game.txt`) |
 
 The records are in `tests/engines/tgb/data/gamedata/english/`.
@@ -62,6 +66,7 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 - The import of the real CD. By hand, `reluva-tool import <folder>
   <new folder>` does what *Import Game...* does.
 - The launcher's file dialogs.
+- A real controller.
 
 ## A playthrough by hand
 
@@ -78,6 +83,9 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
    the choice of a bonus round.
 7. *Save & Exit*: the name is on the list. Leave the game and start it
    again: it still is.
+8. In the launcher, *Continue Game*: the investigator's day comes at once.
+9. In a room, go to another window and back: the clock has stopped, and
+   *Game is Paused* waits for *Continue*.
 
 ## Last checked
 
@@ -89,3 +97,4 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 | December 2026 | English, one CD | Linux | The game from its logos to the choice of rooms, by `reluva-tool tgb play`, against the original's screens and log ([interface.md](systems/interface.md#sources-and-checks)). In Reluva's window, to the choice of rooms, *Save & Exit* and *Quit Game*: the player was saved, in the saves folder only |
 | December 2026 | English, one CD | Linux | All 19 rooms, the darkness, the orbs and 1,948 clicks against the original ([rooms.md](systems/rooms.md#sources-and-checks)). The bathroom played by `reluva-tool tgb play`: a thing found, a hint |
 | December 2026 | English, one CD | Linux | The whole game by a script, in Reluva and the original: what the screens say, what's played and 119 screens ([days.md](systems/days.md#sources-and-checks)). Saves passed from each to the other ([xav.md](formats/xav.md#sources-and-checks)). Sounds weren't listened to |
+| January 2027 | English, one CD | Linux | In the launcher: *Saved Games* lists the investigator and starts on their day; Ctrl+F5 comes back; *Game Controls*. In a room: Pause/Break and losing focus stop the clock, and the sound, recorded to a file, is silent meanwhile; the theme plays at the menu. The space bar bound to the click. Without a real controller, and sounds weren't listened to |

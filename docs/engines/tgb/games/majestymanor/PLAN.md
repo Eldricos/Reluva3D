@@ -73,12 +73,13 @@ Each phase ends with something that runs, is tested and is committed.
    plays it to the credits without a window, in 20 seconds. Played whole
    in both, the screens say the same, and
    [saves](formats/xav.md#sources-and-checks) pass both ways.
-9. **The launcher checklist and a playthrough** (next): every item of the
-   [checklist](../../../../launcher-integration.md#checklist); the basic engine test
-   on a small made-up game; the game-files test (`RELUVA_MAJESTYMANOR`)
-   with the scripted route; a whole playthrough by a person.
+9. **The launcher checklist and a playthrough:** every item of the
+   [checklist](../../../../launcher-integration.md#checklist) (done, but for
+   a real controller); the basic engine test on a small made-up game (done);
+   the game-files test with the scripted route (done); a whole playthrough
+   by a person (still to do).
 
-### The launcher checklist, at first sight
+### The launcher checklist, item by item
 
 | Item | For this game |
 |---|---|
@@ -86,13 +87,13 @@ Each phase ends with something that runs, is tested and is committed.
 | Icon | Done: from `GHOST Hunters.exe`, which holds one |
 | Verify Game Files | Done: every file by its size and CRC-32 |
 | Saves and backups | The original writes in its own folder (`savefiles`, `preferences`): Reluva sends both to the saves folder |
-| Remapping controls | Mouse only, but for typing a name; the game binds no keys |
-| The game's own controls | No controls menu: `kLauncherOnly` |
+| Remapping controls | Done: the click, the wheel and the pointer, to any input ([startup.md](systems/startup.md#in-reluva)) |
+| The game's own controls | Done: it has no controls menu, so `kLauncherOnly` |
 | Discs Needed, missing content | Not needed: the CD isn't read after installing |
 | Documents | None shipped |
-| Continue Game | The game saves for each player: to be offered if the scripts can be started on one, or explained |
-| Pause | The original pauses itself when it loses focus, by a script: to be matched with Reluva's |
-| Frame rate | The scripts' timing is by the clock (`schedule`), and the one that runs each frame only moves the flashlight to the pointer: a range to be tested in phase 9 |
+| Continue Game | Done: each investigator |
+| Pause | Done: Pause/Break and losing focus, each followed by the game's own panel in a room |
+| Frame rate | Done: 30 to 240, as the scripts' timing is by the clock |
 
 ### Risks
 

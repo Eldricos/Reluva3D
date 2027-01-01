@@ -5,9 +5,8 @@ original.
 
 ## Read from the code, not seen running
 
-- **Pausing when focus is lost**
-  ([startup.md](systems/startup.md#losing-focus)). Taking the focus from
-  the original while in a room would settle it.
+- **That the scripts are told when the focus is back**
+  ([startup.md](systems/startup.md#losing-focus)). The game only logs it.
 
 ## Seen running, not traced in the code
 
@@ -43,5 +42,7 @@ By scripts of ours run in the original, in December 2026
   ([xav.md](formats/xav.md)).
 - **The days, the attic and the ending,** by a whole game played in both
   ([days.md](systems/days.md)).
+- **Losing focus,** which the scripts are told of
+  ([startup.md](systems/startup.md#losing-focus)).
 - **Rooms:** how all 19 are drawn, what a click finds, and how the orbs go
   ([rooms.md](systems/rooms.md), [eff.md](formats/eff.md)).

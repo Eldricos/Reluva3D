@@ -70,4 +70,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
-None yet.
+[Each is explained](systems/startup.md#in-reluva) with the rest of what
+the launcher offers:
+
+- **A controller,** or any key, can move the pointer and click.
+- **Continue Game** goes straight to a saved investigator's day.
+- **Pause/Break** stops the game, and a limit can be set to its frame rate.

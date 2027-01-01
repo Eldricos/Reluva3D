@@ -42,9 +42,11 @@ read too, but not written with a `FileObject`.
 ### Losing focus
 
 When the window loses focus, the program calls the script function
-`windowFocusChanged` with 0, and with 1 when it's back (0x4d1736). The
-game's own, in `game.cs`, pauses the game on losing it, and only logs that
-it's back: the player goes on with a click. *(from the code)*
+`windowFocusChanged` with 0, and with 1 when it's back (0x4d1736; the 1
+*(from the code)*). The game's own, in `game.cs`, pauses the game on losing
+it: in a room the time stops, and a panel says *Game is Paused*, with a
+button to go on. Where it's paused already, as at the choice of rooms, it
+shows nothing. That it's back is only logged.
 
 ### The trial check
 
@@ -77,12 +79,34 @@ changes. The program's two answers about a trial are those of a full
 game. Leaving, by the game's button or the window's, calls `onExit`, which
 writes the settings.
 
+What the launcher offers:
+
+- **Controls** (`controls.cpp`). The game knows only a mouse, and keys for a
+  name. *Game Controls* can bind its click, its wheel and the pointer's four
+  directions to anything. Once a controller moves the pointer, Reluva draws
+  it on the screen, until the mouse moves. A key bound to one of these still
+  types in a name. A name can't be typed with a controller.
+- **Continue Game** (`majestymanor/players.cpp`). Each investigator is a
+  saved game, listed with their day, or *The Attic*. Reluva starts the game,
+  clicks its logos and letters away unseen, chooses the investigator on the
+  menu and presses *Start*. The newest is the one whose rooms were saved
+  last; between two days there are none, and the list's time counts.
+- **Pause/Break,** once it's turned on in Game Settings, stops the game's
+  time and sounds, as losing focus does. The scripts are told of both as
+  the focus lost, so in a room the game's own panel waits afterwards. The
+  room is only dimmed meanwhile: the game's panel leaves it in view too.
+- **Frame rates** from 30 to 240 a second. The scripts go by the clock.
+
 ## Sources and checks
 
 - **Where the facts come from:** the original's `console.log`, from
   starting it to entering a room; the program and the scripts.
 - **How it was checked:** the original was run, and a script of ours
-  logged the trial's two answers.
+  logged the trial's two answers. Another logged the 0 as the focus was
+  taken from it; the 1 wasn't seen, on a display without a window manager.
+- **Frame rates:** the [scripted whole game](../TESTING.md#the-game-files-test)
+  at 4, 16 and 33 milliseconds to a frame finds the same 677 things, with the
+  same points and culprit. One day of it ends a second apart.
 
 ## Open questions
 
