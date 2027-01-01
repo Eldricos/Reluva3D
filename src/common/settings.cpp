@@ -747,6 +747,27 @@ GraphicsOptions graphics(const std::map<std::string, std::string> &s) {
     return g;
 }
 
+void fitFrameCap(DisplayOptions &d, int lowest, int highest) {
+    if (d.fpsAsDisplay) {
+        // The range supportedFps accepts, but for a rate not known yet.
+        const bool ranged = lowest >= 15 && highest >= lowest && highest <= 360;
+        d.fpsAsDisplay = ranged;
+        d.fpsLowest = ranged ? lowest : 0;
+        d.fpsLimit = ranged ? highest : 0;
+        d.fpsRate = FrameRate::whole(d.fpsLimit);
+        return;
+    }
+    const int whole = supportedFps(d.fpsLimit, lowest, highest);
+    if (whole != d.fpsLimit)
+        d.fpsRate = FrameRate::whole(whole);
+    d.fpsLimit = whole;
+    // A cap below the lowest whole rate, as 29.97 under 30, would slow the game.
+    if (d.fpsRate && !rateWithin(d.fpsRate, lowest, highest)) {
+        d.fpsRate = {};
+        d.fpsLimit = 0;
+    }
+}
+
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     if (const std::string *v = find(s, kCrtPreset))
@@ -755,10 +776,13 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
     if (const auto *v = find(s, kFullscreenMode))
         d.fullscreenMode = *v == "exclusive" ? "exclusive" : "borderless";
     if (const auto *v = find(s, kFpsLimit)) {
-        char *end = nullptr;
-        const long fps = std::strtol(v->c_str(), &end, 10);
-        if (end && !*end && fps >= 15 && fps <= 360)
-            d.fpsLimit = static_cast<int>(fps);
+        const FrameRate rate = FrameRate::parse(*v);
+        if (*v == "display")
+            d.fpsAsDisplay = true;
+        else if (rate && rateWithin(rate, 15, 360) == rate) {
+            d.fpsRate = rate;
+            d.fpsLimit = rate.rounded();
+        }
     }
     d.confineMouse = flag(s, kConfineMouse, false);
     d.manualPause = flag(s, kManualPause, false);
@@ -833,6 +857,8 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
     d.titleVersion = flag(s, kTitleVersion, d.titleVersion);
     d.titleFps = flag(s, kTitleFps, d.titleFps);
     d.vsync = flag(s, kVsync, d.vsync);
+    if (const std::string *v = find(s, kVsync))
+        d.adaptiveVsync = *v == "adaptive";
     return d;
 }
 

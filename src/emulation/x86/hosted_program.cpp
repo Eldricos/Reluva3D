@@ -130,9 +130,10 @@ void HostedProgram::presented(const DirectX::Frame &f) {
         _options.pace();
     } else if (_options.framesPerSecond) {
         // A late frame doesn't make the next ones hurry.
-        if (const uint64_t wait = _pacer.wait(ticks(), _options.framesPerSecond))
+        const FrameRate rate = FrameRate::whole(_options.framesPerSecond);
+        if (const uint64_t wait = _pacer.wait(ticks(), rate))
             std::this_thread::sleep_for(std::chrono::nanoseconds(wait));
-        _pacer.submitted(ticks());
+        _pacer.submitted(ticks(), rate);
     }
     show({f.pixels, f.width, f.height, f.x, f.y, f.scene, f.scale, f.fine, f.drawn, f.gamma, f.looked});
 }

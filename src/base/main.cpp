@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
                       target->settings, config.values(Config::engineSection("display-profile:" + chosen->second))));
         const auto capabilities = meta->gameplayCapabilities(target->gameId);
         display.manualPause = display.manualPause && capabilities.manualPause;
-        display.fpsLimit = supportedFps(display.fpsLimit, capabilities.minimumSafeFps, capabilities.maximumSafeFps);
+        settings::fitFrameCap(display, capabilities.minimumSafeFps, capabilities.maximumSafeFps);
         if (!target->resumeSave.empty()) {
             std::vector<SavedGameInfo> saves;
             try {

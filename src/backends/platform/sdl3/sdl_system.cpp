@@ -183,7 +183,7 @@ Error SdlSystem::init() {
         _renderer = SDL_CreateRenderer(_window, nullptr);
     if (!_renderer)
         return Error::fail(std::string("SDL_CreateRenderer failed: ") + SDL_GetError());
-    SDL_SetRenderVSync(_renderer, 1);
+    applyVsync();
     if (_gpu)
         _post = SdlPost::create(_renderer, _gpu);
     _basic = std::make_unique<SdlBasicLook>(_renderer);
@@ -474,8 +474,7 @@ void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _presenter.setOptions(options);
     _framePacer.reset();
     refreshMouseConfinement();
-    if (_renderer)
-        SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
+    applyVsync();
     if (_window && options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
         applyFullscreen(true);
         SDL_SyncWindow(_window);
@@ -735,10 +734,39 @@ void SdlSystem::captureRequestedFrame() {
 }
 
 int SdlSystem::blackFrameCount() const {
-    if (!_display.blackFrames || !_display.vsync || _focusPaused || !_window || !_renderer)
+    if (!_display.blackFrames || !_display.vsync || _display.adaptiveVsync || _focusPaused || !_window || !_renderer)
         return 0;
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_window));
-    return mode ? black_frames::count(mode->refresh_rate, _display.fpsLimit) : 0;
+    // At the display's rate there's no cap to keep near: the default's.
+    return mode ? black_frames::count(mode->refresh_rate, _display.fpsAsDisplay ? 0 : _display.fpsLimit) : 0;
+}
+
+FrameRate SdlSystem::pacedRate() const {
+    if (!_display.fpsAsDisplay)
+        return _display.fpsRate;
+    const SDL_DisplayMode *mode = _window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_window)) : nullptr;
+    if (!mode)
+        return {};
+    FrameRate rate{uint32_t(std::max(mode->refresh_rate_numerator, 0)),
+                   uint32_t(std::max(mode->refresh_rate_denominator, 0))};
+    // Drivers that give only the rounded rate: it in thousandths.
+    if (!rate && mode->refresh_rate > 0)
+        rate = {uint32_t(mode->refresh_rate * 1000 + 0.5f), 1000};
+    return rateWithin(rate, _display.fpsLowest, _display.fpsLimit);
+}
+
+void SdlSystem::applyVsync() {
+    if (!_renderer)
+        return;
+    if (_display.vsync && _display.adaptiveVsync) {
+        if (SDL_SetRenderVSync(_renderer, SDL_RENDERER_VSYNC_ADAPTIVE))
+            return;
+        if (!_adaptiveSaid)
+            SDL_Log("Adaptive vertical sync: not offered by the %s renderer (%s), so vertical sync",
+                    SDL_GetRendererName(_renderer), SDL_GetError());
+        _adaptiveSaid = true;
+    }
+    SDL_SetRenderVSync(_renderer, _display.vsync ? 1 : 0);
 }
 
 void SdlSystem::presentBlackFrames() {
@@ -759,10 +787,11 @@ void SdlSystem::presentBlackFrames() {
 void SdlSystem::recordPresentedFrame() {
     // With black frames, their presents pace the game, each waiting for a refresh.
     if (!_focusPaused && _frameLimitAllowed && _display.fpsLimit > 0 && blackFrameCount() == 0) {
-        const auto wait = _framePacer.wait(SDL_GetTicksNS(), _display.fpsLimit);
+        const FrameRate rate = pacedRate();
+        const auto wait = _framePacer.wait(SDL_GetTicksNS(), rate);
         if (wait)
             SDL_DelayPrecise(wait);
-        _framePacer.submitted(SDL_GetTicksNS());
+        _framePacer.submitted(SDL_GetTicksNS(), rate);
     }
     if (_titleName.empty() || !_display.titleFps || _focusPaused)
         return;

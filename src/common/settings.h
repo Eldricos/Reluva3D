@@ -268,12 +268,15 @@ constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";
-constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")
+constexpr const char *kVsync =
+    "vsync"; // "0": don't wait for the display; "adaptive": not for late frames (default "1")
 constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (default "1")
 constexpr const char *kTitleLanguage = "title_language";
 constexpr const char *kTitleVersion = "title_version";
 constexpr const char *kTitleFps = "title_fps";
 constexpr const char *kFullscreenMode = "fullscreen_mode";
+// Frames a second, a decimal of up to 3 places ("70.086"), or "display"
+// for the display's refresh; "0" or unset: the engine's own pace.
 constexpr const char *kFpsLimit = "fps_limit";
 constexpr const char *kConfineMouse = "confine_mouse";
 constexpr const char *kManualPause = "manual_pause";
@@ -368,6 +371,14 @@ GraphicsOptions graphics(const std::map<std::string, std::string> &settings);
 
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);
+
+/**
+ * Fits display's frame cap to the range an engine's game may be paced in
+ * (GameplayCapabilities' minimumSafeFps and maximumSafeFps): none below
+ * `lowest`, `highest` above it; "as the display" kept where there's a range,
+ * to be fitted to it once the display's refresh is known.
+ */
+void fitFrameCap(DisplayOptions &display, int lowest, int highest);
 
 // A display profile: the picture's look kept under a name, as controller
 // profiles are, in the section "display-profile:" and its name; the names

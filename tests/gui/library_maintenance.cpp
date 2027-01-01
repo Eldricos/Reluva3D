@@ -873,29 +873,65 @@ void testPortablePaths(const fs::path &tmp) {
 }
 
 void testFramePacer(const fs::path &) {
+    const FrameRate sixty = FrameRate::whole(60);
     FramePacer pacer;
-    CHECK(pacer.wait(0, 60) == 0);
-    pacer.submitted(0);
-    CHECK(pacer.wait(0, 60) == 16666667);
-    CHECK(pacer.wait(10000000, 60) == 6666667);
-    CHECK(pacer.wait(20000000, 60) == 0);
-    pacer.submitted(20000000);
-    CHECK(pacer.wait(20000000, 60) == 16666667);
-    CHECK(pacer.wait(20000000, 50) == 20000000);
-    CHECK(pacer.wait(20000000, 75) == 13333334);
-    CHECK(pacer.wait(20000000, 85) == 11764706);
-    CHECK(pacer.wait(20000000, 100) == 10000000);
-    CHECK(pacer.wait(20000000, 144) == 6944445);
-    CHECK(pacer.wait(20000000, 360) == 2777778);
-    // Overslept flip: the next interval starts at the real submission.
-    pacer.submitted(40000000);
-    CHECK(pacer.wait(41000000, 60) == 15666667);
-    pacer.submitted(20000000);
-    CHECK(pacer.wait(20000000, 0) == 0);
-    CHECK(pacer.wait(20000000, 361) == 0);
-    CHECK(pacer.wait(100, 60) == 0);
+    CHECK(pacer.wait(0, sixty) == 0);
+    pacer.submitted(0, sixty);
+    // 1/60 s is 16666666 ns and 2/3: the grid carries the thirds.
+    CHECK(pacer.wait(0, sixty) == 16666666);
+    CHECK(pacer.wait(10000000, sixty) == 6666666);
+    CHECK(pacer.wait(20000000, sixty) == 0);
+    // 3.3 ms after its boundary, within a quarter frame: the next keeps to the grid.
+    pacer.submitted(20000000, sixty);
+    CHECK(pacer.wait(20000000, sixty) == 13333333);
+    pacer.submitted(45000000, sixty);
+    CHECK(pacer.wait(45000000, sixty) == 16666666);
+    CHECK(pacer.wait(45000000, FrameRate::whole(50)) == 20000000);
+    CHECK(pacer.wait(45000000, FrameRate::whole(75)) == 13333333);
+    CHECK(pacer.wait(45000000, FrameRate::whole(144)) == 6944444);
+    CHECK(pacer.wait(45000000, FrameRate::whole(360)) == 2777777);
+    // Woken a little late from each wait: the frames keep to the grid, so
+    // the average is the rate; a thousand frames 0.2 ms late take exactly
+    // a thousand sixtieths of a second.
     pacer.reset();
-    CHECK(pacer.wait(20000000, 60) == 0);
+    pacer.submitted(0, sixty);
+    uint64_t now = 0;
+    for (int frame = 0; frame < 1000; ++frame) {
+        now += pacer.wait(now, sixty) + 200000;
+        pacer.submitted(now, sixty);
+    }
+    CHECK(now == 1000000000ULL * 1000 / 60 + 200000);
+    // VGA's rate, 70.086: 14268184.8 ns a frame, exactly 70086
+    // frames in 1000 s.
+    const FrameRate vga = FrameRate::parse("70.086");
+    pacer.reset();
+    pacer.submitted(0, vga);
+    now = 0;
+    for (int frame = 0; frame < 70086; ++frame) {
+        now += pacer.wait(now, vga);
+        pacer.submitted(now, vga);
+    }
+    CHECK(now == 1000000000000ULL);
+    // A frame late by more than a quarter of one starts the grid again
+    // from it: the next one isn't hurried.
+    pacer.submitted(now + 20000000, vga);
+    CHECK(pacer.wait(now + 20000000, vga) == 14268184);
+    pacer.submitted(20000000, sixty);
+    CHECK(pacer.wait(20000000, {}) == 0);
+    CHECK(pacer.wait(20000000, FrameRate::whole(361)) == 0);
+    CHECK(pacer.wait(20000000, FrameRate::parse("14.999")) == 0);
+    CHECK(pacer.wait(100, sixty) == 0);
+    pacer.reset();
+    CHECK(pacer.wait(20000000, sixty) == 0);
+    // Rates as the settings write them.
+    CHECK(vga == (FrameRate{35043, 500}) && vga.rounded() == 71);
+    CHECK(FrameRate::parse("59.94") == (FrameRate{2997, 50}) && FrameRate::parse("60") == sixty);
+    CHECK(FrameRate::parse("60.0") == sixty && FrameRate::parse("0.5") == (FrameRate{1, 2}));
+    for (const char *bad : {"", ".", "0", "0.0", "60.0001", "6x", "1.2.3", "-60", "display"})
+        CHECK(!FrameRate::parse(bad));
+    CHECK(rateWithin(FrameRate::parse("59.94"), 60, 120) == FrameRate{});
+    CHECK(rateWithin(FrameRate::parse("143.856"), 30, 120) == FrameRate::whole(120));
+    CHECK(rateWithin(vga, 30, 120) == vga && rateWithin(vga, 0, 120) == FrameRate{});
     CHECK(supportedFps(0, 30, 60) == 0);
     CHECK(supportedFps(15, 30, 60) == 0);
     CHECK(supportedFps(30, 30, 60) == 30);
@@ -911,22 +947,34 @@ void testFramePacer(const fs::path &) {
     }
 }
 
+// Every whole rate, with frames that take half a frame (waited to the grid)
+// and two (late: the grid starts again from them).
 void testPacingSweep(const fs::path &) {
     for (int fps = 15; fps <= 360; ++fps) {
+        const FrameRate rate = FrameRate::whole(fps);
+        const uint64_t interval = 1000000000ULL / uint64_t(fps);
         FramePacer pacer;
         uint64_t now = 1000000000ULL;
-        const uint64_t interval = (1000000000ULL + uint64_t(fps) - 1) / uint64_t(fps);
-        pacer.submitted(now);
+        uint64_t start = now;
+        uint64_t kept = 0; // frames on the grid since it started
+        pacer.submitted(now, rate);
         for (unsigned frame = 0; frame < 120; ++frame) {
             const uint64_t work = frame % 3 == 0 ? interval * 2 : interval / 2;
-            const auto delay = pacer.wait(now + work, fps);
-            CHECK(delay == (work < interval ? interval - work : 0));
+            const uint64_t due = start + (kept + 1) * 1000000000ULL / uint64_t(fps);
+            const auto delay = pacer.wait(now + work, rate);
+            CHECK(delay == (now + work < due ? due - now - work : 0));
             now += work + delay;
-            pacer.submitted(now);
-            CHECK(pacer.wait(now, fps) == interval);
+            pacer.submitted(now, rate);
+            if (now == due) {
+                ++kept;
+            } else {
+                start = now;
+                kept = 0;
+            }
+            CHECK(pacer.wait(now, rate) == start + (kept + 1) * 1000000000ULL / uint64_t(fps) - now);
         }
         pacer.reset();
-        CHECK(pacer.wait(now, fps) == 0);
+        CHECK(pacer.wait(now, rate) == 0);
     }
 }
 

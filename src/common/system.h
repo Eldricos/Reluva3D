@@ -5,6 +5,7 @@
 
 #include "graphics/cursor.h"
 #include "common/events.h"
+#include "common/frame_pacer.h"
 #include "graphics/gfx3d.h"
 #include "common/net.h"
 #include "common/types.h"
@@ -52,12 +53,16 @@ struct DisplayOptions {
     };
     std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
     int fpsLimit = 0;                          ///< Zero leaves the engine's presentation rate unchanged.
-    bool confineMouse = false;                 ///< Confine the visible pointer while the game has focus.
-    bool manualPause = false;                  ///< Opt in only after the engine has verified safe pause behaviour.
-    std::string audioDevice;                   ///< Preferred playback device name, empty means system default.
-    bool fullscreen = false;                   // start in full screen (Alt+Enter still switches)
-    int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
-                                               // kAutoScale: 2 where it fits, else 1
+    FrameRate fpsRate;                         ///< fpsLimit exactly, which is it rounded up (70.086 for 71).
+    /// Paced at the display's refresh instead, at most fpsLimit (the engine's highest), and not below fpsLowest.
+    bool fpsAsDisplay = false;
+    int fpsLowest = 0;
+    bool confineMouse = false; ///< Confine the visible pointer while the game has focus.
+    bool manualPause = false;  ///< Opt in only after the engine has verified safe pause behaviour.
+    std::string audioDevice;   ///< Preferred playback device name, empty means system default.
+    bool fullscreen = false;   // start in full screen (Alt+Enter still switches)
+    int windowScale = 0;       // the window as a multiple of the game's size; 0: as it is;
+                               // kAutoScale: 2 where it fits, else 1
     Fit fit = Fit::kLetterbox;
     Whole integerScaling = Whole::kOff;
     Aspect aspect = Aspect::kSquare;
@@ -105,7 +110,8 @@ struct DisplayOptions {
     bool titleLanguage = false;
     bool titleVersion = false;
     bool titleFps = false;
-    bool vsync = true; // wait for the display's refresh
+    bool vsync = true;          // wait for the display's refresh
+    bool adaptiveVsync = false; // but not when a frame is late, where the renderer offers it
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
     bool operator==(const DisplayOptions &) const = default;

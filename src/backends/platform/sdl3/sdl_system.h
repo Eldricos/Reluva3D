@@ -255,8 +255,13 @@ private:
     // Black frames after a new picture (common/black_frames.h): how many
     // the display and settings call for now, and presenting them.
     int blackFrameCount() const;
+    /** The rate the shared cap paces presents at now: the chosen one, or the display's. */
+    FrameRate pacedRate() const;
+    /** Vertical sync as the display settings ask, adaptive where the renderer takes it. */
+    void applyVsync();
     void presentBlackFrames();
-    int _blackFramesSaid = -1; // the count last logged, so a change is said once
+    int _blackFramesSaid = -1;  // the count last logged, so a change is said once
+    bool _adaptiveSaid = false; // that the renderer refused adaptive vertical sync, logged once
     void captureRequestedFrame();
     std::filesystem::path _screenshotDirectory;
     bool _screenshotRequested = false;

@@ -5,6 +5,7 @@
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/developer.h"
+#include "common/frame_pacer.h"
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
@@ -221,9 +222,11 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
         v.push_back({settings::kVsync,
                      "Vertical Sync",
-                     "Wait for the display's refresh: no tearing.",
+                     "Wait for the display's refresh: no tearing. Adaptive doesn't wait for a frame that's "
+                     "late, tearing it rather than halving the rate, where the renderer offers it (SDL's GPU "
+                     "renderer doesn't: there it's On).",
                      true,
-                     {{"1", "On"}, {"0", "Off"}}});
+                     {{"1", "On"}, {"0", "Off"}, {"adaptive", "Adaptive"}}});
         {
             GameOption black{settings::kBlackFrames,
                              "Black Frame Insertion",
@@ -234,7 +237,8 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                              true,
                              {{"0", "Off"}, {"1", "On"}}};
             black.advanced = true;
-            black.requirement = GameOption::Requirement{settings::kVsync, "1", {"0"}, "Needs Vertical Sync."};
+            black.requirement =
+                GameOption::Requirement{settings::kVsync, "1", {"0", "adaptive"}, "Needs Vertical Sync On."};
             v.push_back(std::move(black));
         }
         v.push_back(
@@ -908,12 +912,16 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     if (capabilities->maximumSafeFps >= 15) {
         GameOption fps{settings::kFpsLimit,
                        "Maximum FPS",
-                       "Presentation cap within the supported range; VSync and native pacing may run slower.",
+                       "Presentation cap within the supported range; VSync and native pacing may run slower. "
+                       "59.94 is NTSC television's rate, 70.086 a VGA's; As the Display is its refresh, "
+                       "within the range.",
                        true,
-                       {{"0", "Engine Default"}}};
-        for (int rate : {15, 30, 45, 50, 60, 75, 85, 90, 100, 120, 144, 165, 240, 360})
-            if (rate >= capabilities->minimumSafeFps && rate <= capabilities->maximumSafeFps)
-                fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
+                       {{"0", "Engine Default"}, {"display", "As the Display"}}};
+        for (const char *rate : {"15", "30", "45", "50", "59.94", "60", "70.086", "75", "85", "90", "100", "120", "144",
+                                 "165", "240", "360"})
+            if (const FrameRate exact = FrameRate::parse(rate);
+                rateWithin(exact, capabilities->minimumSafeFps, capabilities->maximumSafeFps) == exact)
+                fps.choices.emplace_back(rate, std::string(rate) + " FPS");
         drawSetting(section, engineId, fps);
     } else if (!capabilities->fpsRestriction.empty()) {
         ImGui::TextWrapped("%s", capabilities->fpsRestriction.c_str());

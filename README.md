@@ -320,7 +320,7 @@ changes. The settings every engine has:
 | Persistence | none to long: each frame fading over the next | none |
 | Interlace | off, on: every other line a frame | off |
 | Vignette | none, light, medium, strong: the corners darkened | none |
-| Vertical sync | on, off | on |
+| Vertical sync | on, off, adaptive: late frames shown at once, torn, where the renderer offers it | on |
 | Black frame insertion (Advanced, experimental) | off; on: black refreshes between pictures on a display of 120 Hz or more, with vertical sync | off |
 | Master volume | 0% to 200% | 100% |
 | Music, speech and effects volume | 0% to 200% each, a share of the game's own volume of that kind, where its menus set one | 100% |

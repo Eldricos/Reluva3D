@@ -40,6 +40,7 @@ add_library(reluva_common STATIC
     portmap.cpp
     riff.cpp
     picture_layout.cpp
+    frame_pacer.cpp
     settings.cpp
     shortcuts.cpp
     black_frames.cpp

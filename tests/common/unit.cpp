@@ -271,6 +271,29 @@ static void testConfig(const std::filesystem::path &tmp) {
     CHECK(volumes.get("gen", "start_music_volume") == "40" && volumes.get("gen", "start_speech_volume") == "10");
     CHECK(!volumes.has("gen", settings::kMusicVolume) && !volumes.has("gen", settings::kSpeechVolume));
     CHECK(volumes.get("harb", settings::kMusicVolume) == "40" && !volumes.has("harb", "start_music_volume"));
+    // The frame cap: whole, exact or as the display, fitted to an engine's range.
+    DisplayOptions cap = settings::display({{settings::kFpsLimit, "70.086"}});
+    CHECK(cap.fpsLimit == 71 && cap.fpsRate == FrameRate::parse("70.086") && !cap.fpsAsDisplay);
+    settings::fitFrameCap(cap, 30, 120);
+    CHECK(cap.fpsLimit == 71 && cap.fpsRate == FrameRate::parse("70.086"));
+    settings::fitFrameCap(cap, 30, 60);
+    CHECK(cap.fpsLimit == 60 && cap.fpsRate == FrameRate::whole(60));
+    cap = settings::display({{settings::kFpsLimit, "29.97"}});
+    settings::fitFrameCap(cap, 30, 60);
+    CHECK(cap.fpsLimit == 0 && !cap.fpsRate);
+    cap = settings::display({{settings::kFpsLimit, "display"}});
+    CHECK(cap.fpsAsDisplay && cap.fpsLimit == 0);
+    settings::fitFrameCap(cap, 30, 144);
+    CHECK(cap.fpsAsDisplay && cap.fpsLowest == 30 && cap.fpsLimit == 144);
+    settings::fitFrameCap(cap, 0, 0);
+    CHECK(!cap.fpsAsDisplay && cap.fpsLimit == 0);
+    for (const char *bad : {"14", "361", "60fps", "0"})
+        CHECK(settings::display({{settings::kFpsLimit, bad}}).fpsLimit == 0);
+    // Adaptive vertical sync is vertical sync to whatever reads the key as a flag.
+    const DisplayOptions adaptive = settings::display({{settings::kVsync, "adaptive"}});
+    CHECK(adaptive.vsync && adaptive.adaptiveVsync);
+    CHECK(!settings::display({{settings::kVsync, "1"}}).adaptiveVsync);
+    CHECK(!settings::display({{settings::kVsync, "0"}}).vsync);
     CHECK(settings::volume({}, settings::kMasterVolume) == audio::kMaxVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "200"}}, settings::kMasterVolume) == audio::kMaxBoostVolume);
     CHECK(settings::volume({{settings::kMasterVolume, "50"}}, settings::kMasterVolume) == audio::kMaxVolume / 2);

@@ -171,6 +171,38 @@ sharper, the picture darker by as much.
   pictures may not alternate. Xvfb, where the checks run, reports no
   refresh rate, so none are shown there.
 
+### The frame cap and vertical sync
+
+*Maximum FPS* (`fps_limit`), for engines whose games may be paced
+(`GameplayCapabilities::minimumSafeFps` and `maximumSafeFps`), caps how
+often the picture is presented:
+
+- **Rates** are whole numbers or decimals of up to three places, kept
+  exactly as a fraction (`FrameRate`): 59.94 is NTSC television's rate,
+  70.086 a VGA's in its 400-line modes (25.175 MHz over 800 dots by 449
+  lines; 70.0863 to four places) *(published)*. A rate the engine's range
+  doesn't reach is none, not the lowest whole one: 29.97 under a range
+  from 30 would slow the game.
+- **As the Display** (`display`) is the display's refresh as SDL gives
+  it, as a fraction where the driver gives one (60000/1001 for 59.94), kept to
+  the engine's range: above it, its highest; below its lowest, no cap.
+- **The grid:** frames keep to a grid at the rate (`FramePacer`), so a
+  wait that ends a little late doesn't slow the average: a thousand
+  frames each woken 0.2 ms late take a thousand sixtieths of a second
+  exactly. A frame later than a quarter of one starts the grid again
+  from it, so the frames after it aren't hurried.
+- **Adaptive vertical sync** (`vsync=adaptive`, *Vertical Sync*:
+  *Adaptive*) asks SDL for `SDL_RENDERER_VSYNC_ADAPTIVE`: a frame that's
+  late is shown at once, torn, instead of waiting a whole refresh more.
+  SDL's GPU renderer (Vulkan, Metal) doesn't take it *(from the code:
+  its `GPU_SetVSync` chooses among vsync, immediate and mailbox)*; there
+  vertical sync is on, as the log says once. Anything that reads the key
+  as a flag sees it on. Black frame insertion needs vertical sync *On*.
+
+A game at 70 Hz on a 60 Hz display still shows some frames for two
+refreshes; the cap doesn't change that, only a display at 70 Hz or one
+with variable refresh does.
+
 ### The basic tier
 
 | Setting | What it does |
@@ -445,6 +477,15 @@ logical one.
 
 ## Sources and checks
 
+- **The frame cap:** the VGA's dot clock and line totals from IBM's
+  documentation *(published)*; SDL 3's headers for the refresh's fraction
+  and adaptive vertical sync, and its GPU renderer's source for which
+  present modes it takes *(from the code)*. Checked by
+  `gui.unit.library_maintenance` ("frame pacing and supported ranges",
+  "frame pacing sweep": the grid, exact at 70.086 over 70,086 frames, late
+  frames, every whole rate) and `common.unit` (the setting read and
+  fitted to an engine's range). Not watched on a display yet: the
+  container has none.
 - **Where the facts come from:** IBM's documentation of the CGA, EGA and
   VGA modes (each mode's lines, and that the VGA's 400-line modes are
   shown at 70 Hz on the same monitor as its 480-line ones) *(published)*;
