@@ -4,14 +4,16 @@
 
 Some early InstallShield installers keep each component in a separate
 `.Z` archive. Ultimate Yahtzee has one for common data, one per language,
-and separate runtime archives. Later InstallShield installers use
+and separate runtime archives. Others have all of it in one, `_SETUP.1`,
+as Battlegammon does. Later InstallShield installers use
 [cabinets](installshield.md).
 
 ## What Reluva supports
 
 `common/installshield_z.cpp` reads the member catalog and extracts a file
-with the shared PKWARE DCL decoder. The reader handles the single-archive
-layout found on the Ultimate Yahtzee CD. It verifies catalog and member
+with the shared PKWARE DCL decoder. The archive can be a file, or on a
+CD's image (`InstallShieldZSource`). The reader handles the
+single-archive layout found on the Ultimate Yahtzee CD. It verifies catalog and member
 bounds, checks relative paths, and requires the decoded size to match the
 catalog. An engine decides which archives and members belong in its
 import layout.
@@ -63,15 +65,19 @@ unidentified or unused.
   Reluva's DCL reader and comparing its size with the catalog. Every
   decoded file with a matching path in the loose CD tree was
   byte-identical. The archive's `paintcup2.rwx` also matches the disc
-  tree's `PAINTC~1.RWX` byte for byte.
-- **Tests.** `common.unit.archives` checks a synthetic archive with a
-  nested path, an invalid member extent, an incorrect decoded size and
-  unsafe paths. `yahtzee.gamedata.installer` imports all three editions
+  tree's `PAINTC~1.RWX` byte for byte. Battlegammon's `_SETUP.1` has
+  the same layout: its 16 files decode to the sizes in its catalog, and
+  its manual is byte for byte the installed one.
+- **Tests.** `common.unit.archives` checks a synthetic archive, as a file
+  and not as one, with a nested path, an invalid member extent, an
+  incorrect decoded size and unsafe paths. `yahtzee.gamedata.installer` imports all three editions
   from the original archives and checks their files and Classic play.
   [Yahtzee testing guide](../engines/yahtzee/TESTING.md#installer-archives)
-- **Confidence:** confirmed for the nine sampled archives.
+- **Confidence:** confirmed for the ten sampled archives.
 
 ## Used by
 
 - **`yahtzee`** imports shared and language-specific data, the Windows 95
   runtime and the RenderWare drivers. [Ultimate Yahtzee](../engines/yahtzee/README.md)
+- **`director`** takes Battlegammon's manual out of its CD's installer.
+  [What is on the CD](../engines/director/games/battlegammon/formats/files.md#in-reluva)

@@ -152,6 +152,8 @@ stick and D-pad as the left moves the pointer; native arrow repeat is
 retained. Note entry and modal menus suppress camera input, and typed text
 suppresses mapped keys. The adapter has automated build and regression
 coverage; retail game acceptance remains open.
+Battlegammon exposes the pointer's basic set alone, over its boards and the
+boxes Reluva draws; its help reads the controller itself.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
@@ -1347,6 +1349,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
+| Battlegammon | Launcher only | its options and setup pages hold no keys, and no script reads one ([movies.md](engines/director/games/battlegammon/systems/movies.md)) |
 
 The testbed diagnostic has no group.
 
@@ -2258,6 +2261,10 @@ be recorded where an install has it, not guessed.
     file, by listings of a retail install and CD
     ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
     CD has the first two at its top, which its import copies too.
+  - **Battlegammon:** `Battlegammonmanual.PDF`, in an install and, from
+    the CD's installer, in Reluva's import; and its help, `BG HELP.HLP`,
+    a Windows Help file at the CD's top
+    ([files.md](engines/director/games/battlegammon/formats/files.md)).
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.

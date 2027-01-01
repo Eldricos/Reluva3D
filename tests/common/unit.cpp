@@ -797,6 +797,16 @@ static void testInstallShieldZ(const std::filesystem::path &tmp) {
     auto file = files.front();
     std::vector<uint8_t> out;
     CHECK(!extractInstallShieldZFile(archive, file, out) && test::toBytes("AIAIAIAIAIAIA") == out);
+    // The same archive, not a file of its own.
+    InstallShieldZSource inside{"inside", bytes.size(), [&bytes](uint64_t offset, std::span<uint8_t> into) {
+                                    std::copy_n(bytes.begin() + ptrdiff_t(offset), into.size(), into.begin());
+                                    return true;
+                                }};
+    std::vector<InstallShieldZFile> again;
+    CHECK(!readInstallShieldZ(inside, again) && again.size() == 1 && again.front().path == file.path);
+    CHECK(!extractInstallShieldZFile(inside, file, out) && test::toBytes("AIAIAIAIAIAIA") == out);
+    inside.size = kFolder;
+    CHECK(readInstallShieldZ(inside, again) && again.empty());
     --file.size;
     CHECK(extractInstallShieldZFile(archive, file, out) && out.empty());
 

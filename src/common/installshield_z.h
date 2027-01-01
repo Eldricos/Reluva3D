@@ -6,6 +6,10 @@
 #include "common/types.h"
 
 #include <filesystem>
+#include <functional>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace reluva {
 
@@ -17,10 +21,27 @@ struct InstallShieldZFile {
     uint32_t size = 0;
 };
 
+/** A .Z archive's bytes, for one that isn't a file of its own: on the image of its CD, say. */
+struct InstallShieldZSource {
+    std::string name; ///< what errors call it
+    uint64_t size = 0;
+    /** Fills `out` with the bytes from `offset` on; false if they can't be read. */
+    std::function<bool(uint64_t offset, std::span<uint8_t> out)> read;
+};
+/** One that is a file, which it keeps open; without any bytes if that can't be read. */
+InstallShieldZSource installShieldZSource(const std::filesystem::path &archive);
+
 /** Reads the catalog of a single .Z archive. On error, `out` is empty. */
+///@{
 Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<InstallShieldZFile> &out);
+Error readInstallShieldZ(const InstallShieldZSource &archive, std::vector<InstallShieldZFile> &out);
+///@}
 /** Decodes one member and verifies its expanded size. On error, `out` is empty. */
+///@{
 Error extractInstallShieldZFile(const std::filesystem::path &archive, const InstallShieldZFile &file,
                                 std::vector<uint8_t> &out);
+Error extractInstallShieldZFile(const InstallShieldZSource &archive, const InstallShieldZFile &file,
+                                std::vector<uint8_t> &out);
+///@}
 
 } // namespace reluva
