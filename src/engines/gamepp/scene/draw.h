@@ -28,7 +28,7 @@ public:
 
 private:
     /** How a texture's pixels are taken. */
-    enum class Reading : uint8_t { kPlain, kKeyed, kBrightAsAlpha };
+    enum class Reading : uint8_t { kPlain, kKeyed, kBrightAsAlpha, kDarkAsAlpha };
 
     Error findTexture(const SceneBatch &batch, gfx::TextureId &out);
     Error findPicture(const std::shared_ptr<const image::Image> &picture, gfx::TextureId &out);

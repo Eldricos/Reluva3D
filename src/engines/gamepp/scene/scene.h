@@ -50,6 +50,7 @@ struct SceneBatch {
     bool adds = false;                             ///< To what's behind, where it's blended.
     bool keyed = false;                            ///< Its magenta isn't drawn.
     bool brightAsAlpha = false;                    ///< The texture is how much of the colour shows, as a font's is.
+    bool darkAsAlpha = false;                      ///< The texture is how much black shows, by how dark it is.
     std::shared_ptr<const image::Image> picture{}; ///< Made as the game runs, instead of a texture.
     std::vector<SceneVertex> vertices{};           ///< In threes.
 };
@@ -57,6 +58,8 @@ struct SceneBatch {
 bool isAdded(const std::string &picture);
 /** Whether a picture is how much of a colour shows, by its name's start too (0x67f286). */
 bool isBrightAsAlpha(const std::string &picture);
+/** Whether it's how much black shows, by how dark it is: the same way (0x725006). */
+bool isDarkAsAlpha(const std::string &picture);
 
 /** What a stage shows. The stages are drawn over one another in order, each with depths of its own. */
 struct SceneView {

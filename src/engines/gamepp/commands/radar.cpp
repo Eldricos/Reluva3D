@@ -19,8 +19,8 @@ Radar::Rect rectOf(const uint32_t *words) {
 
 } // namespace
 
-RadarCommands::RadarCommands(ScriptMachine &machine, Scene &scene, Landscapes &landscapes, UnitRegister &units)
-    : _machine(machine), _scene(scene), _landscapes(landscapes), _radar(units) {
+RadarCommands::RadarCommands(ScriptMachine &machine, Scene &scene, UnitRegister &units)
+    : _machine(machine), _scene(scene), _radar(units) {
     addSettings();
     addPlaces();
 }
@@ -35,10 +35,6 @@ void RadarCommands::addSettings() {
         s.dotSize = c.number(7 * kPart);
         s.stage = c.integer(8 * kPart);
         _radar.start(s);
-    });
-    _machine.setCommand(kRegister, 0x96, [this](ScriptCall &c) {
-        const ScriptResource *heights = resource(c.bits(0));
-        _heights = heights ? heights->path() : std::string();
     });
     _machine.setCommand(kRegister, 0xaa, [this](ScriptCall &c) {
         const ScriptResource *picture = resource(c.bits(0));

@@ -262,25 +262,27 @@ void testDraw(const std::filesystem::path &dir) {
     SceneBatch plain{.texture = "half.bmp", .vertices = triangle};
     SceneBatch keyed{.texture = "half.bmp", .keyed = true, .vertices = triangle};
     SceneBatch bright{.texture = "half.bmp", .blended = true, .brightAsAlpha = true, .vertices = triangle};
+    SceneBatch dark{.texture = "half.bmp", .blended = true, .darkAsAlpha = true, .vertices = triangle};
     SceneBatch missing{.texture = "none.bmp", .vertices = triangle};
     SceneView first;
     first.batches = {plain, keyed};
     SceneView second;
     second.flat = true;
-    second.batches = {bright, missing, {}};
+    second.batches = {bright, missing, {}, dark};
     Recorder recorder;
     TextureStore textures(files);
     SceneRenderer renderer(recorder, textures);
     CHECK(!renderer.draw({first, second}) && !renderer.draw({first, second}));
     // Each stage has depths of its own; a texture is made once for each way it's read.
-    CHECK(recorder.cleared == 4 && recorder.meshes == 1 && recorder.textures.size() == 3);
-    CHECK(recorder.draws.size() == 4 && recorder.draws[3].firstIndex == 9 && recorder.draws[3].indexCount == 3);
+    CHECK(recorder.cleared == 4 && recorder.meshes == 1 && recorder.textures.size() == 4);
+    CHECK(recorder.draws.size() == 5 && recorder.draws[3].firstIndex == 9 && recorder.draws[3].indexCount == 3);
     CHECK(recorder.draws[0].texture != recorder.draws[1].texture && !recorder.draws[3].texture);
     CHECK(recorder.draws[1].state.alphaTest == gfx::AlphaTest::kGe128 && !recorder.draws[2].state.depthWrite);
     // Magenta, on the right: shown, not shown, and as bright as it gets.
     const size_t right = 15 * 4;
     CHECK(recorder.textures[0][right + 3] == 255 && recorder.textures[1][right + 3] == 0 &&
           recorder.textures[2][right + 1] == 255 && recorder.textures[2][right + 3] == 255);
+    CHECK(recorder.textures[3][right] == 0 && recorder.textures[3][right + 3] == 0);
     CHECK(recorder.vertices[0].color[0] == 128 && recorder.vertices[0].color[1] == 255 &&
           recorder.vertices[0].color[2] == 0);
 }

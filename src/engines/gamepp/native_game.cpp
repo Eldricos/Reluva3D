@@ -51,7 +51,8 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _landscapes = std::make_unique<Landscapes>(_files);
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
-    _radar = std::make_unique<RadarCommands>(*_machine, *_scene, *_landscapes, _units->units());
+    _radar = std::make_unique<RadarCommands>(*_machine, *_scene, _units->units());
+    _shadows = std::make_unique<ShadowCommands>(*_machine, *_scene, *_landscapes);
     _sounds = std::make_unique<SoundCommands>(*_machine, _files, *_settings);
     _machine->boot(*first);
     return Error::success();
@@ -78,7 +79,8 @@ void NativeGame::draw() {
     _machine->draw((inFrame + float(_owed) / 1000) / float(kSteps));
     _models->drawShapes();
     _landscape->drawSky();
-    _radar->draw();
+    _shadows->draw();
+    _radar->draw(_shadows->ground());
     _scene->setShade(shadeOf(_units->units()));
 }
 

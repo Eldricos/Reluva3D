@@ -77,7 +77,8 @@ depth is the other's furthest, along the same line of sight.
 
 How a picture is drawn can go by the start of its name (0x724f8c): `ad_`
 is added to what's behind it, and `a2_` is only how much of a colour
-shows, as a font's picture is (0x67f286). The view's is an `a2_`.
+shows, as a font's picture is (0x67f286); `sb_` is in
+[shadows.md](shadows.md). The view's is an `a2_`.
 
 ## In Reluva
 

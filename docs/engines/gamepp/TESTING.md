@@ -22,6 +22,7 @@ files):
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 | `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |
 | `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |
+| `gamepp.unit.shadows` | The shadows under units: their corners on the ground, how they fade with height, and how long they last |
 | `gamepp.unit.sounds` | Which sounds are chosen, how loud and from which side; what waits and what's dropped; lines of speech one after another |
 | `gamepp.unit.text` | Fonts, texts and properties read, and damaged ones |
 | `gamepp.unit.units` | Units registered and found by team and marks, what's seen and jammed; ways round a wall, walking them, stopped by it, going round another unit, a group's places; the scripts' commands for it |

@@ -67,6 +67,7 @@ Error SceneRenderer::findTexture(const SceneBatch &batch, gfx::TextureId &out) {
     if (batch.texture.empty())
         return Error::success();
     const Reading reading = batch.brightAsAlpha ? Reading::kBrightAsAlpha
+                            : batch.darkAsAlpha ? Reading::kDarkAsAlpha
                             : batch.keyed       ? Reading::kKeyed
                                                 : Reading::kPlain;
     const auto [it, isNew] = _made.try_emplace({batch.texture, reading}, 0);
@@ -80,6 +81,9 @@ Error SceneRenderer::findTexture(const SceneBatch &batch, gfx::TextureId &out) {
             if (reading == Reading::kBrightAsAlpha) {
                 p[3] = std::max({p[0], p[1], p[2]});
                 p[0] = p[1] = p[2] = 255;
+            } else if (reading == Reading::kDarkAsAlpha) {
+                p[3] = uint8_t(255 - std::max({p[0], p[1], p[2]}));
+                p[0] = p[1] = p[2] = 0;
             } else if (reading == Reading::kKeyed && p[0] == 255 && p[1] == 0 && p[2] == 255) {
                 p[0] = p[2] = p[3] = 0;
             }

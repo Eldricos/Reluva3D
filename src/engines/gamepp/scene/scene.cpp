@@ -514,6 +514,9 @@ bool isAdded(const std::string &picture) {
 bool isBrightAsAlpha(const std::string &picture) {
     return text::toLower(picture).starts_with("a2_");
 }
+bool isDarkAsAlpha(const std::string &picture) {
+    return text::toLower(picture).starts_with("sb_");
+}
 
 void Scene::addGroup(const Instance &instance, const Group &group, float depth, const Placed &camera,
                      std::vector<Shown> &out) const {
@@ -723,8 +726,10 @@ std::vector<SceneView> Scene::views() const {
             if (!s.batch.vertices.empty())
                 view.batches.push_back(std::move(s.batch));
         }
-        for (SceneBatch &b : view.batches)
+        for (SceneBatch &b : view.batches) {
             b.brightAsAlpha = b.brightAsAlpha || isBrightAsAlpha(b.texture);
+            b.darkAsAlpha = b.darkAsAlpha || isDarkAsAlpha(b.texture);
+        }
         out.push_back(std::move(view));
     }
     return out;

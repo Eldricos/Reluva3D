@@ -234,9 +234,17 @@ void ModelCommands::addPlaces() {
                     low[k] = std::min(low[k], v.place[k]);
                     high[k] = std::max(high[k], v.place[k]);
                 }
+        // Each side goes so much of the way across, which for the 1.05 that
+        // scripts give turns the box inside out and a tenth larger (0x5db25e).
+        const Model::Vec3 inwards = vectorOf(c.at(kPart));
+        for (size_t k = 0; k < 3; ++k) {
+            const float by = (high[k] - low[k]) * inwards[k];
+            low[k] += by;
+            high[k] -= by;
+        }
         // Round the bottom, then round the top (0x5db440).
         constexpr size_t kCorners = 8;
-        uint32_t *out = c.at(kPart);
+        uint32_t *out = c.at(2 * kPart);
         const uint32_t count = rowsAt(c, out, 3, kCorners);
         for (size_t i = 0; i < count; ++i) {
             const bool right = i % 4 == 1 || i % 4 == 2;

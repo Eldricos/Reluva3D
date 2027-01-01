@@ -12,6 +12,8 @@
 #include "tests/engines/gamepp/scripts.h"
 #include "tests/support/test.h"
 
+#include <bit>
+
 using namespace reluva;
 using namespace reluva::gamepp;
 using namespace reluva::test;
@@ -113,6 +115,37 @@ void testMotions(const std::filesystem::path &dir) {
     CHECK(m->of[1].faster == 2 && m->of[1].later == 3 && m->of[0].faster == 1);
 }
 
+void testBox(const std::filesystem::path &dir) {
+    const auto text = [](const Bytes &b) { return std::string(b.begin(), b.end()); };
+    makeForceCommander(dir);
+    const std::vector<uint8_t> main = makeRpk(
+        {{"One/body.3dm", std::string("\7\0\0\0", 4)}, {"Subsystems/RE3D/Models/7_body.rto", text(makeModel())}});
+    writeMadeUp(dir, {{kMainArchive, std::string(main.begin(), main.end())}});
+    GameFiles files;
+    CHECK(!files.open(dir));
+    Scene scene(files);
+    constexpr uint32_t kModelFile = 0x30c;
+    MadeUpScript s;
+    s.names = {{"Body", kResource, kModelFile}, {"Larger", kStructure, kVector}, {"Box", kStructure, kTransformation}};
+    s.structures = {{"Larger", kVector}, {"Box", kTransformation}};
+    s.resources = {{"Body", kModelFile, "body.rto"}};
+    s.messages = {{{}, {"Go", {command(kModelFile, 0x34, {part(kResource, 0), structure(1), structure(2)})}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    const ModelCommands commands(*w.machine, scene);
+    ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+    const ScriptSlot *larger = o.is->slot(kStructure, kVector, "Larger");
+    CHECK(larger != nullptr);
+    o.data[larger->offset] = std::bit_cast<uint32_t>(1.5f);
+    const auto at = [&](uint32_t word) {
+        return std::bit_cast<float>(w.value(o, "Box", kTransformation, kStructure, word));
+    };
+    CHECK(w.machine->call(o, "Go") && w.machine->unsupported().empty());
+    // Two triangles, 1 across and from 1 up to 3; what it's made larger by stays as it was.
+    CHECK(at(0) == 1.5f && at(1) == 1 && at(2) == 0 && at(3) == -0.5f && at(4) == 1);
+    CHECK(o.data[larger->offset] == std::bit_cast<uint32_t>(1.5f));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.models", {{"shapes", testShapes}, {"motions", testMotions}});
+static const reluva::test::Suite kSuite("gamepp.unit.models",
+                                        {{"shapes", testShapes}, {"motions", testMotions}, {"box", testBox}});

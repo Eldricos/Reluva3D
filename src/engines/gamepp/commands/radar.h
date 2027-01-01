@@ -18,10 +18,10 @@ namespace reluva::gamepp {
 class RadarCommands {
 public:
     /** Gives them to the machine, which all the others have to outlast. */
-    RadarCommands(ScriptMachine &machine, Scene &scene, Landscapes &landscapes, UnitRegister &units);
+    RadarCommands(ScriptMachine &machine, Scene &scene, UnitRegister &units);
 
-    /** Puts the radar on its stage, for a picture. */
-    void draw() { _radar.draw(_scene, _heights.empty() ? nullptr : _landscapes.heights(_heights)); }
+    /** Puts the radar on its stage, for a picture. @param ground The landscape's; nullptr for none. */
+    void draw(const HeightMap *ground) { _radar.draw(_scene, ground); }
 
 private:
     void addSettings();
@@ -30,9 +30,7 @@ private:
 
     ScriptMachine &_machine;
     Scene &_scene;
-    Landscapes &_landscapes;
     Radar _radar;
-    std::string _heights; ///< Its landscape's.
 };
 
 } // namespace reluva::gamepp

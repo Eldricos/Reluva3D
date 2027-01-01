@@ -91,6 +91,8 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                         c = texelAt(*texture, u, v);
                         if (batch.brightAsAlpha)
                             c = {255, 255, 255, std::max({c[0], c[1], c[2]})};
+                        else if (batch.darkAsAlpha)
+                            c = {0, 0, 0, 255 - std::max({c[0], c[1], c[2]})};
                     }
                     const float see = batch.blended ? c[3] * alpha / 255 : 1;
                     if (see <= 0)
