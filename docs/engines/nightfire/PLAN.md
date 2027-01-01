@@ -148,8 +148,11 @@ Each phase ends with something that runs, is tested and is committed.
      `vorbis.dll` as the level starts and every few frames after. The
      fourth, the loads: most of their instructions are the renderer
      compressing its textures, in two pages of `RenderD3D.dll`; native
-     stand-ins for them are left for a session of their own
+     stand-ins for them are left for a session of their own. The set
+     measured again in the container: `m1_austria01` from 13.5 frames a
+     second to 16.7, `m4_infiltrate05` from 27.2 to 31.0
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
+     Next, the set again on the reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

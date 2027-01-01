@@ -217,6 +217,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-01 | English 1.0 | Linux | The gate's remedies in a container ([after the remedies](#the-gates-measurements-in-a-container-after-the-remedies)): vertices shaded on the draw threads, the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end; the slowest frames listed; the loads' hot code in `RenderD3D.dll` found by page |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's whole set on the reference machine ([The whole set](#the-gate-on-the-reference-machine-the-whole-set)): `reluva-tool nightfire host -gate`, 14 runs; `m4_infiltrate05` passing at 640×480, 47.5 frames a second; `m1_austria01` between a go and a no-go, 19.0, half its frame Reluva's vertex shading; the GPU runs fell back, the tool not setting up GPU compute |
 | 2026-12-31 | English 1.0 | Windows 10 | The gate's first run on the reference machine ([The gate on the reference machine](#the-gate-on-the-reference-machine-a-first-run)): `reluva-tool nightfire host -count`, 300 frames each of `m1_austria01` from its 41st frame, 16.4 frames a second, and `m4_infiltrate05` from its 200th, 34.1, at 640 by 480 with the sound silent |
 | 2026-12-31 | English 1.0 | Linux | Attempt 2 on a retail 1.0 install ([Attempt 2](#attempt-2)): with an obviously made-up CD key and the renderer given its draw lists, `reluva-tool nightfire host -map m1_austria01` drew the level from the 59th frame, and `m4_infiltrate05` from the 200th; 300 frames of each measured; the `host` and `level` steps made again and then passing against their records, the same each run |
@@ -581,3 +582,31 @@ the `level` step its record.
   does), and the frames' checksums and the `level` step to check it.
   Faster emulation of their loops (x87 compares read through `fnstsw`)
   is the other way, in the emulator for every game.
+- **The whole set again** (`-gate`, sound on, 11 minutes 40 seconds),
+  after the remedies, beside
+  [the container's first](#the-gates-measurements-in-a-container) (the
+  same kind of container, another day):
+
+  | Run | Frames a second, before and after | Median, 99th, worst (ms), after |
+  |---|---|---|
+  | `m1_austria01`, 640×480, all | 13.5, 16.7 | 59.4, 87.4, 131.4 |
+  | `m4_infiltrate05`, 640×480, all | 27.2, 31.0 | 31.8, 47.7, 53.7 |
+  | `m1_austria01`, no pixel shaders | 15.5, 17.9 | 56.4, 81.3, 123.2 |
+  | `m4_infiltrate05`, no pixel shaders | 26.9, 30.1 | 33.2, 48.8, 53.1 |
+  | `m1_austria01`, one texture | 14.1, 16.0 | 61.7, 86.9, 118.7 |
+  | `m4_infiltrate05`, one texture | 16.6, 21.6 | 44.3, 67.2, 73.4 |
+  | `m1_austria01`, 1024×768, all | 8.1, 10.5 | 95.2, 128.9, 150.4 |
+  | `m4_infiltrate05`, 1024×768, all | 15.5, 19.2 | 50.7, 69.0, 74.0 |
+  | `m1_austria01`, `-draw gpu` (no GPU: the draw threads) | 14.0, 18.4 | 56.6, 69.8, 125.5 |
+  | `m4_infiltrate05`, `-draw gpu` (no GPU: the draw threads) | 28.7, 33.2 | 28.5, 47.1, 51.7 |
+
+  Loads: `m1_austria01` 24.4 seconds with native code for the blocks,
+  73.7 without; `m7_island03` 36.6 and 113.4, as before but for the
+  container's speed. No underruns, the same refusals. `m1_austria01`'s
+  frame, at 640×480 under the first profile, is now 20.3 ms of the
+  game's code, 1.6 of vertices and 32.3 waiting for the draw threads,
+  whose time added up is 148 ms; its slowest, frame 61, is the music's
+  start again. What this points at on the reference machine, with
+  8 draw threads: the game's thread freed of its 26 ms of shading, the
+  frame then the game's code, about 18 ms there, and the draw threads'
+  rasterizing. Only a run there can say how far that goes.
