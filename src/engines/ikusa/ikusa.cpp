@@ -15,6 +15,7 @@
 #include "engines/ikusa/galaxyangel/import.h"
 #include "engines/ikusa/galaxyangel/release.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -35,9 +36,17 @@ public:
     Error run() override {
         if (!fs::findFile(_target.path, "GA.exe"))
             return Error::fail("Galaxy Angel's program, GA.exe, isn't in " + _target.path.string());
+        int resume = 0;
+        if (!_target.resumeSave.empty()) {
+            const std::vector<SavedGameInfo> saves = galaxyangel::savedGames(_target.savePath);
+            if (std::ranges::none_of(saves, [&](const SavedGameInfo &s) { return s.id == _target.resumeSave; }))
+                return Error::fail("The saved game to continue isn't there any more, or can't be read");
+            resume = std::stoi(_target.resumeSave);
+        }
         // Without an audio device nothing is heard; the game still plays.
         audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const int volume = settings::volume(_target.settings, settings::kMasterVolume);
+        mixer.setMasterVolume(resume ? 0 : volume);
         struct AudioStop {
             System &sys;
             bool on;
@@ -46,12 +55,13 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, !audio::startMixerOutput(_sys, mixer)};
-        galaxyangel::Player player(_target.path, _target.savePath, _target.settings, audioStop.on ? &mixer : nullptr);
-        return play(player);
+        galaxyangel::Player player(_target.path, _target.savePath, _target.settings, audioStop.on ? &mixer : nullptr,
+                                   resume);
+        return play(player, mixer, volume);
     }
 
 private:
-    Error play(galaxyangel::Player &player) {
+    Error play(galaxyangel::Player &player, audio::Mixer &mixer, int volume) {
         player.start();
         // Losing focus stops the program and its clock, which run on a
         // thread of their own, not only the frames shown.
@@ -68,7 +78,12 @@ private:
         setSize(640, 480);
         _sys.updateScreen(_screen); // black while it loads
         std::vector<uint32_t> pixels;
+        bool resuming = player.isResuming();
         while (true) {
+            if (resuming && !player.isResuming()) {
+                resuming = false;
+                mixer.setMasterVolume(volume);
+            }
             GamepadState pad;
             player.gamepad(_sys.readGamepad(pad) ? &pad : nullptr);
             _sys.setMouseCursorVisible(player.showsPointer());
@@ -86,6 +101,8 @@ private:
             if (const std::string out = player.takeOutput(); !out.empty())
                 std::fputs(out.c_str(), stderr);
             std::string error;
+            if (player.finished(error) && !error.empty() && resuming)
+                return Error::fail("The saved game couldn't be loaded: " + error);
             if (player.finished(error))
                 return error.empty() ? Error::success()
                                      : Error::fail("The game went where Reluva can't follow it yet, and stopped "
@@ -177,6 +194,11 @@ public:
 
     void chooseInImport(ImportPlan &plan, size_t option) const override { galaxyangel::chooseInImport(plan, option); }
 
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == galaxyangel::kId && !target.savePath.empty() ? galaxyangel::savedGames(target.savePath)
+                                                                             : std::vector<SavedGameInfo>{};
+    }
+
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == galaxyangel::kId ? galaxyangel::actions() : std::vector<InputAction>{};
     }
@@ -187,9 +209,8 @@ public:
             return caps;
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "The game keeps its own saved games and loads them itself.";
-        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; losing "
-                                "focus pauses it.";
+        caps.resume = true;
+        caps.manualPause = true;
         caps.fpsRestriction = "The game's own program sets its pace, at up to 60 frames a second.";
         return caps;
     }

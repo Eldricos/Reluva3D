@@ -14,6 +14,7 @@
 #include "emulation/x86/com.h"
 #include "engines/ikusa/galaxyangel/formats/saved_game.h"
 #include "engines/ikusa/galaxyangel/host/game_process.h"
+#include "engines/ikusa/galaxyangel/host/resumer.h"
 #include "engines/ikusa/tools/autoplay.h"
 #include "image/image.h"
 
@@ -69,8 +70,8 @@ struct Options {
     uint64_t playUntil = UINT64_MAX;  // its last frame, the presses given going on from there
     int from = 0;                     // the scene to go on with, from a saved game made for it
     std::vector<uint64_t> flags;      // the story's flags set in it
-
-    bool presentLate = false; // DirectX::presentLate, as the player has it
+    int resume = 0;                   // the saved game's row to go on with first, as Continue Game does
+    bool presentLate = false;         // DirectX::presentLate, as the player has it
     std::vector<Press> presses;
 };
 
@@ -152,6 +153,8 @@ bool readOptions(int argc, char **argv, Options &o) {
             o.playUntil = number;
         else if (arg == "-from")
             o.from = int(number);
+        else if (arg == "-continue")
+            o.resume = int(number);
         else if (arg == "-flag")
             o.flags.push_back(number);
         else if (arg == "-click" || arg == "-rightclick" || arg == "-key") {
@@ -391,6 +394,9 @@ int cmdRun(int argc, char **argv) {
     std::optional<ikusa::galaxyangel::AutoPlayer> player;
     if (o.autoplay)
         player.emplace(cpu, *o.autoplay, std::filesystem::exists(o.save / "save" / "ga01.sav"));
+    std::optional<ikusa::galaxyangel::Resumer> resumer;
+    if (o.resume > 0)
+        resumer.emplace(o.resume);
     std::atomic<uint64_t> frames{0};
     auto speedFrom = std::chrono::steady_clock::now();
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
@@ -417,6 +423,17 @@ int cmdRun(int argc, char **argv) {
                     x86::windowsKey(keyNamed(press->key), p.vk, p.scan);
                 }
                 o.presses.push_back(p);
+            }
+        }
+        if (resumer) {
+            using State = ikusa::galaxyangel::Resumer::State;
+            if (const auto click = resumer->next(cpu))
+                o.presses.push_back({frame + 2, 2, click->x, click->y, 0});
+            if (resumer->state() != State::kLoading) {
+                std::printf("saved game %d %s at frame %llu\n", o.resume,
+                            resumer->state() == State::kLoaded ? "loaded" : "couldn't be loaded",
+                            static_cast<unsigned long long>(frame));
+                resumer.reset();
             }
         }
         for (const Press &p : o.presses) {
@@ -503,13 +520,15 @@ const tool::Commands kCommands(
          "[-key frame@key[,frames]]... [-shots folder] [-every frames] [-shot frame]... [-fixed-clock instructions-per-ms] "
          "[-wav file] (what it plays, with -fixed-clock) "
          "[-limit instructions] [-speed frames] [-present-late] [-sketch] [-files] [-log] [-console] "
-         "[-play seed [-play-until frame] [-from scene [-flag number]...]]",
+         "[-play seed [-play-until frame] [-from scene [-flag number]...]] "
+         "[-continue row]",
          "run Galaxy Angel's program in the x86 emulator, input given by the frame, and "
          "say how far it gets; -console asks what to press every few frames, and -present-late "
          "draws each frame while the program makes the next, as the player has it; -sketch leaves undrawn what isn't kept; "
          "-play has it play itself from the first saved game, or a new one if there's none, its answers picked by the "
          "seed, to -play-until's frame; -from starts it at a scene, by its number, with the story's flags given by "
-         "-flag set, from a saved game it writes in the save folder",
+         "-flag set, from a saved game it writes in the save folder; -continue loads the saved game in that row first, "
+         "as Continue Game does",
          cmdRun},
     });
 

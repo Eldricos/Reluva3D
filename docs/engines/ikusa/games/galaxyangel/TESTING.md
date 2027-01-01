@@ -11,11 +11,12 @@ files):
 | Suite | What it checks |
 |---|---|
 | `ikusa.unit.archives` | An archive's ids, its entries plain, compressed and damaged, a movie refused; tables, whole, cut short and with a wrong hash |
+| `ikusa.unit.controls` | Every control moved to another key, by key, mouse and controller: what the game is given, held by two inputs at once, and let go when a battle starts, the window loses focus or the controller is unplugged |
 | `ikusa.unit.detection` | The engine is there, and takes an empty folder for no game |
 | `ikusa.unit.import` | Four made-up CDs, as folders and as images: imported together and one at a time, which are still wanted, both sets of movies, another game's CD and damaged voices refused; missing content; damaged files named |
 | `ikusa.unit.movies` | Which files are movies, by name; their start scrambled and restored |
 | `ikusa.unit.pictures` | Each kind of picture's colours, pieces and clear parts, several frames, a shape, and an animation; ones cut short or that don't add up refused |
-| `ikusa.unit.saves` | A file packed as the game packs its saves, and a saved game: written, read back the same, and refused when damaged or cut short |
+| `ikusa.unit.saves` | A file packed as the game packs its saves, and a saved game: written, read back the same, and refused when damaged or cut short; which of a folder's are offered to continue |
 | `ikusa.unit.scripts` | Every kind of line, text with a backslash for a second byte; and, on a small made-up game, the lists of scenes, movies and battles, and entries' names |
 
 ### The basic engine test
@@ -51,6 +52,7 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
 | `battle` | A new game clicked through its story to the first battle, which the ships win by themselves, and on into the story: a picture every 500 frames, the saved games, and what it plays (about six minutes) |
 | `saves` | The game saved from the page between two parts, the settings changed and the saved game loaded; then the game run again, its settings as they were left (half a minute) |
+| `continue` | A saved game gone on with as Continue Game does it, from the list's first row and its last, and from a row with none, which says so |
 | `orders` | Chapter 5's first battle, with orders: the pilots make their special attacks and go for repairs, till it's won and the story goes on (about three minutes) |
 | `endings` | The five pilots' endings and the common one, from after the last battle to the credits and the title screen; then the album that opens (about six minutes) |
 
@@ -63,7 +65,9 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
   only.
 - **The smaller movies in the game.** With them, the steps that run it are
   skipped, and `films` too: their records are of the larger.
-- **Reluva's window:** the tests run the game without one.
+- **Reluva's window:** the tests run the game without one. So pausing it, and
+  Continue Game from the launcher, are checked by hand.
+- **A real controller:** the unit tests make one up.
 - **Whether the sound is right.** As with a screen, a checksum says only that
   it changed. What it was compared with is in
   [sound.md](systems/sound.md#sources-and-checks).
@@ -98,7 +102,42 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
    the view, pick another ship, give it an enemy to attack, and
    watch that it goes. No order has to be given to win. The story goes on
    after.
-8. Start again and leave by 終了, answering はい.
+8. Hold Ctrl in a conversation: it runs by until it's let go, or a question
+   comes. Page Up shows what was said, and Space hides the text.
+9. Turn on *Manual Pause* in Game Settings. Pause in a conversation, a movie
+   and a battle: each stops, and its sound, and goes on from there.
+10. In *Game Controls*, give a battle's Overview another key. That key does it,
+    and C doesn't.
+11. With a controller: the left stick moves the pointer, A clicks, RT
+    hurries the story, and in a battle the right stick turns the view and LB and
+    RB go from ship to ship.
+12. *Continue Game* goes on from the last save, its picture coming up once it's
+    loaded.
+13. Start again and leave by 終了, answering はい.
+
+### The whole game
+
+Nobody has done this yet. A tool has shown that it can be done; what a person
+adds is whether it's right:
+
+- **Saves:** save at each page between parts, in a new row each time, so that
+  any trouble can be gone back to.
+- **Voices:** each fits its line, its speaker and the mood, and none is cut off
+  or late.
+- **Text:** none runs out of its box, and no character is missing or odd.
+- **Pictures:** the right portrait and place for who speaks and where. In the
+  movies, no blocks, and the sound in time with the lips.
+- **Battles:** the orders do what they say, the speed is playable when most
+  ships are in the picture, and what wins and loses is fair.
+- **The end:** the ending, the credits, then アルバム on the title screen, with the
+  pictures and music met.
+- **Against the original,** on a Japanese Windows PC of its time or a recording
+  of one: the colours, the text's look, and the speed of the battles and of the
+  text.
+
+Write down the chapter, the row saved just before, and a screenshot (F12) for
+anything odd; `save/` in the game's saves folder has what's needed to see it
+again.
 
 ### The data viewer
 
@@ -128,3 +167,4 @@ through a long text.
 | January 2027 | Japanese 1.00 | Linux | In Reluva's window: a saved game loaded, and the first battle's opening and first half minute, its clock keeping real time |
 | January 2027 | Japanese 1.00 | Linux | By `reluva-tool ikusa run -play`, its answers picked by chance, some of its pictures looked at by eye: a whole game, from a new one through Ranpha's chapters to her ending, gone on with from its saves as the tool got better; from its save, Milfeulle's chapters to the end, and the other three's to the last battle; and each ending from after that battle. All 22 battles were won, one of them (922) only with the pilots' mood raised in the saved game |
 | January 2027 | Japanese 1.00 | Linux | Each order and most keys in battles, the saved games, settings and album, by commands to `reluva-tool ikusa run` |
+| January 2027 | Japanese 1.00 | Linux | In Reluva's window, by commands: Continue Game from the launcher; the story's and a battle's keys, and two controls moved to others; paused and gone on with in a conversation, as a battle loaded and in the battle, the sound kept in a file and silent meanwhile; leaving while paused; a screenshot |

@@ -83,9 +83,13 @@ Each phase ends with something that runs, is tested and is committed.
    through every chapter and battle to an ending, and then to each of the
    others. A lost battle won by orders, the saves and the endings are steps of
    the [game-files test](TESTING.md#the-game-files-test).
-10. **The launcher checklist and a playthrough** (next): every item of the
-    [launcher checklist](../../../../launcher-integration.md#checklist);
-    a whole playthrough by a person, compared with the original.
+10. **The launcher checklist and a playthrough** (the playthrough is next):
+    every item of the
+    [launcher checklist](../../../../launcher-integration.md#checklist) is
+    done, with [controls](systems/controls.md) of the player's choice, a
+    controller, Continue Game and pausing. What's left is a whole playthrough
+    by a person, compared with the original
+    ([how](TESTING.md#the-whole-game)).
 11. **Other releases**, as copies are available to check: the DVD edition,
     the 1.10 update, and the sequels, Moonlit Lovers (2003) and Eternal
     Lovers (2004) *(published)*. None of these has been seen.

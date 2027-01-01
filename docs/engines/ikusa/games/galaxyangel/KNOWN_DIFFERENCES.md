@@ -29,3 +29,9 @@ None known.
 - **Import:** the game's files are taken from its CDs without its
   installer, on a PC set to any language
   ([files.md](formats/files.md#in-reluva)).
+- **Controls of the player's choice, and a controller:** the original has
+  fixed keys and the mouse ([controls.md](systems/controls.md#in-reluva)).
+- **Continue Game** starts from a saved game, past the logo and the title
+  screen ([running.md](systems/running.md#in-reluva)).
+- **Pause:** Reluva's *Manual Pause* stops it anywhere, in a conversation or a
+  movie too.

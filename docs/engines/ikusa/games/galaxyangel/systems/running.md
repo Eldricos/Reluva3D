@@ -40,7 +40,7 @@ From the import tables, and the names looked up as it runs:
 | Text | GDI's fonts ([text.md](text.md)) |
 | Files | WinMM's `mmio` calls, with a procedure of the game's own ([archives.md](../formats/archives.md#behaviour)) |
 | Time | WinMM's timers. `timeSetEvent` is asked to set an event, over and over (`TIME_PERIODIC` and `TIME_CALLBACK_EVENT_SET`, 0x6200bc48), not to call a function |
-| Controls | `GetAsyncKeyState`, `GetKeyState` and the mouse. The Japanese input method is switched off (`ImmDisableIME`, 0x406272) |
+| Controls | The keys' messages, `GetAsyncKeyState`, `GetKeyState` and the mouse ([controls.md](controls.md)). The Japanese input method is switched off (`ImmDisableIME`, 0x406272) |
 
 Nothing in what it imports, or in its text, looks for a CD
 *(seen, not traced)*.
@@ -90,8 +90,6 @@ The program is a stack of screens, each an object with a number, made by
 | 16 | the menu Esc opens in a battle |
 | 17 | the game over |
 
-In the story, a right click hides the text, and a click brings it back.
-
 ### What it keeps in its memory
 
 `GA.exe` is always at the same place, and so is the pointer to its main
@@ -113,8 +111,8 @@ the script's name at 0x5f0. The map's row is at 0x1250.
 ## In Reluva
 
 `GameProcess` sets up a PC and runs the program on it; `Player` runs that
-on a thread of its own, and the engine shows its frames and passes the mouse
-and keys on. The PC is:
+on a thread of its own, and the engine shows its frames and passes on what the
+player does ([controls.md](controls.md#in-reluva)). The PC is:
 
 - [a Japanese one](../../../../../common/x86/windows.md#a-japanese-pc-setlanguage),
   whatever the real one is, with Windows XP's calls, a host thread for each
@@ -127,8 +125,17 @@ and keys on. The PC is:
   [movies](../formats/movies.md#in-reluva), and with
   [`d3dxof.dll`](../../../../../common/x86/dxfile.md) for the battles' models.
 
+**Continue Game** lists the saved games the game's own list has rows for, 1 to
+11, that read whole. It loads one by clicking, as a player would (`Resumer`):
+past the logo, つづきから, its row, はい. Until it's loaded nothing is shown or
+heard, and no frame is waited for, so it takes a few seconds. What's shown is
+told by [the program's memory](#what-it-keeps-in-its-memory), as for
+`AutoPlayer` (`shownScreen`). If it can't be loaded, the engine says so and
+ends.
+
 Frames are held to 60 a second, a screen's usual rate. When Reluva's window
-loses focus the program stops, its clock with it. Closing the window asks
+loses focus, or is paused (*Manual Pause*), the program stops, its clock and
+sound with it. Closing the window asks
 first, as what the game hasn't saved is lost.
 
 What the game's sound card plays goes to Reluva's mixer
@@ -141,8 +148,9 @@ exactly; `-wav` then keeps what it plays. With `-play` it plays itself
 (`AutoPlayer`), by what's above: it clicks the story on, picks answers and
 rooms by chance, saves between parts, and gives orders in the battles; after
 a game over it loads what it saved and tries another way. `-from` starts at
-any scene, and `-sketch` leaves undrawn the frames nobody looks at, which
-makes it two to three times as quick.
+any scene, `-continue` loads a saved game as Continue Game does, and `-sketch`
+leaves undrawn the frames nobody looks at, which makes it two to three times as
+quick.
 
 ### Speed
 

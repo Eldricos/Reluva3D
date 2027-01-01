@@ -1,0 +1,23 @@
+made: f99243bbd04952f6 | stopped at frame 2
+made/shots/frame_00002.tga: 16dc43ade655176c
+made/written/save/ga01.sav: e936e44e57a21955
+made/sound.wav: 21cb06042ce86881
+first: 277d397646b5a0c1 | stopped at frame 900
+first/shots/frame_00300.tga: dbccbee9a44598a3
+first/shots/frame_00600.tga: e43de7a422120704
+first/shots/frame_00900.tga: 39d3e8ffd8e7c334
+first/written/save/ga01.sav: e936e44e57a21955
+first/written/save/ga11.sav: e936e44e57a21955
+first/sound.wav: 25f7c716c7d63967
+last: 3d1b9cc39e19c6a3 | stopped at frame 900
+last/shots/frame_00300.tga: 10dfb39edc0c2ecf
+last/shots/frame_00600.tga: b369c4058dd2c18c
+last/shots/frame_00900.tga: 88baa96b0203bdd5
+last/written/save/ga01.sav: e936e44e57a21955
+last/written/save/ga11.sav: e936e44e57a21955
+last/sound.wav: 2dbc3361eb2083f2
+none: 3256a7d1a112e30d | stopped at frame 1200
+none/shots/frame_01200.tga: f2fe8cbc4a80d1e7
+none/written/save/ga01.sav: e936e44e57a21955
+none/written/save/ga11.sav: e936e44e57a21955
+none/sound.wav: eb55dee5e9e9d540

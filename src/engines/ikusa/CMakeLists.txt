@@ -20,6 +20,7 @@ reluva_add_engine(ikusa
         galaxyangel/host/controls.cpp
         galaxyangel/host/game_process.cpp
         galaxyangel/host/player.cpp
+        galaxyangel/host/resumer.cpp
         galaxyangel/host/screens.cpp)
 
 # Its reluva-tool commands (reluva-tool help ikusa lists them).
@@ -66,4 +67,4 @@ reluva_add_gamedata_test(ikusa
     ENV RELUVA_GALAXYANGEL
     SCRIPT ${tests}/gamedata.cmake
     STEPS release files import data films viewer story opening sound screens battle
-          saves orders endings)
+          saves continue orders endings)

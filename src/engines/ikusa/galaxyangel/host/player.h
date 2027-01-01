@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "engines/ikusa/galaxyangel/host/controls.h"
+#include "engines/ikusa/galaxyangel/host/resumer.h"
 
 #include <chrono>
 #include <cstdint>
@@ -37,9 +38,10 @@ public:
      * @param saveDir Where what it writes (its saved games) goes.
      * @param settings The game's, for what the player has bound to each control.
      * @param mixer For its sound, if there's one, which must outlive the player.
+     * @param resume The saved game to load as it starts, by its row in the game's list; 0 for none.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveDir,
-           const std::map<std::string, std::string> &settings, audio::Mixer *mixer = nullptr);
+           const std::map<std::string, std::string> &settings, audio::Mixer *mixer = nullptr, int resume = 0);
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -53,6 +55,8 @@ public:
     void input(const Event &event);
     /** The controller as it is now, null if there's none. */
     void gamepad(const GamepadState *pad);
+    /** Whether the saved game is still being loaded: no frame is given till then, nor input taken. */
+    bool isResuming();
     /** Whether the program shows Windows' own pointer, rather than draw one. */
     bool showsPointer();
     /**
@@ -80,12 +84,15 @@ private:
     void work();
     void drain(); // on the game's thread: applies the queued input
     void connectControls();
+    bool resume(); // what loads the saved game, as a frame is shown; false once that's done
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
-    // The game thread's: the controls, its next frame's time, and the game while it runs.
+    // The game thread's: the controls, the loading of a saved game, its next frame's time, and the game while it runs.
     Controls _controls;
+    std::optional<Resumer> _resumer;
+    bool _pressed = false; // its click, till the next frame
     Clock::time_point _nextFrame;
     Clock::time_point _nextLook; // at the input, if none waits
     GameProcess *_game = nullptr;
@@ -93,6 +100,7 @@ private:
     std::mutex _mutex; // guards what follows, and _game's being set
     std::deque<Event> _events;
     std::optional<GamepadState> _pad;
+    bool _resuming = false;
     bool _showsPointer = true;
     std::vector<uint32_t> _frame;
     int _width = 0;

@@ -39,6 +39,9 @@
 #   saves    the game played by itself (run -play) from a scene to the page
 #            between parts, saved there, settings changed, the saved game
 #            loaded; then run again, its settings looked at
+#   continue a saved game gone on with as Continue Game does it (run
+#            -continue), from the list's first row and its last, and from a
+#            row with none, which says so
 #   orders   chapter 5's first battle, played by itself with orders: special
 #            attacks and repairs, till it's won, and on to the ship's map
 #   endings  each pilot's ending, and the one without, played by itself
@@ -132,7 +135,7 @@ else()
         record_run(scenes "[0-9]+ scenes" ikusa scenes "${game_dir}")
         record_run(movies "[0-9]+ movies" ikusa movies "${game_dir}")
         record_run(battles "[0-9]+ battles" ikusa battles "${game_dir}")
-    elseif(STEP MATCHES "^(films|story|opening|sound|screens|saves|orders|endings)$" AND smaller_movies)
+    elseif(STEP MATCHES "^(films|story|opening|sound|screens|saves|continue|orders|endings)$" AND smaller_movies)
         message("SKIPPED: this step's record is of the 640 x 480 movies, and the game has the smaller ones")
         return()
     elseif(STEP STREQUAL "films")
@@ -187,6 +190,14 @@ else()
                     -click 2410@260,247)
         set(saves_from saved)
         record_game(again 365 -every 365 ${past_logo} -click 165@320,365)
+    elseif(STEP STREQUAL "continue")
+        record_game(made 2 -every 2 -play 1 -from 104)
+        set(written "${OUTPUT}/${STEP}/made/written/save")
+        file(COPY_FILE "${written}/ga01.sav" "${written}/ga11.sav")
+        set(saves_from made)
+        record_game(first 900 -every 300 -continue 1)
+        record_game(last 900 -every 300 -continue 11)
+        record_game(none 1200 -every 1200 -continue 5)
     elseif(STEP STREQUAL "orders")
         record_game(orders 14000 -every 500 -sketch -play 1 -from 522)
     elseif(STEP STREQUAL "endings")

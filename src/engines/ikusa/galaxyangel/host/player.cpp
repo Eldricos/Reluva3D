@@ -24,8 +24,11 @@ constexpr size_t kMostOutput = 1u << 20;
 } // namespace
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir,
-               const std::map<std::string, std::string> &settings, audio::Mixer *mixer)
+               const std::map<std::string, std::string> &settings, audio::Mixer *mixer, int resume)
     : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer), _controls(settings) {
+    if (resume > 0)
+        _resumer.emplace(resume);
+    _resuming = _resumer.has_value();
 }
 
 Player::~Player() {
@@ -68,6 +71,11 @@ void Player::input(const Event &event) {
 void Player::gamepad(const GamepadState *pad) {
     std::lock_guard<std::mutex> lock(_mutex);
     _pad = pad ? std::optional(*pad) : std::nullopt;
+}
+
+bool Player::isResuming() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _resuming;
 }
 
 bool Player::showsPointer() {
@@ -114,6 +122,8 @@ void Player::work() {
     // taken; it's also taken whenever the program looks for a message and
     // finds none.
     game.directX().presented = [this](const x86::DirectX::Frame &f) {
+        if (resume())
+            return;
         const auto now = Clock::now();
         if (_nextFrame > now)
             std::this_thread::sleep_until(_nextFrame);
@@ -146,7 +156,7 @@ void Player::work() {
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;
-    if (e && !process.exited && !_stopping)
+    if (e && _error.empty() && !process.exited && !_stopping)
         _error = text::toUtf8(process.codePage(), e.message);
 }
 
@@ -171,6 +181,31 @@ void Player::connectControls() {
     };
 }
 
+bool Player::resume() {
+    if (!_resumer)
+        return false;
+    if (_pressed) {
+        _controls.button(0, false);
+        _pressed = false;
+    } else if (const auto click = _resumer->next(_game->cpu())) {
+        _controls.pointer(click->x, click->y);
+        _controls.button(0, true);
+        _pressed = true;
+    }
+    if (_resumer->state() == Resumer::State::kLoading)
+        return true;
+    const bool failed = _resumer->state() == Resumer::State::kFailed;
+    _resumer.reset();
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (failed) {
+        _error = "the game didn't open it. It may still load from the game's own title screen.";
+        _game->cpu().requestStop();
+    } else {
+        _resuming = false;
+    }
+    return failed;
+}
+
 void Player::drain() {
     // The program can look for messages thousands of times a second.
     const auto now = Clock::now();
@@ -178,6 +213,10 @@ void Player::drain() {
     std::optional<GamepadState> pad;
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_resuming) {
+            _events.clear();
+            return;
+        }
         if (_events.empty() && now < _nextLook)
             return;
         _nextLook = now + kLookTime;

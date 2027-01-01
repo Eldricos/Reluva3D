@@ -48,7 +48,7 @@ moves up to this folder once another game is found to share it.
 | `galaxyangel/formats/` | Readers of the archives, tables, scripts, pictures and animations, and the movies' scrambling |
 | `galaxyangel/game_data.cpp` | All of its data together: the entries' names, and the lists of scenes, movies and battles |
 | `galaxyangel/describe.cpp` | Any of it as lines of text, for the viewer and the tools |
-| `galaxyangel/host/` | Running its program: the emulated PC (`GameProcess`), and playing on it (`Player`) |
+| `galaxyangel/host/` | Running its program: the emulated PC (`GameProcess`), playing on it (`Player`), its controls, and going on from a saved game |
 | `pages/` | The data viewer, in `reluva-viewer` |
 | `metadata/` | The launcher's details of each game |
 | `tools/` | `reluva-tool ikusa` commands (`reluva-tool help ikusa` lists them) |

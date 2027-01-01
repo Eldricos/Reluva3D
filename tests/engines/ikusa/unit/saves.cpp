@@ -3,8 +3,10 @@
 
 // Ikusa's unit tests: Galaxy Angel's saved games.
 
+#include "common/stream.h"
 #include "engines/ikusa/galaxyangel/formats/pak.h"
 #include "engines/ikusa/galaxyangel/formats/saved_game.h"
+#include "engines/ikusa/galaxyangel/host/resumer.h"
 #include "tests/support/test.h"
 
 using namespace reluva;
@@ -79,9 +81,27 @@ void testSavedGame() {
     CHECK(readSavedGame(data, back));
 }
 
+// Those the game's list has rows for, and can load, are offered to continue.
+void testContinue(const std::filesystem::path &dir) {
+    CHECK(savedGames(dir).empty());
+    std::filesystem::create_directories(dir / "save");
+    SavedGame game;
+    game.chapter = 4;
+    game.pilots.resize(6);
+    const std::vector<uint8_t> file = writeSavedGame(game);
+    for (const char *name : {"ga01.sav", "GA11.SAV", "ga12.sav", "ga00.sav"})
+        CHECK(writeFile(dir / "save" / name, file));
+    CHECK(writeFile(dir / "save" / "ga02.sav", {file.begin(), file.end() - 9}));
+    const std::vector<SavedGameInfo> saves = savedGames(dir);
+    CHECK(saves.size() == 2);
+    CHECK(saves[0].id == "1" && saves[0].label == "Chapter 4, row 1" && saves[0].modified > 1'000'000'000);
+    CHECK(saves[1].id == "11");
+}
+
 const test::Suite kSuite("ikusa.unit.saves", {
                                                  {"pack", [](const std::filesystem::path &) { testPack(); }},
                                                  {"saved-game", [](const std::filesystem::path &) { testSavedGame(); }},
+                                                 {"continue", testContinue},
                                              });
 
 } // namespace
