@@ -1391,7 +1391,17 @@ fields, and there was no saved game of the program's to check one on.
   `attack_force3_1` and `_2` (battleships) and `attack_force3_3` (a
   special ship). In both games it's sent at (5523, 40, 3596) when the
   sensor at (5008, 2933) dies: at 135.75 in the program, a second
-  sooner in Reluva. The special ship reaches its battleships, stopping
+  sooner in Reluva. The fight up to then goes at the same pace: the
+  turrets before it die at 107.67 and 118.76 in the program, 107.9 and
+  118.9 in Reluva, and the sensor's health (+0x46c) is first hit at
+  120.5 and brought to 0 at 132.94, Reluva's at about 133.2. It's
+  destroyed only by a hit that rolls critical, its
+  `criticalHitPercent` 5 ([combat](combat.md)). Till then each hit
+  takes its health below 0 and it's set back to 0 (0x461ff0). The
+  program's came on the eighth hit after, at 135.738, setting the
+  exploding byte +0x1bf (0x464f01). Only then do the script's counts
+  (0x435f60) and `IsAlive` (0x436d50) leave it out. So the second
+  between the two games is the roll *(confirmed)*. The special ship reaches its battleships, stopping
   either side of its way, about 1.4 seconds sooner than the program's.
   The program's have stopped by 152.5. It turns left between them and
   stops at (5262, 3567), 461 from `fturret17` at (5716, 3484), whose
