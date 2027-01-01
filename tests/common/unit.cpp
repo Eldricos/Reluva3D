@@ -990,6 +990,18 @@ static void testZip(const std::filesystem::path &tmp) {
           data == toBytes("abc"));
     test::writeFile(path, toBytes("definitely not a zip archive"));
     CHECK(zip.open(path));
+
+    // What ZipWriter writes, over what was there.
+    ZipWriter writer;
+    CHECK(!writer.open(path) && !writer.add("maps/list.txt", toBytes(text)) && !writer.add("empty", {}) &&
+          !writer.add("Caf\xc3\xa9", toBytes("hello")));
+    CHECK(zip.open(path)); // not finished
+    CHECK(!writer.finish() && !zip.open(path) && zip.entries().size() == 3);
+    CHECK(!zip.read("maps/list.txt", data) && data == toBytes(text));
+    CHECK(!zip.read("empty", data) && data.empty());
+    CHECK(!zip.read("Caf\xc3\xa9", data) && data == toBytes("hello"));
+    CHECK(writer.open(tmp / "no folder" / "a.zip"));
+    CHECK(!writer.open(path) && !writer.finish() && !zip.open(path) && zip.entries().empty());
     std::filesystem::remove_all(tmp);
 }
 

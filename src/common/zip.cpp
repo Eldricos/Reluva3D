@@ -25,12 +25,25 @@ constexpr size_t kLocalSize = 30;
 constexpr size_t kCentralSize = 46;
 constexpr size_t kEndSize = 22;
 constexpr size_t kMaxComment = 0xffff;
+constexpr uint16_t kVersion = 20;       // 2.0, which every program reads
+constexpr uint16_t kUtf8 = 1 << 11;     // the flag for names in UTF-8
+constexpr uint16_t kFirstDate = 0x21;   // 1 January 1980, as far back as dates go
+constexpr uint16_t kMostFiles = 0xfffe; // one more, and all ones, means Zip64
 
 uint16_t le16(const uint8_t *p) {
     return static_cast<uint16_t>(p[0] | p[1] << 8);
 }
 uint32_t le32(const uint8_t *p) {
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
+
+void put16(std::vector<uint8_t> &out, uint32_t v) {
+    out.push_back(uint8_t(v));
+    out.push_back(uint8_t(v >> 8));
+}
+void put32(std::vector<uint8_t> &out, uint32_t v) {
+    put16(out, v & 0xffff);
+    put16(out, v >> 16);
 }
 
 bool readAt(std::ifstream &in, uint64_t offset, uint8_t *out, size_t size) {
@@ -231,6 +244,69 @@ Error ZipArchive::readUnchecked(const Entry &e, std::vector<uint8_t> &out, bool 
         crcOk = false;
     }
     return Error::success();
+}
+
+Error ZipWriter::open(const std::filesystem::path &path) {
+    _directory.clear();
+    _count = 0;
+    _at = 0;
+    _out = std::ofstream(path, std::ios::binary | std::ios::trunc);
+    return _out ? Error::success() : Error::fail("the archive can't be written");
+}
+
+Error ZipWriter::add(std::string_view name, std::span<const uint8_t> data) {
+    if (_count >= kMostFiles || name.size() > 0xffff ||
+        _at + kLocalSize + data.size() + _directory.size() + kCentralSize + 2 * name.size() + kEndSize >= 0xffffffff)
+        return Error::fail("that's more than a zip archive holds");
+    // What the local header and the directory both say.
+    std::vector<uint8_t> facts;
+    put16(facts, kVersion);
+    put16(facts, kUtf8);
+    put16(facts, 0); // stored
+    put16(facts, 0); // midnight
+    put16(facts, kFirstDate);
+    put32(facts, crc32(data.data(), data.size()));
+    put32(facts, uint32_t(data.size()));
+    put32(facts, uint32_t(data.size()));
+    put16(facts, uint32_t(name.size()));
+    put16(facts, 0); // no extra field
+
+    std::vector<uint8_t> local;
+    put32(local, kLocalSig);
+    local.insert(local.end(), facts.begin(), facts.end());
+    local.insert(local.end(), name.begin(), name.end());
+    _out.write(reinterpret_cast<const char *>(local.data()), std::streamsize(local.size()));
+    _out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+    if (!_out)
+        return Error::fail("the archive can't be written");
+
+    put32(_directory, kCentralSig);
+    put16(_directory, kVersion);
+    _directory.insert(_directory.end(), facts.begin(), facts.end());
+    put16(_directory, 0); // no comment
+    put16(_directory, 0); // on the first disk
+    put16(_directory, 0);
+    put32(_directory, 0); // no attributes
+    put32(_directory, uint32_t(_at));
+    _directory.insert(_directory.end(), name.begin(), name.end());
+    _at += local.size() + data.size();
+    ++_count;
+    return Error::success();
+}
+
+Error ZipWriter::finish() {
+    const auto size = uint32_t(_directory.size());
+    put32(_directory, kEndSig);
+    put16(_directory, 0);
+    put16(_directory, 0);
+    put16(_directory, _count);
+    put16(_directory, _count);
+    put32(_directory, size);
+    put32(_directory, uint32_t(_at));
+    put16(_directory, 0);
+    _out.write(reinterpret_cast<const char *>(_directory.data()), std::streamsize(_directory.size()));
+    _out.close();
+    return _out ? Error::success() : Error::fail("the archive can't be written");
 }
 
 } // namespace reluva

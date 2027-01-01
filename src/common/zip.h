@@ -7,6 +7,8 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -61,6 +63,27 @@ private:
     std::filesystem::path _path;
     std::vector<Entry> _entries;
     std::unordered_map<std::string, size_t> _byName; // normalized name -> index in _entries
+};
+
+/**
+ * Writes a .zip archive, its files stored as they are, with no dates: the
+ * same files make the same archive. As many and as large as a zip without
+ * Zip64 takes: 65534 files, 4 GB in all.
+ */
+class ZipWriter {
+public:
+    /** Makes the file, over one that's there. */
+    Error open(const std::filesystem::path &path);
+    /** Adds a file. Its name is in UTF-8, '/' between its parts. */
+    Error add(std::string_view name, std::span<const uint8_t> data);
+    /** Writes the archive's directory: until then, the file is no archive. */
+    Error finish();
+
+private:
+    std::ofstream _out;
+    std::vector<uint8_t> _directory;
+    uint16_t _count = 0;
+    uint64_t _at = 0; // bytes written
 };
 
 /** CRC-32 as zip uses it (polynomial 0xedb88320), continuing from `crc` (0 to start). */
