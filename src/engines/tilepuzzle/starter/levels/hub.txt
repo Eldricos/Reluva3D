@@ -29,8 +29,8 @@ ground:
 ##############L#L#|#L#L##############
 ############.............############
 ###########L.............L###########
-############.___.....___.############
-##################L##################
+############._._....._._.############
+##############L###L###L##############
 colors:
 .....................................
 .....................................
@@ -113,4 +113,6 @@ door 14 21 levels/20-the-toll.txt
 door 16 21 levels/21-in-good-order.txt
 door 20 21 levels/22-waterworks.txt
 door 22 21 levels/23-hall-of-mirrors.txt
-door 18 25 levels/24-the-lower-halls.txt
+door 14 25 levels/24-the-quarry.txt
+door 22 25 levels/25-paper-walls.txt
+door 18 25 levels/26-the-lower-halls.txt
