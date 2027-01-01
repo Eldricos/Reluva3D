@@ -142,7 +142,6 @@ constexpr uint32_t kArgTemp = 5; // Direct3D 8's temporary register
 // The most weights a vertex is blended by (D3DVBF_3WEIGHTS), each value up
 // to it being how many.
 constexpr uint32_t kMostBlendWeights = 3;
-constexpr int kAttributes = 8 + 2 * 10; // diffuse, specular, ClipVertex::tex
 
 float asFloat(uint32_t v) {
     float f;
@@ -460,33 +459,47 @@ size_t TriangleSetup::count(uint32_t primitive, size_t indices) {
     return (primitive == 5 || primitive == 6) && indices >= 3 ? indices - 2 : 0;
 }
 
-void TriangleSetup::addRange(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> &order,
+void TriangleSetup::addRange(uint32_t primitive, std::vector<ClipVertex> v, std::span<const uint32_t> order,
                              size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const {
-    const Projected was = projectAll(v);
+    Projected was;
+    projectAll(v, was);
     each(primitive, v, was, order, first, last,
          [&out](const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) { out.push_back({a, b, c}); });
 }
 
-TriangleSetup::Projected TriangleSetup::projectAll(std::vector<ClipVertex> &v) const {
-    Projected was;
+void TriangleSetup::projectAll(std::vector<ClipVertex> &v, Projected &was) const {
+    was.clip.clear();
     was.outside.assign(v.size(), flat ? kAlone : 0);
     if (projected)
-        return was;
+        return;
     was.clip.resize(v.size());
     for (size_t i = 0; i < v.size(); ++i) {
-        ClipVertex &p = v[i];
-        was.clip[i] = {p.x, p.y, p.z, p.w};
-        uint16_t &outside = was.outside[i];
-        for (int plane = 0; plane < 6; ++plane)
-            outside |= uint16_t(!(planeDistance(p, plane) >= 0) << plane);
-        for (size_t plane = 0; plane < planes.size(); ++plane)
-            outside |= uint16_t(!(planeDistance(p, planes[plane]) >= 0) << (6 + plane));
-        if (p.w > 0)
-            place(p);
-        else
-            outside |= kAlone;
+        was.clip[i] = {v[i].x, v[i].y, v[i].z, v[i].w};
+        was.outside[i] |= projectOne(v[i]);
     }
-    return was;
+}
+
+uint16_t TriangleSetup::projectOne(ClipVertex &v) const {
+    uint16_t outside = 0;
+    for (int plane = 0; plane < 6; ++plane)
+        outside |= uint16_t(!(planeDistance(v, plane) >= 0) << plane);
+    for (size_t plane = 0; plane < planes.size(); ++plane)
+        outside |= uint16_t(!(planeDistance(v, planes[plane]) >= 0) << (6 + plane));
+    if (v.w > 0)
+        place(v);
+    else
+        outside |= kAlone;
+    return outside;
+}
+
+bool TriangleSetup::mayShow(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, uint32_t allOutside,
+                            uint32_t anyOutside) const {
+    if (allOutside & ~uint32_t(kAlone))
+        return false;
+    if (anyOutside || flat)
+        return true;
+    return faces(a, b, c) && ceilOf(std::min({a.x, b.x, c.x})) <= floorOf(std::max({a.x, b.x, c.x})) &&
+           ceilOf(std::min({a.y, b.y, c.y})) <= floorOf(std::max({a.y, b.y, c.y}));
 }
 
 // Vertices.
@@ -544,6 +557,10 @@ struct VertexTransform {
 
     VertexTransform(Device &d, const VertexLayout &vertices);
     void run(const uint8_t *mem, uint32_t stride, uint32_t count, std::vector<ClipVertex> &out) const;
+    /** Where run puts a vertex in clip space, alone; not for one that came projected. */
+    void position(const uint8_t *v, ClipVertex &out) const;
+    /** Takes a vertex's point and normal to the world, by its weights. */
+    void toWorld(const uint8_t *v, float (&p)[4], float (&n)[3]) const;
 };
 
 VertexTransform::VertexTransform(Device &d, const VertexLayout &vertices)
@@ -602,6 +619,35 @@ VertexTransform::VertexTransform(Device &d, const VertexLayout &vertices)
     }
 }
 
+void VertexTransform::toWorld(const uint8_t *v, float (&p)[4], float (&n)[3]) const {
+    float point[4] = {0, 0, 0, 0};
+    float direction[3] = {0, 0, 0};
+    float left = 1;
+    for (int k = 0; k <= weights; ++k) {
+        const float weight = k < weights ? vertexFloat(v + 12 + 4 * k) : left;
+        left -= weight;
+        float moved[4];
+        transformPoint(worlds[size_t(k)], p, moved);
+        for (int j = 0; j < 4; ++j)
+            point[j] += weight * moved[j];
+        transformNormal(worlds[size_t(k)], n, moved);
+        for (int j = 0; j < 3; ++j)
+            direction[j] += weight * moved[j];
+    }
+    std::copy(std::begin(point), std::end(point), p);
+    std::copy(std::begin(direction), std::end(direction), n);
+}
+
+void VertexTransform::position(const uint8_t *v, ClipVertex &out) const {
+    float p[4] = {vertexFloat(v), vertexFloat(v + 4), vertexFloat(v + 8), 1};
+    float n[3] = {0, 0, 0};
+    if (weights)
+        toWorld(v, p, n);
+    float clip[4];
+    transformPoint(toClip, p, clip);
+    out.x = clip[0], out.y = clip[1], out.z = clip[2], out.w = clip[3];
+}
+
 void VertexTransform::run(const uint8_t *mem, uint32_t stride, uint32_t count, std::vector<ClipVertex> &out) const {
     out.resize(count);
     const Color white{1, 1, 1, 1};
@@ -629,24 +675,8 @@ void VertexTransform::run(const uint8_t *mem, uint32_t stride, uint32_t count, s
             if (layout.normal)
                 n[0] = vertexFloat(v + layout.normalAt), n[1] = vertexFloat(v + layout.normalAt + 4),
                 n[2] = vertexFloat(v + layout.normalAt + 8);
-            if (weights) { // both to the world's space
-                float point[4] = {0, 0, 0, 0};
-                float direction[3] = {0, 0, 0};
-                float left = 1;
-                for (int k = 0; k <= weights; ++k) {
-                    const float weight = k < weights ? vertexFloat(v + 12 + 4 * k) : left;
-                    left -= weight;
-                    float moved[4];
-                    transformPoint(worlds[size_t(k)], p, moved);
-                    for (int j = 0; j < 4; ++j)
-                        point[j] += weight * moved[j];
-                    transformNormal(worlds[size_t(k)], n, moved);
-                    for (int j = 0; j < 3; ++j)
-                        direction[j] += weight * moved[j];
-                }
-                std::copy(std::begin(point), std::end(point), p);
-                std::copy(std::begin(direction), std::end(direction), n);
-            }
+            if (weights)
+                toWorld(v, p, n);
             float clip[4];
             transformPoint(toClip, p, clip);
             o.x = clip[0], o.y = clip[1], o.z = clip[2], o.w = clip[3];
@@ -848,21 +878,133 @@ void Device::Placing::operator()(const std::array<ShaderValue, 8> &coordinates, 
     }
 }
 
+DrawMemory::DrawMemory() : _spare(std::make_shared<Spare>()) {
+}
+
+uint8_t *DrawMemory::take(size_t bytes, std::shared_ptr<const void> &keep) {
+    constexpr size_t kBlock = size_t(4) << 20;
+    if (bytes > kBlock / 2) { // rare, and no use to another
+        std::shared_ptr<uint8_t[]> own(new uint8_t[bytes]);
+        keep = own;
+        return own.get();
+    }
+    if (!_block || _used + bytes > kBlock) {
+        Block block;
+        {
+            const std::lock_guard<std::mutex> lock(_spare->mutex);
+            if (!_spare->blocks.empty()) {
+                block = std::move(_spare->blocks.back());
+                _spare->blocks.pop_back();
+            }
+        }
+        if (!block)
+            block.reset(new uint8_t[kBlock]);
+        _block = std::shared_ptr<uint8_t>(block.release(), [spare = _spare](uint8_t *p) {
+            const std::lock_guard<std::mutex> lock(spare->mutex);
+            spare->blocks.emplace_back(p);
+        });
+        _used = 0;
+    }
+    uint8_t *at = _block.get() + _used;
+    _used += (bytes + 15) & ~size_t(15);
+    keep = _block;
+    return at;
+}
+
 void Primitives::light() {
     if (!transform)
         return;
-    transform->run(raw.data(), stride, vertexCount, vertices);
-    raw = {};
+    transform->run(raw, stride, vertexCount, vertices);
     if (nearer != 0)
         for (ClipVertex &p : vertices)
             p.z -= nearer;
+}
+
+const Primitives::Part &Primitives::lit(size_t first, size_t last) const {
+    constexpr uint32_t kNone = 0xffffffff;
+    static thread_local Part part;
+    part.order.clear();
+    part.vertices.clear();
+    part.raw.clear();
+    const size_t all = transform ? vertexCount : vertices.size();
+    if (part.place.size() < all)
+        part.place.resize(all, kNone);
+    std::vector<uint32_t> &used = part.used;
+    used.clear();
+    const auto add = [&](uint32_t vertex) {
+        uint32_t &at = part.place[vertex];
+        if (at == kNone) {
+            at = uint32_t(used.size());
+            used.push_back(vertex);
+        }
+        part.order.push_back(at);
+    };
+    for (size_t t = first; t < last; ++t) {
+        const std::array<size_t, 3> corners = TriangleSetup::corners(primitive, t);
+        for (const size_t corner : corners)
+            add(order[corner]);
+    }
+    // Most of a detailed model's triangles face away, are off the screen or
+    // fall between pixels: found by their positions, before anything is lit.
+    if (transform && !transform->layout.rhw) {
+        part.spots.resize(used.size());
+        part.outside.resize(used.size());
+        for (size_t i = 0; i < used.size(); ++i) {
+            transform->position(raw + size_t(used[i]) * stride, part.spots[i]);
+            part.outside[i] = setup.projectOne(part.spots[i]);
+        }
+        size_t kept = 0;
+        for (size_t t = 0; t + 2 < part.order.size(); t += 3) {
+            const uint32_t a = part.order[t];
+            const uint32_t b = part.order[t + 1];
+            const uint32_t c = part.order[t + 2];
+            if (!setup.mayShow(part.spots[a], part.spots[b], part.spots[c],
+                               part.outside[a] & part.outside[b] & part.outside[c],
+                               part.outside[a] | part.outside[b] | part.outside[c]))
+                continue;
+            for (const uint32_t corner : {a, b, c})
+                part.order[kept++] = corner;
+        }
+        part.order.resize(kept);
+        // The vertices of those alone, in the order they come to.
+        part.renumbered.assign(used.size(), kNone);
+        for (const uint32_t vertex : used)
+            part.place[vertex] = kNone;
+        part.kept.clear();
+        for (uint32_t &corner : part.order) {
+            uint32_t &at = part.renumbered[corner];
+            if (at == kNone) {
+                at = uint32_t(part.kept.size());
+                part.kept.push_back(used[corner]);
+            }
+            corner = at;
+        }
+        used.swap(part.kept);
+    } else {
+        for (const uint32_t vertex : used)
+            part.place[vertex] = kNone;
+    }
+    if (transform) {
+        const size_t size = size_t(transform->layout.size);
+        part.raw.resize(used.size() * size);
+        for (size_t i = 0; i < used.size(); ++i)
+            std::memcpy(part.raw.data() + i * size, raw + size_t(used[i]) * stride, size);
+        transform->run(part.raw.data(), uint32_t(size), uint32_t(used.size()), part.vertices);
+        if (nearer != 0)
+            for (ClipVertex &p : part.vertices)
+                p.z -= nearer;
+    } else {
+        for (const uint32_t vertex : used)
+            part.vertices.push_back(vertices[vertex]);
+    }
+    setup.projectAll(part.vertices, part.projected);
+    return part;
 }
 
 const std::vector<std::array<ClipVertex, 3>> &Primitives::triangles() {
     std::call_once(_once, [this] {
         light();
         setup.addRange(primitive, std::move(vertices), order, 0, count(), _triangles);
-        order = {};
     });
     return _triangles;
 }
@@ -973,7 +1115,7 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
 }
 
 void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride,
-                          uint32_t vertexCount, const std::vector<uint32_t> *indices) {
+                          uint32_t vertexCount, const std::vector<uint32_t> *indices, const Shared &kept) {
     const VertexLayout layout(fvf);
     if (!layout.position || !target || !vertexCount)
         return;
@@ -982,11 +1124,30 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     if (primitive >= 4 && primitive <= 6 && !ramp && !capturing()) {
         auto prims = std::make_shared<Primitives>();
         prims->primitive = primitive;
-        prims->order = orderOf(vertexCount, indices);
-        if (prims->order.empty())
-            return;
+        if (kept.indices) {
+            prims->order = *kept.indices;
+            prims->keepOrder = kept.indices;
+        } else {
+            if (indices && (indices->empty() || !within(*indices, vertexCount)))
+                return;
+            const size_t count = indices ? indices->size() : vertexCount;
+            auto *order = reinterpret_cast<uint32_t *>(_drawMemory.take(count * sizeof(uint32_t), prims->keepOrder));
+            if (indices)
+                std::copy(indices->begin(), indices->end(), order);
+            else
+                std::iota(order, order + count, 0);
+            prims->order = {order, count};
+        }
         prims->transform = std::make_shared<const VertexTransform>(*this, layout);
-        prims->raw.assign(vertices, vertices + size_t(vertexCount - 1) * stride + size_t(layout.size));
+        if (kept.vertices) {
+            prims->raw = vertices;
+            prims->keepRaw = kept.vertices;
+        } else {
+            const size_t bytes = size_t(vertexCount - 1) * stride + size_t(layout.size);
+            uint8_t *copy = _drawMemory.take(bytes, prims->keepRaw);
+            std::memcpy(copy, vertices, bytes);
+            prims->raw = copy;
+        }
         prims->stride = stride;
         prims->vertexCount = vertexCount;
         if (version8 && _projected)
@@ -1020,10 +1181,17 @@ void Device::beginVertices(bool projected) {
     setClipPlanes();
 }
 
+bool Device::within(const std::vector<uint32_t> &indices, uint32_t vertices) {
+    uint32_t most = 0;
+    for (const uint32_t i : indices)
+        most = std::max(most, i);
+    return most < vertices;
+}
+
 std::vector<uint32_t> Device::orderOf(uint32_t vertices, const std::vector<uint32_t> *indices) {
     std::vector<uint32_t> order;
     if (indices) {
-        if (std::all_of(indices->begin(), indices->end(), [vertices](uint32_t i) { return i < vertices; }))
+        if (within(*indices, vertices))
             order = *indices;
         return order;
     }
@@ -1405,7 +1573,9 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
     auto prims = std::make_shared<Primitives>();
     prims->primitive = primitive;
     prims->vertices = std::move(vertices);
-    prims->order = std::move(order);
+    const auto kept = std::make_shared<const std::vector<uint32_t>>(std::move(order));
+    prims->order = *kept;
+    prims->keepOrder = kept;
     drawTriangles(std::move(prims));
 }
 
@@ -1597,7 +1767,7 @@ void Device::line(const ClipVertex &a0, const ClipVertex &b0) {
     float attr[kAttributes];
     for (int i = 0; i <= steps; ++i) {
         const ClipVertex p = lerp(a, b, float(i) / float(steps));
-        d.attributesOf(p, attr);
+        Draw::attributesOf(p, attr);
         d.pixel(r, int(std::lround(p.x)), int(std::lround(p.y)), p.z, p.w > 0 ? 1 / p.w : 1, attr);
     }
 }
@@ -1618,16 +1788,8 @@ void Device::point(const ClipVertex &a0) {
     Draw::Raster r;
     d.prepareSamplers(r);
     float attr[kAttributes];
-    d.attributesOf(a, attr);
+    Draw::attributesOf(a, attr);
     d.pixel(r, int(std::lround(a.x)), int(std::lround(a.y)), a.z, a.w > 0 ? 1 / a.w : 1, attr);
-}
-
-void Draw::attributesOf(const ClipVertex &v, float *attributes) const {
-    const float colors[8] = {v.diffuse.r,  v.diffuse.g,  v.diffuse.b,  v.diffuse.a,
-                             v.specular.r, v.specular.g, v.specular.b, v.specular.a};
-    std::copy(std::begin(colors), std::end(colors), attributes);
-    for (int i = 0; i < pairs(); ++i)
-        attributes[8 + 2 * i] = v.tex[i][0], attributes[9 + 2 * i] = v.tex[i][1];
 }
 
 float Draw::lodOf(int stage, int width, int height, bool cube, const ClipVertex &a, const ClipVertex &b,

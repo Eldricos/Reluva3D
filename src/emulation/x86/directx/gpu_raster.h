@@ -92,6 +92,10 @@ public:
     void sync();
     /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
     void sync(const Surface *s);
+    /** Starts what sync(&s) does, for it to finish: the GPU goes on with what it's given meanwhile. */
+    void startSync(const Surface &s);
+    /** What's kept of a flipping chain's surfaces goes with their memory, which has just moved round. */
+    void flipped(const std::vector<Surface *> &chain);
     /** What first went wrong on the GPU (its memory full, say), if anything has: some of what was drawn is lost. */
     const Error &failure() const { return _failure; }
 
@@ -132,6 +136,7 @@ private:
         // it, and from which of its words the spans are.
         uint32_t *wordsTo = nullptr;
         uint32_t *spansTo = nullptr;
+        uint32_t wordsFrom = 0;
         uint32_t spansFrom = 0;
     };
     class SetupThreads;
@@ -149,6 +154,9 @@ private:
         std::vector<uint32_t> shadow; // a word a pixel
         int drawnTop = 0;             // the rows the GPU drew since the last sync
         int drawnBottom = -1;
+        gfx::ComputeReading reading = 0; // rows on their way back, asked for before any of those
+        int readingTop = 0;
+        int readingRows = 0;
     };
     std::shared_ptr<const TextureSlot> textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Source &source);
@@ -167,6 +175,8 @@ private:
     void use(Resident *target, Resident *depth);
     Error send(Resident &r);
     void bringBack(Resident &r);
+    void startReading(Resident &r);
+    void finishReading(Resident &r);
     void keepFailure(const Error &e);
 
     std::unique_ptr<gfx::Compute> _gpu;
@@ -189,7 +199,7 @@ private:
     uint32_t _lastStateAt = 0;
     std::vector<std::unique_ptr<Work>> _works;
     std::vector<std::unique_ptr<Work>> _spare; // done with, their memory kept
-    std::vector<uint32_t> _batch;              // as sent; only ever grows
+    std::vector<uint32_t> _binned;             // the part of a batch that says what's in each tile
     // Texture memory: its words as uploaded, and where each texture is.
     std::vector<uint32_t> _texWords;
     uint32_t _texUploaded = 0; // words already on the GPU

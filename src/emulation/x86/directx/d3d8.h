@@ -88,6 +88,28 @@ public:
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
     ~Buffer8() override;
+
+    /**
+     * A copy of what's in it, which draws share rather than copy their own
+     * from a buffer that stays the same for frames: the program has to lock
+     * it to change it. Made once `bytes`, asked for since the last change,
+     * come to its size, so one filled anew for each draw isn't copied whole.
+     * @return Null until then, and while it's locked to be written.
+     */
+    const std::shared_ptr<const std::vector<uint8_t>> &contents(uint32_t bytes);
+    /** An index buffer's indices from one place on, as draws take them: less the least. */
+    struct Order {
+        uint32_t least = 0;
+        uint32_t most = 0;
+        std::shared_ptr<const std::vector<uint32_t>> indices;
+    };
+    /** Those made since the last change, by the address and the count they're asked for by. */
+    std::map<std::pair<uint32_t, uint32_t>, Order> orders;
+
+private:
+    std::shared_ptr<const std::vector<uint8_t>> _contents;
+    uint64_t _asked = 0;
+    uint32_t _locks = 0;
 };
 
 /** An IDirect3D8: the one adapter, what its device does, and making it. */
@@ -233,11 +255,13 @@ private:
     struct Source {
         uint32_t memory = 0;
         uint32_t stride = 0;
+        Buffer8 *buffer = nullptr; // it's the start of this one's
     };
     // `count` vertices from `first` on drawn, by `order` (from `first`) if
     // there is one.
     uint32_t drawStreams(uint32_t primitive, const std::array<Source, kStreams> &from, uint32_t first, uint32_t count,
-                         const std::vector<uint32_t> *order);
+                         const std::vector<uint32_t> *order,
+                         const std::shared_ptr<const std::vector<uint32_t>> &keptOrder = nullptr);
     // Those vertices put through a vertex shader, and drawn.
     uint32_t drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
                         uint32_t first, uint32_t count, const std::vector<uint32_t> *order);
@@ -245,7 +269,7 @@ private:
     const uint8_t *vertexPart(const Source &from, uint32_t first, uint32_t count, uint32_t offset, uint32_t size) const;
     // The same, by the 16-bit (`wide`: 32-bit) indices at `indices`, `base` added to each.
     uint32_t drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,
-                         uint32_t indices, bool wide, uint32_t base);
+                         uint32_t indices, bool wide, uint32_t base, Buffer8 *buffer = nullptr);
     std::array<Source, kStreams> sources() const;
     // The current palette given to the palettized textures set.
     void bindPalettes();
@@ -261,6 +285,7 @@ private:
     PixelShader::Constants _pixelConstants{};
     std::array<Stream, kStreams> _streams;
     Indices _indices;
+    std::vector<uint32_t> _order; // the draw's indices, its memory kept for the next
     std::map<uint32_t, std::shared_ptr<Palette>> _palettes;
     uint32_t _palette = 0;
     std::map<uint32_t, std::array<uint32_t, 4>> _clipPlanes;

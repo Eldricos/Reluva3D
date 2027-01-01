@@ -5,9 +5,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <bit>
 #include <cstring>
 #include <deque>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace reluva {
 
@@ -20,7 +24,17 @@ public:
         if (_cmd)
             SDL_SubmitGPUCommandBuffer(_cmd);
         SDL_WaitForGPUIdle(_device);
-        releaseFences();
+        while (!_inFlight.empty())
+            releaseOldest();
+        for (auto &[id, r] : _readings) {
+            SDL_ReleaseGPUFence(_device, r.fence);
+            SDL_ReleaseGPUTransferBuffer(_device, r.to);
+        }
+        for (auto &[room, t] : _uploads)
+            SDL_ReleaseGPUTransferBuffer(_device, t);
+        for (auto &[room, all] : _downloads)
+            for (SDL_GPUTransferBuffer *t : all)
+                SDL_ReleaseGPUTransferBuffer(_device, t);
         for (auto &[id, b] : _buffers)
             SDL_ReleaseGPUBuffer(_device, b);
         for (auto &[id, k] : _kernels)
@@ -88,25 +102,24 @@ public:
     }
 
     void upload(gfx::ComputeBuffer id, uint32_t offset, const void *data, uint32_t bytes, bool replaceAll) override {
-        auto it = _buffers.find(id);
-        if (it == _buffers.end() || !bytes)
-            return;
-        SDL_GPUTransferBufferCreateInfo tinfo{};
-        tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        tinfo.size = bytes;
-        SDL_GPUTransferBuffer *t = SDL_CreateGPUTransferBuffer(_device, &tinfo);
+        void *p = nullptr;
+        SDL_GPUTransferBuffer *t = mapped(id, bytes, p);
         if (!t)
             return;
-        if (void *p = SDL_MapGPUTransferBuffer(_device, t, false)) {
-            std::memcpy(p, data, bytes);
-            SDL_UnmapGPUTransferBuffer(_device, t);
-            SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(cmd());
-            SDL_GPUTransferBufferLocation from{t, 0};
-            SDL_GPUBufferRegion to{it->second, offset, bytes};
-            SDL_UploadToGPUBuffer(pass, &from, &to, replaceAll);
-            SDL_EndGPUCopyPass(pass);
-        }
-        SDL_ReleaseGPUTransferBuffer(_device, t);
+        std::memcpy(p, data, bytes);
+        send(t, {_buffers[id], offset, bytes}, replaceAll);
+    }
+
+    void *startUpload(gfx::ComputeBuffer id, uint32_t bytes) override {
+        void *p = nullptr;
+        _writing = mapped(id, bytes, p);
+        _writingTo = {_writing ? _buffers[id] : nullptr, 0, bytes};
+        return p;
+    }
+
+    void finishUpload() override {
+        if (_writing)
+            send(std::exchange(_writing, nullptr), _writingTo, true);
     }
 
     void dispatch(gfx::ComputeKernel kernel, const std::vector<gfx::ComputeBuffer> &readOnly,
@@ -125,6 +138,8 @@ public:
         for (gfx::ComputeBuffer b : readOnly)
             ro.push_back(_buffers[b]);
         SDL_GPUCommandBuffer *c = cmd();
+        if (!c)
+            return;
         if (uniforms && uniformBytes)
             SDL_PushGPUComputeUniformData(c, 0, uniforms, uniformBytes);
         SDL_GPUComputePass *pass = SDL_BeginGPUComputePass(c, nullptr, 0, rw.data(), uint32_t(rw.size()));
@@ -135,34 +150,58 @@ public:
         SDL_EndGPUComputePass(pass);
     }
 
-    Error download(gfx::ComputeBuffer id, uint32_t offset, void *out, uint32_t bytes) override {
+    Error startDownload(gfx::ComputeBuffer id, uint32_t offset, uint32_t bytes, gfx::ComputeReading &out) override {
         auto it = _buffers.find(id);
         if (it == _buffers.end())
             return Error::fail("No such GPU buffer");
-        SDL_GPUTransferBufferCreateInfo tinfo{};
-        tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-        tinfo.size = bytes;
-        SDL_GPUTransferBuffer *t = SDL_CreateGPUTransferBuffer(_device, &tinfo);
-        if (!t)
+        Reading r;
+        r.bytes = bytes;
+        r.room = roomFor(bytes);
+        std::vector<SDL_GPUTransferBuffer *> &spare = _downloads[r.room];
+        if (spare.empty()) {
+            r.to = transferBuffer(SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, r.room);
+        } else {
+            r.to = spare.back();
+            spare.pop_back();
+        }
+        if (!r.to || !cmd()) {
+            if (r.to)
+                spare.push_back(r.to);
             return Error::fail(std::string("Cannot read back from the GPU: ") + SDL_GetError());
-        SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(cmd());
+        }
+        SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(_cmd);
         SDL_GPUBufferRegion from{it->second, offset, bytes};
-        SDL_GPUTransferBufferLocation to{t, 0};
+        SDL_GPUTransferBufferLocation to{r.to, 0};
         SDL_DownloadFromGPUBuffer(pass, &from, &to);
         SDL_EndGPUCopyPass(pass);
-        SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd);
+        r.fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd);
         _cmd = nullptr;
+        r.sent = ++_sent;
+        out = _next++;
+        _readings[out] = r;
+        return {};
+    }
+
+    Error finishDownload(gfx::ComputeReading reading, void *out) override {
+        auto it = _readings.find(reading);
+        if (it == _readings.end())
+            return Error::fail("No such read-back from the GPU");
+        const Reading r = it->second;
+        _readings.erase(it);
         Error err;
-        if (!fence || !SDL_WaitForGPUFences(_device, true, &fence, 1)) {
+        if (!r.fence || !SDL_WaitForGPUFences(_device, true, &r.fence, 1)) {
             err = Error::fail(std::string("The GPU's work failed: ") + SDL_GetError());
-        } else if (const void *p = SDL_MapGPUTransferBuffer(_device, t, false)) {
-            std::memcpy(out, p, bytes);
-            SDL_UnmapGPUTransferBuffer(_device, t);
+        } else if (const void *p = SDL_MapGPUTransferBuffer(_device, r.to, false)) {
+            std::memcpy(out, p, r.bytes);
+            SDL_UnmapGPUTransferBuffer(_device, r.to);
+        } else {
+            err = Error::fail(std::string("Cannot read back from the GPU: ") + SDL_GetError());
         }
-        if (fence)
-            SDL_ReleaseGPUFence(_device, fence);
-        SDL_ReleaseGPUTransferBuffer(_device, t);
-        releaseFences(); // sent before, so done too
+        if (r.fence)
+            SDL_ReleaseGPUFence(_device, r.fence);
+        _downloads[r.room].push_back(r.to);
+        while (!_inFlight.empty() && _inFlight.front().sent < r.sent) // so done too
+            releaseOldest();
         return err;
     }
 
@@ -175,23 +214,65 @@ public:
         // for each batch, with no wait before the frame's read-back, made
         // hundreds.
         if (_inFlight.size() >= kInFlight) {
-            SDL_GPUFence *oldest = _inFlight.front();
-            _inFlight.pop_front();
-            SDL_WaitForGPUFences(_device, true, &oldest, 1);
-            SDL_ReleaseGPUFence(_device, oldest);
+            SDL_WaitForGPUFences(_device, true, &_inFlight.front().fence, 1);
+            releaseOldest();
         }
         if (SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd))
-            _inFlight.push_back(fence);
+            _inFlight.push_back({fence, ++_sent});
         _cmd = nullptr;
     }
 
 private:
     static constexpr size_t kInFlight = 3;
 
-    void releaseFences() {
-        for (SDL_GPUFence *f : _inFlight)
-            SDL_ReleaseGPUFence(_device, f);
-        _inFlight.clear();
+    // Work sent to the GPU: done once its fence is. `sent` counts up.
+    struct Sent {
+        SDL_GPUFence *fence = nullptr;
+        uint64_t sent = 0;
+    };
+    struct Reading : Sent {
+        SDL_GPUTransferBuffer *to = nullptr;
+        uint32_t room = 0; // its size
+        uint32_t bytes = 0;
+    };
+
+    void releaseOldest() {
+        SDL_ReleaseGPUFence(_device, _inFlight.front().fence);
+        _inFlight.pop_front();
+    }
+
+    // Transfer buffers are kept, as making one of a frame's size each time
+    // has the system clear fresh memory for it: one of each power of two.
+    static uint32_t roomFor(uint32_t bytes) {
+        return bytes > 0x80000000u ? bytes : std::bit_ceil(std::max(bytes, 4096u));
+    }
+    // A transfer buffer for so much, to write at `p`; null if there's none.
+    SDL_GPUTransferBuffer *mapped(gfx::ComputeBuffer to, uint32_t bytes, void *&p) {
+        if (!bytes || !_buffers.contains(to))
+            return nullptr;
+        const uint32_t room = roomFor(bytes);
+        SDL_GPUTransferBuffer *&t = _uploads[room];
+        if (!t)
+            t = transferBuffer(SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, room);
+        // Cycled: other memory of its own while the GPU still reads the last.
+        p = t && cmd() ? SDL_MapGPUTransferBuffer(_device, t, true) : nullptr;
+        return p ? t : nullptr;
+    }
+    // Copies what's written in `t`, mapped, to the GPU.
+    void send(SDL_GPUTransferBuffer *t, const SDL_GPUBufferRegion &to, bool replaceAll) {
+        SDL_UnmapGPUTransferBuffer(_device, t);
+        if (!cmd())
+            return;
+        SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(_cmd);
+        const SDL_GPUTransferBufferLocation from{t, 0};
+        SDL_UploadToGPUBuffer(pass, &from, &to, replaceAll);
+        SDL_EndGPUCopyPass(pass);
+    }
+    SDL_GPUTransferBuffer *transferBuffer(SDL_GPUTransferBufferUsage usage, uint32_t bytes) {
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = usage;
+        info.size = bytes;
+        return SDL_CreateGPUTransferBuffer(_device, &info);
     }
 
     SDL_GPUCommandBuffer *cmd() {
@@ -202,7 +283,13 @@ private:
 
     SDL_GPUDevice *_device;
     SDL_GPUCommandBuffer *_cmd = nullptr;
-    std::deque<SDL_GPUFence *> _inFlight; // flushed, oldest first
+    std::deque<Sent> _inFlight; // flushed, oldest first
+    uint64_t _sent = 0;
+    SDL_GPUTransferBuffer *_writing = nullptr; // startUpload's, and where it goes
+    SDL_GPUBufferRegion _writingTo{};
+    std::unordered_map<gfx::ComputeReading, Reading> _readings;
+    std::unordered_map<uint32_t, SDL_GPUTransferBuffer *> _uploads;                // by their sizes
+    std::unordered_map<uint32_t, std::vector<SDL_GPUTransferBuffer *>> _downloads; // the same, those not in use
     uint32_t _next = 1;
     std::unordered_map<uint32_t, SDL_GPUBuffer *> _buffers;
     std::unordered_map<uint32_t, SDL_GPUComputePipeline *> _kernels;

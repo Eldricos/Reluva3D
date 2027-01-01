@@ -95,16 +95,30 @@ public:
         return Error::success();
     }
     void upload(gfx::ComputeBuffer, uint32_t, const void *, uint32_t, bool) override {}
+    void *startUpload(gfx::ComputeBuffer, uint32_t bytes) override {
+        if (_written.size() < bytes)
+            _written.resize(bytes);
+        return _written.data();
+    }
+    void finishUpload() override {}
     void dispatch(gfx::ComputeKernel, const std::vector<gfx::ComputeBuffer> &, const std::vector<gfx::ComputeBuffer> &,
                   const void *, uint32_t, uint32_t, uint32_t, uint32_t) override {}
-    Error download(gfx::ComputeBuffer, uint32_t, void *out, uint32_t bytes) override {
-        std::memset(out, 0, bytes);
+    Error startDownload(gfx::ComputeBuffer, uint32_t, uint32_t bytes, gfx::ComputeReading &out) override {
+        out = ++_last;
+        _readings[out] = bytes;
+        return Error::success();
+    }
+    Error finishDownload(gfx::ComputeReading reading, void *out) override {
+        std::memset(out, 0, _readings[reading]);
+        _readings.erase(reading);
         return Error::success();
     }
     void flush() override {}
 
 private:
     uint32_t _last = 0;
+    std::map<gfx::ComputeReading, uint32_t> _readings; // their sizes
+    std::vector<uint8_t> _written;
 };
 
 void drawOnGpu(GameProcess &game, bool idle) {

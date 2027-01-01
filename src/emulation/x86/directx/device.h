@@ -12,6 +12,8 @@
 #include "emulation/x86/directx/shader.h"
 
 #include <array>
+#include <cstddef>
+#include <cstring>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #endif
@@ -20,6 +22,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -88,6 +91,7 @@ struct ClipVertex {
     // PixelShader::pack makes of the coordinates.
     float tex[10][2];
 };
+constexpr int kAttributes = 8 + 2 * 10; // the floats from ClipVertex::diffuse on
 
 /**
  * A texture's pixels decoded to 0xAARRGGBB, one array per mip level, kept
@@ -118,6 +122,18 @@ class Device;
 class GpuRaster;
 class LegacyViewport;
 struct VertexLayout;
+
+/** std::ceil and std::floor of what fits an int, without the calls they are on a plain x86-64. */
+///@{
+inline int ceilOf(double v) {
+    const int i = int(v);
+    return i + int(double(i) < v);
+}
+inline int floorOf(double v) {
+    const int i = int(v);
+    return i - int(double(i) > v);
+}
+///@}
 
 /** A D3DVIEWPORT7: the area drawn to, in pixels, and the depths it maps z to. */
 struct Viewport {
@@ -153,6 +169,13 @@ struct TriangleSetup {
              std::vector<std::array<ClipVertex, 3>> &out) const;
     /** How many triangles a list, strip or fan (D3DPRIMITIVETYPE 4 to 6) of so many indices makes. */
     static size_t count(uint32_t primitive, size_t indices);
+    /** Where among the indices a primitive's `t`th triangle has its own. */
+    static std::array<size_t, 3> corners(uint32_t primitive, size_t t) {
+        // Every other one of a strip is turned round to keep the winding.
+        const bool turned = primitive == 5 && (t & 1);
+        const size_t base = primitive == 4 ? 3 * t : t;
+        return {primitive == 6 ? 0 : base + size_t(turned), base + size_t(!turned), base + 2};
+    }
     /** What projectAll keeps of a primitive's vertices. */
     struct Projected {
         std::vector<std::array<float, 4>> clip; // where they were in clip space; empty if they came projected
@@ -161,8 +184,17 @@ struct TriangleSetup {
         std::vector<uint16_t> outside;
     };
     static constexpr uint16_t kAlone = 0x8000;
-    /** Projects a primitive's vertices where they are, once for all its triangles, for each. */
-    Projected projectAll(std::vector<ClipVertex> &v) const;
+    /** Projects vertices where they are, once for all their triangles, for each. */
+    void projectAll(std::vector<ClipVertex> &v, Projected &was) const;
+    /** The same for one, given in clip space: what's in `outside` for it. */
+    uint16_t projectOne(ClipVertex &v) const;
+    /**
+     * Whether a triangle of vertices so projected shows at all: not all
+     * beyond one plane, and if it needs no clipping, facing the viewer with
+     * a pixel's centre among those it spans.
+     */
+    bool mayShow(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, uint32_t allOutside,
+                 uint32_t anyOutside) const;
     /**
      * Calls `f(a, b, c)` with each of a primitive's triangles from `first`
      * to `last` (not included), as add leaves them; `order` indexes `v`,
@@ -170,15 +202,13 @@ struct TriangleSetup {
      */
     template<class F>
     void each(uint32_t primitive, const std::vector<ClipVertex> &v, const Projected &was,
-              const std::vector<uint32_t> &order, size_t first, size_t last, F &&f) const {
+              std::span<const uint32_t> order, size_t first, size_t last, F &&f) const {
         std::vector<std::array<ClipVertex, 3>> parts;
         for (size_t t = first; t < last; ++t) {
-            // Every other one of a strip is turned round to keep the winding.
-            const bool turned = primitive == 5 && (t & 1);
-            const size_t base = primitive == 4 ? 3 * t : t;
-            const uint32_t a = order[primitive == 6 ? 0 : base + size_t(turned)];
-            const uint32_t b = order[base + size_t(!turned)];
-            const uint32_t c = order[base + 2];
+            const std::array<size_t, 3> at = corners(primitive, t);
+            const uint32_t a = order[at[0]];
+            const uint32_t b = order[at[1]];
+            const uint32_t c = order[at[2]];
             if (was.outside[a] & was.outside[b] & was.outside[c] & uint16_t(~kAlone))
                 continue;
             if (!(was.outside[a] | was.outside[b] | was.outside[c])) {
@@ -199,7 +229,7 @@ struct TriangleSetup {
         }
     }
     /** Adds such a primitive's triangles `first` to `last` (not included), `order` indexing `v`. */
-    void addRange(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> &order, size_t first,
+    void addRange(uint32_t primitive, std::vector<ClipVertex> v, std::span<const uint32_t> order, size_t first,
                   size_t last, std::vector<std::array<ClipVertex, 3>> &out) const;
 
 private:
@@ -216,16 +246,42 @@ private:
 struct VertexTransform;
 
 /**
+ * Memory for what draws waiting to be drawn were given, in large blocks
+ * used again once the draws in them are done: a frame's is megabytes, which
+ * an allocator gives back to the system and has to have cleared again.
+ * Taken on one thread; let go of on any.
+ */
+class DrawMemory {
+public:
+    DrawMemory();
+    /** So many bytes, aligned for any number, there while `keep` is held. */
+    uint8_t *take(size_t bytes, std::shared_ptr<const void> &keep);
+
+private:
+    using Block = std::unique_ptr<uint8_t[]>;
+    struct Spare {
+        std::mutex mutex;
+        std::vector<Block> blocks;
+    };
+    std::shared_ptr<Spare> _spare; // blocks may outlast this
+    std::shared_ptr<uint8_t> _block;
+    size_t _used = 0;
+};
+
+/**
  * A triangle primitive's vertices, to be lit, and set up into triangles
  * (clipped, projected, culled), by the threads that draw them.
  */
 struct Primitives {
     TriangleSetup setup;
     uint32_t primitive = 0;
-    std::vector<uint32_t> order;
-    std::vector<ClipVertex> vertices; // lit; or, for the first thread to light:
+    std::span<const uint32_t> order;
+    std::vector<ClipVertex> vertices; // lit; or, to be lit by the threads:
     std::shared_ptr<const VertexTransform> transform;
-    std::vector<uint8_t> raw; // as the program gave them
+    const uint8_t *raw = nullptr; // as the program gave them
+    // What `order` and `raw` are in.
+    std::shared_ptr<const void> keepOrder;
+    std::shared_ptr<const void> keepRaw;
     uint32_t stride = 0;
     uint32_t vertexCount = 0;
     float nearer = 0; // taken from the depth of vertices that came projected
@@ -233,22 +289,37 @@ struct Primitives {
     size_t count() const { return TriangleSetup::count(primitive, order.size()); }
     /** All its triangles, set up once, by whichever thread comes to them first. */
     const std::vector<std::array<ClipVertex, 3>> &triangles();
-    /** Calls `f(a, b, c)` with the triangles from `first` to `last` (not included); not after triangles(). */
+    /**
+     * Calls `f(a, b, c)` with the triangles from `first` to `last` (not
+     * included) that may show; not after triangles(). Several threads may
+     * each do some: a thread lights the vertices of its own, and those at
+     * the edge of two threads' are lit twice rather than waited for.
+     */
     template<class F>
-    void each(size_t first, size_t last, F &&f) {
-        std::call_once(_projecting, [this] {
-            light();
-            _projected = setup.projectAll(vertices);
-        });
-        setup.each(primitive, vertices, _projected, order, first, last, f);
+    void each(size_t first, size_t last, F &&f) const {
+        const Part &part = lit(first, last);
+        setup.each(4, part.vertices, part.projected, part.order, 0, part.order.size() / 3, f);
     }
 
 private:
+    /** Some of the triangles, as a list, with their vertices alone, lit and projected. */
+    struct Part {
+        std::vector<uint32_t> order;
+        std::vector<ClipVertex> vertices;
+        TriangleSetup::Projected projected;
+        std::vector<uint8_t> raw;
+        std::vector<uint32_t> used;    // which of the primitive's vertices these are
+        std::vector<ClipVertex> spots; // where they are on the screen, and no more of them
+        std::vector<uint32_t> renumbered;
+        std::vector<uint32_t> kept;
+        std::vector<uint16_t> outside; // those, as TriangleSetup::Projected has it
+        std::vector<uint32_t> place;   // each of the primitive's vertices' among these; kNone outside lit()
+    };
+    // The calling thread's own, kept until its next call.
+    const Part &lit(size_t first, size_t last) const;
     void light();
     std::once_flag _once;
     std::vector<std::array<ClipVertex, 3>> _triangles;
-    std::once_flag _projecting;
-    TriangleSetup::Projected _projected;
 };
 
 /**
@@ -433,7 +504,11 @@ struct Draw {
     /** The pairs of ClipVertex::tex the pixels take. */
     int pairs() const { return program ? int(program->shader->packed() / 2) : stages + (cfg.thirds + 1) / 2; }
     /** A vertex's attributes in the order pixels take them: diffuse, specular, then its pairs. */
-    void attributesOf(const ClipVertex &v, float *attributes) const;
+    static void attributesOf(const ClipVertex &v, float (&attributes)[kAttributes]) {
+        // All of them, whatever pairs() says: a copy of a known size takes a few instructions.
+        static_assert(offsetof(ClipVertex, diffuse) + sizeof attributes == sizeof(ClipVertex));
+        std::memcpy(attributes, &v.diffuse, sizeof attributes);
+    }
 
 private:
     // A pixel's place in the depth buffer, and what goes there if it's drawn.
@@ -637,9 +712,14 @@ public:
      */
     void draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
               uint32_t indices, uint32_t indexCount);
-    /** As draw, but the vertices (and the indices, if any) are the host's. */
+    /** What holds a draw's vertices or indices unchanged for as long as it's held; null where nothing does. */
+    struct Shared {
+        std::shared_ptr<const void> vertices;
+        std::shared_ptr<const std::vector<uint32_t>> indices; // all within the vertices
+    };
+    /** As draw, but the vertices (and the indices, if any) are the host's: copied, but for what `kept` holds. */
     void drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride, uint32_t vertexCount,
-                      const std::vector<uint32_t> *indices);
+                      const std::vector<uint32_t> *indices, const Shared &kept = {});
     /**
      * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1),
      * the Z buffer to `z` (0 to 1, flag 2) and its stencil to `stencil`
@@ -745,6 +825,7 @@ private:
     float nearerBy() const; // Direct3D 8's Z bias
     // The indices to draw by, all of the vertices in turn without any; none if one's past the vertices.
     static std::vector<uint32_t> orderOf(uint32_t vertices, const std::vector<uint32_t> *indices);
+    static bool within(const std::vector<uint32_t> &indices, uint32_t vertices);
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
     // The GPU, ready for `d`, if it can draw it: else what's waiting there is drawn first.
@@ -761,6 +842,7 @@ private:
     std::vector<std::array<ClipVertex, 3>> _batch;
     bool _batching = false;
     void drawBatch();
+    DrawMemory _drawMemory;
     std::shared_ptr<DrawQueue> _queue; // (shared: its type is raster.cpp's alone)
     bool _projected = false;           // the vertices being drawn came transformed (XYZRHW)
     int _stages = 0;                   // texture stages in use

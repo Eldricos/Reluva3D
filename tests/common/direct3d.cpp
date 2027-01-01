@@ -381,13 +381,22 @@ public:
         return Error::success();
     }
     void upload(gfx::ComputeBuffer, uint32_t, const void *, uint32_t, bool) override {}
+    void *startUpload(gfx::ComputeBuffer, uint32_t bytes) override {
+        _written.resize(bytes);
+        return _written.data();
+    }
+    void finishUpload() override {}
     void dispatch(gfx::ComputeKernel, const std::vector<gfx::ComputeBuffer> &, const std::vector<gfx::ComputeBuffer> &,
                   const void *, uint32_t, uint32_t, uint32_t, uint32_t) override {}
-    Error download(gfx::ComputeBuffer, uint32_t, void *, uint32_t) override { return Error::fail("lost"); }
+    Error startDownload(gfx::ComputeBuffer, uint32_t, uint32_t, gfx::ComputeReading &) override {
+        return Error::fail("lost");
+    }
+    Error finishDownload(gfx::ComputeReading, void *) override { return Error::fail("lost"); }
     void flush() override {}
 
 private:
     gfx::ComputeBuffer _last = 0;
+    std::vector<uint8_t> _written;
 };
 
 // The processor draws once the GPU has failed, and it's said once.

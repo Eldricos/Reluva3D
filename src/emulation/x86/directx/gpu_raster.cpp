@@ -12,8 +12,10 @@
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace reluva::x86::dx {
 
@@ -60,7 +62,8 @@ enum StateWord : uint32_t {
     kSValues = 42,
     kSBlendOp = 43,
     kSProgram = 44,
-    kSStage = 45,
+    kSCovers = 45, // whether its colour replaces what's there wherever its depth lets it be drawn
+    kSStage = 46,
     kStageWords = 27,
     kStateWords = kSStage + 8 * kStageWords, // then a pixel shader's
 };
@@ -81,7 +84,6 @@ enum PrimWord : uint32_t {
     kPKeyHigh = 8,
     kPBlitWidth = 9,
 };
-constexpr int kAttributes = 28; // diffuse, specular, and ClipVertex::tex
 constexpr uint32_t kTarget565 = 1;
 constexpr uint32_t kTarget888 = 2;
 constexpr int kTile = 16;
@@ -135,7 +137,7 @@ public:
         bool wake = false;
         {
             const std::lock_guard<std::mutex> lock(_mutex);
-            _waiting.push_back(&work);
+            _waiting.push_back({&work});
             ++_unfinished;
             _held += work.last - work.first;
             if (_sleeping && _held >= kWakeTriangles) {
@@ -151,11 +153,20 @@ public:
         const std::lock_guard<std::mutex> lock(_mutex);
         size_t words = 0;
         for (const auto &work : works) {
-            _waiting.push_back(work.get());
+            _waiting.push_back({work.get()});
             words += work->words.size();
         }
         _unfinished += works.size();
         if (_sleeping && words >= kWakeWords)
+            _wake.notify_all();
+    }
+    // Calls f with 0 to parts - 1, each on some thread; `f` has to last until finish.
+    void share(int parts, const std::function<void(int)> &f) {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        for (int i = 0; i < parts; ++i)
+            _waiting.push_back({nullptr, &f, i});
+        _unfinished += size_t(parts);
+        if (_sleeping && parts > 1)
             _wake.notify_all();
     }
     void finish() {
@@ -173,14 +184,23 @@ private:
     static constexpr size_t kWakeTriangles = 2048;
     static constexpr size_t kWakeWords = size_t(1) << 17; // the same of copying them
 
+    // A work to set up or to copy, or a part of what's shared.
+    struct Item {
+        Work *work = nullptr;
+        const std::function<void(int)> *shared = nullptr;
+        int part = 0;
+    };
+
     void takeOne(std::unique_lock<std::mutex> &lock) {
-        Work &work = *_waiting.front();
+        const Item item = _waiting.front();
         _waiting.pop_front();
         lock.unlock();
-        if (work.wordsTo)
-            copyToBatch(work);
+        if (item.shared)
+            (*item.shared)(item.part);
+        else if (item.work->wordsTo)
+            copyToBatch(*item.work);
         else
-            setUp(work);
+            setUp(*item.work);
         lock.lock();
         if (--_unfinished == 0)
             _done.notify_all();
@@ -201,7 +221,7 @@ private:
     std::mutex _mutex;
     std::condition_variable _wake;
     std::condition_variable _done;
-    std::deque<Work *> _waiting;
+    std::deque<Item> _waiting;
     size_t _unfinished = 0;
     size_t _held = 0; // triangles given since the threads were last woken
     int _sleeping = 0;
@@ -287,6 +307,7 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
                 flush();
             if (alive)
                 bringBack(r);
+            finishReading(r);
             _gpu->destroyBuffer(r.buffer);
             if (&r == _target)
                 _target = nullptr;
@@ -315,6 +336,7 @@ void GpuRaster::use(Resident *target, Resident *depth) {
 // The surface's copy on the GPU made, or the rows the program changed since
 // they last agreed sent to it.
 Error GpuRaster::send(Resident &r) {
+    finishReading(r);
     const size_t rowWords = size_t(r.width);
     std::vector<uint32_t> wide(r.bytes == 2 ? rowWords : 0);
     // A row as the GPU has it, a word a pixel.
@@ -364,15 +386,33 @@ Error GpuRaster::send(Resident &r) {
 // The rows the GPU drew, back into the surface's memory (if it's still the
 // surface's).
 void GpuRaster::bringBack(Resident &r) {
+    startReading(r);
+    finishReading(r);
+}
+
+void GpuRaster::startReading(Resident &r) {
     if (r.drawnBottom < r.drawnTop)
         return;
-    const int top = r.drawnTop;
-    const int rows = r.drawnBottom - r.drawnTop + 1;
+    finishReading(r);
+    r.readingTop = r.drawnTop;
+    r.readingRows = r.drawnBottom - r.drawnTop + 1;
     r.drawnTop = 0;
     r.drawnBottom = -1;
+    const uint32_t rowBytes = uint32_t(r.width) * 4;
+    if (Error e = _gpu->startDownload(r.buffer, uint32_t(r.readingTop) * rowBytes, uint32_t(r.readingRows) * rowBytes,
+                                      r.reading)) {
+        r.reading = 0;
+        keepFailure(e);
+    }
+}
+
+void GpuRaster::finishReading(Resident &r) {
+    if (!r.reading)
+        return;
+    const int top = r.readingTop;
+    const int rows = r.readingRows;
     const size_t rowWords = size_t(r.width);
-    const size_t from = size_t(top) * rowWords;
-    if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
+    if (Error e = _gpu->finishDownload(std::exchange(r.reading, 0), r.shadow.data() + size_t(top) * rowWords))
         return keepFailure(e);
     const auto s = r.surface.lock();
     if (!s || s->s->cpu.pixels() + s->d.memory != r.at)
@@ -412,6 +452,22 @@ void GpuRaster::sync(const Surface *s) {
     if (r == _target || r == _depth)
         flush();
     bringBack(*r);
+}
+
+void GpuRaster::startSync(const Surface &s) {
+    Resident *r = find(&s);
+    if (!r)
+        return;
+    if (r == _target || r == _depth)
+        flush();
+    startReading(*r);
+}
+
+void GpuRaster::flipped(const std::vector<Surface *> &chain) {
+    for (auto &r : _resident)
+        for (Surface *s : chain)
+            if (r->at == s->s->cpu.pixels() + s->d.memory)
+                r->surface = std::static_pointer_cast<Surface>(s->shared_from_this());
 }
 
 bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
@@ -601,6 +657,7 @@ uint32_t GpuRaster::stateRecord(const Source &source) {
     w[kSKeep] = c.keep;
     w[kSValues] = uint32_t(10 + 2 * d.pairs());
     w[kSBlendOp] = c.blendOp;
+    w[kSCovers] = !c.blend && !c.alphaTest && !c.colorKey && !c.keep && !d.program;
     for (int st = 0; st < d.stages; ++st) {
         const TextureSlot *slot = source.slots[size_t(st)].get();
         if (slot)
@@ -702,14 +759,14 @@ void GpuRaster::setUp(Work &work) {
 }
 
 void GpuRaster::copyToBatch(Work &work) {
-    std::copy(work.words.begin(), work.words.end(), work.wordsTo);
-    std::copy(work.spans.begin(), work.spans.end(), work.spansTo);
     for (const Prim &p : work.prims) {
-        uint32_t *w = work.wordsTo + p.at;
+        uint32_t *w = work.words.data() + p.at;
         w[kPSpans] += work.spansFrom;
         if (w[kPKind] & 4)
             w[kPColor] += work.spansFrom;
     }
+    std::copy(work.words.begin(), work.words.end(), work.wordsTo);
+    std::copy(work.spans.begin(), work.spans.end(), work.spansTo);
 }
 
 // As Draw::rasterize sets a triangle up: its bounds, its edges (in
@@ -723,10 +780,10 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
     const int top = std::max(vp.y, 0);
     const int right = std::min(vp.x + vp.width, d.cfg.targetWidth);
     const int bottom = std::min(vp.y + vp.height, d.cfg.targetHeight);
-    const int x0 = std::max(left, int(std::ceil(std::min({a.x, b.x, c.x}))));
-    const int x1 = std::min(right - 1, int(std::floor(std::max({a.x, b.x, c.x}))));
-    const int y0 = std::max(top, int(std::ceil(std::min({a.y, b.y, c.y}))));
-    const int y1 = std::min(bottom - 1, int(std::floor(std::max({a.y, b.y, c.y}))));
+    const int x0 = std::max(left, ceilOf(std::min({a.x, b.x, c.x})));
+    const int x1 = std::min(right - 1, floorOf(std::max({a.x, b.x, c.x})));
+    const int y0 = std::max(top, ceilOf(std::min({a.y, b.y, c.y})));
+    const int y1 = std::min(bottom - 1, floorOf(std::max({a.y, b.y, c.y})));
     if (x0 > x1 || y0 > y1)
         return;
     double area = double(b.x - a.x) * (c.y - a.y) - double(c.x - a.x) * (b.y - a.y);
@@ -753,20 +810,20 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
     const uint32_t spansAt = uint32_t(work.spans.size());
     bool any = false;
     for (int y = y0; y <= y1; ++y) {
-        double from = x0;
-        double to = x1;
+        int first = x0;
+        int last = x1;
         bool empty = false;
         for (const Edge &ed : e) {
             const double rest = ed.b * y + ed.c;
             if (ed.a > 0)
-                from = std::max(from, std::floor(-rest / ed.a) - 1);
+                first = std::max(first, floorOf(std::clamp(-rest / ed.a, x0 - 1.0, x1 + 3.0)) - 1);
             else if (ed.a < 0)
-                to = std::min(to, std::ceil(-rest / ed.a) + 1);
+                last = std::min(last, ceilOf(std::clamp(-rest / ed.a, x0 - 3.0, x1 + 1.0)) + 1);
             else if (rest < 0 || (rest == 0 && !ed.topLeft))
                 empty = true;
         }
         uint32_t span = 1; // none: from 1 to 0
-        if (!empty && from <= to) {
+        if (!empty && first <= last) {
             auto inside = [&](int x) {
                 for (const Edge &ed : e) {
                     const double w = ed.a * x + ed.b * y + ed.c;
@@ -775,8 +832,6 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
                 }
                 return true;
             };
-            int first = int(from);
-            int last = int(to);
             while (first <= last && !inside(first))
                 ++first;
             while (last >= first && !inside(last))
@@ -809,9 +864,10 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
     for (int i = 0; i < 3; ++i) {
         values[i][0] = v[i]->z;
         values[i][1] = v[i]->w;
-        d.attributesOf(*v[i], values[i] + 2);
+        float attributes[kAttributes];
+        Draw::attributesOf(*v[i], attributes);
         for (int k = 0; k < count; ++k)
-            values[i][2 + k] *= v[i]->w;
+            values[i][2 + k] = attributes[k] * v[i]->w;
     }
     for (int k = 0; k < 2 + count; ++k, w += 3) {
         const double p = values[0][k];
@@ -849,70 +905,135 @@ void GpuRaster::flush() {
     const uint32_t tilesX = (width + kTile - 1) / kTile;
     const uint32_t tilesY = (height + kTile - 1) / kTile;
     const uint32_t tiles = tilesX * tilesY;
-    // How many each tile has, and whether any needs the larger kernel.
-    std::vector<uint32_t> offsets(size_t(tiles) + 1, 0);
-    std::vector<uint8_t> beyond(size_t(tiles), 0);
     size_t words = 0;
     size_t spans = 0;
-    int top = int(height);
-    int bottom = -1;
+    size_t prims = 0;
+    for (const auto &work : _works) {
+        words += work->words.size();
+        spans += work->spans.size();
+        prims += work->prims.size();
+    }
+    // Binned by several threads, each some of the works one after another:
+    // how many it has for each tile, then, once all are known, each where its
+    // own go in the tiles' lists.
+    struct Part {
+        size_t first = 0; // among the works
+        size_t last = 0;
+        int top = 0;
+        int bottom = -1;
+        std::vector<uint32_t> tiles; // how many; then where its next goes
+        std::vector<uint8_t> beyond; // whether any needs the larger kernel
+    };
+    constexpr size_t kPrimsEach = 4096;
+    constexpr size_t kMostParts = 8;
+    std::vector<Part> parts(std::clamp<size_t>(prims / kPrimsEach, 1, kMostParts));
+    for (size_t i = 0, at = 0, before = 0; i < parts.size(); ++i) {
+        parts[i].first = at;
+        for (; at < _works.size() && (i + 1 == parts.size() || before < prims * (i + 1) / parts.size()); ++at)
+            before += _works[at]->prims.size();
+        parts[i].last = at;
+    }
     const auto eachTile = [tilesX](const Prim &p, const auto &f) {
         for (int ty = p.bounds[1] / kTile; ty <= p.bounds[3] / kTile; ++ty)
             for (int tx = p.bounds[0] / kTile; tx <= p.bounds[2] / kTile; ++tx)
                 f(size_t(ty) * tilesX + size_t(tx));
     };
-    for (const auto &work : _works) {
-        words += work->words.size();
-        spans += work->spans.size();
-        for (const Prim &p : work->prims) {
-            top = std::min(top, p.bounds[1]);
-            bottom = std::max(bottom, p.bounds[3]);
-            eachTile(p, [&](size_t t) {
-                ++offsets[t + 1];
-                beyond[t] |= uint8_t(work->beyond7);
-            });
-        }
+    const std::function<void(int)> count = [&](int i) {
+        Part &part = parts[size_t(i)];
+        part.tiles.assign(tiles, 0);
+        part.beyond.assign(tiles, 0);
+        int top = int(height);
+        int bottom = -1;
+        for (size_t at = part.first; at < part.last; ++at)
+            for (const Prim &p : _works[at]->prims) {
+                top = std::min(top, p.bounds[1]);
+                bottom = std::max(bottom, p.bounds[3]);
+                eachTile(p, [&](size_t t) {
+                    ++part.tiles[t];
+                    part.beyond[t] |= uint8_t(_works[at]->beyond7);
+                });
+            }
+        part.top = top, part.bottom = bottom;
+    };
+    _threads->share(int(parts.size()), count);
+    _threads->finish();
+    std::vector<uint32_t> offsets(size_t(tiles) + 1, 0);
+    std::vector<uint8_t> beyond(size_t(tiles), 0);
+    int top = int(height);
+    int bottom = -1;
+    for (const Part &part : parts) {
+        top = std::min(top, part.top);
+        bottom = std::max(bottom, part.bottom);
     }
-    for (uint32_t t = 0; t < tiles; ++t)
-        offsets[t + 1] += offsets[t];
-    // The batch: states, triangles, spans, tile offsets, tile lists, active tiles.
+    for (uint32_t t = 0, at = 0; t < tiles; ++t) {
+        for (Part &part : parts) {
+            beyond[t] |= part.beyond[t];
+            at += std::exchange(part.tiles[t], at);
+        }
+        offsets[t + 1] = at;
+    }
+    // The batch: states, triangles, spans, tile offsets, tile lists, active
+    // tiles. The first three are written where the GPU takes them from, once
+    // and in order, as that's slow to read or to go about in.
     const size_t primsBase = _states.size();
     const size_t spansBase = primsBase + words;
     const size_t offsetsBase = spansBase + spans;
     const size_t listBase = offsetsBase + tiles + 1;
-    const size_t activeBase = listBase + offsets[tiles];
-    if (_batch.size() < activeBase + tiles)
-        _batch.resize(activeBase + tiles + (activeBase + tiles) / 4);
-    uint32_t *batch = _batch.data();
-    std::copy(_states.begin(), _states.end(), batch);
-    std::copy(offsets.begin(), offsets.end(), batch + offsetsBase);
+    const size_t activeBase = listBase + 2 * size_t(offsets[tiles]);
+    _binned.resize(activeBase + tiles - offsetsBase);
+    uint32_t *const binned = _binned.data() - offsetsBase;
+    std::copy(offsets.begin(), offsets.end(), binned + offsetsBase);
     // The tiles for each kernel, those without the larger one first.
     uint32_t active = 0;
     uint32_t plain = 0;
     for (const uint8_t which : {uint8_t(0), uint8_t(1)}) {
         for (uint32_t t = 0; t < tiles; ++t)
             if (offsets[t + 1] > offsets[t] && beyond[t] == which)
-                batch[activeBase + active++] = t;
+                binned[activeBase + active++] = t;
         if (!which)
             plain = active;
     }
+    const uint32_t batchWords = uint32_t(activeBase + active);
+    Error e = ensureBuffer(_batchBuffer, _batchCapacity, batchWords * 4);
+    uint32_t *batch = e ? nullptr : static_cast<uint32_t *>(_gpu->startUpload(_batchBuffer, batchWords * 4));
+    if (!batch && !e)
+        e = Error::fail("No memory for what the GPU is to draw");
+    if (batch)
+        std::copy(_states.begin(), _states.end(), batch);
     size_t wordsAt = primsBase;
     size_t spansAt = spansBase;
     for (const auto &work : _works) {
-        work->wordsTo = batch + wordsAt;
-        work->spansTo = batch + spansAt;
+        work->wordsTo = batch ? batch + wordsAt : nullptr;
+        work->spansTo = batch ? batch + spansAt : nullptr;
         work->spansFrom = uint32_t(spansAt);
+        work->wordsFrom = uint32_t(wordsAt);
         wordsAt += work->words.size();
         spansAt += work->spans.size();
     }
-    _threads->push(_works);
-    for (const auto &work : _works) {
-        const uint32_t from = uint32_t(work->wordsTo - batch);
-        for (const Prim &p : work->prims)
-            eachTile(p, [&](size_t t) { batch[listBase + offsets[t]++] = from + p.at; });
+    // Each list: a triangle, and the pixels of the tile it's within, x0, x1,
+    // y0 and y1, four bits each.
+    const std::function<void(int)> list = [&](int i) {
+        Part &part = parts[size_t(i)];
+        for (size_t k = part.first; k < part.last; ++k)
+            for (const Prim &p : _works[k]->prims)
+                eachTile(p, [&](size_t t) {
+                    const int x = int(t % tilesX) * kTile;
+                    const int y = int(t / tilesX) * kTile;
+                    const auto in = [](int v, int from) { return uint32_t(std::clamp(v - from, 0, kTile - 1)); };
+                    uint32_t *entry = binned + listBase + 2 * size_t(part.tiles[t]++);
+                    entry[0] = _works[k]->wordsFrom + p.at;
+                    entry[1] = in(p.bounds[0], x) | in(p.bounds[2], x) << 4 | in(p.bounds[1], y) << 8 |
+                               in(p.bounds[3], y) << 12;
+                });
+    };
+    if (batch) {
+        _threads->share(int(parts.size()), list);
+        _threads->push(_works);
+        _threads->finish();
+        std::copy(binned + offsetsBase, binned + batchWords, batch + offsetsBase);
     }
-    _threads->finish();
-    const uint32_t batchWords = uint32_t(activeBase + active);
+    if (batch)
+        _gpu->finishUpload();
     Resident *depth = _depth;
     _states.clear();
     _lastState.clear();
@@ -929,7 +1050,8 @@ void GpuRaster::flush() {
 
     // The surfaces' copies up to date, texture memory (at least a word, all
     // of it again in a new buffer), then the run.
-    Error e = send(target);
+    if (!e)
+        e = send(target);
     if (!e && depth)
         e = send(*depth);
     if (!e && !_noDepth)
@@ -941,8 +1063,6 @@ void GpuRaster::flush() {
         e = ensureBuffer(_texBuffer, _texCapacity, uint32_t(_texWords.size() * 4));
     if (_texBuffer != oldTex)
         _texUploaded = 0;
-    if (!e)
-        e = ensureBuffer(_batchBuffer, _batchCapacity, batchWords * 4);
     if (e)
         return keepFailure(e);
     if (_texUploaded > _texWords.size())
@@ -952,7 +1072,6 @@ void GpuRaster::flush() {
                      uint32_t(_texWords.size() - _texUploaded) * 4);
         _texUploaded = uint32_t(_texWords.size());
     }
-    _gpu->upload(_batchBuffer, 0, _batch.data(), batchWords * 4, true);
     Params p{};
     p.width = width, p.height = height, p.tilesX = tilesX;
     p.depthWidth = depth ? uint32_t(depth->width) : 0;
