@@ -159,6 +159,7 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     directX.provideDirect3D8();
     directX.direct3D8Caps = _options.caps;
     directX.drawThreads = _options.drawThreads;
+    directX.presentLate = _options.presentLate;
     if (!_options.nativeBlocks)
         _cpu->jitOn = false;
     if (_options.measure) {

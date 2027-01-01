@@ -230,7 +230,7 @@ Ran run(Settings settings, bool printAll) {
 
 GateRun described(const Settings &settings) {
     const GameHost::Options &o = settings.options;
-    return {o.map, o.display.width, o.display.height, o.caps, o.drawThreads, o.nativeBlocks, o.sound};
+    return {o.map, o.display.width, o.display.height, o.caps, o.drawThreads, o.nativeBlocks, o.sound, o.presentLate};
 }
 
 void printMeasured(const Settings &settings, const Ran &ran) {
@@ -328,7 +328,7 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool nightfire host <install> [-cdkey key] [-map name] [-frames N] [-from N] "
             "[-shots dir] [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
             "[-limit instructions] [-count] [-log] [-measure] [-mode WxH] [-caps all|no-pixel-shaders|one-texture] "
-            "[-draw one|auto|gpu] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
+            "[-draw one|auto|gpu] [-present-now] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
         return 2;
     }
     Settings settings;
@@ -336,6 +336,7 @@ int cmdHost(int argc, char **argv) {
     options.install = argv[2];
     options.saveFolder = std::filesystem::temp_directory_path() / "reluva_nightfire_save";
     bool gate = false;
+    bool presentNow = false;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool more = a + 1 < argc;
@@ -381,6 +382,8 @@ int cmdHost(int argc, char **argv) {
             options.nativeBlocks = false;
         else if (arg == "-gate")
             gate = true;
+        else if (arg == "-present-now")
+            presentNow = true;
         else if (arg == "-mode" && more) {
             const auto mode = reluva::nightfire::parseMode(argv[++a]);
             if (!mode) {
@@ -412,6 +415,11 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(stderr, "-sound is taken at real time, so not with -clock\n");
         return 2;
     }
+    // On the wall clock frames are shown a Present late, as a player
+    // would have them, the game working out the next while the draw
+    // threads draw; on the instruction clock each Present shows its own,
+    // the checksums' frames.
+    options.presentLate = !options.instructionsPerMs && !presentNow;
     if (gate) {
         options.measure = true;
         return runGate(settings);
@@ -429,14 +437,15 @@ const Commands kCommands(
         {"host",
          "<install> [-cdkey key] [-map name] [-frames N] [-from N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
          "[-membank MB] [-clock N] [-limit N] [-count] [-log] [-measure] [-mode WxH] [-caps profile] [-draw threads] "
-         "[-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
+         "[-present-now] [-interpret] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
          "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
          "printed; tests use an obviously made-up one), with -map a map, "
          "running -frames frames (saved to -shots as TGA; -from: what those from the Nth on took): the modules and "
          "their bases, where it stopped and why, the frames presented and their checksum, and with -count the "
          "instructions run in each module. -measure adds the gate's measurements (the load, frame times, where a "
          "frame's wall clock went, the draws only the processor draws, Direct3D's refusals); -mode, -caps and -draw "
-         "set the display, Direct3D 8's capabilities and its draw threads; -interpret turns native code for the x86 "
+         "set the display, Direct3D 8's capabilities and its draw threads; on the wall clock each Present shows the "
+         "frame before, the drawing going on while the game works out the next, unless -present-now; -interpret turns native code for the x86 "
          "blocks off; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
          "made; -slowest lists the N slowest frames and where they went; -load ends at the first frame drawn; -gate runs the gate's whole set "
          "(docs/engines/nightfire/TESTING.md). The install's folder isn't printed",

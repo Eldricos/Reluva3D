@@ -230,7 +230,12 @@ The reasons:
   the player's. The menus' manager is GUI.dll's.
 - **For the gate** ([PLAN.md](../PLAN.md#the-gate)), asked for in
   `GameHost::Options` and off unless asked: Direct3D 8's capability
-  profile and draw threads; native code for the x86 blocks off; the
+  profile and draw threads; each `Present` showing the frame before
+  (`DirectX::presentLate`, as a player would have it: the game works out
+  the next frame while the draw threads draw this one), which the tool
+  has on the wall clock and off on the instruction clock, whose frames
+  the checksums and the `level` step record; native code for the x86
+  blocks off; the
   sound card's output mixed as it plays and taken every 10 ms at real
   time, as a device would take it, with nothing heard, its underruns
   counted; and what's measured (`GameHost::snapshot()`): the

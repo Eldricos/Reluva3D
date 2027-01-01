@@ -48,6 +48,7 @@ struct GateRun {
     x86::DirectX::DrawThreads drawThreads = x86::DirectX::DrawThreads::kAuto;
     bool nativeBlocks = true;
     bool sound = false;
+    bool presentLate = false; // each Present showing the frame before
 };
 
 /** What a run measured: the load, and the frames of its window. */

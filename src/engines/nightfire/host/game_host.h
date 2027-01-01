@@ -87,10 +87,13 @@ public:
         std::function<void(const std::string &line)> log;
         // Each frame the renderer presents, as Direct3D 8's stand-in shows it.
         std::function<void(const x86::DirectX::Frame &frame)> presented;
-        // Reluva's Direct3D 8: what its device says it can do, and where
-        // its triangles are drawn.
+        // Reluva's Direct3D 8: what its device says it can do, where its
+        // triangles are drawn, and whether each Present shows the frame
+        // before (DirectX::presentLate), which a player would have; off,
+        // each shows its own, as frame counts and checksums need.
         x86::DirectX::Direct3D8Caps caps = x86::DirectX::Direct3D8Caps::kAll;
         x86::DirectX::DrawThreads drawThreads = x86::DirectX::DrawThreads::kAuto;
+        bool presentLate = false;
         // Native code for the x86 blocks (x86::Cpu::jitOn); off, every
         // instruction is interpreted.
         bool nativeBlocks = true;

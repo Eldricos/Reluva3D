@@ -135,6 +135,9 @@ void testReport() {
                     "  no GPU: drawn on the draw threads (auto)\n") != std::string::npos);
     result.drewOn = Threads::kGpu;
     CHECK(nightfire::gateReport(run, result).find("no GPU") == std::string::npos);
+    // Frames shown a Present late, said.
+    run.presentLate = true;
+    CHECK(nightfire::gateReport(run, result).find("sound on, frames shown a Present late\n") != std::string::npos);
 }
 
 void testLists() {
