@@ -35,12 +35,12 @@ using Clock = std::chrono::steady_clock;
 constexpr const char *kUsage =
     "<game folder> [-save folder] [-seconds n] [-fixed-clock instructions-per-ms] [-commands file] [-wav file] "
     "[-files] [-messages] [-calls first last] [-shots folder every] [-shot frame file.tga] [-key frame name frames] "
-    "[-move frame dx dy] [-click frame left|right frames] [-joystick] "
-    "[-stick frame x% y% frames] [-quit frame]";
+    "[-move frame dx dy] [-click frame left|right frames] [-joystick] [-stick frame x% y% frames] "
+    "[-pad frame button frames] [-bind context.action inputs] [-quit frame]";
 
 // Something to do at a frame.
 struct Step {
-    enum class Kind { kShot, kKeyDown, kKeyUp, kMove, kButtonDown, kButtonUp, kStick, kQuit } kind = Kind::kShot;
+    enum class Kind { kShot, kKeyDown, kKeyUp, kMove, kButtonDown, kButtonUp, kStick, kPad, kQuit } kind = Kind::kShot;
     std::string file;
     uint32_t key = 0;
     MouseButton button = MouseButton::kLeft;
@@ -101,6 +101,13 @@ bool parseStep(const std::vector<std::string> &args, size_t &a, uint64_t base, s
         s.dx = s.dy = 0;
         steps.emplace(at + std::strtoull(args[a + 4].c_str(), nullptr, 10), s);
         a += 4;
+    } else if (arg == "-pad" && has(3)) {
+        s.kind = Step::Kind::kPad;
+        s.key = 1u << std::strtoul(args[a + 2].c_str(), nullptr, 10); // a GamepadButton
+        steps.emplace(at, s);
+        s.key = 0;
+        steps.emplace(at + std::strtoull(args[a + 3].c_str(), nullptr, 10), s);
+        a += 3;
     } else if (arg == "-quit") {
         s.kind = Step::Kind::kQuit;
         steps.emplace(at, s);
@@ -127,8 +134,9 @@ void saveShot(const std::string &file, const std::vector<uint32_t> &pixels, int 
 }
 
 void give(Player &player, const Step &s) {
-    if (s.kind == Step::Kind::kStick) {
+    if (s.kind == Step::Kind::kStick || s.kind == Step::Kind::kPad) {
         GamepadState pad;
+        pad.buttons = s.kind == Step::Kind::kPad ? s.key : 0;
         pad.axes[0] = float(s.dx) / 100;
         pad.axes[1] = float(s.dy) / 100;
         player.gamepad(&pad);
@@ -184,6 +192,7 @@ int cmdPlay(int argc, char **argv) {
     uint64_t callsFrom = 0; // the frames whose calls are listed
     uint64_t callsTo = 0;
     std::multimap<uint64_t, Step> steps;
+    std::map<std::string, std::string> controls;
     const std::vector<std::string> args(argv, argv + argc);
     for (size_t a = 3; a < args.size(); ++a) {
         const std::string &arg = args[a];
@@ -205,6 +214,10 @@ int cmdPlay(int argc, char **argv) {
             files = true;
         } else if (arg == "-joystick") {
             joystick = true;
+        } else if (arg == "-bind" && a + 2 < args.size()) {
+            // As Game Controls keeps them: play.putt "key:P;pad:GamepadFaceDown".
+            controls["binding." + args[a + 1]] = args[a + 2];
+            a += 2;
         } else if (arg == "-messages") {
             messages = true;
         } else if (arg == "-calls" && a + 2 < args.size()) {
@@ -300,6 +313,7 @@ int cmdPlay(int argc, char **argv) {
                 give(*player, s);
         }
     });
+    player->setControls(controls);
     const GamepadState centred;
     if (joystick)
         player->gamepad(&centred);

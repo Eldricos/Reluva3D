@@ -42,6 +42,13 @@ public:
      * @param exitCode Set to the code it exited with.
      */
     Error run(uint32_t &exitCode);
+    /**
+     * Whether a hole is being played, rather than a menu, a load or the
+     * score of a finished course: it reads its keys in two ways
+     * (docs/engines/lithtech/games/mgm2/systems/controls.md). Always false
+     * with a cshell.dll other than the one known.
+     */
+    bool playing();
     /** Asks the program to quit, as closing its window does: it saves its settings, then ends. */
     void close();
 
@@ -60,6 +67,7 @@ private:
     std::unique_ptr<x86::MediaLibraries> _media;
     std::unique_ptr<x86::Winsock> _sockets;
     const x86::Win32Process::Module *_exe = nullptr;
+    uint32_t _shellAt = 0; // where cshell.dll keeps the address of what it knows of the game; 0 until known
 };
 
 } // namespace reluva::lithtech

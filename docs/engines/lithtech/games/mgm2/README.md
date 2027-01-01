@@ -16,7 +16,7 @@ and its window and main menu keep that name. Game id `mgm2`, run by
 ## Where it stands
 
 Partial: its own program runs in the x86 emulator, with its menus,
-pictures, sound, keyboard and mouse ([running.md](systems/running.md)). One
+pictures, sound, keyboard, mouse and controller ([running.md](systems/running.md)). One
 course has been played for two players from the menu to its last score card.
 Its settings, its hall of fame and its averages are kept between games. The
 other courses haven't been gone through yet. Every kind of file it has is
@@ -34,7 +34,12 @@ them. What comes next is in [PLAN.md](PLAN.md).
   power, and for a Pro its aim. The arrow keys or the mouse turn the view;
   F1 shows the rest, Tab the score card, Escape the menu.
 - **A controller's** left stick turns the aim and, pulled back, changes the
-  view. The putt still needs a key or the mouse.
+  view. The rest, the putt and the menus too, can be given to its buttons in
+  *Game Controls*.
+- **Game Controls** moves any control to another key, mouse button or
+  controller input, for a hole and for the menus each
+  ([controls.md](systems/controls.md)). A letter chosen for the menus can't be
+  typed in a player's name.
 - **Progress** is kept in the game's saves folder, not among its files: the
   courses finished, the hall of fame, the averages and the settings. A round
   can't be left and gone on with.
@@ -48,7 +53,7 @@ them. What comes next is in [PLAN.md](PLAN.md).
 |---|---|
 | This page | The game's releases, where it stands |
 | [formats/](formats/) | The game's files: [what is where](formats/files.md), [the archive](formats/rez.md), [the worlds](formats/dat.md), [models](formats/abc.md), [textures](formats/dtx.md), [sprites](formats/spr.md), [fonts](formats/pcf.md), [courses](formats/def.md), [settings and results](formats/cfg.md) |
-| [systems/](systems/) | How the game behaves: [running its own program](systems/running.md) |
+| [systems/](systems/) | How the game behaves: [running its own program](systems/running.md), [controls](systems/controls.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

@@ -45,6 +45,7 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `lithtech.cpp` | The `MetaEngine` (name, what the launcher asks of it, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising, importing and verifying the game |
+| `controls.cpp` | The controls chosen in Game Controls, made into the keys the game knows |
 | `host/game_process.cpp` | The game's program in the x86 emulator, with what it needs of Windows and DirectX |
 | `host/player.cpp` | That program on a thread of its own: its pace, its input, pausing and leaving |
 | `formats/config_file.cpp` | The `.cfg` settings files, and opening every course |

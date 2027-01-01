@@ -7,6 +7,7 @@ reluva_add_engine(lithtech
     ACCESSOR lithtechMetaEngine
     SOURCES
         lithtech.cpp
+        controls.cpp
         detection.cpp
         formats/config_file.cpp
         formats/font.cpp
@@ -39,6 +40,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/lithtech)
 reluva_add_engine_tests(lithtech
     SOURCES
         ${tests}/unit/config_file.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
@@ -47,7 +49,8 @@ reluva_add_engine_tests(lithtech
         ${tests}/unit/viewer.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.config_file unit.detection unit.formats unit.import unit.player unit.rez_archive unit.viewer
+        unit.config_file unit.controls unit.detection unit.formats unit.import unit.player unit.rez_archive
+        unit.viewer
         engine)
 
 # Its engine test with the game's own files, when it has one (see

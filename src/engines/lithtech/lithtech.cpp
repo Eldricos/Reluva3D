@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/lithtech/controls.h"
 #include "engines/lithtech/detection.h"
 #include "engines/lithtech/formats/config_file.h"
 #include "engines/lithtech/host/player.h"
@@ -58,7 +59,9 @@ public:
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
         Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr);
-        passJoystick(player);
+        player.setControls(_target.settings);
+        player.setJoystick(isOn(_target, kJoystick, true));
+        passController(player);
         player.start();
         // The launcher's pause holds the program too. The mouse is the
         // game's while it runs: it draws a pointer of its own, moved by
@@ -89,9 +92,7 @@ private:
 
     // The game looks for a joystick only as it starts, so it's given one
     // that stands still until there's a controller.
-    void passJoystick(Player &player) {
-        if (!isOn(_target, kJoystick, true))
-            return;
+    void passController(Player &player) {
         GamepadState pad;
         if (!_sys.readGamepad(pad))
             pad = GamepadState{};
@@ -111,7 +112,7 @@ private:
                 }
                 player.input(ev);
             }
-            passJoystick(player);
+            passController(player);
             int width = 0;
             int height = 0;
             if (player.frame(pixels, width, height)) {
@@ -218,7 +219,8 @@ public:
         joystick.key = kJoystick;
         joystick.label = "Game Controller";
         joystick.tooltip = "A connected controller offered to the game as its joystick: the left stick turns the aim, "
-                           "and pulled back changes the view.";
+                           "and pulled back changes the view. Turned off, the controller does only what's chosen for "
+                           "it in Game Controls.";
         return {unlock, joystick};
     }
 
@@ -229,6 +231,8 @@ public:
         // Its Settings has no list of keys to change: they're lines of
         // its default.cfg (running.md).
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game doesn't save a round being played. The courses finished are kept, and "
                                  "chosen from its own menu.";
         caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
@@ -236,6 +240,10 @@ public:
         caps.fpsRestriction = "The game's own program draws a picture for each of the display's, 60 a second; a "
                               "shared frame cap hasn't been tested with it.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kMgm2Id ? controlActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

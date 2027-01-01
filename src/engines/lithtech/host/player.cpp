@@ -66,7 +66,7 @@ void Player::input(const Event &event) {
         break;
     case EventType::kFocusLost:
         letGo();
-        return;
+        break;
     default:
         break;
     }
@@ -172,7 +172,7 @@ void Player::work() {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
         _pause = process.suspensionHandle();
-        game.directInput().setGamepad(0, _pad ? &*_pad : nullptr);
+        givePad();
         if (_stopping)
             game.cpu().requestStop();
     }
@@ -205,7 +205,29 @@ void Player::gamepad(const GamepadState *pad) {
     const std::lock_guard<std::mutex> lock(_mutex);
     _pad = pad ? std::optional(*pad) : std::nullopt;
     if (_game)
-        _game->directInput().setGamepad(0, pad);
+        givePad();
+}
+
+void Player::givePad() {
+    if (!_joystick)
+        return;
+    std::optional<GamepadState> pad = _pad;
+    if (pad)
+        _controls.mask(*pad);
+    _game->directInput().setGamepad(0, pad ? &*pad : nullptr);
+}
+
+void Player::move(x86::Win32Process &process, float across, float down) {
+    // Its pointer goes by the movement alone, and it puts Windows' back in
+    // the middle each time round its loop (0x1ca699f).
+    _moveX += across;
+    _moveY += down;
+    const int dx = int(std::trunc(_moveX));
+    const int dy = int(std::trunc(_moveY));
+    _moveX -= float(dx);
+    _moveY -= float(dy);
+    if (dx || dy)
+        process.mouseMoveTo(process.cursorX + dx, process.cursorY + dy);
 }
 
 void Player::pace() {
@@ -220,10 +242,12 @@ void Player::pace() {
 
 void Player::drain() {
     std::deque<Event> events;
+    std::optional<GamepadState> pad;
     bool close = false;
     {
         std::lock_guard<std::mutex> lock(_mutex);
         close = std::exchange(_closing, false);
+        pad = _pad;
         // The game looks once a frame at which keys and buttons are down:
         // of a press and its release, the second waits for the next.
         std::set<uint32_t> keys;
@@ -241,21 +265,21 @@ void Player::drain() {
     if (close)
         _game->close();
     x86::Win32Process &p = _game->process();
-    for (const Event &ev : events) {
+    const auto press = [&p](uint32_t key, bool down) {
+        uint32_t vk = 0;
+        uint32_t scan = 0;
+        if (x86::windowsKey(key, vk, scan))
+            p.key(vk, scan, down);
+    };
+    if (_controls.active())
+        _controls.setPlaying(_game->playing());
+    for (Event &ev : events) {
+        if (!_controls.pass(ev))
+            continue;
         switch (ev.type) {
-        case EventType::kMouseMove: {
-            // Its pointer goes by the movement alone, and it puts Windows'
-            // back in the middle each time round its loop (0x1ca699f).
-            _moveX += ev.moveX;
-            _moveY += ev.moveY;
-            const int dx = int(std::trunc(_moveX));
-            const int dy = int(std::trunc(_moveY));
-            _moveX -= float(dx);
-            _moveY -= float(dy);
-            if (dx || dy)
-                p.mouseMoveTo(p.cursorX + dx, p.cursorY + dy);
+        case EventType::kMouseMove:
+            move(p, ev.moveX, ev.moveY);
             break;
-        }
         case EventType::kMouseDown:
         case EventType::kMouseUp: {
             const int button = ev.button == MouseButton::kLeft     ? 0
@@ -267,16 +291,19 @@ void Player::drain() {
             break;
         }
         case EventType::kKeyDown:
-        case EventType::kKeyUp: {
-            uint32_t vk = 0;
-            uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan))
-                p.key(vk, scan, ev.type == EventType::kKeyDown);
+        case EventType::kKeyUp:
+            press(ev.key, ev.type == EventType::kKeyDown);
             break;
-        }
         default:
             break;
         }
+    }
+    if (_controls.active()) {
+        _controls.controller(pad ? &*pad : nullptr);
+        const Controls::Frame frame = _controls.frame();
+        for (const auto &[key, down] : frame.keys)
+            press(key, down);
+        move(p, frame.aim, 0);
     }
 }
 

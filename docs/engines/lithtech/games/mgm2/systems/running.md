@@ -56,8 +56,7 @@ the last of them twice.
 It calls itself "LithTech build 25.1NMC" as it starts. It draws with
 Direct3D 6 (`IDirect3DDevice3`), plays through Miles on DirectSound, and
 reads the keyboard and the mouse in play with DirectInput. The menus take
-the keyboard from the window's messages *(inferred: they worked while
-DirectInput didn't)*.
+the keyboard from the window's messages ([controls.md](controls.md)).
 
 ### The panels
 
@@ -119,8 +118,8 @@ textures, and the edges of the sky's box show *(seen, not traced)*.
 The engine looks for a joystick once, as it starts. `default.cfg` binds its
 two axes, with a dead zone of a tenth. Left and right turn the aim; pulled
 back, it changes the view as V does. Pushed forward it's `BallCam`, which
-does nothing seen, nor does B, its key. No button is bound, so the putt
-needs the keyboard or the mouse.
+does nothing seen, nor does B, its key. No button is bound, so without
+Reluva's Game Controls the putt needs the keyboard or the mouse.
 
 ### Keys bound by letter
 

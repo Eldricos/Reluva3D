@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
+#include "engines/lithtech/controls.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -20,6 +21,10 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+namespace reluva::x86 {
+class Win32Process;
+} // namespace reluva::x86
 
 namespace reluva::audio {
 class Mixer;
@@ -68,6 +73,10 @@ public:
     setOnFrame(std::function<void(uint64_t number, const std::vector<uint32_t> &pixels, int width, int height)> f) {
         _onFrame = std::move(f);
     }
+    /** The controls chosen in Game Controls. Before start(). */
+    void setControls(const std::map<std::string, std::string> &settings) { _controls.configure(settings); }
+    /** Whether the game has the controller as its joystick too (it has). Before start(). */
+    void setJoystick(bool on) { _joystick = on; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -76,9 +85,9 @@ public:
      */
     void input(const Event &event);
     /**
-     * The controller as it is now, which the game reads as a joystick, or
-     * none (nullptr). It looks for one only as it starts: call it before
-     * start() for the first time.
+     * The controller as it is now, or none (nullptr): for the controls
+     * chosen, and as the game's joystick. It looks for a joystick only as
+     * it starts: call it before start() for the first time.
      */
     void gamepad(const GamepadState *pad);
     /**
@@ -111,7 +120,10 @@ private:
     void pace();
     // On the game's thread: the queued input given to the program.
     void drain();
-    void letGo(); // under _mutex: releases queued for what's held
+    void letGo();   // under _mutex: releases queued for what's held
+    void givePad(); // under _mutex: the game's joystick made the controller's
+    void move(x86::Win32Process &process, float across, float down);
+    bool _joystick = true;
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
@@ -124,6 +136,7 @@ private:
     double _nextFrame = 0; // when it's due, in the program's milliseconds
     float _moveX = 0;      // parts of a pixel not passed on yet
     float _moveY = 0;
+    Controls _controls;
     std::thread _thread;
 
     std::mutex _mutex;                // guards what follows, and _game's being there

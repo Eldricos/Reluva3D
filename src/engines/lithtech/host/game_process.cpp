@@ -7,6 +7,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <iterator>
@@ -38,6 +39,16 @@ constexpr int kLoaderPriority = 1;
 constexpr uint32_t kPushChecks[] = {0x1cb9251, 0x1cb9266};
 constexpr uint8_t kPushCheck[] = {0x83, 0xfd, 5};
 constexpr uint8_t kPushes = 64;
+// In cshell.dll, from its start: code that loads the address of the client
+// shell's own record (mov ecx, [...]), and code that reads from that how
+// the game stands (mov eax, [eax + 0x2780]).
+constexpr const char *kShell = "cshell.dll";
+constexpr uint32_t kShellLoad = 0x6c416;
+constexpr uint8_t kShellLoadCode[] = {0x8b, 0x0d};
+constexpr uint32_t kStateRead = 0x5577a;
+constexpr uint8_t kStateReadCode[] = {0x8b, 0x80, 0x80, 0x27, 0, 0};
+constexpr uint32_t kState = 0x2780;
+constexpr uint32_t kPlaying = 1;
 constexpr uint32_t kWmSysCommand = 0x112;
 constexpr uint32_t kScClose = 0xf060;
 
@@ -69,6 +80,14 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, std::filesystem::
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
+    p.moduleLoaded = [this](const x86::Win32Process::Module &m) {
+        if (!text::equalsIgnoreCase(m.name, kShell) || m.size < kShellLoad + 6)
+            return;
+        const uint8_t *code = _cpu->bytes() + m.base;
+        if (std::equal(std::begin(kShellLoadCode), std::end(kShellLoadCode), code + kShellLoad) &&
+            std::equal(std::begin(kStateReadCode), std::end(kStateReadCode), code + kStateRead))
+            _shellAt = _cpu->read32(m.base + kShellLoad + 2);
+    };
     p.provideXpCalls();
     p.useEraGdi();
     _sockets = std::make_unique<x86::Winsock>(p, nullptr); // it starts them, and there's no network
@@ -108,6 +127,12 @@ void GameProcess::pushHarder() {
         _cpu->write8(at + 2, kPushes);
         _cpu->noteWrite(at + 2, 1);
     }
+}
+
+bool GameProcess::playing() {
+    x86::Cpu &cpu = *_cpu;
+    return _shellAt && cpu.valid(cpu.read32(_shellAt), kState + 4) &&
+           cpu.read32(cpu.read32(_shellAt) + kState) == kPlaying;
 }
 
 Error GameProcess::run(uint32_t &exitCode) {
