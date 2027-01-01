@@ -7,6 +7,7 @@
 #include "engines/registry.h"
 #include "gui/library_maintenance.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
 #include <string>
@@ -133,10 +134,33 @@ void testEngines(const fs::path &tmp) {
     }
 }
 
+// A game sent in one file, and one that isn't.
+void testGameFiles(const fs::path &tmp) {
+    DetectedGame made;
+    test::writeFile(tmp / "letter.zip", test::toBytes("hello"));
+    CHECK(maintenance::openGameFile(tmp / "letter.zip", tmp / "letter", made) && !fs::exists(tmp / "letter"));
+    CHECK(maintenance::openGameFile(tmp / "nowhere.zip", tmp / "letter", made) && !fs::exists(tmp / "letter"));
+    for (const MetaEngine *engine : allEngines())
+        if (!engine->gameFileType().empty())
+            CHECK(engine->openGameFile(tmp / "letter.zip", tmp / engine->id()) && !engine->newGameNote().empty());
+    if (!findEngine("tilepuzzle"))
+        return;
+    const fs::path file = tmp / "Sent.tilepuzzle";
+    test::writeFile(file,
+                    test::buildZip({{"game.pack", test::toBytes("tilepuzzle pack 1\ntitle: Sent\nlevel: a.txt\n"), {}},
+                                    {"a.txt", test::toBytes("tilepuzzle level 1\n"), {}}}));
+    const std::string why = maintenance::openGameFile(file, tmp / "bad", made).message;
+    CHECK(why.starts_with("a.txt: ") && !fs::exists(tmp / "bad"));
+    fs::create_directories(tmp / "full");
+    std::ofstream(tmp / "full" / "letter") << "x";
+    CHECK(maintenance::openGameFile(file, tmp / "full", made) && fs::exists(tmp / "full" / "letter"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.library_create", {
                                                                        {"folder names", testFolderNames},
                                                                        {"creating", testCreating},
                                                                        {"engines", testEngines},
+                                                                       {"game files", testGameFiles},
                                                                    });

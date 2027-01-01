@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <optional>
 
@@ -722,22 +723,24 @@ std::string folderNameFor(const std::string &title) {
     return safeTarget(name) ? name : name + "-game";
 }
 
-Error createGame(const MetaEngine &engine, const fs::path &dir, const std::string &title, DetectedGame &made,
-                 std::optional<size_t> included) {
+namespace {
+
+// Has `make` put a game of the engine's in an empty folder, or a new one, and finds it there; or leaves nothing.
+Error makeIn(const MetaEngine &engine, const fs::path &dir, DetectedGame &made, const std::function<Error()> &make) {
     std::error_code ec;
     const bool there = fs::exists(dir, ec);
     if (ec || (there && (!fs::is_directory(dir, ec) || !fs::is_empty(dir, ec) || ec)))
         return Error::fail(dir.string() + " isn't an empty folder");
     if (!there && (!fs::create_directories(dir, ec) || ec))
         return Error::fail("Can't make the folder " + dir.string() + (ec ? ": " + ec.message() : std::string()));
-    Error err = included ? engine.copyIncludedGame(*included, dir, title) : engine.makeNewGame(dir, title);
+    Error err = make();
     if (!err) {
         const std::vector<DetectedGame> found = engine.detect(dir);
         if (found.size() == 1) {
             made = found.front();
             return Error::success();
         }
-        err = Error::fail("The new game isn't found in " + dir.string());
+        err = Error::fail("The game isn't found in " + dir.string());
     }
     // The folder was empty, so all that's in it is the game that failed.
     for (const auto &entry : fs::directory_iterator(dir, ec)) {
@@ -747,6 +750,32 @@ Error createGame(const MetaEngine &engine, const fs::path &dir, const std::strin
     if (!there)
         fs::remove(dir, ec);
     return err;
+}
+
+} // namespace
+
+Error createGame(const MetaEngine &engine, const fs::path &dir, const std::string &title, DetectedGame &made,
+                 std::optional<size_t> included) {
+    return makeIn(engine, dir, made, [&] {
+        return included ? engine.copyIncludedGame(*included, dir, title) : engine.makeNewGame(dir, title);
+    });
+}
+
+Error openGameFile(const fs::path &file, const fs::path &dir, DetectedGame &made) {
+    Error problem = Error::fail("No engine has games in files like " + reluva::fs::toUtf8(file.filename()));
+    bool named = false; // the problem is that of the engine the file is for
+    for (const MetaEngine *engine : allEngines()) {
+        const std::string type = engine->gameFileType();
+        if (type.empty())
+            continue;
+        Error err = makeIn(*engine, dir, made, [&] { return engine->openGameFile(file, dir); });
+        if (!err)
+            return err;
+        if (!named)
+            problem = std::move(err);
+        named |= text::hasSuffixIgnoreCase(reluva::fs::toUtf8(file), "." + type);
+    }
+    return problem;
 }
 
 std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path) {

@@ -31,7 +31,7 @@ What the engine doesn't do yet:
 
 ## Additions outside the game
 
-- `reluva-tool tilepuzzle` makes a game, checks its levels, searches for a
+- `reluva-tool tilepuzzle` makes a game, packs one into a file, checks its levels, searches for a
   solution, draws levels as pictures, and writes out the engine's pictures and
   sounds
   ([editor.md](systems/editor.md#in-reluva)).

@@ -261,6 +261,19 @@ public:
                                    const std::string & /*title*/) const {
         return Error::fail("This engine has no games of its own");
     }
+    /**
+     * For an engine whose games can be sent to someone in one file: what
+     * its name ends in, without the dot. The launcher offers Open Game File
+     * then, for those and .zip files; empty when there are none.
+     */
+    virtual std::string gameFileType() const { return {}; }
+    /**
+     * Makes such a file's game in `dir`, which is empty or not there yet: one
+     * that detect() finds, ready to play. The file can be anything at all.
+     */
+    virtual Error openGameFile(const std::filesystem::path & /*file*/, const std::filesystem::path & /*dir*/) const {
+        return Error::fail("This engine's games don't come in one file");
+    }
     /** Declare only capabilities verified for this game and its supported modes. */
     virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
         (void)gameId;

@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/fs.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 #include "gui/game_icon.h"
@@ -734,7 +735,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // window makes the action group taller than the available sidebar.
     const float sidebarHeight = ImGui::GetContentRegionAvail().y;
     const float actionRow = ImGui::GetFrameHeightWithSpacing();
-    const float actionRows = (viewing ? 14.0f : 12.0f) + (canCreateGames() ? 1.0f : 0.0f);
+    const float actionRows =
+        (viewing ? 14.0f : 12.0f) + (canCreateGames() ? 1.0f : 0.0f) + (gameFileTypes().empty() ? 0.0f : 1.0f);
     const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, actionRows);
     ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
@@ -804,6 +806,12 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip(
                 "Make a game of your own with its engine's editor, or a copy of one that comes with Reluva");
+    }
+    if (!gameFileTypes().empty()) {
+        if (ImGui::Button("Open Game File...", bsize))
+            pickGameFile();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Add a game someone made in Reluva and sent you as one file");
     }
     if (ImGui::Button("Scan for Games...", bsize))
         pickMaintenance(Pick::kScanGames);
@@ -1162,6 +1170,10 @@ void Launcher::handlePickedFolder() {
     if (_pickFor == Pick::kNewGameFolder) {
         if (_newGame)
             _newGame->library = *folder;
+        return;
+    }
+    if (_pickFor == Pick::kGameFile) {
+        openGameFile(fs::fromUtf8(*folder));
         return;
     }
     if (_pickFor == Pick::kImportSource) {

@@ -56,10 +56,10 @@ left.file: kept
 unsaved.questions: 1
 unsaved.file: kept
 screen.chapter's form: 640x480 ce520038de2c42b5
-screen.the game: 640x480 b62ea9d66395f29d
-screen.the game saved: 640x480 c62839c36ca693a4
+screen.the game: 640x480 fc40d6855415f8ff
+screen.the game saved: 640x480 3bbfa4e1c858b026
 screen.taken off?: 640x480 e7033fdc1ef5bc2f
-screen.without its level: 640x480 1470e42c5637b5db
+screen.without its level: 640x480 6f13462e02020ddd
 chapters.list: ada96f2a69dca04a
 screen.chapters: 320x200 13ce626d09d62e96
 screen.a chapter's levels: 320x200 ae4e206dfc3e84c4
@@ -71,7 +71,7 @@ screen.a story's picture: 640x480 4f75790cff8e4d44
 screen.a page of two screens: 640x480 2ccb00bf6fba9b1a
 screen.a story written: 640x480 5e530ab5e573239c
 screen.a story seen from the editor: 320x200 63668e651e79cd5a
-screen.the game with stories: 640x480 ec4ab2040c794823
+screen.the game with stories: 640x480 bd8c5afd51805a85
 stories.files: 2db05104be231052
 screen.told before: 320x200 63668e651e79cd5a
 screen.its second page: 320x200 eaea71cc78169001
@@ -84,6 +84,8 @@ screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52
 screen.another in its place: 640x480 e19e0cb000e48031
+screen.not packed unsaved: 640x480 42a58b66fe1b37df
+screen.packed: 640x480 8fde74189c865c47
 levels.questions: 0
 levels.second: new
 levels.third: new
@@ -104,7 +106,7 @@ screen.thin walls: 640x480 b6525acdb53f92df
 thin walls.ended: well
 thin walls.file: 2802913 2802c46 0000111 2800000 
 screen.a hub?: 640x480 7bbc49bf74421bac
-screen.the game with a hub: 640x480 cad84861e149252c
+screen.the game with a hub: 640x480 595db6cff1a94c4e
 screen.a level door's form: 640x480 3781a1564f19b9c6
 screen.the hub in the editor: 640x480 6d061a966bbccc5b
 screen.the hub's form: 640x480 181395e58217cc7a

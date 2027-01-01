@@ -112,6 +112,8 @@ struct Pack {
     ///@}
     /** Reads the folder's game, its levels and stories; an error names the file. A story can't be the cause of one. */
     static Error load(const std::filesystem::path &folder, Pack &out);
+    /** Reads the list alone: its levels and stories have their files' names, and are empty. */
+    static Error loadList(const std::filesystem::path &folder, Pack &out);
     /** Reads only the title: empty if the folder holds no game. */
     static std::string readTitle(const std::filesystem::path &folder);
     /** Reads the stories again that couldn't be. */

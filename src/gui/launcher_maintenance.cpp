@@ -5,6 +5,7 @@
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/developer.h"
+#include "common/fs.h"
 #include "common/log.h"
 #include "common/text.h"
 #include "engines/registry.h"
@@ -499,6 +500,14 @@ bool canCreateGames() {
     const auto &engines = allEngines();
     return std::any_of(engines.begin(), engines.end(),
                        [](const MetaEngine *engine) { return !engine->newGameNote().empty(); });
+}
+
+std::string gameFileTypes() {
+    std::string types;
+    for (const MetaEngine *engine : allEngines())
+        if (const std::string type = engine->gameFileType(); !type.empty())
+            types += type + ";";
+    return types.empty() ? types : types + "zip";
 }
 
 std::vector<std::string> includedGameTitles() {
@@ -1637,6 +1646,29 @@ void Launcher::createNewGame() {
     else
         _status += ". The new game is in " + dir.string() + ": add it with Add Game.";
     _newGame.reset();
+}
+
+void Launcher::pickGameFile() {
+    _pickState->filterName = "Games";
+    _pickState->filterPattern = gameFileTypes();
+    _pickState->filters = {{{_pickState->filterName.c_str(), _pickState->filterPattern.c_str()}, {"All Files", "*"}}};
+    _pickState->pending = true;
+    _pickFor = Pick::kGameFile;
+    SDL_ShowOpenFileDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(),
+                           _pickState->filters.data(), int(_pickState->filters.size()), nullptr, false);
+}
+
+void Launcher::openGameFile(const std::filesystem::path &file) {
+    const std::filesystem::path library =
+        _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
+    const std::filesystem::path dir = freeGameFolder(library, maintenance::folderNameFor(fs::toUtf8(file.stem())));
+    DetectedGame made;
+    if (Error err = maintenance::openGameFile(file, dir, made)) {
+        _status = fs::toUtf8(file.filename()) + " can't be added: " + err.message;
+        return;
+    }
+    // Not marked as Reluva's own, as a game made with Create Game isn't.
+    addGame(made, dir.string());
 }
 
 void Launcher::startImport() {

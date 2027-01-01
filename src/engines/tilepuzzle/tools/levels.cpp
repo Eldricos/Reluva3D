@@ -11,6 +11,7 @@
 #include "engines/tilepuzzle/editor/pieces.h"
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/formats/packed_game.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/check.h"
 #include "engines/tilepuzzle/game/solution.h"
@@ -233,10 +234,33 @@ int cmdSounds(int argc, char **argv) {
     return 0;
 }
 
+int cmdPack(int argc, char **argv) {
+    if (argc < 4)
+        return usage("pack <game folder> <file>");
+    if (Error err = packGame(argv[2], argv[3]))
+        return failed(argv[2], err.message);
+    std::printf("%s\n", argv[3]);
+    return 0;
+}
+
+int cmdUnpack(int argc, char **argv) {
+    if (argc < 4)
+        return usage("unpack <file> <new folder>");
+    std::error_code ec;
+    if (std::filesystem::exists(argv[3], ec) && !std::filesystem::is_empty(argv[3], ec))
+        return failed(argv[3], "isn't an empty folder");
+    if (Error err = unpackGame(argv[2], argv[3]))
+        return failed(argv[2], err.message);
+    std::printf("%s is in %s\n", Pack::readTitle(argv[3]).c_str(), argv[3]);
+    return 0;
+}
+
 const tool::Commands kCommands(
     "tilepuzzle",
     {
         {"new", "<folder> [title]", "make a new game with one empty level", cmdNew},
+        {"pack", "<game folder> <file>", "put a whole game into one .tilepuzzle file, to send to someone", cmdPack},
+        {"unpack", "<file> <new folder>", "make such a file into a game's folder again", cmdUnpack},
         {"check", "<game folder>", "look for mistakes in a game's files, and play each level's solution", cmdCheck},
         {"render", "<game folder> <output folder>", "draw each of a game's levels as a PNG", cmdRender},
         {"tiles", "<out.png>", "write the engine's tiles as a sheet, to draw a game's own tiles.png from", cmdTiles},

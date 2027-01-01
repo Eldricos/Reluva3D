@@ -142,6 +142,8 @@ private:
     void drawNewGame();
     void drawNewGameStart(); // what it starts from: nothing, or a game that comes with Reluva
     void createNewGame();
+    void pickGameFile(); // a game someone packed into one file
+    void openGameFile(const std::filesystem::path &file);
     void drawMaintenance();
     void handleMaintenancePick(const std::string &path);
     enum class Pick;
@@ -382,7 +384,8 @@ private:
         kAddLibraryFolder,
         kDiscForAdd,
         kSettingFile,
-        kNewGameFolder
+        kNewGameFolder,
+        kGameFile
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // the game the folder or file being picked is for
     std::string _pickedSetting;    // kSettingFile: the setting's key, in the section _pickedGameTarget

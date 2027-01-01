@@ -8,6 +8,7 @@
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/tilepuzzle/formats/packed_game.h"
 #include "engines/tilepuzzle/formats/starter.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/world.h"
@@ -239,6 +240,11 @@ public:
     Error copyIncludedGame(size_t /*which*/, const std::filesystem::path &dir,
                            const std::string &title) const override {
         return copyStarter(dir, title);
+    }
+
+    std::string gameFileType() const override { return kPackedType; }
+    Error openGameFile(const std::filesystem::path &file, const std::filesystem::path &dir) const override {
+        return unpackGame(file, dir);
     }
 
     std::vector<GameOption> engineOptions() const override {

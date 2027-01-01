@@ -189,7 +189,7 @@ std::string needsText(const Needs &needs) {
     return std::to_string(needs.count) + (needs.count == 1 ? wordFor(needs).one : wordFor(needs).more);
 }
 
-Error Pack::load(const std::filesystem::path &folder, Pack &out) {
+Error Pack::loadList(const std::filesystem::path &folder, Pack &out) {
     Pack pack;
     pack.folder = folder;
     std::string text;
@@ -197,6 +197,15 @@ Error Pack::load(const std::filesystem::path &folder, Pack &out) {
         return withFile(kPackFile, err);
     if (Error err = parseList(text, pack))
         return withFile(kPackFile, err);
+    out = std::move(pack);
+    return Error::success();
+}
+
+Error Pack::load(const std::filesystem::path &folder, Pack &out) {
+    Pack pack;
+    if (Error err = loadList(folder, pack))
+        return err;
+    std::string text;
     const auto readLevel = [&](Entry &e) {
         if (Error err = readTextFile(pathOf(folder, e.file), text))
             return withFile(e.file, err);
@@ -220,16 +229,12 @@ Error Pack::load(const std::filesystem::path &folder, Pack &out) {
 
 std::string Pack::readTitle(const std::filesystem::path &folder) {
     Pack pack;
-    std::string text;
-    if (readTextFile(folder / kPackFile, text) || parseList(text, pack))
-        return {};
-    return pack.title;
+    return loadList(folder, pack) ? std::string() : pack.title;
 }
 
 std::vector<std::string> Pack::missingFiles(const std::filesystem::path &folder) {
     Pack pack;
-    std::string text;
-    if (readTextFile(folder / kPackFile, text) || parseList(text, pack))
+    if (loadList(folder, pack))
         return {};
     std::vector<std::string> missing;
     std::set<std::string> seen{"", kNoMusic};

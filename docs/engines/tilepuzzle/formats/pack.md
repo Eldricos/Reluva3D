@@ -102,7 +102,35 @@ its own or the game's.
 - Tunes, sounds and stories that are missing or broken don't stop the game
   ([sounds.md](sounds.md#behaviour), [story.md](story.md#behaviour)); levels do.
 
+### A game in one file
+
+A game can be packed into one file, `<name>.tilepuzzle`, to send to someone: a
+zip archive, as any zip program reads, its files stored as they are. It holds
+what the game uses, under the same names as in its folder:
+
+- `game.pack`, and the levels, stories and tunes it names;
+- the stories' pictures and tunes;
+- `tiles.png`, `icon.png` and the [sounds](sounds.md#sounds) with a name the
+  game plays.
+
+The rest of the folder stays out, such as pieces of levels, levels taken off the
+list and notes. A file that's named but isn't there is left out, as it is when the
+game is played.
+
+Opening one makes a folder of it again, with those files and no others, whatever
+else the archive has in it. So it can be a zip of a game's folder made by any
+other program too, with the folder itself in front of the names or not. A file
+in it may be 64 MB, as large as a [tune](sounds.md#tunes) can be, and all of
+them 1 GB. If the game can't be played, for a level that's missing or broken,
+it isn't added.
+
+How to do both is in
+[editor.md](../systems/editor.md#sending-a-game-to-someone).
+
 ## In Reluva
+
+`packGame` and `unpackGame` (`src/engines/tilepuzzle/formats/packed_game.h`) make
+one file of a game, and a folder of that.
 
 `Pack` reads and writes it. A chapter is kept as where it starts in the list
 of levels. `reluva-tool tilepuzzle new <folder> [title]`
@@ -115,3 +143,5 @@ whole one and says what's wrong with it, chapters that can't be opened among it.
 - **How it was checked:** `tilepuzzle.unit.formats` writes games and reads
   them back, and reads ones with mistakes; `tilepuzzle.unit.chapters` does so
   for chapters, and `tilepuzzle.unit.stories` for stories.
+  `tilepuzzle.unit.packed_game` packs games, opens them again, and opens zips made
+  otherwise, damaged, or naming files outside the folder.

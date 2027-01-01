@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -45,6 +46,8 @@ public:
      * @param written How many were.
      */
     static Error writeOwn(const std::filesystem::path &folder, int &written);
+    /** Whether a file is one of a game's own sounds, by its name from the game's folder. */
+    static bool isOwn(std::string_view file);
     /** What's wrong with a game's own sounds, a line each: files that are no sound of the game's, or can't be used. */
     static std::vector<std::string> problems(const std::filesystem::path &folder);
 

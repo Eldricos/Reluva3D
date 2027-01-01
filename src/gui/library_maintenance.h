@@ -129,6 +129,12 @@ std::string folderNameFor(const std::string &title);
  */
 Error createGame(const MetaEngine &engine, const std::filesystem::path &dir, const std::string &title,
                  DetectedGame &made, std::optional<size_t> included = std::nullopt);
+/**
+ * The same with a game someone packed into one file (MetaEngine::openGameFile),
+ * by the first engine that can. An error when none can is from the engine
+ * the file's name is for.
+ */
+Error openGameFile(const std::filesystem::path &file, const std::filesystem::path &dir, DetectedGame &made);
 
 /** The target that already has `game` in the folder `path`, or "" if none has. */
 std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path);

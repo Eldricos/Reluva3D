@@ -25,6 +25,7 @@ reluva_add_engine(tilepuzzle
         formats/game_files.cpp
         formats/level.cpp
         formats/pack.cpp
+        formats/packed_game.cpp
         formats/starter.cpp
         formats/story.cpp
         formats/text_file.cpp
@@ -77,11 +78,12 @@ reluva_add_engine_tests(tilepuzzle
         ${tests}/unit/chapters.cpp
         ${tests}/unit/editing.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/packed_game.cpp
         ${tests}/unit/rules.cpp
         ${tests}/unit/screens.cpp
         ${tests}/unit/solutions.cpp
         ${tests}/unit/stories.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.audio unit.chapters unit.editing unit.formats unit.rules unit.screens unit.solutions
-        unit.stories engine)
+        unit.audio unit.chapters unit.editing unit.formats unit.packed_game unit.rules
+        unit.screens unit.solutions unit.stories engine)

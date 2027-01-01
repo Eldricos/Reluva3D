@@ -232,6 +232,8 @@ render check and troubleshooting.
 - **Create Game...** makes a new game of your own, for an engine that has an
   editor: [Tile Puzzle](docs/engines/tilepuzzle/README.md). It can start from
   a copy of the game that comes with that engine, which is also how to play it.
+- **Open Game File...** adds a game someone made that way and sent you as one
+  file (`.tilepuzzle`): it's put in a folder of its own in the library.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 - **Keys** in the list: Enter starts the selected game, Delete asks
@@ -354,7 +356,7 @@ In it:
 - **`games/<name>/`:** each game's own files: its settings, saved games,
   screenshots and downloads.
 - **`library/`:** games copied by *Import Game...*, and those you make with
-  *Create Game...*.
+  *Create Game...* or add with *Open Game File...*.
 - **`reluva.log`:** Reluva's messages (errors, warnings, what an engine
   reports), also written to the console; the run before's is kept as
   `reluva-previous.log`. Send it with a problem report.

@@ -58,6 +58,9 @@ doesn't say it already.
 - [ ] [Making new games](#making-new-games): `newGameNote` and `makeNewGame`,
   for an engine whose games can be made in Reluva. Without them, *Create
   Game* doesn't offer the engine.
+- [ ] [Games in one file](#games-in-one-file): `gameFileType` and
+  `openGameFile`, for an engine whose games are sent as one file. Without
+  them, *Open Game File* doesn't offer it.
 - [ ] [Options](#options): `options` and `engineOptions`, where the game or
   its engine has choices to offer.
 - [ ] [Documents](#documents): `documents`, where a manual or readme is
@@ -258,6 +261,22 @@ make a new game there. The button shows only when an engine built in can.
   only ever takes the game off the list: what's in it is the player's work.
 - Tested by *engines* in `gui.unit.library_create`, for every engine that
   offers it.
+- Offered now: Tile Puzzle.
+
+### Games in one file
+
+*Open Game File...* asks for a file, and has the engine make a folder of it in
+the library. The button shows only when an engine built in can.
+
+- `gameFileType()`: what such a file's name ends in, without the dot. The
+  dialog shows those and `.zip` files, whatever engine they turn out to be for.
+- `openGameFile(file, dir)`: makes the game, under the same rules as
+  `makeNewGame`. The file is from someone else: take only what the game uses,
+  write nothing outside `dir`, and limit what it may come to unpacked.
+- The folder's name comes from the file's, and what a failure leaves behind is
+  deleted: that is the launcher's. *Remove...* never deletes the folder.
+- Tested by *game files* in `gui.unit.library_create`; what a file may hold is
+  for the engine's own tests.
 - Offered now: Tile Puzzle.
 
 ### Options

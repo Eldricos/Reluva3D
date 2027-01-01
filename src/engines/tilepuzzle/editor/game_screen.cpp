@@ -3,8 +3,10 @@
 
 #include "engines/tilepuzzle/editor/game_screen.h"
 
+#include "common/fs.h"
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_list.h"
+#include "engines/tilepuzzle/formats/packed_game.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/editor/story_editor.h"
 #include "engines/tilepuzzle/render/text.h"
@@ -175,7 +177,7 @@ private:
         constexpr const char *kKeys[] = {
             "Enter: edit   N: new level   D: duplicate   C: chapter from here   Del: take off the list",
             "B, A: its story before, after   Ctrl+Up, Down: move it   Ctrl+S: save   Esc: back",
-            "S: write the engine's sounds into the game's folder, to change them   O: open the folder"};
+            "S: write the engine's sounds out, to change   P: pack it into one file   O: open the folder"};
         int y = out.h - 64;
         for (const char *keys : kKeys) {
             text::draw(out, 44, y, keys, ega::kLightGreen);
@@ -232,6 +234,9 @@ private:
             return;
         case 's':
             writeSounds(ctx);
+            break;
+        case 'p':
+            packUp(ctx);
             break;
         case 'o':
             if (Error err = ctx.sys.openFolder(ctx.pack.folder))
@@ -376,6 +381,18 @@ private:
         else
             _message =
                 std::to_string(written) + " sounds written to the game's folder, under sounds: change them there.";
+    }
+
+    void packUp(Context &ctx) {
+        if (_calls.unsaved(ctx)) {
+            _message = "Save it first, with Ctrl+S: what's packed is the game as it's saved.";
+            return;
+        }
+        const std::filesystem::path &folder = ctx.pack.folder;
+        const std::string name = fs::toUtf8(folder.has_filename() ? folder.filename() : "game") + kPackedEnding;
+        const Error err = packGame(folder, folder / fs::fromUtf8(name));
+        _message = err ? "It can't be packed: " + err.message + "."
+                       : "The whole game is in " + text::fitted(name, 200) + ", in its folder: press O to get it.";
     }
 
     std::unique_ptr<Screen> gameForm(const Context &ctx) {

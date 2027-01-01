@@ -12,6 +12,7 @@
 #include "common/headless_system.h"
 #include "engines/registry.h"
 #include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/formats/packed_game.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/ui/progress.h"
@@ -506,12 +507,20 @@ void levelsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test
     player.press('n');
     player.press(key::kReturn);
     player.click(cell(3, 6).x, cell(3, 6).y);
+    player.press(key::kF1 + 2);
+    player.press('p');
+    player.look("not packed unsaved");
     player.press('s', 40, keymod::kCtrl);
+    player.press('p');
+    player.look("packed");
     (void)engine.create(player, target)->run();
     rec.add("levels.questions", player.questions);
     Pack pack;
     if (Error err = Pack::load(target.path, pack))
         return test::fail(err.message);
+    Pack sent;
+    CHECK(!unpackGame(target.path / "levels.tilepuzzle", tmp / "levels sent"));
+    CHECK(!Pack::load(tmp / "levels sent", sent) && sent.levels.size() == pack.levels.size());
     rec.add("levels.second",
             pack.levels.size() == 3 && pack.levels[1].level == startingLevel() ? "new" : "the old one");
     rec.add("levels.third",

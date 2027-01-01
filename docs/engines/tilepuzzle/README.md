@@ -45,6 +45,10 @@ and pick *Level Editor* on its title screen.
 `reluva-tool tilepuzzle new <folder> "My Game"` makes one too, to be added in
 the launcher the same way.
 
+**To send a game to someone,** press F3 in the editor, then P: that puts it all
+into one `.tilepuzzle` file, which they open with *Open Game File...* in the
+launcher ([editor.md](systems/editor.md#sending-a-game-to-someone)).
+
 How the editor works is in [editor.md](systems/editor.md), what every tile
 does in [rules.md](systems/rules.md). To draw your own pictures, press F9 in
 the editor ([tiles.md](formats/tiles.md)); for music and sounds of your own,
@@ -72,7 +76,7 @@ too, slows levels down ([play.md](systems/play.md#the-speed)).
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels and chapters, and its hub |
+| [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels and chapters, and its hub; a game in one file |
 | [formats/level.md](formats/level.md) | A level's file |
 | [formats/story.md](formats/story.md) | A story told before or after a level, or at the end |
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
@@ -91,7 +95,7 @@ too, slows levels down ([play.md](systems/play.md#the-speed)).
 |---|---|
 | `tilepuzzle.cpp` | The `MetaEngine`, and the `Engine`: the loop that runs the screens |
 | `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, going back and replays (`playthrough.h`), where a solution breaks (`breakage.h`), medals, the solver, and the checks on a level |
-| `formats/` | Reading and writing levels, stories and games |
+| `formats/` | Reading and writing levels, stories and games, and packing one into a file |
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
 | `ui/` | The controls, the title, the lists of chapters and levels, the hub, playing a level, the map, telling a story, progress and the games left unfinished |

@@ -11,6 +11,7 @@
 |---|---|
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
 | `tilepuzzle.unit.formats` | Levels, games, tiles, progress and games left unfinished written and read back, *Continue Game*, the colours' symbols, what's said of files with mistakes, damaged files, finding and verifying a game |
+| `tilepuzzle.unit.packed_game` | A game packed into one file and opened again: what goes along, zips made by other programs, and files that are damaged or meant to do harm |
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
 | `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, the editor's list of the game, and a hub made from it |
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
@@ -99,3 +100,4 @@ None: there are no original files. The starter game is checked by
 | 31 December 2026 | The starter game | Linux, without a display | *The Toll*: the thief, boulders on goal squares and off them, and the count of them in the status bar and on the map; and the hub's new door, in pictures taken by a script |
 | 1 January 2027 | The starter game | Linux, without a display | *In Good Order*, *Waterworks* and *Hall of Mirrors*: levers, running water, beams and mirrors, in play and in the editor; the larger palette and tile painter; and the hub's new doors, in pictures taken by a script |
 | 1 January 2027 | A game of the tests | Linux, without a display | [Lives](systems/play.md#lives): the cards on losing one and the last, and in the status bar of a level and the hub, in pictures taken by a script |
+| 1 January 2027 | The starter game | Linux, on a virtual display | *Open Game File...* with the starter game packed, a script answering for the system's file dialog, and the game in the library; and, in pictures taken by a script, packing one from F3 |

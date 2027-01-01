@@ -86,6 +86,8 @@ std::string sizeLabel(uint64_t bytes);
 bool canCreateGames();
 /** The games Create Game can make a copy of (MetaEngine::includedGames). */
 std::vector<std::string> includedGameTitles();
+/** The endings of files that hold a whole game, as a file dialog has them; empty if no engine has any. */
+std::string gameFileTypes();
 /** A folder in `root` for a game imported into it: `gameId`, or `gameId`-2, -3... when that's taken. */
 std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId);
 

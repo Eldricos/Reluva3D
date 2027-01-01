@@ -127,6 +127,7 @@ F3 lists the game as its [file](../formats/pack.md) has it: its title, its
 | Ctrl+Up, Ctrl+Down | Move a level, over a heading into the next chapter; or a chapter with all its levels. Shift does the same |
 | Del, or Backspace | Take a level, the hub or the ending off the list, which leaves its files as they were last saved; or a chapter's heading, which leaves its levels |
 | S | Write the engine's sounds into the game's folder, to start [its own](../formats/sounds.md#sounds) |
+| P | [Pack the game into one file](#sending-a-game-to-someone) |
 | O | Open the game's folder |
 | Ctrl+S | Save |
 | Escape | Back to the level that was open |
@@ -304,6 +305,18 @@ Ctrl+S writes every level and story changed, and the
 [list](../formats/pack.md), here and on F3. Both Escape and closing the window
 ask first if something isn't saved.
 
+### Sending a game to someone
+
+P on F3 puts the whole game into [one file](../formats/pack.md#a-game-in-one-file),
+in the game's folder and with its name: `my-game.tilepuzzle`. It takes the game
+as it's saved, and asks for it to be saved first if it isn't. An earlier one is
+written over. O opens the folder, to get it.
+
+Whoever gets it uses *Open Game File...* in the launcher, which puts the game in
+their library, ready to play and to be changed in the editor. Opening it again
+adds the game once more, in another folder: what was done to the first, and the
+progress made in it, stay as they are.
+
 ## In Reluva
 
 `LevelEdit` holds a level with its undo steps, apart from the screen;
@@ -325,6 +338,8 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
+| `reluva-tool tilepuzzle pack <game folder> <file>` | Packs a game into one file |
+| `reluva-tool tilepuzzle unpack <file> <new folder>` | Makes a game's folder of such a file |
 | `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened and levels the hub has no door to, and reads the game's pieces, stories, pictures, tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
 | `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level, and the hub, as a PNG |

@@ -184,6 +184,12 @@ Error Sounds::writeOwn(const std::filesystem::path &folder, int &written) {
     return Error::success();
 }
 
+bool Sounds::isOwn(std::string_view file) {
+    const std::filesystem::path path = fs::fromUtf8(file);
+    return endsIn(file, kEndings) && fs::toLower(fs::toUtf8(path.parent_path())) == kSoundsFolder &&
+           soundOf(path) != std::size(kNames);
+}
+
 std::vector<std::string> Sounds::problems(const std::filesystem::path &folder) {
     std::vector<std::string> found;
     ownEffects(folder, &found);
