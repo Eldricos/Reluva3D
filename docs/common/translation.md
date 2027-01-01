@@ -17,7 +17,8 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, the ninth (T52 to T58, the owner's files) on
 2026-12-31, and the tenth (T59 to T66, closing the gaps again) on
-2027-01-01.
+2027-01-01. The eleventh (the places still unmeasured and unseen)
+planned: T67 to T71.
 
 ## What it is
 
@@ -4751,10 +4752,10 @@ edge in both games, as no line is measured against where it's drawn.
 
 Planned 2026-12-31, after the ninth phase was accepted, as the owner
 chose; T59 to T66 done and accepted 2027-01-01. What the earlier
-phases left that needs no new hardware and no new scope. In translations, lines held against where they're drawn in
-the games whose checks don't yet, and the made-up packs' padding given
-places to wrap; in the content system, the two items carried since
-Phase 6. Two machines and macOS still wait for the owner's hardware.
+phases left that needs no new hardware and no new scope. In
+translations, lines held against where they're drawn in the games whose
+checks don't yet, and the made-up packs' padding given places to wrap;
+in the content system, the two items carried since Phase 6. Two machines and macOS still wait for the owner's hardware.
 As in the earlier phases, a game's records change only where the run
 says what the game does, with the cause recorded.
 
@@ -5244,6 +5245,49 @@ Sans as in the game's fonts, so it's the padding, a third longer.
 the Sith cut scenes, SimAnt's and Yahtzee's dialogs and the others),
 which need each game steered there; their counts are in the table.
 
+### The eleventh phase: the places still unmeasured and unseen
+
+Planned 2027-01-01, after the tenth phase was accepted, as the owner
+chose, from what T63 and T66 left that needs nothing from the owner:
+the places whose room is known from the game's data but isn't held,
+Reluva's own lines, and the places the checks measure but no one has
+seen on screen. T66 showed why the last matters: Clue's shot found a
+label the check didn't measure. As before, a game's records change
+only where the run says what the game does, with the cause recorded.
+
+67. **T67, audit**: for every game, each place the check measures
+    that no shot has shown, and how a script or key file reaches it;
+    each place whose room the game's data gives but the check doesn't
+    hold (Need for Speed III's three boxes in `instcar.mnu`, NFS II
+    SE's screen edges, Clue's centred labels with no box); and each of
+    Reluva's own lines, with the room it's drawn in and its fill-ins
+    (`%1` to `%9`) at their longest. A second reader checks every
+    count.
+68. **T68, the Need for Speeds**: NFS III's three text boxes held
+    against their widths in `instcar.mnu`, and NFS II SE's lines
+    against the screen's edge from `text.eng`'s x, style and font; the
+    lines placed by code, or in size 24, named as not known.
+69. **T69, Reluva's own lines and Clue's centred labels**: each of
+    Reluva's own lines held against where it's drawn, with its fill-ins
+    at the longest the game gives them; a centred Clue label with no
+    box held to the room on both sides across its row.
+70. **T70, shots of the places**: each place T67 lists reached in the
+    real game with a made-up pack and a `font.ttf`, in each game that
+    has one; where a shot shows a line past its room and the check
+    doesn't say so, the check is made to, as with Clue's label in T66.
+71. **T71, acceptance with the real games**: every game's steps rerun,
+    the check's counts for each made-up pack per game, and the shots of
+    T70 each matched to what the check reports.
+
+Not in this phase: two machines and macOS, the showcases and other
+real mods, Elite Force's expansion folders and Windows' ReFS, which
+wait for the owner; LEGO Island, whose text is in pictures, with
+words in pictures and films, new recordings of spoken lines, and
+right-to-left and two-byte scripts, which the owner left for later;
+the parts of games the engines don't play yet. The made-up padding
+past a page in Birth of the Federation and New Worlds is a fault of
+the padding, a third longer than English, and the checks report it.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -5343,6 +5387,7 @@ which need each game steered there; their counts are in the table.
 | 2026-12-31 | The ninth phase (T52 to T58) accepted | The steps that waited for the owner's files run against them, And Then There Were None's route found again, and Birth of the Federation and New Worlds take mods and show a pack's text, each seen on screen with a made-up pack in each script; T58 reran every game's steps and recorded what each mismatch came from |
 | 2026-12-31 | The tenth phase: closing the gaps again (T59 to T66) | The owner's choice, of four: lines held against their room where the checks don't yet, and the content system's two items carried since Phase 6, before words in pictures and films, new scripts or new recordings |
 | 2027-01-01 | The tenth phase (T59 to T66) accepted | Lines held against the room they're drawn in, in Birth of the Federation, New Worlds and the places T59 found unmeasured, with the made-up padding wrapping as a translation would; identical files shared on disks that clone; a real mod's installer (EA's NFS III car) brought in end to end; T66 reran every game's steps and recorded what each mismatch came from |
+| 2027-01-01 | The eleventh phase: the places still unmeasured and unseen (T67 to T71) | The owner's choice, from what needs nothing of the owner's: the rooms the games' data gives but the checks don't hold, Reluva's own lines, and every measured place seen on screen, as T66's shot of Clue found a label the check missed |
 
 ## Sources and checks
 
