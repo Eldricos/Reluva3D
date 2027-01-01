@@ -18,7 +18,8 @@ struct Brush {
     bool isThing = false;
     Ground ground = Ground::kWall;
     Thing thing;
-    int linkColor = 0; // of linked ground
+    int linkColor = 0;       // of linked ground
+    bool isThinWall = false; // neither then: LevelEdit::divide and enclose are for it
     /** Equal when they paint the same. */
     bool operator==(const Brush &) const = default;
 };
@@ -62,7 +63,11 @@ public:
     void rectangle(Point from, Point to, const Brush &brush);
     void outline(Point from, Point to, const Brush &brush);
     ///@}
-    /** Paints a cell and all those joined to it, side by side, that are the same. */
+    /** Puts up, or takes down, a thin wall on that side of each cell from one to another, in the line it goes along. */
+    void divide(Point from, Point to, Direction side, bool there);
+    /** Puts up thin walls around a rectangle. */
+    void enclose(Point from, Point to);
+    /** Paints a cell and all those joined to it, side by side with no thin wall between them, that are the same. */
     void fill(int x, int y, const Brush &brush);
     /** Turns the creature in a cell to face the next way. */
     void turn(int x, int y);

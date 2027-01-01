@@ -243,6 +243,9 @@ Art::Art() {
             turning = rotated(turning);
         }
     }
+    const TilePixels thin = readHalf(pic::kThinUprightHalf);
+    set(Tile::kThinUpright, thin);
+    set(Tile::kThinLevel, rotated(thin));
     const TilePixels mirror = read(pic::kMirrorRising);
     set(Tile::kMirrorRising, mirror);
     set(Tile::kMirrorFalling, mirrored(mirror));
@@ -455,6 +458,13 @@ void Art::drawThing(Surface &out, Thing thing, int x, int y) const {
         drawKeyed(out, thingTile(thing), keyColor(thing.kind), x, y);
     else
         draw(out, thingTile(thing), x, y);
+}
+
+void Art::drawThinWalls(Surface &out, uint8_t sides, int x, int y) const {
+    for (const Direction side : kDirections)
+        if ((sides >> int(side) & 1) != 0)
+            draw(out, stepX(side) != 0 ? Tile::kThinUpright : Tile::kThinLevel, x + stepX(side) * kTileSize / 2,
+                 y + stepY(side) * kTileSize / 2);
 }
 
 Tile Art::thingTile(Thing thing) {

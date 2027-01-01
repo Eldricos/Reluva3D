@@ -15,6 +15,7 @@ constexpr std::string_view kFirstLine = "tilepuzzle level 2";
 // Without colours or signs' messages: one switch worked every gate.
 constexpr std::string_view kOldFirstLine = "tilepuzzle level 1";
 constexpr std::string_view kPieceFirstLine = "tilepuzzle piece 1";
+constexpr std::string_view kSidesDigits = "0123456789abcdef"; // a cell's thin walls: 1 up, 2 right, 4 down, 8 left
 constexpr std::string_view kDirectionWords[] = {"up", "right", "down", "left"};
 constexpr size_t kSolutionLine = 100; // characters, so that a diff stays readable
 
@@ -123,7 +124,7 @@ Error readCreature(const LineReader &in, const std::vector<std::string_view> &wo
 
 Level::Level(int width, int height)
     : _width(width), _height(height), _ground(size_t(width) * size_t(height), Ground::kFloor), _colors(_ground.size()),
-      _things(_ground.size()) {
+      _things(_ground.size()), _thinWalls(_ground.size()) {
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
             if (x == 0 || y == 0 || x == width - 1 || y == height - 1)
@@ -142,6 +143,22 @@ void Level::setThing(int x, int y, Thing thing) {
     if (!isLinked(thing.kind))
         thing.linkColor = 0;
     _things[index(x, y)] = thing;
+}
+
+void Level::setThinWall(int x, int y, Direction side, bool there) {
+    const auto set = [&](int atX, int atY, Direction d) {
+        if (!inside(atX, atY))
+            return;
+        uint8_t &sides = _thinWalls[index(atX, atY)];
+        sides = there ? uint8_t(sides | 1 << int(d)) : uint8_t(sides & ~(1 << int(d)));
+    };
+    set(x, y, side);
+    set(x + stepX(side), y + stepY(side), turned(side, 2));
+}
+
+void Level::setThinWalls(int x, int y, uint8_t sides) {
+    for (const Direction side : kDirections)
+        setThinWall(x, y, side, (sides >> int(side) & 1) != 0);
 }
 
 std::string Level::text(int x, int y) const {
@@ -197,9 +214,11 @@ void Level::copyCell(int x, int y, const Level &from, int fromX, int fromY) {
     const std::string text = from.text(fromX, fromY);
     const Thing t = from.thing(fromX, fromY);
     const Ground g = from.ground(fromX, fromY);
+    const uint8_t sides = from.thinWalls(fromX, fromY);
     setGround(x, y, g, from.linkColor(fromX, fromY));
     setText(x, y, g, text);
     setThing(x, y, t);
+    setThinWalls(x, y, sides);
 }
 
 void Level::rearrange(int newWidth, int newHeight, int dx, int dy) {
@@ -209,6 +228,7 @@ void Level::rearrange(int newWidth, int newHeight, int dx, int dy) {
     _ground.assign(size_t(newWidth) * size_t(newHeight), Ground::kFloor);
     _colors.assign(_ground.size(), 0);
     _things.assign(_ground.size(), {});
+    _thinWalls.assign(_ground.size(), 0);
     _texts.clear();
     for (int y = 0; y < newHeight; ++y)
         for (int x = 0; x < newWidth; ++x)
@@ -238,7 +258,7 @@ namespace {
 
 // Whether a line of that name is about a level's cells, and so in a piece's file as well.
 bool isOfCells(std::string_view key) {
-    return key == "size" || key == "ground" || key == "colors" || key == "things";
+    return key == "size" || key == "ground" || key == "colors" || key == "edges" || key == "things";
 }
 
 // A level's file or a piece's, after its first line.
@@ -336,6 +356,18 @@ Error parseLines(LineReader &in, bool piece, Level &out) {
             });
             if (err)
                 return err;
+        } else if (key == "edges") {
+            const Error err = readGrid("edges", [&level](int x, int y, char code) {
+                const size_t sides = code == '.' ? 0 : kSidesDigits.find(code);
+                if (sides == std::string_view::npos)
+                    return false;
+                for (const Direction side : kDirections)
+                    if ((sides >> int(side) & 1) != 0)
+                        level.setThinWall(x, y, side, true);
+                return true;
+            });
+            if (err)
+                return err;
         } else if (key == "things") {
             const Error err = readGrid("things", [&level](int x, int y, char code) {
                 ThingKind kind;
@@ -375,16 +407,21 @@ std::string writeCells(const Level &level) {
     std::string out = "size: " + std::to_string(level.width()) + " " + std::to_string(level.height());
     out += "\nground:\n";
     std::string colors;
+    std::string edges;
     std::string things;
     std::string creatures;
     std::string texts;
     bool linked = false;
+    bool divided = false;
     for (int y = 0; y < level.height(); ++y) {
         for (int x = 0; x < level.width(); ++x) {
             const Ground g = level.ground(x, y);
             out += info(g).code;
             linked |= isLinked(g);
             colors += isLinked(g) ? kLinkWords[size_t(level.linkColor(x, y))][0] : '.';
+            const uint8_t sides = level.thinWalls(x, y);
+            divided |= sides != 0;
+            edges += sides != 0 ? kSidesDigits[sides] : '.';
             if (const std::string message = level.message(x, y); !message.empty())
                 texts += "sign " + std::to_string(x) + " " + std::to_string(y) + " " + message + "\n";
             if (const std::string file = level.door(x, y); !file.empty())
@@ -402,10 +439,13 @@ std::string writeCells(const Level &level) {
         }
         out += '\n';
         colors += '\n';
+        edges += '\n';
         things += '\n';
     }
     if (linked)
         out += "colors:\n" + colors;
+    if (divided)
+        out += "edges:\n" + edges;
     return out + "things:\n" + things + creatures + texts;
 }
 

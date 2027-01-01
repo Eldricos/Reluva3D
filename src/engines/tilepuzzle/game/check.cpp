@@ -35,8 +35,8 @@ Reach reachable(const Level &level) {
             return;
         if (const Direction way = oneWayDirection(g); d != Direction::kNone && way != Direction::kNone && way != d)
             return;
-        if (d != Direction::kNone &&
-            (!isOpenTo(g, turned(d, 2)) || !isOpenTo(level.ground(x - stepX(d), y - stepY(d)), d)))
+        if (d != Direction::kNone && (level.hasThinWall(x, y, turned(d, 2)) || !isOpenTo(g, turned(d, 2)) ||
+                                      !isOpenTo(level.ground(x - stepX(d), y - stepY(d)), d)))
             return;
         const size_t i = size_t(y) * size_t(level.width()) + size_t(x);
         if (seen[i])
@@ -261,7 +261,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const Direction d = makerDirection(level.ground(x, y));
             const int toX = x + stepX(d);
             const int toY = y + stepY(d);
-            return d != Direction::kNone && (!level.inside(toX, toY) || isWall(level.ground(toX, toY)));
+            return d != Direction::kNone &&
+                   (!level.inside(toX, toY) || level.hasThinWall(x, y, d) || isWall(level.ground(toX, toY)));
         });
         !blocked.empty())
         add("A boulder maker has a wall in front of it.", std::move(blocked));
@@ -270,7 +271,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
                    std::none_of(kDirections.begin(), kDirections.end(), [&](Direction d) {
                        const int nx = x + stepX(d);
                        const int ny = y + stepY(d);
-                       return level.inside(nx, ny) && inReach(nx, ny);
+                       return level.inside(nx, ny) && !level.hasThinWall(x, y, d) && inReach(nx, ny);
                    });
         });
         players.size() == 1 && !away.empty())

@@ -137,6 +137,15 @@ do boulders.
 A brazier lights the whole level for good once the player steps on it. The dark
 changes nothing but what's seen: creatures go about as they do in the light.
 
+### Thin walls
+
+A thin wall is on the edge between two cells, and takes no room in either.
+Nothing goes from one to the other across it: not the player, nor what they
+push or what slides, nor creatures, venom, darts, running water or light. Nor
+can the player reach across it, to pull a lever, break a pipe or light a keg.
+A keg's blast takes in what's behind it all the same, as it does behind any
+wall.
+
 ### Light
 
 A lamp sends a beam of light the way it points. The beam goes on through

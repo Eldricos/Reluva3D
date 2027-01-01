@@ -57,6 +57,8 @@ void testLevelRoundTrip() {
     for (Direction d : kDirections)
         level.setThing(1 + int(d), 3, {ThingKind::kSpider, d});
     level.setThing(6, 3, {ThingKind::kSnake, Direction::kLeft});
+    for (int sides = 0; sides < 16; ++sides)
+        level.setThinWalls(20 + 2 * sides, 3, uint8_t(sides));
     const std::string text = writeLevel(level);
     Level read;
     const Error err = parseLevel(text, read);
@@ -145,6 +147,11 @@ void testLevelErrors() {
     CHECK(levelError(linked + "colors:\n....\n.x..\n....\n" + rest).ends_with("unknown code 'x' at column 1"));
     CHECK(levelError(linked + "colors:\n....\n..r.\n....\n" + rest).ends_with("unknown code 'r' at column 2"));
     CHECK(levelError(start + "size: 4 3\ncolors:\n").ends_with("has to come before \"colors:\""));
+    // One of the two cells a thin wall is between is enough to say so.
+    Level divided;
+    CHECK(!parseLevel(linked + "edges:\n....\n.2..\n....\n" + rest, divided));
+    CHECK(divided.thinWalls(1, 1) == 2 && divided.thinWalls(2, 1) == 8);
+    CHECK(levelError(linked + "edges:\n....\n.g..\n....\n" + rest).ends_with("unknown code 'g' at column 1"));
     CHECK(levelError(linked + rest + "sign 1 1 Hello\n").ends_with("there's no sign in that cell"));
     CHECK(levelError(linked + rest + "sign 9 1 Hello\n").ends_with("there's no sign in that cell"));
     CHECK(levelError(linked + rest + "sign 2 1 Hello\nsign 2 1 Bye\n").ends_with("has a message already"));

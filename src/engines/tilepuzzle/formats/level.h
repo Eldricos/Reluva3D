@@ -47,7 +47,8 @@ bool parseMedals(std::string_view text, MedalMoves &out);
 std::string medalText(const MedalMoves &medals);
 
 /**
- * A level as it's designed: its size, two layers of cells, and its texts.
+ * A level as it's designed: its size, two layers of cells, the thin walls
+ * between them, and its texts.
  * World (game/world.h) plays it. A piece of one, to be put into others, is
  * a Level as well. Their files are described in
  * docs/engines/tilepuzzle/formats/level.md.
@@ -76,6 +77,16 @@ public:
     ///@}
     /** The link colour (0 to kLinkColors - 1) of a cell's ground; 0 if it isn't a linked one. A thing has its own. */
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
+    /**
+     * Whether there's a thin wall on that side of a cell: it takes no room, and nothing passes it. Two cells share
+     * it, so each has it. All of a cell's are a bit for each Direction.
+     */
+    ///@{
+    bool hasThinWall(int x, int y, Direction side) const { return (thinWalls(x, y) >> int(side) & 1) != 0; }
+    void setThinWall(int x, int y, Direction side, bool there);
+    uint8_t thinWalls(int x, int y) const { return _thinWalls[index(x, y)]; }
+    void setThinWalls(int x, int y, uint8_t sides);
+    ///@}
     /** A sign's own message, empty if it has none; and what it says, which is then the hint. */
     ///@{
     std::string message(int x, int y) const { return ground(x, y) == Ground::kSign ? text(x, y) : std::string(); }
@@ -134,6 +145,7 @@ private:
     std::vector<Ground> _ground;
     std::vector<uint8_t> _colors; // 0 but for linked ground, so that levels that look the same are equal
     std::vector<Thing> _things;
+    std::vector<uint8_t> _thinWalls;
     std::map<size_t, std::string> _texts; // by cell, of what has one (hasText)
 };
 

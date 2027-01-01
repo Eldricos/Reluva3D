@@ -43,6 +43,9 @@ which is that of the picture the command writes.
 - Creatures have a picture for each way they face, or for each foot.
 - The pictures of secret doors, invisible walls and fake walls are only seen in
   the editor. In the game they are drawn as the wall or floor around them.
+- A thin wall is between two cells, so half of its picture is drawn over each:
+  the upright one over the cells on its left and right, the level one over
+  those above and below.
 - The last places aren't used.
 
 ### The palette

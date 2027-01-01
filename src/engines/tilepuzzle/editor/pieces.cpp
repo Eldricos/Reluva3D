@@ -80,6 +80,11 @@ Level arranged(const Level &piece, const Placing &placing) {
             out.setGround(to.x, to.y, placed(piece.ground(x, y), placing),
                           (piece.linkColor(x, y) + placing.colorsOn) % kLinkColors);
             out.setThing(to.x, to.y, placed(piece.thing(x, y), placing));
+            uint8_t sides = 0;
+            for (const Direction side : kDirections)
+                if (piece.hasThinWall(x, y, side))
+                    sides |= uint8_t(1 << int(placed(side, placing)));
+            out.setThinWalls(to.x, to.y, sides);
             out.setMessage(to.x, to.y, piece.message(x, y));
             out.setDoor(to.x, to.y, piece.door(x, y));
             out.setGateGems(to.x, to.y, piece.ownGateGems(x, y));

@@ -204,6 +204,8 @@ enum class Tile : uint8_t {
     kMakerRight,
     kMakerDown,
     kMakerLeft,
+    kThinUpright,
+    kThinLevel,
     kCount
 };
 
@@ -269,6 +271,8 @@ public:
     void drawGround(Surface &out, Ground ground, int linkColor, int x, int y) const;
     void drawThing(Surface &out, Thing thing, int x, int y) const;
     ///@}
+    /** Draws the thin walls (Level::thinWalls) of the cell with its top left at (x, y), each half over its neighbour. */
+    void drawThinWalls(Surface &out, uint8_t sides, int x, int y) const;
 
     /** The picture of a thing as a level has it (the player facing down); the thing isn't kNone. */
     static Tile thingTile(Thing thing);

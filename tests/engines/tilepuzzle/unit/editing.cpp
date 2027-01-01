@@ -85,6 +85,45 @@ void testFill() {
     edit.fill(9, 9, kWater);
 }
 
+void testThinWalls() {
+    const auto count = [](const Level &level) {
+        int sides = 0;
+        for (int y = 0; y < level.height(); ++y)
+            for (int x = 0; x < level.width(); ++x)
+                for (const Direction side : kDirections)
+                    sides += level.hasThinWall(x, y, side) ? 1 : 0;
+        return sides;
+    };
+    LevelEdit edit(Level(10, 8));
+    edit.divide({3, 2}, {6, 5}, Direction::kRight, true); // straight, along the side it started on
+    CHECK(count(edit.level()) == 2 * 4 && edit.level().hasThinWall(3, 5, Direction::kRight));
+    CHECK(edit.level().hasThinWall(4, 2, Direction::kLeft) && !edit.level().hasThinWall(6, 5, Direction::kRight));
+    edit.divide({4, 4}, {4, 3}, Direction::kLeft, false); // from its other side
+    CHECK(count(edit.level()) == 2 * 2);
+    edit.divide({2, 0}, {30, 0}, Direction::kUp, true); // the level's own edge
+    edit.divide({-4, 0}, {-2, 0}, Direction::kLeft, true);
+    CHECK(count(edit.level()) == 2 * 2);
+    edit = LevelEdit(Level(10, 8));
+    edit.enclose({6, 5}, {4, 2});
+    CHECK(count(edit.level()) == 2 * 2 * (3 + 4));
+    // What they enclose is filled by itself, or left out.
+    edit.fill(5, 3, kWater);
+    CHECK(countGround(edit.level(), Ground::kWater) == 3 * 4);
+    edit.fill(1, 1, kGem);
+    CHECK(edit.level().count(ThingKind::kGem) == 8 * 6 - 3 * 4);
+    // They're copied and moved with their cells.
+    const Level level = edit.level();
+    LevelEdit other(Level(10, 8));
+    other.paste(1, 1, edit.copy({4, 2}, {6, 5}).value());
+    CHECK(count(other.level()) == count(level) && other.level().hasThinWall(3, 1, Direction::kRight));
+    for (int i = 0; i < 10; ++i)
+        edit.shift(Direction::kLeft);
+    CHECK(edit.level() == level);
+    edit.resize(14, 12);
+    edit.resize(10, 8);
+    CHECK(edit.level() == level);
+}
+
 void testUndo() {
     LevelEdit edit(Level(8, 8));
     CHECK(!edit.undo() && !edit.redo());
@@ -195,6 +234,7 @@ Level everything() {
         piece.setGateGems(i % 7, i / 7, i + 1);
         piece.setLeverTurn(i % 7, i / 7, 1 + i % kLastTurn);
         piece.setDoor(i % 7, i / 7, "levels/" + std::to_string(i) + ".txt");
+        piece.setThinWall(i % 7, i / 7, Direction(i / 3 % 4), i % 5 != 0);
     }
     return piece;
 }
@@ -244,6 +284,15 @@ void testArranging() {
     CHECK(lightTurned.thing(0, 2).kind == ThingKind::kMirrorFalling);
     placing.mirror();
     CHECK(arranged(light, placing).thing(0, 2).kind == ThingKind::kMirrorRising);
+
+    // Thin walls go round with their cells, those at the piece's edge too.
+    Level divided(2, 1);
+    divided.setThinWall(0, 0, Direction::kRight, true);
+    divided.setThinWall(1, 0, Direction::kUp, true);
+    placing = {};
+    placing.turn();
+    const Level dividedTurned = arranged(divided, placing);
+    CHECK(dividedTurned.thinWalls(0, 0) == 1 << 2 && dividedTurned.thinWalls(0, 1) == (1 << 0 | 1 << 1));
 
     // However it's put, going the rest of the way round brings it back, and mirroring is as it's seen.
     const Level all = everything();
@@ -361,6 +410,9 @@ void testChecks() {
     // An ice corner is no way through its walls.
     CHECK(finds(levelOf({"#####", "#@1X#", "#####"}), "exit is walled off", true));
     CHECK(checkLevel(levelOf({"#####", "#@9##", "##.X#", "#####"})).empty());
+    Level divided = levelOf({"#####", "#@.X#", "#####"});
+    divided.setThinWall(2, 1, Direction::kRight, true);
+    CHECK(finds(divided, "exit is walled off", true));
     Level lantern = levelOf({"#####", "#@PX#", "#####"});
     CHECK(finds(lantern, "level isn't dark", false));
     lantern.dark = true;
@@ -478,7 +530,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 11 * 4 * 3 + 11 * 2);
+    CHECK(sets == 11 * 4 * 3 + 12 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));
@@ -548,6 +600,8 @@ static const reluva::test::Suite
                {"painting", [](const auto &) { testPainting(); }},
                {"shapes", [](const auto &) { testShapes(); }},
                {"fill", [](const auto &) { testFill(); }},
+               {"thin walls", [](const auto &) { testThinWalls(); }},
+               {"thin walls", [](const auto &) { testThinWalls(); }},
                {"undo", [](const auto &) { testUndo(); }},
                {"resize", [](const auto &) { testResize(); }},
                {"copy and shift", [](const auto &) { testCopyAndShift(); }},

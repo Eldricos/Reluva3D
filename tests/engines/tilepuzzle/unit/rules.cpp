@@ -736,6 +736,69 @@ void testMakers() {
     CHECK(lever.movers().size() == 1 && lever.movers()[0].x == 3);
 }
 
+void testThinWalls() {
+    const auto divided = [](const std::vector<std::string> &rows, int x, int y, Direction side) {
+        Level level = levelOf(rows);
+        level.setThinWall(x, y, side, true);
+        return World(level);
+    };
+    // The player stops at one from either side, and goes round it.
+    World world = divided({"#####", "#@..#", "#...#", "#####"}, 2, 1, kLeft);
+    walk(world, kRight);
+    CHECK(playerAt(world, 1, 1) && world.moves() == 0);
+    walk(world, kDown);
+    walk(world, kRight);
+    walk(world, kUp);
+    CHECK(playerAt(world, 2, 1));
+    walk(world, kLeft);
+    CHECK(playerAt(world, 2, 1) && world.moves() == 3);
+
+    // So do boulders, pushed or sliding, and creatures.
+    World boulder = divided({"#######", "#@O...#", "#######"}, 3, 1, kRight);
+    walk(boulder, kRight, 3);
+    CHECK(playerAt(boulder, 2, 1) && boulder.movers()[0].x == 3);
+    World sliding = divided({"#######", "#@O===#", "#######"}, 4, 1, kRight);
+    walk(sliding, kRight);
+    hold(sliding, kStill, 60);
+    CHECK(sliding.movers()[0].x == 4);
+    World beetle = divided({"#######", "#E....#", "#.@...#", "#######"}, 3, 1, kLeft);
+    hold(beetle, kStill, 3 * kBeetleTicks);
+    CHECK(beetle.movers()[0].x < 3);
+
+    // Nothing is seen or shot through one, nor lit, and water stops at it.
+    World snake = divided({"#######", "#N...@#", "#######"}, 3, 1, kRight);
+    hold(snake, kStill, kSnakeRestTicks);
+    CHECK(snake.shots().empty() && snake.status() == Status::kPlaying);
+    World beam = divided({"#######", "#]...c#", "#@....#", "#######"}, 3, 1, kRight);
+    CHECK(!beam.lit(5, 1) && beam.beams(3, 1) == 1 << 3);
+    World water = divided({"#######", "#6....#", "#@....#", "#######"}, 3, 1, kRight);
+    CHECK(water.flow(3, 1) == kRight && water.flow(4, 1) == kStill);
+
+    // What's behind one isn't pulled, broken, opened or lit.
+    World lever = divided({"####", "#@e#", "####"}, 1, 1, kRight);
+    lever.tick(kRight);
+    CHECK(!lever.pulled(2, 1));
+    World pipe = divided({"####", "#@8#", "####"}, 1, 1, kRight);
+    pipe.tick(kRight);
+    CHECK(pipe.ground(2, 1) == Ground::kPipeUp);
+    World keg = divided({"####", "#@K#", "####"}, 1, 1, kRight);
+    keg.tick(kRight);
+    CHECK(keg.movers()[0].rest == 0);
+    World stopped = divided({"########", "#N..K.@#", "########"}, 3, 1, kRight);
+    hold(stopped, kStill, 60);
+    CHECK(stopped.movers()[1].rest == 0);
+    World maker = divided({"######", "#}..@#", "######"}, 1, 1, kRight);
+    hold(maker, kStill, 20);
+    CHECK(maker.movers().empty());
+
+    // A blast takes what's behind it all the same.
+    World blast = divided({"########", "#.+....#", "##K@...#", "########"}, 2, 2, kUp);
+    blast.tick(kLeft);
+    walk(blast, kRight, 3);
+    hold(blast, kStill, kFuseTicks);
+    CHECK(blast.ground(2, 1) == Ground::kFloor && blast.status() == Status::kPlaying);
+}
+
 void testGolem() {
     Level level = levelOf({"########", "#s@....#", "####M..#", "########"});
     World world(level);
@@ -1207,6 +1270,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"dirt", [](const auto &) { testDirt(); }},
                                             {"hidden walls", [](const auto &) { testHiddenWalls(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
+                                            {"thin walls", [](const auto &) { testThinWalls(); }},
                                             {"boulder makers", [](const auto &) { testMakers(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},

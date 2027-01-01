@@ -98,6 +98,26 @@ void LevelEdit::outline(Point from, Point to, const Brush &brush) {
                 paint(x, y, brush);
 }
 
+void LevelEdit::divide(Point from, Point to, Direction side, bool there) {
+    const bool upright = stepX(side) != 0;
+    const Rect r = between(from, upright ? Point{from.x, to.y} : Point{to.x, from.y});
+    for (int y = r.top; y < r.bottom; ++y)
+        for (int x = r.left; x < r.right; ++x)
+            // Nothing could pass the level's own edge.
+            if (_now.level.inside(x, y) && _now.level.inside(x + stepX(side), y + stepY(side)))
+                _now.level.setThinWall(x, y, side, there);
+}
+
+void LevelEdit::enclose(Point from, Point to) {
+    const Rect r = between(from, to);
+    const Point first{r.left, r.top};
+    const Point last{r.right - 1, r.bottom - 1};
+    divide(first, last, Direction::kUp, true);
+    divide(first, last, Direction::kLeft, true);
+    divide(last, first, Direction::kDown, true);
+    divide(last, first, Direction::kRight, true);
+}
+
 void LevelEdit::fill(int x, int y, const Brush &brush) {
     if (!_now.level.inside(x, y))
         return;
@@ -117,7 +137,8 @@ void LevelEdit::fill(int x, int y, const Brush &brush) {
             continue;
         seen[i] = true;
         for (Direction d : kDirections)
-            open.push_back({p.x + stepX(d), p.y + stepY(d)});
+            if (!_now.level.hasThinWall(p.x, p.y, d))
+                open.push_back({p.x + stepX(d), p.y + stepY(d)});
     }
     for (size_t i = 0; i < seen.size(); ++i)
         if (seen[i])

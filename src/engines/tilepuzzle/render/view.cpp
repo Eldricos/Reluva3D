@@ -155,6 +155,8 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
             art.drawThing(out, {item, Direction::kNone}, px, py);
         drawBeams(out, art, world, x, y, px, py);
     });
+    eachCell(view, world.width(), world.height(),
+             [&](int x, int y, int px, int py) { art.drawThinWalls(out, world.thinWalls(x, y), px, py); });
     const auto drawMover = [&](const Mover &m, Tile tile) {
         const Point at = placeOf(m);
         art.draw(out, tile, view.origin.x + at.x, view.origin.y + at.y);
@@ -339,6 +341,16 @@ void drawMap(Surface &out, const Art &art, const World &world, const Rect &area,
             return isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
         });
     if (scale < kTileSize / 2) {
+        // A cell has those above and on its left; its neighbours have the others.
+        for (int y = 0; y < world.height(); ++y)
+            for (int x = 0; x < world.width(); ++x) {
+                if (!world.hasSeen(x, y))
+                    continue;
+                if ((world.thinWalls(x, y) >> int(Direction::kUp) & 1) != 0)
+                    draw::fillRect(out, left + x * scale, top + y * scale, scale, 1, ega::kBrown);
+                if ((world.thinWalls(x, y) >> int(Direction::kLeft) & 1) != 0)
+                    draw::fillRect(out, left + x * scale, top + y * scale, 1, scale, ega::kBrown);
+            }
         for (const Mover &m : world.movers())
             if (!m.gone && world.hasSeen(m.x, m.y) && !isLost(world, m))
                 draw::fillRect(out, left + m.x * scale, top + m.y * scale, scale, scale,
@@ -429,6 +441,8 @@ void drawLevel(Surface &out, const Art &art, const Level &level, const View &vie
         else if (t.kind != ThingKind::kNone)
             art.drawThing(out, t, px, py);
     });
+    eachCell(view, level.width(), level.height(),
+             [&](int x, int y, int px, int py) { art.drawThinWalls(out, level.thinWalls(x, y), px, py); });
 }
 
 void drawPiece(Surface &out, const Art &art, const Level &piece, const Rect &area) {

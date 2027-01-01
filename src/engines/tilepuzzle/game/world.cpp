@@ -75,6 +75,10 @@ World::World(const Level &level)
             int toY = 0;
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
                 _teleports.emplace_back(i, index(toX, toY));
+            if (const uint8_t sides = level.thinWalls(x, y); sides != 0) {
+                _thinWalls.resize(_ground.size());
+                _thinWalls[i] = sides;
+            }
             const Thing t = level.thing(x, y);
             Mover m = placed(t, x, y);
             if (t.kind == ThingKind::kPlayer) {
@@ -191,7 +195,8 @@ Direction World::carried(const Mover &mover) const {
 }
 
 bool World::walledOff(int x, int y, Direction d) const {
-    return !isOpenTo(ground(x, y), turned(d, 2)) || !isOpenTo(ground(x - stepX(d), y - stepY(d)), d);
+    return (thinWalls(x - stepX(d), y - stepY(d)) >> int(d) & 1) != 0 || !isOpenTo(ground(x, y), turned(d, 2)) ||
+           !isOpenTo(ground(x - stepX(d), y - stepY(d)), d);
 }
 
 bool World::boulderCanGo(const Mover &boulder, Direction d) const {
@@ -360,10 +365,11 @@ void World::movePlayer(Direction held) {
             if (playerCanGo(held)) {
                 ++_moves;
                 playerGoes(held, kWalkTicks);
-            } else if (Mover *m = inside(x, y) && !holds(_player.x, _player.y) ? occupant(x, y) : nullptr;
-                       m && m->kind == ThingKind::kKeg && m->left == 0) {
+            } else if (!inside(x, y) || holds(_player.x, _player.y) || walledOff(x, y, held)) {
+                return;
+            } else if (Mover *m = occupant(x, y); m && m->kind == ThingKind::kKeg && m->left == 0) {
                 light(*m);
-            } else if (inside(x, y) && !holds(_player.x, _player.y)) {
+            } else {
                 if (ground(x, y) == Ground::kLever) {
                     _isPulling = true;
                     if (!wasPulling)
@@ -728,7 +734,8 @@ void World::moveShots() {
             const int y = v.y + stepY(v.facing);
             if (!shotPasses(x, y, v.facing)) {
                 v.gone = true;
-                if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr; m && m->kind == ThingKind::kKeg)
+                if (Mover *m = inside(x, y) && !walledOff(x, y, v.facing) ? occupant(x, y) : nullptr;
+                    m && m->kind == ThingKind::kKeg)
                     light(*m);
                 continue;
             }
@@ -915,10 +922,11 @@ LevelDoor World::levelDoor(int x, int y) const {
 
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
-    return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_goals) + bytes(_lamps) + bytes(_crystals) + bytes(_pipes) + bytes(_levers) + bytes(_beams) +
-           bytes(_flow) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) +
-           bytes(_burrows) + bytes(_makers) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
+    return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_thinWalls) + bytes(_occupants) +
+           bytes(_plates) + bytes(_goals) + bytes(_lamps) + bytes(_crystals) + bytes(_pipes) + bytes(_levers) +
+           bytes(_beams) + bytes(_flow) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) +
+           bytes(_disguises) + bytes(_burrows) + bytes(_makers) + bytes(_movers) + bytes(_shots) + bytes(_blasts) +
+           _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

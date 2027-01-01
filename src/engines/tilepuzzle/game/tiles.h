@@ -168,6 +168,8 @@ struct TileInfo {
 const TileInfo &info(Ground ground);
 const TileInfo &info(ThingKind kind);
 ///@}
+/** What's known of a thin wall, which is between two cells, and so neither. */
+const TileInfo &thinWallInfo();
 /** The ground with that code in a level file; false if there's none. */
 bool groundFromCode(char code, Ground &out);
 /** The thing with that code in a level file, creatures not among them; false if there's none. */

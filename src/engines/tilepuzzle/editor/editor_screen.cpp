@@ -129,6 +129,9 @@ std::vector<Ground> groundsOf(int tab) {
     return grounds;
 }
 
+// In the first tab, after its grounds.
+constexpr Brush kThinWall{false, Ground::kWall, {}, 0, true};
+
 Rect tabArea(int i) {
     int x = kPaletteLeft;
     for (int t = 0; t < i; ++t)
@@ -335,6 +338,12 @@ private:
         const auto along = [](int v) { return v < 0 ? -1 : v / kTileSize; };
         return {along(p.x - kMap.left + _scroll.x), along(p.y - kMap.top + _scroll.y)};
     }
+    // The side of its cell that a point of the map is nearest to.
+    Direction sideAt(Point p) const {
+        const Rect r = cellArea({cellAt(p).x, cellAt(p).y});
+        const int far[] = {p.y - r.top, r.right - 1 - p.x, r.bottom - 1 - p.y, p.x - r.left};
+        return Direction(std::min_element(std::begin(far), std::end(far)) - std::begin(far));
+    }
     bool overCell() const {
         const Point c = cellAt(_mouse);
         return kMap.contains(_mouse) && !overList(_mouse) && level().inside(c.x, c.y);
@@ -376,6 +385,13 @@ private:
         }
         if (!level().inside(c.x, c.y))
             return;
+        _side = sideAt(_mouse);
+        if (ev.button == MouseButton::kRight && _brush.isThinWall) {
+            _edit.begin();
+            _stroke = Stroke::kErase;
+            divide();
+            return;
+        }
         if (ev.button == MouseButton::kRight) {
             // One button for both layers: a stroke clears the one it starts on.
             _eraser = level().thing(c.x, c.y).kind != ThingKind::kNone ? Brush{true, {}, {}}
@@ -392,6 +408,11 @@ private:
             return;
         }
         _edit.begin();
+        if (_brush.isThinWall && _tool != Tool::kPaste) {
+            _stroke = Stroke::kPaint;
+            divide();
+            return;
+        }
         if (_tool == Tool::kFill || _tool == Tool::kPaste) {
             if (_tool == Tool::kFill)
                 _edit.fill(c.x, c.y, _brush);
@@ -409,6 +430,14 @@ private:
             _edit.paint(c.x, c.y, _brush);
     }
 
+    // The stroke so far, with thin walls: a straight one or, as a rectangle, around the cells.
+    void divide() {
+        if (_stroke == Stroke::kPaint && (_tool == Tool::kRectangle || _tool == Tool::kOutline) && _dragged)
+            _edit.enclose(_from, _last);
+        else
+            _edit.divide(_from, _last, _side, _stroke == Stroke::kPaint);
+    }
+
     void pressPanel(Context &ctx) {
         if (paintArea().contains(_mouse))
             return paintTiles(ctx);
@@ -421,6 +450,8 @@ private:
         for (int i = 0; i < int(grounds.size()); ++i)
             if (paletteCell(kGroundsTop, i).contains(_mouse))
                 return setBrush({false, grounds[size_t(i)], {}, _brush.linkColor});
+        if (_tab == 0 && paletteCell(kGroundsTop, int(grounds.size())).contains(_mouse))
+            return setBrush(kThinWall);
         for (int i = 0; i < int(ThingKind::kCount); ++i)
             if (paletteCell(kThingsTop, i).contains(_mouse))
                 return setBrush({true, {}, defaultThing(ThingKind(i)), _brush.linkColor});
@@ -458,6 +489,12 @@ private:
             if (c == _last)
                 break;
             _dragged = true;
+            if (_brush.isThinWall) {
+                _last = c;
+                _edit.restart();
+                divide();
+                break;
+            }
             if (_stroke == Stroke::kErase || _tool == Tool::kDraw) {
                 _edit.line(_last, c, _stroke == Stroke::kErase ? _eraser : _brush);
             } else {
@@ -523,7 +560,7 @@ private:
         const int color = linked ? brush.linkColor : _brush.linkColor;
         _brush = brush;
         if (!brush.isThing)
-            _tab = tabOf(brush.ground);
+            _tab = brush.isThinWall ? 0 : tabOf(brush.ground);
         setColor(color);
         if (_tool == Tool::kPick || _tool == Tool::kCopy || _tool == Tool::kPaste)
             _tool = Tool::kDraw;
@@ -560,6 +597,14 @@ private:
     }
 
     void pickUp(Point c) {
+        constexpr int kThinWallRoom = 3; // pixels on each side of it
+        const Direction side = sideAt(_mouse);
+        const Rect r = cellArea({c.x, c.y});
+        const bool near =
+            !Rect(r.left + kThinWallRoom, r.top + kThinWallRoom, r.right - kThinWallRoom, r.bottom - kThinWallRoom)
+                 .contains(_mouse);
+        if (near && level().hasThinWall(c.x, c.y, side))
+            return setBrush(kThinWall);
         const Thing t = level().thing(c.x, c.y);
         setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t, t.linkColor}
                                             : Brush{false, level().ground(c.x, c.y), {}, level().linkColor(c.x, c.y)});
@@ -804,9 +849,10 @@ private:
 
     void paintTiles(Context &ctx) const {
         const bool nothing = _brush.isThing && _brush.thing.kind == ThingKind::kNone;
-        ctx.push(makeTilePainter(nothing          ? Tile::kFloor
-                                 : _brush.isThing ? Art::thingTile(_brush.thing)
-                                                  : Art::groundTile(_brush.ground)));
+        ctx.push(makeTilePainter(nothing             ? Tile::kFloor
+                                 : _brush.isThinWall ? Tile::kThinUpright
+                                 : _brush.isThing    ? Art::thingTile(_brush.thing)
+                                                     : Art::groundTile(_brush.ground)));
     }
 
     std::unique_ptr<Screen> signForm(Point at) {
@@ -978,6 +1024,16 @@ private:
             b = {a.x + _placed.width() - 1, a.y + _placed.height() - 1};
         if (pasting)
             drawLevel(out, ctx.art, _placed, {kMap, {cellArea({a.x, a.y}).left, cellArea({a.x, a.y}).top}});
+        if (_brush.isThinWall && !pasting && _stroke == Stroke::kNone && _tool != Tool::kPick && _tool != Tool::kCopy) {
+            const Direction side = sideAt(_mouse);
+            const Rect c = cellArea({a.x, a.y});
+            const int midX = side == Direction::kLeft ? c.left : side == Direction::kRight ? c.right : c.left + 8;
+            const int midY = side == Direction::kUp ? c.top : side == Direction::kDown ? c.bottom : c.top + 8;
+            const int w = stepX(side) != 0 ? 3 : 8;
+            const int h = stepX(side) != 0 ? 8 : 3;
+            draw::frameRect(out, midX - w, midY - h, 2 * w, 2 * h, ega::kWhite);
+            return;
+        }
         const Rect r(std::min(a.x, b.x) * kTileSize + v.origin.x, std::min(a.y, b.y) * kTileSize + v.origin.y,
                      (std::max(a.x, b.x) + 1) * kTileSize + v.origin.x,
                      (std::max(a.y, b.y) + 1) * kTileSize + v.origin.y);
@@ -1072,10 +1128,17 @@ private:
         for (int i = 0; i < int(grounds.size()); ++i) {
             const Ground ground = grounds[size_t(i)];
             const Rect r = paletteCell(kGroundsTop, i);
-            cell(r, !_brush.isThing && _brush.ground == ground);
+            cell(r, !_brush.isThing && !_brush.isThinWall && _brush.ground == ground);
             ctx.art.drawGround(out, ground, _brush.linkColor, r.left + 1, r.top + 1);
             if (r.contains(_mouse))
                 about = &info(ground);
+        }
+        if (_tab == 0) {
+            const Rect r = paletteCell(kGroundsTop, int(grounds.size()));
+            cell(r, _brush.isThinWall);
+            ctx.art.draw(out, Tile::kThinUpright, r.left + 1, r.top + 1);
+            if (r.contains(_mouse))
+                about = &thinWallInfo();
         }
         for (int i = 0; i < int(ThingKind::kCount); ++i) {
             const Rect r = paletteCell(kThingsTop, i);
@@ -1117,7 +1180,9 @@ private:
                        kPieceButtons[i].label, ega::kWhite);
         }
         if (about == nullptr)
-            about = _brush.isThing ? &info(_brush.thing.kind) : &info(_brush.ground);
+            about = _brush.isThinWall ? &thinWallInfo()
+                    : _brush.isThing  ? &info(_brush.thing.kind)
+                                      : &info(_brush.ground);
         text::draw(out, kPanelLeft + 4, kHelpTop, about->name, ega::kYellow);
         int y = kHelpTop;
         for (const std::string &line : text::wrapped(about->help, 23))
@@ -1220,7 +1285,8 @@ private:
     std::string _solutionNews; // what's said of it then
     Brush _brush;
     Brush _eraser;
-    int _tab = 0; // of the palette's grounds
+    Direction _side = Direction::kUp; // of the cell a stroke started in, for a thin wall
+    int _tab = 0;                     // of the palette's grounds
     Tool _tool = Tool::kDraw;
     std::optional<Level> _piece; // to be pasted
     Placing _placing;

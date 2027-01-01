@@ -55,6 +55,7 @@ solution: R50
 | `size:` | The width and height in cells, 3 to 128 each; before the grids |
 | `ground:` | The next lines, one for each row, are the ground |
 | `colors:` | The next lines are the link colours, after the ground; may be left out |
+| `edges:` | The next lines are the [thin walls](#thin-walls) between cells; may be left out |
 | `things:` | The next lines are what lies on it |
 | `spider 1 3 right` | A creature: its kind, column, row (from 0), and the way it faces |
 | `sign 4 1 Hurry...` | What the sign in that column and row says, to the end of the line |
@@ -98,6 +99,15 @@ and teleporters have a [link colour](../systems/rules.md#link-colours). The `col
 its first letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p`
 purple or `c` cyan. Every other cell has a `.`; so may a linked one, which is
 then red. A level with nothing linked has no such grid.
+
+### Thin walls
+
+The `edges:` grid has the sides of each cell that have a
+[thin wall](../systems/rules.md#thin-walls), added up: 1 for the one above,
+2 on the right, 4 below and 8 on the left, as a digit from `1` to `9` or a letter
+from `a` (10) to `f` (15). A cell without any has a `.`. Two cells share each
+wall, and it's enough if one of them has it; the editor writes it in both. A
+level without thin walls has no such grid.
 
 ### The things' codes
 

@@ -44,13 +44,13 @@ public:
             step(ms, [] {});
         step(20, [=, this] { send(EventType::kKeyUp, key, mods); });
     }
-    void mouse(EventType type, int x, int y) {
+    void mouse(EventType type, int x, int y, MouseButton button = MouseButton::kLeft) {
         step(5, [=, this] {
             Event ev;
             ev.type = type;
             ev.mouseX = x;
             ev.mouseY = y;
-            ev.button = type == EventType::kMouseMove ? MouseButton::kNone : MouseButton::kLeft;
+            ev.button = type == EventType::kMouseMove ? MouseButton::kNone : button;
             ev.clicks = 1;
             _events.push_back(ev);
         });
@@ -415,6 +415,53 @@ void tilesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test:
     player.look("played with it");
     rec.add("tiles.ended", engine.create(player, target)->run().ok ? "well" : "badly");
     rec.add("tiles.file", std::filesystem::exists(target.path / kTilesFile) ? "there" : "none");
+}
+
+// Thin walls drawn along the sides of cells and around them, one taken down again, and a maker beside them.
+void thinWallsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "thin walls";
+    target.savePath = tmp / "thin walls saves";
+    if (createPack(target.path, "Divided"))
+        return test::fail("the game can't be made");
+    Player player(rec);
+    player.press(key::kDown);
+    player.press(key::kReturn);
+    // After the last of the first tab's grounds.
+    pick(player, Ground::kOneWayLeft);
+    clickSwatch(player, 49, int(Ground::kOneWayLeft) + 1);
+    player.mouse(EventType::kMouseDown, cell(4, 2).x + 6, cell(4, 2).y);
+    player.mouse(EventType::kMouseMove, cell(6, 5).x, cell(6, 5).y); // not quite straight down
+    player.mouse(EventType::kMouseUp, cell(6, 5).x, cell(6, 5).y);
+    player.mouse(EventType::kMouseDown, cell(5, 4).x - 6, cell(5, 4).y, MouseButton::kRight);
+    player.mouse(EventType::kMouseUp, cell(5, 4).x - 6, cell(5, 4).y, MouseButton::kRight);
+    player.press('r');
+    player.mouse(EventType::kMouseDown, cell(8, 2).x, cell(8, 2).y);
+    player.mouse(EventType::kMouseMove, cell(10, 3).x, cell(10, 3).y);
+    player.mouse(EventType::kMouseUp, cell(10, 3).x, cell(10, 3).y);
+    pick(player, Ground::kMakerRight);
+    player.press('b');
+    player.click(cell(9, 2).x, cell(9, 2).y);
+    // Picked up again, by its edge.
+    player.press('i');
+    player.click(cell(4, 3).x + 7, cell(4, 3).y);
+    player.mouse(EventType::kMouseMove, cell(4, 7).x, cell(4, 7).y + 6);
+    player.look("thin walls");
+    player.press('s', 40, keymod::kCtrl);
+    player.press(key::kEscape);
+    rec.add("thin walls.ended", engine.create(player, target)->run().ok ? "well" : "badly");
+    Pack after;
+    if (Pack::load(target.path, after))
+        return test::fail("the game can't be read again");
+    const Level &level = after.levels[0].level;
+    std::string sides;
+    for (int y = 2; y < 6; ++y) {
+        for (int x = 4; x < 11; ++x)
+            sides += "0123456789abcdef"[level.thinWalls(x, y)];
+        sides += ' ';
+    }
+    rec.add("thin walls.file", sides);
+    CHECK(level.ground(9, 2) == Ground::kMakerRight);
 }
 
 // Levels added and taken off in the editor's list: one that was never saved gives its file's name back.
@@ -803,6 +850,7 @@ void engineTest(const std::filesystem::path &tmp) {
     levelsTest(*engine, tmp, rec);
     piecesTest(*engine, tmp, rec);
     tilesTest(*engine, tmp, rec);
+    thinWallsTest(*engine, tmp, rec);
     hubTest(*engine, tmp, rec);
     speedTest(*engine, tmp);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",

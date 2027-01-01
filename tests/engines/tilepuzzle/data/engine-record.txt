@@ -1,7 +1,7 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 fac9484f3f64f7c7
+screen.editor: 640x480 ea57a86eb6fef846
 screen.setup: 640x480 0ac1663654d7f256
 screen.drawn: 640x480 96e8d5921fe2186a
 screen.found: 640x480 772579677038d776
@@ -16,11 +16,11 @@ screen.watched: 640x480 4c48977feb9850a4
 screen.a move on: 640x480 9b4ab299129dbf1d
 screen.back by the mouse: 640x480 6e0ec7d12925102d
 screen.watched to the end: 640x480 743abcd18e62e40b
-screen.solution broken: 640x480 0136bfc59bb504c7
+screen.solution broken: 640x480 cb9c6a8710b5e24e
 screen.where it breaks: 640x480 b68a195954155162
 screen.played on: 320x200 0a82669b135954be
 screen.beaten from there: 320x200 b134f796ff3dfd7b
-screen.mended: 640x480 909e3d178a5f0d9d
+screen.mended: 640x480 b2fafe34f27ba32c
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
 editor.questions: 0
@@ -83,23 +83,26 @@ screen.levels and the ending: 320x200 eb885d65cfde656a
 screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52
-screen.another in its place: 640x480 805d737239b522d4
+screen.another in its place: 640x480 e19e0cb000e48031
 levels.questions: 0
 levels.second: new
 levels.third: new
 screen.no pieces yet: 640x480 0846e3fcee303525
 screen.a piece kept: 640x480 a828ad9f8988cc57
-screen.a piece about to be put down: 640x480 55a0c9fdf8b623d9
+screen.a piece about to be put down: 640x480 6238879b83aa6980
 screen.deleted?: 640x480 dbfc01c9e60b919d
 screen.no pieces any more: 640x480 0846e3fcee303525
 pieces.ended: well
-screen.the engine's wall: 640x480 92823905c08eb2f7
-screen.a wall of the game's own: 640x480 258187d3cc6f1777
+screen.the engine's wall: 640x480 8305302061421b9f
+screen.a wall of the game's own: 640x480 6247088562c83567
 screen.pictures not saved: 640x480 d267610fb7af268b
-screen.a level drawn with it: 640x480 ff7dba2abae015fe
+screen.a level drawn with it: 640x480 0929727d866d7d77
 screen.played with it: 320x200 c8112d6f15277994
 tiles.ended: well
 tiles.file: there
+screen.thin walls: 640x480 b6525acdb53f92df
+thin walls.ended: well
+thin walls.file: 2802913 2802c46 0000111 2800000 
 screen.a hub?: 640x480 7bbc49bf74421bac
 screen.the game with a hub: 640x480 cad84861e149252c
 screen.a level door's form: 640x480 3781a1564f19b9c6

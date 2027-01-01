@@ -174,6 +174,8 @@ constexpr const char *kNames[] = {
     "Boulder maker, right",
     "Boulder maker, down",
     "Boulder maker, left",
+    "Thin wall, upright",
+    "Thin wall, level",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -257,6 +259,10 @@ std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &
         }
         return others;
     }
+    if (tile == Tile::kThinUpright)
+        return {{Tile::kThinLevel, rotated(picture)}};
+    if (tile == Tile::kThinLevel)
+        return {{Tile::kThinUpright, rotated(rotated(rotated(picture)))}};
     constexpr std::pair<Tile, Tile> kMirrored[] = {
         {Tile::kPlayerDown1, Tile::kPlayerDown2},    {Tile::kPlayerUp1, Tile::kPlayerUp2},
         {Tile::kPlayerRight1, Tile::kPlayerLeft1},   {Tile::kPlayerRight2, Tile::kPlayerLeft2},

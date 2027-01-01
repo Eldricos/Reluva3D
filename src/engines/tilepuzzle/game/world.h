@@ -196,6 +196,10 @@ public:
     }
     /** The way a pipe's water runs over that cell; kNone for a dry one, and for water that stands. */
     Direction flow(int x, int y) const { return _flow.empty() ? Direction::kNone : _flow[index(x, y)]; }
+    /** The sides of a cell, a bit for each Direction, that have a thin wall (Level::thinWalls). */
+    uint8_t thinWalls(int x, int y) const { return _thinWalls.empty() ? uint8_t(0) : _thinWalls[index(x, y)]; }
+    /** Whether a wall on the edge of a cell, a thin one or an ice corner's, is in the way into (x, y), going `d`. */
+    bool walledOff(int x, int y, Direction d) const;
     /** The sides of a cell, a bit for each Direction, that light goes through from its middle: one or more beams. */
     uint8_t beams(int x, int y) const { return _beams.empty() ? uint8_t(0) : _beams[index(x, y)]; }
     /** Whether the crystal in that cell has a beam on it. */
@@ -288,8 +292,6 @@ private:
 
     Direction carried(const Mover &mover) const;
     bool playerCanGo(Direction d) const;
-    // Whether an ice corner's wall is on the way into (x, y), going `d`.
-    bool walledOff(int x, int y, Direction d) const;
     bool boulderCanGo(const Mover &boulder, Direction d) const;
     bool creatureCanGo(const Mover &creature, Direction d) const;
     bool shotPasses(int x, int y, Direction d) const;
@@ -342,6 +344,7 @@ private:
     std::vector<Ground> _ground;
     std::vector<uint8_t> _colors;
     std::vector<ThingKind> _items;
+    std::vector<uint8_t> _thinWalls;  // of each cell, if there are any
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<size_t> _goals;

@@ -75,7 +75,7 @@ int stillToDo(const World &world) {
             return 1;
         if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !world.exitOpen()))
             return kFar;
-        if (!isOpenTo(g, turned(d, 2)) || !isOpenTo(world.ground(x - stepX(d), y - stepY(d)), d))
+        if (world.walledOff(x, y, d))
             return kFar;
         if (const Direction way = oneWayDirection(g); way != Direction::kNone && way != d)
             return kFar;

@@ -125,6 +125,13 @@ const TileInfo &info(ThingKind kind) {
     return kThings[size_t(kind)];
 }
 
+const TileInfo &thinWallInfo() {
+    static constexpr TileInfo kInfo = {
+        0, nullptr, "Thin Wall",
+        "Nothing passes from one cell to the other. Click near a side of a cell, or drag along it."};
+    return kInfo;
+}
+
 bool groundFromCode(char code, Ground &out) {
     for (size_t i = 0; i < std::size(kGrounds); ++i)
         if (kGrounds[i].code == code) {

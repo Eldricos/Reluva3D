@@ -41,6 +41,10 @@ its ground.
   gems it takes; with a lever, when its turn is.
 - Running water and beams of light are shown as they are when the level starts.
 - A level has one player: painting another moves it.
+- A [thin wall](rules.md#thin-walls) goes on the side of the cell that's nearest to
+  the mouse. Dragged, it goes on in a straight line; with the rectangle or its
+  outline, it goes around them. While its tile is picked, the right button
+  takes thin walls down. Filling stops at them.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
 
