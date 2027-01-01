@@ -77,7 +77,7 @@ Reach reachable(const Level &level) {
 }
 
 bool isControl(Ground g) {
-    return g == Ground::kSwitch || g == Ground::kPlate || g == Ground::kLever;
+    return g == Ground::kSwitch || g == Ground::kPlate || g == Ground::kLever || g == Ground::kCrystal;
 }
 
 // What a hub belongs to.
@@ -232,9 +232,10 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
                  " golem"}};
             for (const auto &[cells, what] : idle)
                 if (!cells.empty())
-                    add(color + what + ": no switch, plate or lever has its colour.", cells);
+                    add(color + what + ": no switch, plate, lever or crystal has its colour.", cells);
         } else if (controls[size_t(c)] && !worked[size_t(c)]) {
-            add(color + " switch, plate or lever: it works nothing, for want of its colour.", linked(isControl));
+            add(color + " switch, plate, lever or crystal: it works nothing, for want of its colour.",
+                linked(isControl));
         }
         if (teleporters[size_t(c)] == 1)
             add(color + " teleporter: there's no other of its colour to go to.",
@@ -251,6 +252,12 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("There's a lantern, but the level isn't dark.", holding(ThingKind::kLantern));
     if (has(Ground::kThief) && cellsWhere([&](int x, int y) { return isWorn(level.thing(x, y).kind); }).empty())
         add("There's a thief, but nothing to wear that he could take.", grounded(Ground::kThief));
+    const std::vector<Cell> lamps =
+        cellsWhere([&](int x, int y) { return lampDirection(level.ground(x, y)) != Direction::kNone; });
+    if (has(Ground::kCrystal) && lamps.empty())
+        add("There's a crystal, but no lamp to light it.", grounded(Ground::kCrystal));
+    else if (!has(Ground::kCrystal) && !lamps.empty())
+        add("There's a lamp, but no crystal for its light.", lamps);
     if (std::vector<Cell> away = cellsWhere([&](int x, int y) {
             return level.ground(x, y) == Ground::kLever &&
                    std::none_of(kDirections.begin(), kDirections.end(), [&](Direction d) {

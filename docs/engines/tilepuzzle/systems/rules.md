@@ -31,17 +31,17 @@ the next, and is in the new cell from the moment it sets off.
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the level's
-top left to its bottom right, then venom and darts, then the gates, jets and
-traps, then running water, then what water washes away and fire burns, then
-what comes out of burrows. A creature out of a burrow moves in the place of one
-that's gone, or after all the others.
+top left to its bottom right, then venom and darts, then light, then the gates,
+jets and traps, then running water, then what water washes away and fire burns,
+then what comes out of burrows. A creature out of a burrow moves in the place
+of one that's gone, or after all the others.
 
 A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
 nothing else.
 
 ### Ground
 
-| Ground | The player | A boulder, a keg | Creatures | Venom, darts |
+| Ground | The player | A boulder, a keg, a mirror | Creatures | Venom, darts |
 |---|---|---|---|---|
 | Floor, flagstones, stepping stone, goal square | Yes | Yes | Yes | Yes |
 | Walls: stone, brick, idol, torch, cracked | No | No | No | No |
@@ -49,13 +49,13 @@ nothing else.
 | Fake wall | Yes | No | No | No |
 | Secret door | Opens it for good, leaving floor | No | No | No |
 | Invisible wall | No | No | No | No |
-| Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
+| Water | Drowns, without flippers | A boulder makes a stepping stone of it; the others sink | No | Yes |
 | Fire, lit jets | Burns, without fireproof boots | A boulder puts a fire out, leaving floor, but not jets; a keg is lit | No | Yes |
 | Running water | Drowns, without flippers | Stops it | No, and it washes them away, but for statues and golems | Yes |
 | Jets, off | Yes | Yes | Yes | Yes |
 | Mine | Dies | Blows up, and is gone; a keg goes off at once | Blow up, and are gone | Yes |
 | Trap | Held while it's set | Held while it's set | Held while it's set | Yes |
-| Pit | Falls in | A boulder fills it, leaving floor; a keg falls in | No | Yes |
+| Pit | Falls in | A boulder fills it, leaving floor; the others fall in | No | Yes |
 | Crumbling floor | Yes, once | Yes | No | Yes |
 | Sand | Yes | Yes | No | Yes |
 | Ice | Slides on until stopped | Slides on until stopped | No | Yes |
@@ -70,7 +70,7 @@ nothing else.
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Lever | Pulls it | No | No | No |
 | Pipe | Breaks it, which leaves a broken pipe | No | No | No |
-| Broken pipe | No | No | No | No |
+| Broken pipe, lamp, crystal | No | No | No | No |
 | Sign | Yes, and reads it | No | No | No |
 | Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
@@ -92,7 +92,7 @@ nothing else.
   gems, treasures and keys. He takes from everyone who comes by, as often as
   they do.
 - **A pipe** has water running from it in a straight line, until something solid
-  stops it: a wall, a shut gate, a boulder, a keg, a statue or a
+  stops it: a wall, a shut gate, a boulder, a keg, a mirror, a statue or a
   golem. A pit or standing water takes it in. It puts out fires for good, and
   jets for as long as it runs over them. Walking into the pipe from any side
   breaks it for good, as a keg's blast does, and the floor is dry at once. That
@@ -128,19 +128,36 @@ nothing else.
 ### The dark
 
 In a dark level the player sees only what's within two and a half cells, or
-four and a half with a lantern. Torches, fires, lit jets and fuses, blasts and
-an open exit are seen from anywhere with what's close around them, and so are
-the embers of a brazier. Of creatures further off there are only the eyes; a
-golem at rest has none to be seen, nor do boulders.
+four and a half with a lantern. Torches, fires, lit jets and fuses, blasts,
+lamps, their beams, lit crystals and an open exit are seen from anywhere with
+what's close around them, and so are the embers of a brazier. Of creatures
+further off there are only the eyes; a golem at rest has none to be seen, nor
+do boulders.
 
 A brazier lights the whole level for good once the player steps on it. The dark
 changes nothing but what's seen: creatures go about as they do in the light.
 
+### Light
+
+A lamp sends a beam of light the way it points. The beam goes on through
+whatever lets venom through, and through the bars of gates, shut or open. It
+stops at anything that stands in its way, the player too, and harms nobody.
+
+- **A mirror** is pushed like a boulder, and turns a beam once it's at rest. One
+  like `/` sends a beam from the left up, one like `\` down, and each turns
+  beams from the other three sides to match. It doesn't fill water or a pit, and
+  doesn't count on a goal square.
+- **A crystal** works its [link colour](#link-colours) for as long as a beam gets
+  to it, from any side.
+
+Gates let light through so that a crystal can't shut off its own beam, and open
+and shut for ever.
+
 ### Link colours
 
-Gates, burrows, jets, traps, golems, switches, plates, levers and teleporters
-each have one of six colours: red, blue, green, yellow, purple or cyan. They
-work only with what has the same colour.
+Gates, burrows, jets, traps, golems, switches, plates, levers, crystals and
+teleporters each have one of six colours: red, blue, green, yellow, purple or
+cyan. They work only with what has the same colour.
 
 - **A switch** swaps the gates and burrows of its colour, open ones shut and
   shut ones open, lights its jets that are off and turns off the lit, opens its
@@ -148,6 +165,7 @@ work only with what has the same colour.
   sleep, each time the player, a boulder or a creature steps on it.
 - **A plate** does the same for as long as something rests on it. Two held plates
   of a colour are the same as one.
+- **A lit crystal** does the same as a held plate, and counts as one.
 - **Levers** do it for good, once all of their colour are pulled. Each has a
   turn from 1 to 9, and those with the same turn go in any order. Walking into
   a lever pulls it, which isn't a move. Pulled before its turn, it springs back,

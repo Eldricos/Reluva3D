@@ -37,7 +37,7 @@ its ground.
 - A click with the sign tile, on floor or on a sign, asks what the sign says;
   with the level door, which level it leads to; with the gem gate, how many
   gems it takes; with a lever, when its turn is.
-- Running water is shown as it is when the level starts.
+- Running water and beams of light are shown as they are when the level starts.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
@@ -262,12 +262,13 @@ After each change the level is looked over, and its solution is played again:
 - treasures walled off from the player, and a lantern where it isn't dark;
 - a gem gate that takes more gems than can be found before it;
 - doors without a key, keys without a door;
-- gates, jets, traps, shut burrows and golems without a switch, plate or lever
-  of their colour, and the other way round;
+- gates, jets, traps, shut burrows and golems without a switch, plate, lever or
+  crystal of their colour, and the other way round;
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
 - a thief in a level with nothing to wear;
-- a lever that the player can't get to;
+- a crystal without a lamp, a lamp without a crystal, and a lever that the
+  player can't get to;
 - a cracked wall in a level without a powder keg;
 - a sign with nothing to say, and a hint without a sign;
 - things inside a wall;

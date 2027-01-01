@@ -179,6 +179,8 @@ enum class Tile : uint8_t {
     kBoulderPlaced,
     kLever,
     kLeverPulled,
+    kCrystal,
+    kCrystalLit,
     kPipeUp,
     kPipeRight,
     kPipeDown,
@@ -188,6 +190,16 @@ enum class Tile : uint8_t {
     kFlowRight,
     kFlowDown,
     kFlowLeft,
+    kLampUp,
+    kLampRight,
+    kLampDown,
+    kLampLeft,
+    kBeamUp,
+    kBeamRight,
+    kBeamDown,
+    kBeamLeft,
+    kMirrorRising,
+    kMirrorFalling,
     kCount
 };
 

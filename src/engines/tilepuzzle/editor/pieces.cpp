@@ -31,6 +31,8 @@ Ground placed(Ground ground, const Placing &placing) {
         return Ground(int(Ground::kOneWayUp) + int(placed(d, placing)));
     if (const Direction d = pipeDirection(ground); d != Direction::kNone)
         return Ground(int(Ground::kPipeUp) + int(placed(d, placing)));
+    if (const Direction d = lampDirection(ground); d != Direction::kNone)
+        return Ground(int(Ground::kLampUp) + int(placed(d, placing)));
     if (const int corner = iceCorner(ground); corner >= 0)
         return Ground(int(Ground::kIceCornerUpLeft) +
                       (((placing.mirrored ? corner ^ 1 : corner) + placing.quarters) & 3));
@@ -42,6 +44,8 @@ Thing placed(Thing thing, const Placing &placing) {
         thing.kind = ThingKind::kScorpion;
     else if (placing.mirrored && thing.kind == ThingKind::kScorpion)
         thing.kind = ThingKind::kSpider;
+    if (isMirror(thing.kind) && placing.mirrored != ((placing.quarters & 1) != 0))
+        thing = turnedThing(thing);
     thing.facing = placed(thing.facing, placing);
     thing.linkColor = uint8_t((thing.linkColor + placing.colorsOn) % kLinkColors);
     return thing;

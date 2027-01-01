@@ -1068,6 +1068,56 @@ void testPipes() {
     CHECK(keg.ground(1, 1) == Ground::kPipeBroken && keg.status() == Status::kPlaying);
 }
 
+void testBeams() {
+    // A beam goes on to what stops it; a mirror turns it, and a crystal it reaches works its colour.
+    World world(levelOf({"#######", "#]...\\#", "#.@...#", "#.|..c#", "#######"}));
+    CHECK(world.beams(2, 1) == (1 << 1 | 1 << 3) && world.beams(5, 1) == (1 << 2 | 1 << 3));
+    CHECK(world.lit(5, 3) && world.worked(0) && world.gateOpen(2, 3));
+    // The player stands in its way, from the moment they set off.
+    world.tick(kUp);
+    CHECK(!world.lit(5, 3) && !world.worked(0) && (world.happened() & happening::kGates) != 0);
+    hold(world, kUp, kWalkTicks - 1);
+    walk(world, kDown);
+    CHECK(world.lit(5, 3) && world.status() == Status::kPlaying);
+
+    // Pushed into its place, a mirror turns it once it's at rest. Boulders and creatures stop it.
+    World pushed(levelOf({"######", "#]...#", "#@...#", "##.Q.#", "##.@.#", "##.c.#", "######"}));
+    CHECK(pushed.beams(4, 1) != 0);
+    World mirror(levelOf({"#####", "#.c.#", "#...#", "#]..#", "#.Q.#", "#.@.#", "#####"}));
+    hold(mirror, kUp, kWalkTicks - 1);
+    CHECK(mirror.beams(3, 3) == 0 && !mirror.lit(2, 1));
+    mirror.tick(kUp);
+    CHECK(mirror.lit(2, 1) && mirror.movers()[0].kind == ThingKind::kMirrorRising);
+    CHECK(World(levelOf({"#####", "#]Oc#", "#@..#", "#####"})).beams(3, 1) == 0);
+    CHECK(World(levelOf({"#####", "#]Zc#", "#@..#", "#####"})).beams(3, 1) == 0);
+
+    // All four ways a beam can come to each.
+    for (const Direction d : kDirections) {
+        CHECK(reflected(ThingKind::kMirrorRising, d) == turned(d, stepX(d) != 0 ? 3 : 1));
+        CHECK(reflected(ThingKind::kMirrorFalling, d) == turned(d, stepX(d) != 0 ? 1 : 3));
+    }
+
+    // The bars of a gate let it through: one that shuts doesn't cut it off.
+    World gate(levelOf({"######", "#]/.c#", "#@...#", "######"}));
+    hold(gate, kStill, 3);
+    CHECK(gate.lit(4, 1) && !gate.gateOpen(2, 1) && gate.happened() == 0);
+    // A wall, a door and an ice corner's wall don't.
+    CHECK(!World(levelOf({"#####", "#]rc#", "#@..#", "#####"})).lit(3, 1));
+    CHECK(!World(levelOf({"#####", "#]7c#", "#@..#", "#####"})).lit(3, 1));
+    // Its light harms nobody, and mirrors round a square don't hold it for ever.
+    World square(levelOf({"#######", "#.Q.\\.#", "#]....#", "#.\\.Q@#", "#######"}));
+    hold(square, kUp, kWalkTicks);
+    CHECK(square.status() == Status::kPlaying);
+
+    // A mirror is no boulder: it sinks, and doesn't count on a goal square.
+    World sinks(levelOf({"######", "#@Q~.#", "######"}));
+    walk(sinks, kRight);
+    CHECK(sinks.movers()[0].gone && sinks.ground(3, 1) == Ground::kWater);
+    World goal(levelOf({"######", "#@Q0X#", "######"}));
+    walk(goal, kRight);
+    CHECK(goal.goalsLeft() == 1);
+}
+
 void testNoPlayer() {
     World world(levelOf({"###", "#.#", "###"}));
     hold(world, kRight, 50);
@@ -1114,6 +1164,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"thief", [](const auto &) { testThief(); }},
                                             {"levers", [](const auto &) { testLevers(); }},
                                             {"pipes", [](const auto &) { testPipes(); }},
+                                            {"beams", [](const auto &) { testBeams(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

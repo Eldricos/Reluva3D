@@ -196,6 +196,10 @@ public:
     }
     /** The way a pipe's water runs over that cell; kNone for a dry one, and for water that stands. */
     Direction flow(int x, int y) const { return _flow.empty() ? Direction::kNone : _flow[index(x, y)]; }
+    /** The sides of a cell, a bit for each Direction, that light goes through from its middle: one or more beams. */
+    uint8_t beams(int x, int y) const { return _beams.empty() ? uint8_t(0) : _beams[index(x, y)]; }
+    /** Whether the crystal in that cell has a beam on it. */
+    bool lit(int x, int y) const { return ground(x, y) == Ground::kCrystal && beams(x, y) != 0; }
     /** Whether the lever in that cell is pulled. */
     bool pulled(int x, int y) const;
     /** Whether there's a trap in that cell that lets nothing out now. */
@@ -301,7 +305,7 @@ private:
     // The nearest of the two up, right, down or left of a cell; `first` if there's neither.
     Ground nearest(int x, int y, Ground first, Ground second) const;
     void teleportPlayer();
-    // Kegs, too.
+    // Kegs and mirrors, too.
     void moveBoulder(Mover &boulder);
     void boulderArrives(Mover &boulder);
     void light(Mover &keg);
@@ -315,6 +319,7 @@ private:
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void pull(size_t cell);
     void breakPipe(size_t cell);
+    void updateBeams();
     void updateGates();
     void updateGoals();
     void updateFlow();
@@ -333,8 +338,11 @@ private:
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<size_t> _goals;
+    std::vector<size_t> _lamps;
+    std::vector<size_t> _crystals;
     std::vector<size_t> _pipes; // not the broken
     std::vector<Lever> _levers;
+    std::vector<uint8_t> _beams;                           // of each cell, if there are lamps
     std::vector<Direction> _flow;                          // of each cell, if there are pipes
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
     std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at

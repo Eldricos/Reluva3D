@@ -234,6 +234,17 @@ void testArranging() {
     placing.turn();
     CHECK(arranged(corner, placing).ground(0, 0) == Ground::kIceCornerUpRight);
 
+    // Pipes and lamps point another way; a mirror leans the other way either turned or mirrored, not both.
+    Level light(3, 1);
+    light.setGround(0, 0, Ground::kPipeRight);
+    light.setGround(1, 0, Ground::kLampUp);
+    light.setThing(2, 0, {ThingKind::kMirrorRising});
+    const Level lightTurned = arranged(light, placing);
+    CHECK(lightTurned.ground(0, 0) == Ground::kPipeDown && lightTurned.ground(0, 1) == Ground::kLampRight);
+    CHECK(lightTurned.thing(0, 2).kind == ThingKind::kMirrorFalling);
+    placing.mirror();
+    CHECK(arranged(light, placing).thing(0, 2).kind == ThingKind::kMirrorRising);
+
     // However it's put, going the rest of the way round brings it back, and mirroring is as it's seen.
     const Level all = everything();
     for (int quarters = 0; quarters < 4; ++quarters) {
@@ -313,8 +324,8 @@ void testChecks() {
     CHECK(finds(some, "Some gems are walled off", false));
     CHECK(finds(levelOf({"#####", "#@rX#", "#####"}), "Red Door: there's no key", false));
     CHECK(finds(levelOf({"#####", "#@BX#", "#####"}), "Blue Key: there's no door", false));
-    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch, plate or lever", false));
-    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch, plate or lever: it works nothing", false));
+    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch, plate, lever or crystal", false));
+    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch, plate, lever or crystal: it works nothing", false));
     Level colors = levelOf({"######", "#@s|X#", "######"});
     CHECK(checkLevel(colors).empty());
     colors.setGround(3, 1, Ground::kGateShut, 1);
@@ -322,6 +333,9 @@ void testChecks() {
     CHECK(finds(levelOf({"######", "#@O0X#", "#...0#", "######"}), "more goal squares than boulders", true));
     CHECK(finds(levelOf({"#######", "#@.OX##", "#...#0#", "#######"}), "goal squares are walled off", false));
     CHECK(finds(levelOf({"######", "#@q.X#", "######"}), "There's a thief", false));
+    CHECK(finds(levelOf({"#####", "#@|X#", "##c##"}), "There's a crystal, but no lamp", false));
+    CHECK(finds(levelOf({"#####", "#@.X#", "##'##"}), "There's a lamp, but no crystal", false));
+    CHECK(checkLevel(levelOf({"#######", "#]@.|X#", "####c##"})).empty());
     CHECK(finds(levelOf({"#####", "#@|X#", "#####", "##e##"}), "A lever is where the player can't", false));
     CHECK(checkLevel(levelOf({"#####", "#@|X#", "#e###"})).empty());
     CHECK(checkLevel(levelOf({"########", "#@IqO0X#", "#......#", "########"})).empty());
@@ -461,7 +475,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 8 * 4 * 3 + 10 * 2);
+    CHECK(sets == 10 * 4 * 3 + 11 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

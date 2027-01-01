@@ -59,11 +59,16 @@ constexpr TileInfo kGrounds[] = {
     {'T', nullptr, "Trap, Set", "Holds what steps in it, until the switches and plates of its colour open it."},
     {'l', nullptr, "Trap, Open", "Plain floor, until the switches and plates of its colour set it."},
     {'e', nullptr, "Lever", "Pull those of a colour in order to work it. Click it to say when its turn is."},
+    {'c', nullptr, "Crystal", "While a beam of light is on it, works its colour, as a plate does."},
     {'8', nullptr, "Pipe Up", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'6', nullptr, "Pipe Right", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'2', nullptr, "Pipe Down", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'4', nullptr, "Pipe Left", "Water runs from it as far as it can. Walk into the pipe to break it."},
     {'5', nullptr, "Broken Pipe", "Nothing passes. What a pipe leaves once it's broken."},
+    {'\'', nullptr, "Lamp Up", "Sends a beam of light up. Mirrors turn it, and crystals want it."},
+    {']', nullptr, "Lamp Right", "Sends a beam of light right. Mirrors turn it, and crystals want it."},
+    {';', nullptr, "Lamp Down", "Sends a beam of light down. Mirrors turn it, and crystals want it."},
+    {'[', nullptr, "Lamp Left", "Sends a beam of light left. Mirrors turn it, and crystals want it."},
     {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
     {'q', nullptr, "Thief", "Takes all you wear as you pass. Nothing else can pass."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
@@ -88,6 +93,8 @@ constexpr TileInfo kThings[] = {
     {'l', nullptr, "Lantern", "With it, you see further in a dark level."},
     {'O', nullptr, "Boulder", "Push it, one at a time. It can't be pulled."},
     {'K', nullptr, "Powder Keg", "Push it as far as it goes, then once more to light it. Stand back!"},
+    {'/', nullptr, "Mirror", "Turns a beam of light: one from the left goes up. You push it."},
+    {'\\', nullptr, "Mirror", "Turns a beam of light: one from the left goes down. You push it."},
     {0, "spider", "Spider", "Keeps the wall on its left."},
     {0, "scorpion", "Scorpion", "Keeps the wall on its right."},
     {0, "beetle", "Beetle", "Walks straight, and turns back when stopped."},
@@ -141,6 +148,8 @@ bool creatureFromWord(std::string_view word, ThingKind &out) {
 Thing turnedThing(Thing thing) {
     if (isCreature(thing.kind))
         thing.facing = turned(thing.facing, 1);
+    else if (isMirror(thing.kind))
+        thing.kind = thing.kind == ThingKind::kMirrorRising ? ThingKind::kMirrorFalling : ThingKind::kMirrorRising;
     return thing;
 }
 

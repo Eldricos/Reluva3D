@@ -69,6 +69,8 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kExitOpen;
     else if (g == Ground::kLever && world.pulled(x, y))
         tile = Tile::kLeverPulled;
+    else if (world.lit(x, y))
+        tile = Tile::kCrystalLit;
     if (g == Ground::kGemGate) {
         const int left = world.gateGemsLeft(x, y);
         art.draw(out, left > 0 ? Tile::kGemGateShut : Tile::kGemGateOpen, px, py);
@@ -90,10 +92,17 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         art.draw(out, tile, px, py);
 }
 
-// What's over the ground in a cell, and under what moves: running water.
+// What's over the ground in a cell, and under what moves: running water and light.
 void drawFlow(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
     if (const Direction way = world.flow(x, y); way != Direction::kNone)
         art.drawRolling(out, Tile::kFlowUp, way, clock / 2 % kTileSize, px, py);
+}
+void drawBeams(Surface &out, const Art &art, const World &world, int x, int y, int px, int py) {
+    if (isWall(world.ground(x, y)))
+        return;
+    for (const Direction side : kDirections)
+        if ((world.beams(x, y) >> int(side) & 1) != 0)
+            art.draw(out, Tile(int(Tile::kBeamUp) + int(side)), px, py);
 }
 
 Tile playerTile(const Mover &p) {
@@ -144,6 +153,7 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
             art.draw(out, Tile::kTreasure2, px, py);
         else if (item != ThingKind::kNone)
             art.drawThing(out, {item, Direction::kNone}, px, py);
+        drawBeams(out, art, world, x, y, px, py);
     });
     const auto drawMover = [&](const Mover &m, Tile tile) {
         const Point at = placeOf(m);
@@ -198,6 +208,10 @@ int lightOf(const World &world, int x, int y) {
         return 28;
     if (world.burning(x, y))
         return 24;
+    if (lampDirection(g) != Direction::kNone || world.lit(x, y))
+        return 20;
+    if (world.beams(x, y) != 0)
+        return 14;
     if (g == Ground::kExit && world.exitOpen())
         return 20;
     return g == Ground::kBrazier ? 10 : 0; // its embers
@@ -384,10 +398,11 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
 
 namespace {
 
-bool hasPipe(const Level &level) {
+bool hasWaterOrLight(const Level &level) {
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x)
-            if (pipeDirection(level.ground(x, y)) != Direction::kNone)
+            if (const Ground g = level.ground(x, y);
+                pipeDirection(g) != Direction::kNone || lampDirection(g) != Direction::kNone)
                 return true;
     return false;
 }
@@ -395,8 +410,8 @@ bool hasPipe(const Level &level) {
 } // namespace
 
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
-    std::optional<World> start; // for where its water runs
-    if (hasPipe(level))
+    std::optional<World> start; // for where its water runs and its light goes
+    if (hasWaterOrLight(level))
         start.emplace(level);
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
@@ -406,6 +421,7 @@ void drawLevel(Surface &out, const Art &art, const Level &level, const View &vie
             drawSmallNumber(out, level.leverTurn(x, y), px + kTileSize / 2, py + kTurnY, ega::kWhite);
         if (start) {
             drawFlow(out, art, *start, x, y, px, py, 0);
+            drawBeams(out, art, *start, x, y, px, py);
         }
         const Thing t = level.thing(x, y);
         if (t.kind == ThingKind::kBoulder && level.ground(x, y) == Ground::kGoal)

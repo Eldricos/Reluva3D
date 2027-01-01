@@ -47,7 +47,7 @@ inside `sounds/` aren't heard.
 | `key` | A key, a lantern or something to wear is picked up |
 | `thief` | The thief takes what the player wears |
 | `door` | A door opens, secret or not |
-| `gates` | A switch, a plate or a lever changes the gates, jets or traps, or a gem gate opens |
+| `gates` | A switch, a plate, a lever or a crystal changes the gates, jets or traps, or a gem gate opens |
 | `snap` | A trap catches something, or levers spring back |
 | `exit` | The exit opens |
 | `teleport` | Something is teleported |

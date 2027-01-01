@@ -85,11 +85,16 @@ enum class Ground : uint8_t {
     kTrapSet,
     kTrapOpen,
     kLever,
+    kCrystal,
     kPipeUp, // named for where its water goes
     kPipeRight,
     kPipeDown,
     kPipeLeft,
     kPipeBroken,
+    kLampUp,
+    kLampRight,
+    kLampDown,
+    kLampLeft,
     kSign,
     kThief,
     kExit,
@@ -114,6 +119,8 @@ enum class ThingKind : uint8_t {
     kLantern,
     kBoulder,
     kKeg,
+    kMirrorRising,  // like /
+    kMirrorFalling, // like \ .
     kSpider,
     kScorpion,
     kBeetle,
@@ -184,17 +191,26 @@ constexpr bool isItem(ThingKind kind) {
 constexpr bool isWorn(ThingKind kind) {
     return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kLantern;
 }
-/** Whether the player pushes it: boulders, and kegs, which go where a boulder can. */
+/** Whether it turns a beam of light. */
+constexpr bool isMirror(ThingKind kind) {
+    return kind == ThingKind::kMirrorRising || kind == ThingKind::kMirrorFalling;
+}
+/** The way a beam going `d` leaves a mirror. */
+constexpr Direction reflected(ThingKind mirror, Direction d) {
+    const bool isAcross = stepX(d) != 0;
+    return turned(d, isAcross == (mirror == ThingKind::kMirrorFalling) ? 1 : 3);
+}
+/** Whether the player pushes it: boulders, and kegs and mirrors, which go where a boulder can. */
 constexpr bool isPushed(ThingKind kind) {
-    return kind == ThingKind::kBoulder || kind == ThingKind::kKeg;
+    return kind >= ThingKind::kBoulder && kind <= ThingKind::kMirrorFalling;
 }
 /**
- * The walls, whatever they look like, and what's built into them: levers and pipes. A secret door
+ * The walls, whatever they look like, and what's built into them: levers, crystals, pipes and lamps. A secret door
  * is one until it's opened, a fake wall isn't.
  */
 constexpr bool isWall(Ground ground) {
     return (ground >= Ground::kWall && ground <= Ground::kInvisibleWall) ||
-           (ground >= Ground::kLever && ground <= Ground::kPipeBroken);
+           (ground >= Ground::kLever && ground <= Ground::kLampLeft);
 }
 /** Whether it's drawn as something else in the game: only the editor shows it for what it is. */
 constexpr bool isHidden(Ground ground) {
@@ -244,6 +260,11 @@ constexpr Direction pipeDirection(Ground ground) {
     return ground >= Ground::kPipeUp && ground <= Ground::kPipeLeft ? Direction(int(ground) - int(Ground::kPipeUp))
                                                                     : Direction::kNone;
 }
+/** The way a lamp's beam goes; kNone for other ground. */
+constexpr Direction lampDirection(Ground ground) {
+    return ground >= Ground::kLampUp && ground <= Ground::kLampLeft ? Direction(int(ground) - int(Ground::kLampUp))
+                                                                    : Direction::kNone;
+}
 /** Whether it's a hole in the wall for creatures. */
 constexpr bool isBurrow(Ground ground) {
     return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
@@ -271,7 +292,7 @@ constexpr bool hasText(Ground ground) {
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kLever;
+    return ground >= Ground::kGateShut && ground <= Ground::kCrystal;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;
@@ -286,7 +307,7 @@ constexpr int keyColor(ThingKind kind) {
     return kind >= ThingKind::kKeyRed && kind <= ThingKind::kKeyYellow ? int(kind) - int(ThingKind::kKeyRed) : -1;
 }
 ///@}
-/** The thing facing the next way clockwise, if it faces one. */
+/** The thing facing the next way clockwise, if it faces one; a mirror, across the other way. */
 Thing turnedThing(Thing thing);
 /** The thing as it's first placed: creatures facing right. */
 Thing defaultThing(ThingKind kind);

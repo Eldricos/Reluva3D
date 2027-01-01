@@ -59,8 +59,12 @@ World::World(const Level &level)
                 _plates.push_back(i);
             if (_ground[i] == Ground::kGoal)
                 _goals.push_back(i);
+            if (_ground[i] == Ground::kCrystal)
+                _crystals.push_back(i);
             if (_ground[i] == Ground::kLever)
                 _levers.push_back({i, level.leverTurn(x, y)});
+            if (lampDirection(_ground[i]) != Direction::kNone)
+                _lamps.push_back(i);
             if (pipeDirection(_ground[i]) != Direction::kNone)
                 _pipes.push_back(i);
             int toX = 0;
@@ -91,9 +95,12 @@ World::World(const Level &level)
         }
     if (_dark)
         _seen.resize(_ground.size());
+    if (!_lamps.empty())
+        _beams.resize(_ground.size());
     if (!_pipes.empty())
         _flow.resize(_ground.size(), Direction::kNone);
     look();
+    updateBeams();
     updateGates();
     updateGoals();
     updateFlow();
@@ -318,6 +325,7 @@ void World::tick(Direction held) {
     }
     if (_status == Status::kPlaying)
         moveShots();
+    updateBeams();
     updateGates();
     updateGoals();
     updateFlow();
@@ -725,6 +733,33 @@ void World::moveShots() {
     std::erase_if(_shots, [](const Mover &v) { return v.gone; });
 }
 
+// A gate's bars let light through, shut or not: so no crystal can cut off its own beam.
+void World::updateBeams() {
+    std::fill(_beams.begin(), _beams.end(), uint8_t(0));
+    const auto side = [](Direction d) { return uint8_t(1 << int(d)); };
+    for (const size_t lamp : _lamps) {
+        Direction d = lampDirection(_ground[lamp]);
+        int x = int(lamp % size_t(_width));
+        int y = int(lamp / size_t(_width));
+        // It can't go round for ever: a beam goes back the way it came, and would have to come from there as well.
+        while (inside(x + stepX(d), y + stepY(d)) && !walledOff(x + stepX(d), y + stepY(d), d)) {
+            _beams[index(x, y)] |= side(d);
+            x += stepX(d);
+            y += stepY(d);
+            const Ground g = ground(x, y);
+            const Mover *m = occupant(x, y);
+            const bool isTurned = m && isMirror(m->kind) && m->left == 0;
+            const bool passes = !playerAt(x, y) && (!m || isTurned) && (isGate(g) || isClear(x, y, d));
+            if (passes || g == Ground::kCrystal)
+                _beams[index(x, y)] |= side(turned(d, 2));
+            if (!passes)
+                break;
+            if (isTurned)
+                d = reflected(m->kind, d);
+        }
+    }
+}
+
 // Water runs on until something solid stops it, or a pit or other water takes it in.
 void World::updateFlow() {
     std::fill(_flow.begin(), _flow.end(), Direction::kNone);
@@ -765,6 +800,9 @@ void World::updateGates() {
     uint8_t held = 0;
     for (const size_t i : _plates)
         if (pressed(int(i % size_t(_width)), int(i / size_t(_width))))
+            held |= uint8_t(1 << _colors[i]);
+    for (const size_t i : _crystals)
+        if (!_beams.empty() && _beams[i] != 0)
             held |= uint8_t(1 << _colors[i]);
     const uint8_t swapped = _toggled ^ held ^ _levered ^ _opened;
     if (_swapped == swapped)
@@ -850,9 +888,9 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_goals) + bytes(_pipes) + bytes(_levers) + bytes(_flow) + bytes(_teleports) + bytes(_gemGates) +
-           bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) +
-           _seen.size() / 8;
+           bytes(_goals) + bytes(_lamps) + bytes(_crystals) + bytes(_pipes) + bytes(_levers) + bytes(_beams) +
+           bytes(_flow) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) +
+           bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

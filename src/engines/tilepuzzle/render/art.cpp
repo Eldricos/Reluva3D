@@ -229,14 +229,22 @@ Art::Art() {
     const TilePixels lever = read(pic::kLever);
     set(Tile::kLever, lever);
     set(Tile::kLeverPulled, mirrored(lever));
+    set(Tile::kCrystal, readHalf(pic::kCrystalHalf));
+    set(Tile::kCrystalLit, readHalf(pic::kCrystalLitHalf));
     set(Tile::kPipeBroken, read(pic::kPipeBroken));
-    for (const auto &[first, half] : {std::pair(Tile::kPipeUp, pic::kPipeUpHalf), {Tile::kFlowUp, pic::kFlowUpHalf}}) {
+    for (const auto &[first, half] : {std::pair(Tile::kPipeUp, pic::kPipeUpHalf),
+                                      {Tile::kFlowUp, pic::kFlowUpHalf},
+                                      {Tile::kLampUp, pic::kLampUpHalf},
+                                      {Tile::kBeamUp, pic::kBeamUpHalf}}) {
         TilePixels turning = readHalf(half);
         for (int d = 0; d < 4; ++d) {
             set(Tile(int(first) + d), turning);
             turning = rotated(turning);
         }
     }
+    const TilePixels mirror = read(pic::kMirrorRising);
+    set(Tile::kMirrorRising, mirror);
+    set(Tile::kMirrorFalling, mirrored(mirror));
     set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
     set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
     set(Tile::kGem1, read(pic::kGem1));
@@ -346,6 +354,7 @@ Art::Art() {
     outline(Tile::kGolemUp, Tile::kGolemRestLeft);
     outline(Tile::kSnakeUp, Tile::kDartLeft);
     outline(Tile::kBoulderPlaced, Tile::kBoulderPlaced);
+    outline(Tile::kMirrorRising, Tile::kMirrorFalling);
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
@@ -473,6 +482,10 @@ Tile Art::thingTile(Thing thing) {
         return Tile::kBoulder;
     case ThingKind::kKeg:
         return Tile::kKeg;
+    case ThingKind::kMirrorRising:
+        return Tile::kMirrorRising;
+    case ThingKind::kMirrorFalling:
+        return Tile::kMirrorFalling;
     case ThingKind::kSpider:
         return Tile::kSpider1;
     case ThingKind::kScorpion:
@@ -547,11 +560,16 @@ Tile Art::groundTile(Ground ground) {
         Tile::kTrapSet,
         Tile::kTrapOpen,
         Tile::kLever,
+        Tile::kCrystal,
         Tile::kPipeUp,
         Tile::kPipeRight,
         Tile::kPipeDown,
         Tile::kPipeLeft,
         Tile::kPipeBroken,
+        Tile::kLampUp,
+        Tile::kLampRight,
+        Tile::kLampDown,
+        Tile::kLampLeft,
         Tile::kSign,
         Tile::kThief,
         Tile::kExitShut,
