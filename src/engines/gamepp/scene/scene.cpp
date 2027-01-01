@@ -95,6 +95,18 @@ std::vector<Animation::Turn> turnsAt(const Animation &animation, float frame) {
 
 } // namespace
 
+std::array<std::array<float, 2>, 4> spriteCorners(float width, float height, int32_t angle) {
+    const float s = sineOf(angle);
+    const float c = cosineOf(angle);
+    std::array<std::array<float, 2>, 4> out{};
+    for (size_t i = 0; i < out.size(); ++i) {
+        const float x = (i % 2 ? 0.5f : -0.5f) * width;
+        const float y = (i / 2 ? -0.5f : 0.5f) * height;
+        out[i] = {x * c - y * s, x * s + y * c};
+    }
+    return out;
+}
+
 Model::Vec3 Placed::turned(const Model::Vec3 &v) const {
     Model::Vec3 out{};
     for (size_t r = 0; r < 3; ++r)
@@ -150,18 +162,13 @@ struct Scene::Shown {
     }
 
     void addSprite(const SceneVertex &at, const ShapeLines::Sprite &sprite) {
-        const float s = sineOf(sprite.angle);
-        const float c = cosineOf(sprite.angle);
+        const auto corners = spriteCorners(sprite.width, sprite.height, sprite.angle);
         std::array<SceneVertex, 4> square;
         for (size_t i = 0; i < square.size(); ++i) {
-            const float u = i % 2 ? 1 : 0;
-            const float v = i / 2 ? 1 : 0;
-            const float x = (u - 0.5f) * sprite.width;
-            const float y = (0.5f - v) * sprite.height;
             square[i] = at;
-            square[i].uv = {u, v};
-            square[i].place[0] += x * c - y * s;
-            square[i].place[1] += x * s + y * c;
+            square[i].uv = {i % 2 ? 1.0f : 0.0f, i / 2 ? 1.0f : 0.0f};
+            square[i].place[0] += corners[i][0];
+            square[i].place[1] += corners[i][1];
         }
         addSquare(square);
     }
@@ -670,6 +677,11 @@ static void cutFurther(std::vector<SceneVertex> &vertices, float furthest) {
             out.insert(out.end(), {kept[0], kept[k - 1], kept[k]});
     }
     vertices = std::move(out);
+}
+
+void Scene::clearDrawn() {
+    for (auto &[number, stage] : _stages)
+        stage.drawn.clear();
 }
 
 std::vector<SceneView> Scene::views() const {

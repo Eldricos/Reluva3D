@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/commands/landscape.h"
 #include "engines/gamepp/commands/models.h"
+#include "engines/gamepp/commands/particles.h"
 #include "engines/gamepp/commands/pictures.h"
 #include "engines/gamepp/commands/radar.h"
 #include "engines/gamepp/commands/session.h"
@@ -81,6 +82,7 @@ private:
     std::unique_ptr<UnitCommands> _units;
     std::unique_ptr<RadarCommands> _radar;
     std::unique_ptr<ShadowCommands> _shadows;
+    std::unique_ptr<ParticleCommands> _particles;
     std::unique_ptr<SoundCommands> _sounds;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<uint32_t, 2> _point{};

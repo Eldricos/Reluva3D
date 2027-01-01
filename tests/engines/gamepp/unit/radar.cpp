@@ -67,6 +67,10 @@ void testDrawn(const std::filesystem::path &) {
     Radar radar(units);
     start(units, radar);
     std::vector<SceneBatch> &drawn = scene.stage(kStage).drawn;
+    const auto draw = [&] {
+        scene.clearDrawn();
+        radar.draw(scene, nullptr);
+    };
     Radar::Dot dot;
     dot.place = {500, 0, 500};
     dot.colour = {0, 0, 1, 1};
@@ -76,7 +80,7 @@ void testDrawn(const std::filesystem::path &) {
     dot.place = {2000, 0, 500}; // off it
     radar.add(dot);
     radar.process({.centre = {500, 0, 500}, .depth = 5, .shown = true});
-    radar.draw(scene, nullptr);
+    draw();
     CHECK(drawn.size() == 1 && drawn[0].vertices.size() == 6);
     CHECK(near(drawn[0].vertices[0].place[0], 65) && near(drawn[0].vertices[5].place[0], 75) &&
           near(drawn[0].vertices[0].place[2], 5) && drawn[0].vertices[0].colour[2] == 1);
@@ -89,14 +93,14 @@ void testDrawn(const std::filesystem::path &) {
     radar.show(true);
     radar.showUnknown(true);
     radar.look({500, 0, 500}, 1);
-    radar.draw(scene, nullptr);
+    draw();
     CHECK(drawn.size() == 3 && drawn[0].texture == "land.bmp" && near(drawn[0].vertices[0].place[2], -5));
     CHECK(drawn[2].vertices.size() == 6 && drawn[2].vertices[0].colour[0] == 1);
     // Nothing has been seen yet.
     CHECK(drawn[1].picture && drawn[1].picture->pixel(1, 1)[3] == 255);
     CHECK(near(drawn[1].vertices[5].uv[0], 4.0f / 128));
     const auto before = drawn[1].picture;
-    radar.draw(scene, nullptr);
+    draw();
     CHECK(drawn[1].picture == before);
 
     // What the camera sees: from above the middle, looking along z.
@@ -117,7 +121,7 @@ void testDrawn(const std::filesystem::path &) {
     CHECK(near(back[0], 3200) && near(back[1], 1200) && near(back[2], -1000));
     radar.setCamera(kLand, "a2_cone.bmp");
     radar.showCamera(true);
-    radar.draw(scene, nullptr);
+    draw();
     CHECK(drawn.size() == 4 && drawn[2].vertices.size() == 33);
     CHECK(near(drawn[2].vertices[0].place[0], 70) && near(drawn[2].vertices[0].place[1], 1650));
     CHECK(near(drawn[2].vertices[1].place[0], 50) && near(drawn[2].vertices[1].place[1], 1610));
@@ -126,7 +130,7 @@ void testDrawn(const std::filesystem::path &) {
     CHECK(views.size() == 1 && views[0].batches.size() == 4 && views[0].batches[3].brightAsAlpha);
 
     radar.process({.shown = false});
-    radar.draw(scene, nullptr);
+    draw();
     CHECK(drawn.empty());
 }
 

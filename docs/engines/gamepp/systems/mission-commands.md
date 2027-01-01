@@ -17,8 +17,8 @@ task: 138 with those they inherit from. Their scripts have:
 
 | | In the scripts | Done | Not done | Of those, ran by the second task |
 |---|---|---|---|---|
-| Commands | 408 | 314 | 94 | 27 |
-| Operators | 271 | 257 | 14 | 9 |
+| Commands | 408 | 325 | 83 | 18 |
+| Operators | 271 | 260 | 11 | 7 |
 
 "Done" is that Reluva has something for it, for the front end's use of it:
 some of what a mission asks of the same command may be missing
@@ -31,7 +31,6 @@ bold. "None" is one the program has no function for, which does nothing.
 
 | Library | How many | Commands |
 |---|---|---|
-| `0x1ca` Focom Emitter | 11 | **0xa** 0x582150, **0x14** 0x5822d0, **0x32** 0x582500, **0x3c** 0x582860, **0x46** 0x582bf0, **0x4b** 0x582e60, **0x50** 0x5830e0, **0x55** 0x583340, **0x5a** 0x5834c0, 0x64 0x583690, 0x69 0x583990 |
 | `0x21f` RE3DObjectInstance | 3 | 0xa000f 0x637420, 0x140001 0x638460, 0x14002d 0x638d50 |
 | `0x220` RE3DObject | 8 | **0x5000a** 0x62a950, **0xa0000** 0x62ae20, **0xc0000** 0x62bc90, **0xc000a** 0x62bd40, **0xd0000** 0x62cc90, **0xd000a** 0x62cd40, **0xe0000** 0x62de00, **0xe000a** 0x62deb0 |
 | `0x221` RE3DObject2D | 1 | 0xf001e 0x622970 |
@@ -58,7 +57,7 @@ bold. "None" is one the program has no function for, which does nothing.
 | `0x186` Point | 1 | **0x65** 0x60c490 |
 | `0x1ab` TemplateFlag | 1 | **0x115** 0x5e77d0 |
 | `0x1bc` Sky | 7 | **0x10a** 0x5f1bf0, 0x10e 0x5f20e0, **0x10f** 0x5f2470, **0x114** 0x5f25a0, 0x119 0x5f2360, **0x11a** 0x5f23e0, 0x11b none |
-| `0x1ca` Focom Emitter | 4 | **0x10a** 0x580cd0, 0x110 0x580e70, **0x114** 0x581450, 0x11e 0x5820b0 |
+| `0x1ca` Focom Emitter | 1 | 0x110 0x580e70 |
 
 ## In Reluva
 

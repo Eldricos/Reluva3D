@@ -261,6 +261,9 @@ public:
     /** Takes away the rest, but for the flat and other objects of an instance that's kept. */
     void keepOnly(Kept kept);
 
+    /** Takes away what the stages draw besides instances, for it to be put there anew. */
+    void clearDrawn();
+
     /** Everything to draw now, the furthest stage first. */
     std::vector<SceneView> views() const;
 

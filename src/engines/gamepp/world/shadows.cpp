@@ -63,7 +63,6 @@ void Shadows::draw(Scene &scene, const HeightMap *ground) {
         return;
     _drawn = true;
     std::vector<SceneBatch> &drawn = scene.stage(_stage).drawn;
-    drawn.clear();
     if (!ground)
         return;
     const Model::Vec3 camera = scene.cameraOf(_stage).place;

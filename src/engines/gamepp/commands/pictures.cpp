@@ -61,7 +61,8 @@ std::vector<std::array<float, 2>> cornersOf(const TextRect &r, uint32_t angle) {
 
 } // namespace
 
-PictureCommands::PictureCommands(ScriptMachine &machine, Scene &scene) : _machine(machine), _scene(scene) {
+PictureCommands::PictureCommands(ScriptMachine &machine, Scene &scene)
+    : _machine(machine), _scene(scene), _held(machine) {
     addStages();
     addLights();
     addMaterials();
@@ -348,30 +349,14 @@ void PictureCommands::addInstances() {
     change(0x14001e, [](ScriptCall &c, Scene::Instance &i) { i.fade = c.number(kPart); });
 }
 
-void PictureCommands::collect(uint32_t type, std::set<uint32_t> &out, uint32_t at) {
-    const uint32_t each = wordsOf(type);
-    for (const ScriptObject *o : _machine.objects()) {
-        const auto [it, first] = _slots.try_emplace({o->is, type});
-        if (first)
-            it->second = o->is->slotsOf(type);
-        for (const ScriptSlot &s : it->second) {
-            const bool many = s.kind == kArray || s.kind == kStructureArray;
-            const uint32_t from = s.offset + (many ? 1 : 0);
-            const uint32_t count = many ? o->data[s.offset] : 1;
-            for (uint32_t i = from; i - from < size_t(count) * each && i + at < o->data.size(); i += each)
-                out.insert(o->data[i + at]);
-        }
-    }
-}
-
 void PictureCommands::clearUnused() {
     Scene::Kept kept;
-    collect(kInstance, kept.instances);
-    collect(kLand, kept.instances);
-    collect(kSky, kept.instances, kSkyInstance);
-    collect(kLight, kept.lights);
-    collect(kFlat, kept.flats);
-    collect(kObject, kept.objects);
+    _held.collect(kInstance, kept.instances);
+    _held.collect(kLand, kept.instances);
+    _held.collect(kSky, kept.instances, kSkyInstance);
+    _held.collect(kLight, kept.lights);
+    _held.collect(kFlat, kept.flats);
+    _held.collect(kObject, kept.objects);
     _scene.keepOnly(std::move(kept));
 }
 

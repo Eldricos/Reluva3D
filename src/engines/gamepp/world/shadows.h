@@ -30,12 +30,12 @@ public:
         std::array<float, 2> most{};
     };
 
-    /** @param stage What they're drawn in, instead of anything else that's drawn there by itself. */
+    /** @param stage What they're drawn in. */
     void start(int32_t stage) { _stage = stage; }
     void setPicture(uint32_t number, const std::string &name);
     /** One more; the first since a picture was drawn puts away those before it. */
     void add(const Shadow &shadow);
-    /** @param ground What they lie on; nullptr draws none. */
+    /** Adds them to what their stage draws. @param ground What they lie on; nullptr draws none. */
     void draw(Scene &scene, const HeightMap *ground);
 
 private:

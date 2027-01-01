@@ -3,13 +3,12 @@
 
 #pragma once
 
+#include "engines/gamepp/commands/held.h"
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
 
 #include <cstdint>
-#include <map>
-#include <set>
-#include <vector>
+#include <string>
 
 namespace reluva::gamepp {
 
@@ -36,11 +35,10 @@ private:
     static void give(ScriptCall &call, size_t word, uint32_t number) { *call.at(word) = number; }
     std::string fileOf(uint32_t resource) const;
     std::string pathOf(uint32_t resource) const;
-    void collect(uint32_t type, std::set<uint32_t> &out, uint32_t at = 0);
 
     ScriptMachine &_machine;
     Scene &_scene;
-    std::map<std::pair<const ScriptTemplate *, uint32_t>, std::vector<ScriptSlot>> _slots; ///< By type.
+    HeldNumbers _held;
 };
 
 } // namespace reluva::gamepp

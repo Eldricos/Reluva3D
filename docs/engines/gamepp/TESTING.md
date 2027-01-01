@@ -18,6 +18,7 @@ files):
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
+| `gamepp.unit.particles` | Particles: how many come and where, how they move and go from stage to stage, what's drawn of them, and the scripts' commands |
 | `gamepp.unit.radar` | The radar: where places are on it, its layers, its units, and points between two stages |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 | `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |

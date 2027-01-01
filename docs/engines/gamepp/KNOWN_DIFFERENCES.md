@@ -16,8 +16,7 @@ None yet.
 - **No mission can be played to its end.** The menus run; a campaign, a
   tutorial, a single mission or a skirmish starts, its units land and
   walk as the original's do, its orders and radar are shown, and its
-  speakers are seen and heard. There are no flames, smoke or
-  shots. What's to come, and in what order, is in [PLAN.md](PLAN.md).
+  speakers are seen and heard. Nobody shoots yet. What's to come, and in what order, is in [PLAN.md](PLAN.md).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
 - **There's no music**, and the opening movies aren't shown.

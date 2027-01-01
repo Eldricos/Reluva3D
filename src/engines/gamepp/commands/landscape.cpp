@@ -22,9 +22,6 @@ constexpr uint32_t kHeightMap = 0x32a;
 constexpr uint32_t kGradeMap = 0x32b;
 constexpr uint32_t kWays = 0x348;
 
-// Where an operator's first value is: after what it's for, and itself.
-constexpr size_t kGiven = 4;
-
 // A Sky's words. Each of its numbers is there as set, now and before.
 enum : size_t { kAcross = 0, kAlong = 3, kLow = 9, kHigh = 12, kSkyStage = 15 };
 constexpr size_t kChanging = kSkyStage;

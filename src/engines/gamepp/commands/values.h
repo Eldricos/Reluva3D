@@ -12,6 +12,8 @@ namespace reluva::gamepp {
 
 /** The words of a command's part. */
 constexpr size_t kPart = 3;
+/** The word of an operator's first part after itself, of those before it there being one. */
+constexpr size_t kGiven = 4;
 
 /** A Color as a colour of the scene; its red, green and blue go to 127 (0x8703f0 is white). */
 SceneColour colourOf(uint32_t packed);

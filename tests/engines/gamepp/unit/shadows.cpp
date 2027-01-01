@@ -53,6 +53,7 @@ struct Made {
         shadows.setPicture(1, "sb_round.bmp");
     }
     const std::vector<SceneBatch> &draw() {
+        scene.clearDrawn();
         shadows.draw(scene, &ground);
         return scene.stage(kStage).drawn;
     }
@@ -99,6 +100,7 @@ void testLasts(const std::filesystem::path &) {
     CHECK(made.draw()[0].vertices.size() == 24 && made.draw()[0].vertices.size() == 24);
     made.shadows.add(under({500, 10, 500}));
     CHECK(made.draw()[0].vertices.size() == 12);
+    made.scene.clearDrawn();
     made.shadows.draw(made.scene, nullptr);
     CHECK(made.scene.stage(kStage).drawn.empty());
     // Without a stage, or for a picture there isn't, nothing.

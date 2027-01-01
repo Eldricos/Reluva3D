@@ -60,7 +60,7 @@ It's passed, so A goes on:
 |---|---|
 | The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, without its music ([systems/scene.md](systems/scene.md#sources-and-checks)) |
 | Every script read | All 162,970 lines, with nothing unexplained; what's left are numbers of the files' own that don't change what a line does ([formats/code-bin.md](formats/code-bin.md#open-questions)) |
-| The first mission's commands | 679 commands and operators, 571 done; the other 108 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
+| The first mission's commands | 679 commands and operators, 585 done; the other 94 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
 
 ## Phases
 

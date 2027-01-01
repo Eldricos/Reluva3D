@@ -246,7 +246,6 @@ void Radar::draw(Scene &scene, const HeightMap *ground) {
     if (!_started)
         return;
     std::vector<SceneBatch> &drawn = scene.stage(_settings.stage).drawn;
-    drawn.clear();
     if (!_view.shown)
         return;
     if (_shown) {
