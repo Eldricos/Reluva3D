@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/mixer.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
@@ -31,8 +32,11 @@ public:
      * @param saveDir Where what the program writes goes, read back from
      *        first; the game's folder is left as it is. Empty, and the
      *        program can't write.
+     * @param movieSound Where the movies' sound goes, which has to outlive
+     *        this; null, and they're silent.
      */
-    GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb = 512);
+    GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *movieSound = nullptr,
+                uint32_t memoryMb = 512);
 
     /** Reads and loads the libraries, then the program, from the game's folder. */
     Error load();
@@ -54,6 +58,7 @@ private:
     std::filesystem::path _dir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
+    std::unique_ptr<audio::Mixer> _unheard; // for the movies, without one of the host's
     std::unique_ptr<x86::MediaLibraries> _media;
     std::vector<const x86::Win32Process::Module *> _libraries;
     const x86::Win32Process::Module *_exe = nullptr;

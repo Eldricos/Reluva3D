@@ -1,9 +1,10 @@
-settings: 223a1f1653f3a6fc | stopped at frame 300
-settings/shots/frame_00300.tga: f63796def3a56617
-settings/sound.wav: 143e183edcacaaf4
-saved: 261f590e1cffc6bc | stopped at frame 300
-saved/shots/frame_00300.tga: a1a0d275634b64b5
-saved/sound.wav: cf5de1d6fb1057ab
-quit: 86174ad92ccc456e | the program exited with 0 after 372 frames
+settings: 156cb76a1a980c56 | stopped at frame 365
+settings/shots/frame_00365.tga: f63796def3a56617
+settings/sound.wav: 0b0aa6b5a9f0e9e4
+saved: a76ccc95e8cca931 | stopped at frame 365
+saved/shots/frame_00365.tga: a1a0d275634b64b5
+saved/sound.wav: 1479c60132222ed0
+quit: 7b21e7056517f310 | the program exited with 0 after 437 frames
 quit/shots/frame_00200.tga: 482289524b8a28bb
-quit/sound.wav: af874379ddfc8e99
+quit/shots/frame_00400.tga: 15ce984e7bb1e112
+quit/sound.wav: b5ab1dfb0cb5dc92

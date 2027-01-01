@@ -60,7 +60,7 @@ std::string withoutDir(std::string text, const std::filesystem::path &dir) {
 
 void process(const std::filesystem::path &dir, const std::filesystem::path &saves, test::Record &rec) {
     writeText(dir / "kept.txt", "as it was");
-    GameProcess game(dir, saves, 32);
+    GameProcess game(dir, saves, nullptr, 32);
     x86::Win32Process &p = game.process();
     x86::Cpu &cpu = game.cpu();
     const auto call = [&](const char *name, const std::vector<uint32_t> &args) {

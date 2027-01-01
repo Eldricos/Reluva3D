@@ -21,9 +21,9 @@ either: import the game from its CDs.
 ## Where it stands
 
 It starts, and plays from its title screen through the prologue to the
-first conversation, its text right, with its music, voices and effects,
-by the mouse. What comes after hasn't been tried: the battles above all. No
-movie is played yet. Reluva runs the game's own program in its
+first conversation, its text right, with its movies, music, voices
+and effects, by the mouse. What comes after hasn't been tried: the battles
+above all. Reluva runs the game's own program in its
 x86 emulator ([running.md](systems/running.md)). What comes next is in
 [PLAN.md](PLAN.md).
 

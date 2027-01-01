@@ -1,0 +1,11 @@
+opening: 1f9d1649ff4ae32e | stopped at frame 3200
+opening/shots/frame_00400.tga: e761c457269a0b74
+opening/shots/frame_00800.tga: 2c4e4bb48daf859d
+opening/shots/frame_01200.tga: e6d5748ecd75d952
+opening/shots/frame_01600.tga: 097f9f83240a8c34
+opening/shots/frame_02000.tga: 5ad6e4dc721256ec
+opening/shots/frame_02400.tga: 16d898f35aec27fb
+opening/shots/frame_02800.tga: 0c15272275dd3425
+opening/shots/frame_03200.tga: 61560613c24ea63a
+opening/written/save/ga00.sav: 58aa01bf393d5ae0
+opening/sound.wav: 0b9155ca6a825b5f

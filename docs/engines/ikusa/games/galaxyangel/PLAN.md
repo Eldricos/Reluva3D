@@ -68,11 +68,12 @@ Each phase ends with something that runs, is tested and is committed.
 6. **Sound** (done): [music, effects and voices](systems/sound.md), through
    DirectSound 8 and the Audio Compression Manager, compared with the
    files' own sound.
-7. **Movies** (next): a shared MPEG-1 decoder in `src/video/`, from the published
-   standard (ISO/IEC 11172), and DirectShow playing its files by content,
-   not by name. Gate: all 59 decode to the pictures FFmpeg's program gives,
-   and the opening plays in the game.
-8. **The battles**: `d3dxof.dll` if they need it, what else
+7. **Movies** (done): [a shared MPEG-1 decoder](../../../../common/video/mpeg1.md),
+   from the published standard, and
+   [DirectShow](../../../../common/x86/directshow.md) playing its files by
+   content, not by name. All 59 decode to the pictures FFmpeg's program
+   gives, within rounding, and the logo and the opening play in the game.
+8. **The battles** (next): `d3dxof.dll` if they need it, what else
    Direct3D 8 lacks, and speed with everything on screen. Gate: the first
    battle won.
 9. **The whole game**: saves and settings, a scripted route for the
@@ -89,13 +90,6 @@ Each phase ends with something that runs, is tested and is committed.
 - **The battles are untried.** They're where most of the 3D is expected
   *(inferred)*, so it's there that Direct3D 8's stand-in may fall short.
   Trying a battle early, from a save, is worth it.
-- **MPEG-1 is the largest new piece**, and the only one nothing in Reluva
-  can stand in for. Until it's there a movie is skipped, so the later
-  phases don't wait for it.
-- **The game rewrites its movies' files.** An imported file must not be
-  changed, and copying up to 104 MB aside for each movie is wasteful. The
-  host keeps only the changed bytes in the player's folder, or answers the
-  game's two calls itself.
 - **The original has to be seen running**, for the text's look, the
   movies' timing and the battles' speed. Recordings of this release are
   the first thing to look for; a Japanese Windows XP machine would settle
@@ -113,5 +107,6 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The language is a setting of the emulated PC, shared by all engines, not something the `ikusa` engine works around | Any other Japanese game needs the same. It also keeps the game's own text code running unchanged |
 | December 2026 | BIZ UDGothic (Morisawa, SIL Open Font License 1.1) for MS Gothic | Measured against the scripts, it has every character. Its half-width letters are exactly half its full width, and its height is one em, as the game's fixed grid needs. IPA Gothic's licence asks more of anyone who changes it. The file is 4.7 MB, over the commit check's 1 MB, so the build fetches it, as it does SDL |
 | December 2026 | MPEG-1 from the published standard; FFmpeg used only as a program, to check output | [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) |
+| January 2027 | The game isn't let write to its movies' files; the host restores each as DirectShow reads it | An imported file must not be changed, and a copy of up to 104 MB for each movie is wasteful. Refused the file, the game plays it as it is |
 | December 2026 | The import copies one set of movies, 640 x 480 unless the player picks the smaller, and always the voices | The two sets have the same names, so an install can hold only one. The game looks for the voices beside them, and asks for no CD *(seen, not traced)*, so they have to be there |
 | December 2026 | The official Japanese release first; no translation patch | It's the copy at hand. The patches are other people's work on the game's files, with no licence seen |

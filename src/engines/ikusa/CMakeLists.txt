@@ -10,6 +10,7 @@ reluva_add_engine(ikusa
         galaxyangel/describe.cpp
         galaxyangel/game_data.cpp
         galaxyangel/release.cpp
+        galaxyangel/formats/movie.cpp
         galaxyangel/formats/pak.cpp
         galaxyangel/formats/picture.cpp
         galaxyangel/formats/script.cpp
@@ -42,11 +43,12 @@ reluva_add_engine_tests(ikusa
         ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/movies.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.import unit.pictures unit.scripts engine)
+        unit.archives unit.detection unit.import unit.movies unit.pictures unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/ikusa/gamedata.cmake):
 # RELUVA_GALAXYANGEL=<Galaxy Angel's folder> ctest -L gamedata, and for the
@@ -56,4 +58,4 @@ reluva_add_gamedata_test(ikusa
     GAME galaxyangel
     ENV RELUVA_GALAXYANGEL
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import data viewer story sound screens)
+    STEPS release files import data films viewer story opening sound screens)

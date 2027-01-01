@@ -21,15 +21,20 @@
 #   data     every entry of the archives read and decoded (archives), and
 #            the lists of scenes, movies and battles (scenes, movies,
 #            battles)
+#   films    every movie decoded, its pictures and sound (films)
 #   viewer   each of the data viewer's pages, a few keys pressed (page)
 #   story    the game run on a fixed clock from a new save folder (run
-#            -fixed-clock): a new game from the title screen, its prologue
-#            and its first conversation clicked through, a frame kept
-#            every 200, and the saved game it writes
+#            -fixed-clock): a new game from the title screen, its two
+#            movies, its prologue and its first conversation clicked
+#            through, a frame kept every 200, and the saved game it writes
+#   opening  the publisher's logo and a new game's first movie played
+#            whole, and the start of its second
 #   sound    the settings' volumes: voices, effects and music each at their
 #            quietest and loudest, the samples they play heard
 #   screens  the title screen's others: the settings, the saved games, and
 #            the way out, said yes to, which ends the program
+# The steps from films on, but for the viewer, are of the 640 x 480 movies,
+# and skipped with the others.
 # A command that fails fails the step. What each prints (paths taken out)
 # is checksummed, with a summary line, into a record, with a checksum of
 # each frame kept, file saved and run's sound (a wave, run -wav):
@@ -43,7 +48,7 @@
 
 include("${HELPERS}")
 
-# The game run on a fixed clock to frame `until`, or its end, with `ARGN`
+# The game run on a fixed clock, from its first movie (the publisher's logo), to frame `until`, or its end, with `ARGN`
 # for its clicks and the frames kept, from a new save folder; its record's
 # lines begin with `name`.
 function(record_game name until)
@@ -60,6 +65,9 @@ function(record_game name until)
     record_file("${name}/sound.wav" "${dir}/sound.wav")
     set(record "${record}" PARENT_SCOPE)
 endfunction()
+
+# Clicks the logo away: the title screen follows, its buttons there by frame 165.
+set(past_logo -click 60@320,200)
 
 if(STEP STREQUAL "import")
     set(game_dir "$ENV{${GAME_ENV}_CDS}")
@@ -92,6 +100,14 @@ else()
         message(FATAL_ERROR "The game isn't found in ${game_dir}:\n${detected}")
     endif()
     set(release "${CMAKE_MATCH_1}")
+    # This movie is 86 MB, or 26 of the smaller set.
+    set(smaller_movies FALSE)
+    if(EXISTS "${game_dir}/Dat/gadat101.pak")
+        file(SIZE "${game_dir}/Dat/gadat101.pak" size)
+        if(size LESS 50000000)
+            set(smaller_movies TRUE)
+        endif()
+    endif()
     if(STEP STREQUAL "release")
         set(record "${record}release: ${release}\n")
     elseif(STEP STREQUAL "files")
@@ -101,6 +117,11 @@ else()
         record_run(scenes "[0-9]+ scenes" ikusa scenes "${game_dir}")
         record_run(movies "[0-9]+ movies" ikusa movies "${game_dir}")
         record_run(battles "[0-9]+ battles" ikusa battles "${game_dir}")
+    elseif(STEP MATCHES "^(films|story|opening|sound|screens)$" AND smaller_movies)
+        message("SKIPPED: this step's record is of the 640 x 480 movies, and the game has the smaller ones")
+        return()
+    elseif(STEP STREQUAL "films")
+        record_run(films "every movie decoded whole" ikusa films "${game_dir}")
     elseif(STEP STREQUAL "viewer")
         set(dir "${OUTPUT}/${STEP}")
         file(MAKE_DIRECTORY "${dir}")
@@ -109,22 +130,24 @@ else()
             record_file("${page}.png" "${dir}/${page}.png")
         endforeach()
     elseif(STEP STREQUAL "story")
-        # A new game, then a click every 60 frames, past the prologue's
-        # pages and the conversation's.
-        set(clicks -click 100@320,290)
-        foreach(frame RANGE 300 2400 60)
+        # A new game, then a click every 60 frames, past its movies, the
+        # prologue's pages and the conversation's.
+        set(clicks ${past_logo} -click 165@320,290)
+        foreach(frame RANGE 300 2700 60)
             list(APPEND clicks -click ${frame}@320,400)
         endforeach()
-        record_game(story 2400 -every 200 ${clicks})
+        record_game(story 2700 -every 200 ${clicks})
+    elseif(STEP STREQUAL "opening")
+        record_game(opening 3200 -every 400 -click 220@320,290)
     elseif(STEP STREQUAL "sound")
         # On the settings screen: the music muted; voices, then effects, at
         # their quietest and loudest; then the music at each.
-        record_game(volumes 1300 -every 1300 -click 100@320,365 -click 400@280,337 -click 480@387,373
-                    -click 640@519,373 -click 800@387,409 -click 880@519,409 -click 960@387,337 -click 1120@519,337)
+        record_game(volumes 1365 -every 1365 ${past_logo} -click 165@320,365 -click 465@280,337 -click 545@387,373
+                    -click 705@519,373 -click 865@387,409 -click 945@519,409 -click 1025@387,337 -click 1185@519,337)
     elseif(STEP STREQUAL "screens")
-        record_game(settings 300 -every 300 -click 100@320,365)
-        record_game(saved 300 -every 300 -click 100@320,327)
-        record_game(quit 900 -every 200 -click 100@320,403 -click 300@260,247)
+        record_game(settings 365 -every 365 ${past_logo} -click 165@320,365)
+        record_game(saved 365 -every 365 ${past_logo} -click 165@320,327)
+        record_game(quit 965 -every 200 ${past_logo} -click 165@320,403 -click 365@260,247)
     else()
         message(FATAL_ERROR "Unknown step ${STEP}")
     endif()

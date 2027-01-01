@@ -47,11 +47,11 @@ Nothing in what it imports, or in its text, looks for a CD
 
 ### How it goes
 
-- It shows its title screen about two seconds after starting, and
+- It plays the publisher's logo, a movie, then shows its title screen, and
   answers the mouse. The screens behind its four buttons work: a new game,
   the saved games, the settings, and the way out, which asks first and then
   ends the program with exit code 0.
-- A new game plays its prologue and gets to the first conversation, its
+- A new game plays two [movies](../formats/movies.md), then its prologue, and gets to the first conversation, its
   portrait and background drawn. It writes `save\ga00.sav` on the way, by
   way of `save\ga00.tmp`.
 - It draws 80 to 180 frames a second on a computer with four processors, with
@@ -74,8 +74,8 @@ and keys on. The PC is:
 - with the game's folder as its drive C:. What the program writes goes to
   Reluva's folder for the game's saves, and is read back from there first, so
   the imported files are never changed;
-- without DirectShow, so no [movie](../formats/movies.md) is played, and
-  with a `DirectXFileCreate` that fails: nothing has called it yet.
+- with [DirectShow](../../../../../common/x86/directshow.md) for the
+  [movies](../formats/movies.md#in-reluva), and with a `DirectXFileCreate` that fails: nothing has called it yet.
 
 Frames are held to 60 a second, a screen's usual rate. When Reluva's window
 loses focus the program stops, its clock with it. Closing the window asks

@@ -9,7 +9,7 @@ emulator. Engine id `ikusa`, in `src/engines/ikusa/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Galaxy Angel](games/galaxyangel/README.md) | `galaxyangel` | Broccoli, 2002 | Windows | Japanese 1.00 | Started: runs from its title screen through its first conversation; no movies yet, and nothing after that tried |
+| [Galaxy Angel](games/galaxyangel/README.md) | `galaxyangel` | Broccoli, 2002 | Windows | Japanese 1.00 | Started: runs from its title screen through its first conversation, with its movies; nothing after that tried |
 
 It has two sequels for Windows, Moonlit Lovers (2003) and Eternal Lovers
 (2004) *(published)*. Whether they are on the same libraries hasn't been
@@ -18,7 +18,7 @@ checked.
 ## Where it stands
 
 It recognises Galaxy Angel, imports it from its four CDs, checks its
-files, and runs it as far as its first conversation, with its sound. A data viewer shows
+files, and runs it as far as its first conversation, with its movies and sound. A data viewer shows
 all that's in its archives, and lists its scenes, movies and battles. That's Reluva's first
 game that isn't in a Western language, and what it needs for that is shared
 code: Japanese text in the emulated PC, in the launcher, on CDs and in installers
@@ -45,7 +45,7 @@ moves up to this folder once another game is found to share it.
 | `ikusa.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
 | `galaxyangel/release.cpp` | Galaxy Angel's release: its files, how it's recognised, checking them |
 | `galaxyangel/import.cpp` | Importing it from its CDs |
-| `galaxyangel/formats/` | Readers of the archives, tables, scripts, pictures and animations |
+| `galaxyangel/formats/` | Readers of the archives, tables, scripts, pictures and animations, and the movies' scrambling |
 | `galaxyangel/game_data.cpp` | All of its data together: the entries' names, and the lists of scenes, movies and battles |
 | `galaxyangel/describe.cpp` | Any of it as lines of text, for the viewer and the tools |
 | `galaxyangel/host/` | Running its program: the emulated PC (`GameProcess`), and playing on it (`Player`) |

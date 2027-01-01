@@ -16,6 +16,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -153,13 +154,13 @@ void savePicture(const x86::DirectX::Frame &f, const std::filesystem::path &path
     writeFile(path, image::encodeTga(picture));
 }
 
-// What the game's sound card plays, by the game's clock: a hundredth of a
-// second asked for each time one starts, as a card does. It's looked at as
-// each stand-in is called and as the clock is moved on, so before the game
-// writes anything new.
+// What the game's sound card and its movies play, by the game's clock: a
+// hundredth of a second asked for each time one starts, as a card does. It's
+// looked at as each stand-in is called and as the clock is moved on, so
+// before the game writes anything new.
 class SoundRecorder {
 public:
-    explicit SoundRecorder(GameProcess &game) : _output(game.directSound().output()) {
+    SoundRecorder(GameProcess &game, audio::Mixer &movies) : _output(game.directSound().output()), _movies(movies) {
         _sound.rate = 44100;
         _sound.channels = 2;
     }
@@ -171,6 +172,12 @@ public:
             const size_t had = _sound.samples.size();
             _sound.samples.resize(had + size_t(kBlock) * 2);
             _output->read(_sound.samples.data() + had, kBlock, _sound.rate);
+            std::array<int16_t, size_t(kBlock) * 2> movie{};
+            _movies.mix(movie.data(), kBlock);
+            for (size_t i = 0; i < movie.size(); ++i) {
+                int16_t &sample = _sound.samples[had + i];
+                sample = int16_t(std::clamp(sample + movie[i], -32768, 32767));
+            }
         }
     }
 
@@ -178,6 +185,7 @@ public:
 
 private:
     std::shared_ptr<audio::OutputStream> _output;
+    audio::Mixer &_movies;
     std::mutex _mutex;
     audio::Sound _sound;
 };
@@ -198,7 +206,8 @@ int cmdRun(int argc, char **argv) {
         std::error_code ec;
         std::filesystem::create_directories(o.shots, ec);
     }
-    GameProcess game(o.game, o.save);
+    audio::Mixer movies(44100);
+    GameProcess game(o.game, o.save, &movies);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     if (o.limit)
@@ -215,7 +224,7 @@ int cmdRun(int argc, char **argv) {
     std::atomic<uint64_t> idleMs{0};
     std::unique_ptr<SoundRecorder> recorder;
     if (!o.wav.empty())
-        recorder = std::make_unique<SoundRecorder>(game);
+        recorder = std::make_unique<SoundRecorder>(game, movies);
     if (o.instructionsPerMs) {
         process.milliseconds = [&] { return uint32_t(cpu.executed() / o.instructionsPerMs + idleMs); };
         process.idleTick = [&] {

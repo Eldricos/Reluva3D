@@ -7,9 +7,9 @@ for.
 
 ## Read from the code, not seen running
 
-- **How a movie is played:** its file rewritten on the disk, played, and
-  scrambled again ([movies.md](formats/movies.md#behaviour)). Reluva plays
-  none yet.
+- **How a movie's file is treated:** rewritten on the disk, played, and
+  scrambled again ([movies.md](formats/movies.md#behaviour)). Reluva doesn't
+  let it be.
 - **How pictures and animations are drawn** from their files
   ([pictures.md](formats/pictures.md)): the data viewer's pictures haven't
   been compared with the original's.

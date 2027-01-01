@@ -2,21 +2,31 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's commands for Galaxy Angel's data: its archives' entries, and
-// its scenes, movies and battles.
+// its scenes, movies and battles, and its movies decoded.
 
+#include "audio/mp3.h"
 #include "audio/wav.h"
+#include "common/fs.h"
+#include "common/md5.h"
 #include "common/parallel.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/ikusa/galaxyangel/describe.h"
+#include "engines/ikusa/galaxyangel/formats/movie.h"
 #include "engines/ikusa/galaxyangel/formats/picture.h"
 #include "engines/ikusa/galaxyangel/game_data.h"
+#include "engines/ikusa/galaxyangel/release.h"
 #include "image/image.h"
+#include "video/mpeg1_film.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -221,6 +231,84 @@ int cmdMovies(int argc, char **argv) {
     return 0;
 }
 
+Error openMovie(const std::filesystem::path &game, const GameData::Movie &movie, mpeg1::Film &film) {
+    const auto path = fs::findFile(game, std::string(kDataFolder) + movie.file);
+    std::vector<uint8_t> file;
+    if (!path || !readFile(*path, file))
+        return Error::fail("it can't be read");
+    restoreMovie(file);
+    return film.open(std::move(file));
+}
+
+// A movie decoded whole: what it is, with checksums of its pictures and its sound.
+Error decodeMovie(const std::filesystem::path &game, const GameData::Movie &movie, std::string &out) {
+    mpeg1::Film film;
+    if (Error e = openMovie(game, movie, film))
+        return e;
+    Md5 pictures;
+    for (int i = 0; i < film.frames(); ++i) {
+        if (!film.decode(i))
+            return Error::fail(text::format("picture %d can't be decoded", i));
+        for (const std::vector<uint8_t> &plane : film.planes().samples)
+            pictures.update(plane.data(), plane.size());
+    }
+    out =
+        text::format("%d x %d, %d pictures of %.2f ms, ", film.width(), film.height(), film.frames(), film.frameMs()) +
+        pictures.hexDigest();
+    if (!film.sound())
+        return Error::fail("it has no sound");
+    audio::Sound sound;
+    if (Error e = audio::decodeMp3(*film.sound(), sound))
+        return e;
+    Md5 samples;
+    samples.update(sound.samples.data(), sound.samples.size() * sizeof(int16_t));
+    out += text::format("; sound %d Hz, %d channels, %.3f s, ", sound.rate, sound.channels,
+                        double(sound.frames()) / sound.rate) +
+           samples.hexDigest();
+    return Error::success();
+}
+
+int cmdFilms(int argc, char **argv) {
+    if (argc != 3 && argc != 6)
+        return usage("films <game folder> [number picture out.png]");
+    GameData data;
+    if (Error e = data.open(argv[2]))
+        return failed(e);
+    const std::vector<GameData::Movie> &movies = data.movies();
+    if (argc == 6) {
+        const auto movie = std::find_if(movies.begin(), movies.end(),
+                                        [&](const GameData::Movie &m) { return m.number == std::atoi(argv[3]); });
+        if (movie == movies.end())
+            return failed(Error::fail(std::string("no movie ") + argv[3]));
+        mpeg1::Film film;
+        if (Error e = openMovie(argv[2], *movie, film))
+            return failed(e);
+        if (!film.decode(std::atoi(argv[4])))
+            return failed(Error::fail(std::string("no picture ") + argv[4]));
+        Surface picture;
+        mpeg1::toSurface(film.planes(), film.width(), film.height(), picture);
+        image::Image image;
+        image.w = picture.w;
+        image.h = picture.h;
+        for (int y = 0; y < picture.h; ++y)
+            image.rgba.insert(image.rgba.end(), picture.row(y), picture.row(y) + size_t(picture.w) * 4);
+        if (!writeFile(argv[5], image::encodePng(image)))
+            return failed(Error::fail(std::string("can't write ") + argv[5]));
+        return 0;
+    }
+    std::vector<std::string> lines(movies.size());
+    std::vector<Error> errors(movies.size());
+    parallelFor(movies.size(), [&](size_t i) { errors[i] = decodeMovie(argv[2], movies[i], lines[i]); });
+    bool good = true;
+    for (size_t i = 0; i < movies.size(); ++i) {
+        std::printf("%d %s: %s\n", movies[i].number, movies[i].file.c_str(),
+                    errors[i] ? errors[i].message.c_str() : lines[i].c_str());
+        good = good && !errors[i];
+    }
+    std::printf("%s\n", good ? "every movie decoded whole" : "some movies weren't decoded");
+    return good ? 0 : 1;
+}
+
 int cmdBattles(int argc, char **argv) {
     if (argc < 3)
         return usage("battles <game folder>");
@@ -251,6 +339,9 @@ const Commands kCommands(
         {"scenes", "<game folder> [block]",
          "list the story's scenes, with what each shows and leads to, or print one's text", cmdScenes},
         {"movies", "<game folder>", "list the movies, and the scenes that show them", cmdMovies},
+        {"films", "<game folder> [number picture out.png]",
+         "decode every movie, with checksums of its pictures and sound, or write one picture of one as a PNG",
+         cmdFilms},
         {"battles", "<game folder>", "list the battles, and the scenes that start them", cmdBattles},
     });
 

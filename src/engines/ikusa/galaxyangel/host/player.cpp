@@ -87,7 +87,7 @@ std::string Player::takeOutput() {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir);
+    GameProcess game(_dir, _saveDir, _mixer);
     // A frame is shown once the next is given, its drawing done meanwhile.
     game.directX().presentLate = true;
     x86::Win32Process &process = game.process();

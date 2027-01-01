@@ -5,6 +5,8 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/directx/dshow.h"
+#include "engines/ikusa/galaxyangel/formats/movie.h"
 
 #include <string>
 #include <system_error>
@@ -20,9 +22,11 @@ constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb)
+GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *movieSound,
+                         uint32_t memoryMb)
     : _dir(std::move(gameDir)) {
-    _cpu = std::make_unique<x86::Cpu>(memoryMb << 20);
+    // Windows XP's calls and DirectShow are more functions than the usual room has.
+    _cpu = std::make_unique<x86::Cpu>(memoryMb << 20, 2 * x86::Cpu::kUsualNatives);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     _process->setLanguage(x86::Win32Process::Language::kJapanese);
     // Its threads wait on each other and on the multimedia timer.
@@ -33,8 +37,20 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
     }
-    _process->addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
-    _media = std::make_unique<x86::MediaLibraries>(*_process, x86::MediaLibraries::Machine{});
+    // It would restore a movie's file on the disk to play it. As it can't
+    // write to it, it plays it as it is, restored as it's read.
+    _process->addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678, isMovie});
+    x86::MediaLibraries::Machine machine;
+    if (!movieSound) {
+        _unheard = std::make_unique<audio::Mixer>(44100);
+        movieSound = _unheard.get();
+    }
+    machine.directShowMixer = movieSound;
+    _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
+    _media->directShow()->onFileRead([](const std::string &name, std::vector<uint8_t> &file) {
+        if (isMovie(name))
+            restoreMovie(file);
+    });
     directX().provideDirect3D8();
     directSound().provideVersion8();
     // Its text is made of GDI's pictures of characters.

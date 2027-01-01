@@ -54,8 +54,7 @@ gets to the bottom sets the volume to -10000 and can stop the sound.
 
 - The title screen's music is `title.wav`. After about 99 seconds with
   nothing pressed it fades, the screen turns white, and the title starts
-  again *(seen, not traced)*: most likely where the opening movie belongs
-  *(inferred)*.
+  again, with no movie between *(seen, not traced)*.
 - The settings screen plays `BGM_A01.wav`, and a voice or an effect, named
   in `config.tbl`, at each step picked for it.
 - A script's `\BGM` starts or stops music by its number in
