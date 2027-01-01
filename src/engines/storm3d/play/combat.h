@@ -176,7 +176,7 @@ public:
         float radius = 0;        // the weapon's: how far a self-destruct reaches
         double timer = 0;        // the weapon's timer (a self-destruct's countdown), or detectTimer
         float modifier = 0;      // regenModifier, or its ordnance's specialValue
-        int maxTargets = 0;      // an area missile's, within its range
+        int maxTargets = 0;      // an area weapon's, within its range
         CrewCost crew{};         // what its hits take of the crew
         double ready = 0;        // seconds until it can fire again
         // The rest of its weapon's and ordnance's numbers that its kind

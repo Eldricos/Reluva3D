@@ -128,7 +128,8 @@ std::vector<Combat::Special> Combat::specialsOf(const Odf &unit, const Odf::Load
         s.radius = float(weapon.number("radius"));
         s.timer = weapon.number("timer", weapon.number("detectTimer"));
         s.modifier = float(weapon.number("regenModifier"));
-        s.maxTargets = int(weapon.number("maxTargets"));
+        // 20 unless its file says (0x4fc1e8, 0x4fc4fc).
+        s.maxTargets = int(weapon.number("maxTargets", 20));
         if (shot) {
             s.ordnance = text::toLower(ordnance.string("classLabel"));
             s.energy = float(ordnance.number("specialEnergyCost"));

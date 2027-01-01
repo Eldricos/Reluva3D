@@ -941,6 +941,20 @@ fields, and there was no saved game of the program's to check one on.
   same 25, Call to Power's the same 30, and A Line in the Sand's 142,
   still 5 before 422.8; of the 20 missions only A Line in the Sand
   plays out otherwise *(confirmed)*.
+  In the program the third wave's fight takes a Borg cruiser between
+  611.7 and 656.0, as the special ship's Holo Emitter turns the Borg
+  ships. Reluva's emitter and its cruiser's Positron Jammer, fired at
+  about 600 and 593, took one target each, the first of the units'
+  list, a unit far off. Taken as the program takes them, up to 20 in
+  the square of the range about the firer, the emitter reaches the
+  Borg, but the turned ships only stop. With a turned ship taking its
+  own side for enemies ([combat](combat.md)), Reluva's two Borg
+  cruisers turn on Locutus and each other, one is destroyed by 613,
+  and the Borg fleet is the program's at every save to 966.1. The
+  score is 12, from 25, the rest the Romulans' destroyers, one fewer
+  in Reluva from 611.7; the other 19 missions lose the same units at
+  the same times, Call to Power's score the same 23 and A Line in the
+  Sand's 191 *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).

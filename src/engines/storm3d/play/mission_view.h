@@ -559,7 +559,8 @@ private:
         bool slowed() const { return slowedTo < 1; }
         double invulnerable = 0; // its shields take no damage
         double reflecting = 0;   // shots at it go back
-        double confused = 0;     // it fires on its own side
+        double confused = 0;     // a hologram's on it: its side is turnedTo's
+        int turnedTo = -1;       // the slot of the hologram's maker
         double scrambled = 0;    // it takes no orders
         double defending = 0;    // it shoots down shots at it
         double crewDrainUntil = 0;
@@ -1091,7 +1092,8 @@ private:
     static bool wantsPoint(const Combat::Special &special); // fired at a point of the map: the transwarps
     bool fireMore(size_t unit, Combat::Special &special, int target, const std::optional<gfx::Vec3> &point);
     // What an area weapon acts on (0x4ff270, 0x4ff6f0): by its hitCondition,
-    // in the units' order, up to its maxTargets, within its range squared.
+    // in the square of its range about it in the grid's order, up to its
+    // maxTargets, within its range squared.
     std::vector<size_t> areaTargetsOf(size_t unit, const Combat::Special &special) const;
     void firePoint(const std::string &button, const gfx::Vec3 &point);
     // A ship's transwarp drive jumps it alone; a transwarp gate's generator
@@ -1294,19 +1296,20 @@ private:
     /// GotoObject (+0x7c), set by a move (0x425c05), a follow (0x425ef2)
     /// and Search and Destroy (0x42a19b), not by an attack or an alert.
     int32_t goingTo(size_t unit) const;
-    int huntTarget(size_t unit) const;     // what a computer's hunt goes for now, or -1
-    float reachOf(size_t i) const;         // its longest weapon's range less 25, hull to hull
-    float apart(size_t i, size_t j) const; // between two units' hulls
-    std::vector<float> _scans;             // by unit: how far it sees (rangeScan)
-    std::vector<bool> _aimsAtPlaces;       // by unit: a weapon of its has targetLocation
-    std::vector<float> _damagedScans;      // and with its sensors out (damagedScan)
-    std::vector<int> _avoidanceClasses;    // by unit: its avoidanceClass, which smaller ships give way to
-    std::vector<bool> _avoidMe;            // by unit: whether ships steer round it
-    std::vector<float> _attackPowers;      // by unit: attackPower, its maxHealth's share a computer player fears
-    std::vector<float> _intrinsicValues;   // and intrinsicValue, what it's worth to attack
-    std::vector<bool> _scouts;             // by unit: a scout (its definition's scout)
-    std::vector<bool> _canAttack;          // by unit: its definition's canAttack, 0 for freighters and builders
-    std::vector<bool> _atWill;             // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
+    int huntTarget(size_t unit) const;               // what a computer's hunt goes for now, or -1
+    void gridOrder(std::vector<size_t> &list) const; // sorted as the map's grid gives them
+    float reachOf(size_t i) const;                   // its longest weapon's range less 25, hull to hull
+    float apart(size_t i, size_t j) const;           // between two units' hulls
+    std::vector<float> _scans;                       // by unit: how far it sees (rangeScan)
+    std::vector<bool> _aimsAtPlaces;                 // by unit: a weapon of its has targetLocation
+    std::vector<float> _damagedScans;                // and with its sensors out (damagedScan)
+    std::vector<int> _avoidanceClasses;              // by unit: its avoidanceClass, which smaller ships give way to
+    std::vector<bool> _avoidMe;                      // by unit: whether ships steer round it
+    std::vector<float> _attackPowers;    // by unit: attackPower, its maxHealth's share a computer player fears
+    std::vector<float> _intrinsicValues; // and intrinsicValue, what it's worth to attack
+    std::vector<bool> _scouts;           // by unit: a scout (its definition's scout)
+    std::vector<bool> _canAttack;        // by unit: its definition's canAttack, 0 for freighters and builders
+    std::vector<bool> _atWill;           // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case
     void drawPlacement(const MapScene::Camera &view);

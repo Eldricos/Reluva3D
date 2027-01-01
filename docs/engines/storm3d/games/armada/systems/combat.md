@@ -541,16 +541,23 @@ From the same run's frames and draws:
     the Borg bore takes `specialValue` (5) crew a second, at its cost a
     second, within its `attackRange`;
   - **area weapons** (`areamissile`, `areacannon`): one shot at each of up
-    to `maxTargets` units in the program's order, by `hitCondition` (2,
-    others'; 1, its own side's; 0, any), their gap against the range
-    *squared*, as the program compares it (0x4ff55a), so near the whole
-    map. The Energy Dissipator drains `specialEnergyDrainRate` (1000)
+    to `maxTargets` units, 20 where the file gives none (0x4fc1e8,
+    0x4fc4fc), by `hitCondition` (2, others'; 1, its own side's; 0,
+    any). They're those the map's grid holds in the square of the range
+    about the firer (0x4ff3be, 0x40e850), in the grid's order ([computer
+    player](computer-player.md)), their gap then tested against the
+    range *squared*, as the program compares it (0x4ff55a), so any in
+    the square *(from the code)*. The Energy Dissipator drains `specialEnergyDrainRate` (1000)
     special energy over `specialEnergyDelay` (10) seconds (0x4d9550);
     the Shield Disruptor takes the shields and their generator, the
     shields given back after unless the generator was knocked out
     meanwhile (0x4df810); the Myotron, the weapons (0x4d9fa0); Engine
     Overload, the engines; the Sensor Jammer, the sensors; the
-    Holo-emitter turns a ship on its own side, its engines out; Death
+    Holo-emitter, on another's ship but a starbase, puts a hologram on
+    it (its +0x484, 0x55791e), its maker's player at the hologram's
+    +0x1c: while it lasts the ship takes that side for its own and its
+    own side for enemies, though its side still takes it for theirs
+    (0x46a170 to 0x46a2d0) *(from the code)*, its engines out; Death
     Chant makes its side's weapons reload `FireModifier` (1.5) times as
     fast;
   - **shots:** the Chain Reaction Pulsar, fired with no target, goes

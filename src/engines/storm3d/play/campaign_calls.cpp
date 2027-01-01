@@ -51,7 +51,18 @@ bool MissionView::hostileTo(size_t unit, size_t other) const {
     // Cloak and Dagger's getaway, ours made to look Klingon, flies past the
     // prison's guns.
     const std::vector<MapScene::Unit> &units = _scene.units();
-    if (unit >= units.size() || other >= units.size() || units[unit].slot == units[other].slot)
+    if (unit >= units.size() || other >= units.size() || unit == other)
+        return false;
+    // A hologram on it (its +0x484) makes its maker's side its own and its
+    // own side its enemy, to it alone: its side still takes it for theirs
+    // (0x46a250).
+    if (unit < _effects.size() && active(_effects[unit].confused)) {
+        if (units[other].slot == _effects[unit].turnedTo)
+            return false;
+        if (units[other].slot == units[unit].slot)
+            return true;
+    }
+    if (units[unit].slot == units[other].slot)
         return false;
     return hostile(units[unit].slot, looksLike(other));
 }
@@ -245,12 +256,25 @@ int32_t MissionView::goingTo(size_t unit) const {
     return it != _gotoObjects.end() ? it->second : 0;
 }
 
+void MissionView::gridOrder(std::vector<size_t> &list) const {
+    // Cells 200 across, a unit's by its place over 200 rounded to nearest,
+    // rows of z then x, each cell's units last made first, as each is put
+    // at the head of its cell's list (0x465424, 0x46547a).
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    constexpr float kCell = 200;
+    auto cellOf = [&](size_t j) {
+        return std::pair{std::nearbyint(units[j].at[2] / kCell), std::nearbyint(units[j].at[0] / kCell)};
+    };
+    std::stable_sort(list.begin(), list.end(), [&](size_t a, size_t b) {
+        const auto ca = cellOf(a);
+        const auto cb = cellOf(b);
+        return ca != cb ? ca < cb : a > b;
+    });
+}
+
 int MissionView::huntTarget(size_t unit) const {
     // The enemies its player sees in the square of its rangeScan, surveyed
-    // in the map's grid's order (0x424020, 0x40e850): cells 200 across,
-    // a unit's by its place over 200 rounded to nearest, rows of z then x,
-    // each cell's units last made first, as each is put at the head of its
-    // cell's list (0x465424, 0x46547a). The one with the most attackPower
+    // in the map's grid's order (0x424020, 0x40e850). The one with the most attackPower
     // to its shields, the first of those tied, is gone for while it's
     // within its longest weapon's range less 50, middle to middle
     // (0x4281a9); else the first surveyed (0x428244): the "nearest" the
@@ -258,22 +282,14 @@ int MissionView::huntTarget(size_t unit) const {
     // to 1 (0x4243f3). Unholy Alliances' Klingon cruisers went for the
     // player's cruiser of the westward cell, not the other nor Sela.
     const std::vector<MapScene::Unit> &units = _scene.units();
-    constexpr float kCell = 200;
     const float scan = unit < _scans.size() ? _scans[unit] : 500;
     const gfx::Vec3 me = units[unit].middle();
-    auto cellOf = [&](size_t j) {
-        return std::pair{std::nearbyint(units[j].at[2] / kCell), std::nearbyint(units[j].at[0] / kCell)};
-    };
     std::vector<size_t> foes;
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
         if (!_dead[j] && _classes[j] != "wormhole_obj" && hostileTo(unit, j) && seenBy(j, units[unit].slot) &&
             std::abs(units[j].at[0] - me[0]) <= scan && std::abs(units[j].at[2] - me[2]) <= scan)
             foes.push_back(j);
-    std::stable_sort(foes.begin(), foes.end(), [&](size_t a, size_t b) {
-        const auto ca = cellOf(a);
-        const auto cb = cellOf(b);
-        return ca != cb ? ca < cb : a > b;
-    });
+    gridOrder(foes);
     if (foes.empty())
         return -1;
     auto danger = [&](size_t j) {

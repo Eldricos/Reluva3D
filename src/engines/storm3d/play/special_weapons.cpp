@@ -60,23 +60,32 @@ std::vector<int> MissionView::obeying(const std::vector<int> &selection) const {
 }
 
 std::vector<size_t> MissionView::areaTargetsOf(size_t unit, const Combat::Special &special) const {
-    // hitCondition 2, the units of others; 1, its own side's; 0, any; the
-    // gap between them, less both their sizes, against the range squared,
-    // as the program compares it (0x4ff55a), so all but the whole map.
+    // hitCondition 2, the units of others; 1, its own side's; 0, any. Those
+    // the map's grid holds in the square of its range about it
+    // (0x4ff3be, 0x40e850); then the gap between them, less both their
+    // sizes, against the range squared, as the program compares it
+    // (0x4ff55a), so any in the square.
     const std::vector<MapScene::Unit> &units = _scene.units();
     const int condition = int(special.value("hitCondition", 0));
     const float reach = special.range * special.range;
-    const size_t most = size_t(std::max(1, special.maxTargets));
-    std::vector<size_t> out;
-    for (size_t j = 0; j < units.size() && j < _dead.size() && out.size() < most; ++j) {
+    const gfx::Vec3 me = units[unit].middle();
+    std::vector<size_t> near;
+    for (size_t j = 0; j < units.size() && j < _dead.size(); ++j) {
         if (_dead[j] || j == unit)
             continue;
         const bool own = units[j].slot == units[unit].slot;
         if ((condition == 2 && own) || (condition == 1 && !own))
             continue;
-        const float gap =
-            distanceOf(units[j].middle(), units[unit].middle()) - units[j].radius() - units[unit].radius();
-        if (gap <= reach)
+        const gfx::Vec3 at = units[j].middle();
+        if (std::abs(at[0] - me[0]) <= special.range && std::abs(at[2] - me[2]) <= special.range)
+            near.push_back(j);
+    }
+    gridOrder(near);
+    std::vector<size_t> out;
+    for (size_t j : near) {
+        if (out.size() >= size_t(std::max(0, special.maxTargets)))
+            break;
+        if (distanceOf(units[j].middle(), me) - units[j].radius() - units[unit].radius() <= reach)
             out.push_back(j);
     }
     return out;
@@ -210,6 +219,7 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target, co
                 Combat::disable(_vitals[j], Combat::kSensors, lasting);
             } else if (units[j].slot != slot && _classes[j] != "starbase" && !active(_effects[j].confused)) {
                 _effects[j].confused = now + lasting;
+                _effects[j].turnedTo = slot;
                 Combat::disable(_vitals[j], Combat::kEngines, lasting);
                 _ships[j].goal.reset();
             }

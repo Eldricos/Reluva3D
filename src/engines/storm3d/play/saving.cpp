@@ -25,9 +25,10 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 29;
-// The oldest still read: 28, the first with ships' bank.
-constexpr uint32_t kOldest = 29;
+constexpr uint32_t kVersion = 30;
+// The oldest still read: 30, the first with the side a hologram turns a
+// ship to.
+constexpr uint32_t kOldest = 30;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
