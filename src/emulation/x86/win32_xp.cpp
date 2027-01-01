@@ -972,14 +972,16 @@ void Win32Process::addXpFileCalls() {
 void Win32Process::addRemoteProcedureCalls() {
     const char *r = "RPCRT4.dll";
     // UuidCreate: random ones (version 4), the same each run on a fixed date.
-    const uint32_t seed =
-        fixedDate ? uint32_t(fixedDate) : uint32_t(std::chrono::system_clock::now().time_since_epoch().count());
-    addMissing(r, "UuidCreate", 1, [generator = std::mt19937(seed)](Cpu &c) mutable {
+    // Seeded by the first call, as the date is set after the process is made.
+    addMissing(r, "UuidCreate", 1, [this, generator = std::optional<std::mt19937>()](Cpu &c) mutable {
+        if (!generator)
+            generator.emplace(fixedDate ? uint32_t(fixedDate)
+                                        : uint32_t(std::chrono::system_clock::now().time_since_epoch().count()));
         constexpr uint32_t kInvalidArg = 87; // RPC_S_INVALID_ARG
         if (!c.valid(c.arg(0), 16))
             return kInvalidArg;
         for (uint32_t i = 0; i < 16; i += 4)
-            c.write32(c.arg(0) + i, uint32_t(generator()));
+            c.write32(c.arg(0) + i, uint32_t((*generator)()));
         c.write8(c.arg(0) + 7, uint8_t(0x40 | (c.read8(c.arg(0) + 7) & 0x0f)));
         c.write8(c.arg(0) + 8, uint8_t(0x80 | (c.read8(c.arg(0) + 8) & 0x3f)));
         return 0u;

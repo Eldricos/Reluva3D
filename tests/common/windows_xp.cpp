@@ -429,8 +429,8 @@ void testRectangles() {
 void testIdentifiers() {
     const char *dll = "RPCRT4.dll";
     const auto made = [&](Harness &h) {
-        h.process.fixedDate = x86::Win32Process::kTestDate;
         h.process.provideXpCalls();
+        h.process.fixedDate = x86::Win32Process::kTestDate; // after, as a tool sets it
         const uint32_t out = h.block(16);
         CHECK(h.call(dll, "UuidCreate", {out}) == 0);
         return out;
