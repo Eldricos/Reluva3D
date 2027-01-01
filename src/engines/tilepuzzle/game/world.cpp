@@ -59,6 +59,8 @@ World::World(const Level &level)
                 _plates.push_back(i);
             if (_ground[i] == Ground::kGoal)
                 _goals.push_back(i);
+            if (_ground[i] == Ground::kLever)
+                _levers.push_back({i, level.leverTurn(x, y)});
             int toX = 0;
             int toY = 0;
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
@@ -320,6 +322,7 @@ void World::tick(Direction held) {
 }
 
 void World::movePlayer(Direction held) {
+    const bool wasPulling = std::exchange(_isPulling, false);
     if (_player.left == 0) {
         const Direction d = carried(_player);
         if (d != Direction::kNone && playerCanGo(d)) {
@@ -335,6 +338,11 @@ void World::movePlayer(Direction held) {
                        m && m->kind == ThingKind::kKeg && m->left == 0) {
                 light(*m);
             } else if (inside(x, y) && !holds(_player.x, _player.y)) {
+                if (ground(x, y) == Ground::kLever) {
+                    _isPulling = true;
+                    if (!wasPulling)
+                        pull(index(x, y));
+                }
                 touch(x, y);
             }
         }
@@ -381,6 +389,38 @@ void World::touch(int x, int y) {
     } else if (g == Ground::kInvisibleWall) {
         g = nearest(x, y, Ground::kWall, Ground::kBrick);
     }
+}
+
+bool World::pulled(int x, int y) const {
+    return std::any_of(_levers.begin(), _levers.end(),
+                       [cell = index(x, y)](const Lever &l) { return l.cell == cell && l.isPulled; });
+}
+
+void World::pull(size_t cell) {
+    const auto at = std::find_if(_levers.begin(), _levers.end(), [cell](const Lever &l) { return l.cell == cell; });
+    if (at == _levers.end() || at->isPulled)
+        return;
+    const uint8_t color = _colors[cell];
+    // Those of a colour with the same turn go in any order.
+    bool isItsTurn = true;
+    bool isLast = true;
+    for (const Lever &l : _levers) {
+        if (_colors[l.cell] != color || l.isPulled || l.cell == cell)
+            continue;
+        isLast = false;
+        isItsTurn &= l.turn >= at->turn;
+    }
+    if (isItsTurn) {
+        at->isPulled = true;
+        _happened |= happening::kLever;
+        if (isLast)
+            _levered |= uint8_t(1 << color);
+        return;
+    }
+    _happened |= happening::kSprungBack;
+    for (Lever &l : _levers)
+        if (_colors[l.cell] == color)
+            l.isPulled = false;
 }
 
 void World::pickUp() {
@@ -668,7 +708,7 @@ void World::updateGates() {
     for (const size_t i : _plates)
         if (pressed(int(i % size_t(_width)), int(i / size_t(_width))))
             held |= uint8_t(1 << _colors[i]);
-    const uint8_t swapped = _toggled ^ held ^ _opened;
+    const uint8_t swapped = _toggled ^ held ^ _levered ^ _opened;
     if (_swapped == swapped)
         return;
     _swapped = swapped;
@@ -752,8 +792,8 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_goals) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) +
-           bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
+           bytes(_goals) + bytes(_levers) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) +
+           bytes(_disguises) + bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {
@@ -779,6 +819,8 @@ uint64_t World::hash() const {
         h = mixed(h, uint64_t(k));
     for (const Burrow &b : _burrows)
         h = mixed(h, b.wait);
+    for (const Lever &l : _levers)
+        h = mixed(h, l.isPulled ? 1 : 0);
     return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled ^ _opened));
 }
 

@@ -66,6 +66,7 @@ private:
         kRobbed,
         kTreasure,
         kPlaced,
+        kLever,
         kGem,
         kKey,
         kCrumble,

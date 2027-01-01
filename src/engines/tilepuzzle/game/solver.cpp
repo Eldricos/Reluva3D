@@ -65,6 +65,7 @@ int stillToDo(const World &world) {
     constexpr int kFar = 1 << 20;
     constexpr int kEachGem = 12;
     constexpr int kEachKey = 8; // and thing to wear
+    constexpr int kEachLever = 8;
     const int w = world.width();
     const auto cost = [&world](int x, int y, Direction d) {
         const Ground g = world.ground(x, y);
@@ -93,6 +94,9 @@ int stillToDo(const World &world) {
         for (int x = 0; x < w; ++x)
             errands += keyColor(world.item(x, y)) >= 0 || isWorn(world.item(x, y)) ? kEachKey : 0;
     errands += goalsToDo(world);
+    for (int y = 0; y < world.height(); ++y)
+        for (int x = 0; x < w; ++x)
+            errands += world.ground(x, y) == Ground::kLever && !world.pulled(x, y) ? kEachLever : 0;
     // Dijkstra's shortest way to the nearest gem, then to a boulder that's wanted, or to the exit once it's open.
     std::vector<bool> isLoose(size_t(w) * size_t(world.height()));
     for (const Mover &m : world.movers())

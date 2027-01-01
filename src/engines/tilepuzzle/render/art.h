@@ -177,6 +177,8 @@ enum class Tile : uint8_t {
     kGoal,
     kThief,
     kBoulderPlaced,
+    kLever,
+    kLeverPulled,
     kCount
 };
 

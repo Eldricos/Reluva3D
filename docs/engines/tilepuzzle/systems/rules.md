@@ -31,9 +31,9 @@ the next, and is in the new cell from the moment it sets off.
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the level's
-top left to its bottom right, then venom and darts, then the gates, jets and traps, then
-what fire burns, then what comes out of burrows. A creature out of a burrow
-moves in the place of one that's gone, or after all the others.
+top left to its bottom right, then venom and darts, then the gates, jets and
+traps, then what fire burns, then what comes out of burrows. A creature out of
+a burrow moves in the place of one that's gone, or after all the others.
 
 A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
 nothing else.
@@ -66,6 +66,7 @@ nothing else.
 | Switch, plate | Yes | Yes | Yes | Yes |
 | Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
+| Lever | Pulls it | No | No | No |
 | Sign | Yes, and reads it | No | No | No |
 | Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
@@ -127,9 +128,9 @@ changes nothing but what's seen: creatures go about as they do in the light.
 
 ### Link colours
 
-Gates, burrows, jets, traps, golems, switches, plates and teleporters each have
-one of six colours: red, blue, green, yellow, purple or cyan. They work only
-with what has the same colour.
+Gates, burrows, jets, traps, golems, switches, plates, levers and teleporters
+each have one of six colours: red, blue, green, yellow, purple or cyan. They
+work only with what has the same colour.
 
 - **A switch** swaps the gates and burrows of its colour, open ones shut and
   shut ones open, lights its jets that are off and turns off the lit, opens its
@@ -137,6 +138,11 @@ with what has the same colour.
   sleep, each time the player, a boulder or a creature steps on it.
 - **A plate** does the same for as long as something rests on it. Two held plates
   of a colour are the same as one.
+- **Levers** do it for good, once all of their colour are pulled. Each has a
+  turn from 1 to 9, and those with the same turn go in any order. Walking into
+  a lever pulls it, which isn't a move. Pulled before its turn, it springs back,
+  and so do all of its colour. The game doesn't show the turns: a level has to
+  tell them some way of its own.
 - **A burrow** is a hole in the wall. While it's open, the creature the level
   has in it comes out the way it faces, at once and then every 180 ticks, or
   as soon as its way is clear. Creatures that walk into an open burrow are

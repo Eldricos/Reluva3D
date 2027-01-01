@@ -28,6 +28,7 @@ void eachCell(const View &view, int width, int height, const DrawCell &drawCell)
 }
 
 constexpr int kGateNumberY = 11; // of a gem gate's number, its middle
+constexpr int kTurnY = 12;       // of a lever's
 
 // Two pictures in turn, each for `ticks`.
 bool second(int clock, int ticks) {
@@ -65,6 +66,8 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kTeleporter2;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
+    else if (g == Ground::kLever && world.pulled(x, y))
+        tile = Tile::kLeverPulled;
     if (g == Ground::kGemGate) {
         const int left = world.gateGemsLeft(x, y);
         art.draw(out, left > 0 ? Tile::kGemGateShut : Tile::kGemGateOpen, px, py);
@@ -373,6 +376,8 @@ void drawLevel(Surface &out, const Art &art, const Level &level, const View &vie
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
         if (level.ground(x, y) == Ground::kGemGate)
             drawSmallNumber(out, level.gateGems(x, y), px + kTileSize / 2, py + kGateNumberY, ega::kWhite);
+        else if (level.ground(x, y) == Ground::kLever)
+            drawSmallNumber(out, level.leverTurn(x, y), px + kTileSize / 2, py + kTurnY, ega::kWhite);
         const Thing t = level.thing(x, y);
         if (t.kind == ThingKind::kBoulder && level.ground(x, y) == Ground::kGoal)
             art.draw(out, Tile::kBoulderPlaced, px, py);

@@ -41,12 +41,13 @@ inside `sounds/` aren't heard.
 | `light` | A brazier lights a dark level |
 | `treasure` | A treasure is found |
 | `goal` | A boulder comes to rest on a goal square |
+| `lever` | A lever is pulled in its turn |
 | `gem` | A gem is picked up |
 | `key` | A key, a lantern or something to wear is picked up |
 | `thief` | The thief takes what the player wears |
 | `door` | A door opens, secret or not |
-| `gates` | A switch or a plate changes the gates, jets or traps, or a gem gate opens |
-| `snap` | A trap catches something |
+| `gates` | A switch, a plate or a lever changes the gates, jets or traps, or a gem gate opens |
+| `snap` | A trap catches something, or levers spring back |
 | `exit` | The exit opens |
 | `teleport` | Something is teleported |
 | `splash` | Something falls into water |

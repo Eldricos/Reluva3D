@@ -58,6 +58,7 @@ constexpr TileInfo kGrounds[] = {
     {'J', nullptr, "Fire Jets, Lit", "Burn you and creatures. The switches and plates of its colour turn it off."},
     {'T', nullptr, "Trap, Set", "Holds what steps in it, until the switches and plates of its colour open it."},
     {'l', nullptr, "Trap, Open", "Plain floor, until the switches and plates of its colour set it."},
+    {'e', nullptr, "Lever", "Pull those of a colour in order to work it. Click it to say when its turn is."},
     {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
     {'q', nullptr, "Thief", "Takes all you wear as you pass. Nothing else can pass."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},

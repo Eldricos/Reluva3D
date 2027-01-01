@@ -38,18 +38,22 @@ void testLevelRoundTrip() {
     for (int i = 0; i < int(ThingKind::kCount); ++i)
         level.setThing(1 + i, 2, defaultThing(ThingKind(i)));
     for (int c = 0; c < kLinkColors; ++c)
-        level.setGround(40 + c, 1, Ground::kPlate, c);
+        level.setGround(70 + c, 1, Ground::kPlate, c);
     level.medals = {30, 36, 45};
     level.dark = true;
     level.setThing(40, 2, {ThingKind::kGolem, Direction::kLeft, 4});
-    level.setGround(50, 1, Ground::kSign);
-    level.setGround(51, 1, Ground::kSign);
-    level.setMessage(50, 1, "  gems: 3 of them, // and more ");
-    CHECK(level.signText(50, 1) == "gems: 3 of them, // and more" && level.signText(51, 1) == "gems: 3");
-    level.setGround(52, 1, Ground::kGemGate);
-    level.setGround(53, 1, Ground::kGemGate);
-    level.setGateGems(52, 1, 12);
-    CHECK(level.gateGems(52, 1) == 12 && level.gateGems(53, 1) == level.gemsToOpen());
+    level.setGround(80, 1, Ground::kSign);
+    level.setGround(81, 1, Ground::kSign);
+    level.setMessage(80, 1, "  gems: 3 of them, // and more ");
+    CHECK(level.signText(80, 1) == "gems: 3 of them, // and more" && level.signText(81, 1) == "gems: 3");
+    level.setGround(82, 1, Ground::kGemGate);
+    level.setGround(83, 1, Ground::kGemGate);
+    level.setGateGems(82, 1, 12);
+    CHECK(level.gateGems(82, 1) == 12 && level.gateGems(83, 1) == level.gemsToOpen());
+    level.setGround(84, 1, Ground::kLever, 2);
+    level.setGround(85, 1, Ground::kLever);
+    level.setLeverTurn(84, 1, 4);
+    CHECK(level.leverTurn(84, 1) == 4 && level.leverTurn(85, 1) == 1 && level.leverTurn(80, 1) == 1);
     for (Direction d : kDirections)
         level.setThing(1 + int(d), 3, {ThingKind::kSpider, d});
     level.setThing(6, 3, {ThingKind::kSnake, Direction::kLeft});
@@ -150,6 +154,12 @@ void testLevelErrors() {
         CHECK(levelError(gate + "gate " + bad + "\n").starts_with("line 11: a gem gate's gems are written as"));
     CHECK(levelError(gate + "gate 0 1 2\n").ends_with("there's no gem gate in that cell"));
     CHECK(levelError(gate + "gate 1 1 2\ngate 1 1 3\n").ends_with("has a number already"));
+    const std::string lever = start + "size: 3 3\nground:\n###\n#e#\n###\nthings:\n...\n...\n...\n";
+    CHECK(levelError(lever + "lever 1 1 9\n").empty());
+    for (const char *bad : {"1 1", "1 1 0", "1 1 10", "1 1 last", "1 1 2 3"})
+        CHECK(levelError(lever + "lever " + bad + "\n").starts_with("line 11: a lever's turn is written as"));
+    CHECK(levelError(lever + "lever 0 1 2\n").ends_with("there's no lever in that cell"));
+    CHECK(levelError(lever + "lever 1 1 2\nlever 1 1 3\n").ends_with("has a turn already"));
     CHECK(levelError(linked + rest + "sign 2 1\n").ends_with("sign <column> <row> <message>"));
 }
 
@@ -294,7 +304,7 @@ void testDetection(const fs::path &tmp) {
 void testTiles(const fs::path &tmp) {
     const Art art;
     image::Image sheet = art.sheet();
-    CHECK(sheet.w == 256 && sheet.h == 128);
+    CHECK(sheet.w == 256 && sheet.h == 144);
     const auto write = [&] {
         const std::vector<uint8_t> png = image::encodePng(sheet);
         std::ofstream(tmp / kTilesFile, std::ios::binary)

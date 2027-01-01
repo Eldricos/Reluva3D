@@ -36,7 +36,7 @@ its ground.
 - A creature painted on a burrow is what comes out of it, the way it faces.
 - A click with the sign tile, on floor or on a sign, asks what the sign says;
   with the level door, which level it leads to; with the gem gate, how many
-  gems it takes.
+  gems it takes; with a lever, when its turn is.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
@@ -238,7 +238,7 @@ A solution found with F8 has to be kept before it can be played on from.
 ### Looking for a solution
 
 F8 searches for a way to beat the level. It suits small levels: of the starter
-game's twenty-one, it solves fifteen, most in a few seconds, and gives up the
+game's twenty-one, it solves sixteen, most in a few seconds, and gives up the
 largest. It ends in one of these ways:
 
 - It finds a solution, and says in how many moves, and how many the level's
@@ -261,11 +261,12 @@ After each change the level is looked over, and its solution is played again:
 - treasures walled off from the player, and a lantern where it isn't dark;
 - a gem gate that takes more gems than can be found before it;
 - doors without a key, keys without a door;
-- gates, jets, traps, shut burrows and golems without a switch or plate of
-  their colour, and the other way round;
+- gates, jets, traps, shut burrows and golems without a switch, plate or lever
+  of their colour, and the other way round;
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
 - a thief in a level with nothing to wear;
+- a lever that the player can't get to;
 - a cracked wall in a level without a powder keg;
 - a sign with nothing to say, and a hint without a sign;
 - things inside a wall;

@@ -139,6 +139,11 @@ void LevelEdit::setGateGems(int x, int y, int gems) {
         _now.level.setGateGems(x, y, gems);
 }
 
+void LevelEdit::setLeverTurn(int x, int y, int turn) {
+    if (_now.level.inside(x, y))
+        _now.level.setLeverTurn(x, y, turn);
+}
+
 void LevelEdit::setDoor(int x, int y, const std::string &file) {
     if (_now.level.inside(x, y))
         _now.level.setDoor(x, y, file);

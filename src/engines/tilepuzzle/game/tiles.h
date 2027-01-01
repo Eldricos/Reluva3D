@@ -84,6 +84,7 @@ enum class Ground : uint8_t {
     kJetsOn,
     kTrapSet,
     kTrapOpen,
+    kLever,
     kSign,
     kThief,
     kExit,
@@ -178,9 +179,12 @@ constexpr bool isWorn(ThingKind kind) {
 constexpr bool isPushed(ThingKind kind) {
     return kind == ThingKind::kBoulder || kind == ThingKind::kKeg;
 }
-/** The walls, whatever they look like; a secret door is one until it's opened, a fake wall isn't. */
+/**
+ * The walls, whatever they look like, and what's built into them: levers. A secret door
+ * is one until it's opened, a fake wall isn't.
+ */
 constexpr bool isWall(Ground ground) {
-    return ground >= Ground::kWall && ground <= Ground::kInvisibleWall;
+    return (ground >= Ground::kWall && ground <= Ground::kInvisibleWall) || ground == Ground::kLever;
 }
 /** Whether it's drawn as something else in the game: only the editor shows it for what it is. */
 constexpr bool isHidden(Ground ground) {
@@ -242,16 +246,17 @@ constexpr bool isGate(Ground ground) {
     return ground >= Ground::kGemGate && ground <= Ground::kGateOpen;
 }
 /**
- * Whether each cell of it can have a text of its own: what a sign says, the file of the level behind a door, or
- * how many gems a gem gate takes.
+ * Whether each cell of it can have a text of its own: what a sign says, the file of the level behind a door, how
+ * many gems a gem gate takes, or when a lever's turn is.
  */
 constexpr bool hasText(Ground ground) {
-    return ground == Ground::kSign || ground == Ground::kLevelDoor || ground == Ground::kGemGate;
+    return ground == Ground::kSign || ground == Ground::kLevelDoor || ground == Ground::kGemGate ||
+           ground == Ground::kLever;
 }
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kTrapOpen;
+    return ground >= Ground::kGateShut && ground <= Ground::kLever;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;

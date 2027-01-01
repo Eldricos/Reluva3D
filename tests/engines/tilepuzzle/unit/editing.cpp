@@ -183,8 +183,8 @@ void testLinksAndSigns() {
 
 // Every tile and creature there is, so that none is forgotten when a piece is turned.
 Level everything() {
-    Level piece(7, 9);
-    for (int i = 0; i < 7 * 9; ++i) {
+    Level piece(7, 10);
+    for (int i = 0; i < 7 * 10; ++i) {
         piece.setGround(i % 7, i / 7, Ground(i % int(Ground::kCount)), i % kLinkColors);
         Thing thing = defaultThing(ThingKind(i % int(ThingKind::kCount)));
         for (int turns = i % 4; turns > 0; --turns)
@@ -193,6 +193,7 @@ Level everything() {
         piece.setThing(i % 7, i / 7, thing);
         piece.setMessage(i % 7, i / 7, "Sign " + std::to_string(i));
         piece.setGateGems(i % 7, i / 7, i + 1);
+        piece.setLeverTurn(i % 7, i / 7, 1 + i % kLastTurn);
         piece.setDoor(i % 7, i / 7, "levels/" + std::to_string(i) + ".txt");
     }
     return piece;
@@ -312,8 +313,8 @@ void testChecks() {
     CHECK(finds(some, "Some gems are walled off", false));
     CHECK(finds(levelOf({"#####", "#@rX#", "#####"}), "Red Door: there's no key", false));
     CHECK(finds(levelOf({"#####", "#@BX#", "#####"}), "Blue Key: there's no door", false));
-    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch or plate", false));
-    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch or plate: it works nothing", false));
+    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch, plate or lever", false));
+    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch, plate or lever: it works nothing", false));
     Level colors = levelOf({"######", "#@s|X#", "######"});
     CHECK(checkLevel(colors).empty());
     colors.setGround(3, 1, Ground::kGateShut, 1);
@@ -321,6 +322,8 @@ void testChecks() {
     CHECK(finds(levelOf({"######", "#@O0X#", "#...0#", "######"}), "more goal squares than boulders", true));
     CHECK(finds(levelOf({"#######", "#@.OX##", "#...#0#", "#######"}), "goal squares are walled off", false));
     CHECK(finds(levelOf({"######", "#@q.X#", "######"}), "There's a thief", false));
+    CHECK(finds(levelOf({"#####", "#@|X#", "#####", "##e##"}), "A lever is where the player can't", false));
+    CHECK(checkLevel(levelOf({"#####", "#@|X#", "#e###"})).empty());
     CHECK(checkLevel(levelOf({"########", "#@IqO0X#", "#......#", "########"})).empty());
     // What's behind a teleporter, a one-way door or a cracked wall is in reach only the right way.
     CHECK(checkLevel(levelOf({"#######", "#@t#tX#", "#######"})).empty());
@@ -458,7 +461,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 6 * 4 * 3 + 9 * 2);
+    CHECK(sets == 6 * 4 * 3 + 10 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

@@ -76,6 +76,10 @@ Reach reachable(const Level &level) {
     return {std::move(seen), std::move(gates)};
 }
 
+bool isControl(Ground g) {
+    return g == Ground::kSwitch || g == Ground::kPlate || g == Ground::kLever;
+}
+
 // What a hub belongs to.
 struct Hub {
     const std::vector<std::string> &levels; // their files
@@ -131,7 +135,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const Ground g = level.ground(x, y);
             const size_t color = size_t(level.linkColor(x, y));
             ++grounds[size_t(g)];
-            controls[color] |= g == Ground::kSwitch || g == Ground::kPlate;
+            controls[color] |= isControl(g);
             worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g) || isTrap(g);
             teleporters[color] += g == Ground::kTeleporter ? 1 : 0;
             if (const Thing t = level.thing(x, y); t.kind == ThingKind::kGolem)
@@ -228,10 +232,9 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
                  " golem"}};
             for (const auto &[cells, what] : idle)
                 if (!cells.empty())
-                    add(color + what + ": no switch or plate has its colour.", cells);
+                    add(color + what + ": no switch, plate or lever has its colour.", cells);
         } else if (controls[size_t(c)] && !worked[size_t(c)]) {
-            add(color + " switch or plate: it works nothing, for want of its colour.",
-                linked([](Ground g) { return g == Ground::kSwitch || g == Ground::kPlate; }));
+            add(color + " switch, plate or lever: it works nothing, for want of its colour.", linked(isControl));
         }
         if (teleporters[size_t(c)] == 1)
             add(color + " teleporter: there's no other of its colour to go to.",
@@ -248,6 +251,16 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("There's a lantern, but the level isn't dark.", holding(ThingKind::kLantern));
     if (has(Ground::kThief) && cellsWhere([&](int x, int y) { return isWorn(level.thing(x, y).kind); }).empty())
         add("There's a thief, but nothing to wear that he could take.", grounded(Ground::kThief));
+    if (std::vector<Cell> away = cellsWhere([&](int x, int y) {
+            return level.ground(x, y) == Ground::kLever &&
+                   std::none_of(kDirections.begin(), kDirections.end(), [&](Direction d) {
+                       const int nx = x + stepX(d);
+                       const int ny = y + stepY(d);
+                       return level.inside(nx, ny) && inReach(nx, ny);
+                   });
+        });
+        players.size() == 1 && !away.empty())
+        add("A lever is where the player can't get to it.", std::move(away));
     if (has(Ground::kCrackedWall) && level.count(ThingKind::kKeg) == 0)
         add("There's a cracked wall, but no powder keg.", grounded(Ground::kCrackedWall));
     if (std::vector<Cell> silent = cellsWhere(

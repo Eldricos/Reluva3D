@@ -22,6 +22,8 @@ constexpr int kMaxLevelSize = 128;
 
 /** The most gems a gem gate can take. */
 constexpr int kMostGateGems = 999;
+/** The last turn a lever can have. */
+constexpr int kLastTurn = 9;
 
 /** A place in a level: its column and row, from 0. */
 struct Cell {
@@ -91,6 +93,13 @@ public:
     int gateGems(int x, int y) const;
     void setGateGems(int x, int y, int gems) {
         setText(x, y, Ground::kGemGate, gems > 0 ? std::to_string(gems) : std::string());
+    }
+    ///@}
+    /** When a lever is to be pulled, among those of its colour: 1 to kLastTurn, 1 for one that was given no turn. */
+    ///@{
+    int leverTurn(int x, int y) const;
+    void setLeverTurn(int x, int y, int turn) {
+        setText(x, y, Ground::kLever, turn > 1 ? std::to_string(turn) : std::string());
     }
     ///@}
     /** Where a teleporter leads: the next of its colour, line by line, the last to the first; false if it's alone. */

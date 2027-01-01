@@ -15,7 +15,7 @@ reluva-tool tilepuzzle tiles tiles.png
 
 ## Layout
 
-A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 8
+A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 10
 rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
 which is that of the picture the command writes.
 
@@ -23,8 +23,8 @@ which is that of the picture the command writes.
   key, say. Under the ground itself there's only black.
 - A place left empty, or in a row the picture doesn't have, keeps the engine's
   own tile: a game need only draw those it changes.
-- In gates, burrows, jets, traps, switches, plates, teleporters and golems,
-  magenta (`#AA00AA`) becomes the dark shade of their
+- In gates, burrows, jets, traps, switches, plates, levers,
+  teleporters and golems, magenta (`#AA00AA`) becomes the dark shade of their
   [link colour](../systems/rules.md#link-colours), and pink (`#FF55FF`) the
   bright one.
 - The [symbols](../systems/rules.md#symbols) of the colours aren't in it: they are
@@ -34,6 +34,7 @@ which is that of the picture the command writes.
 - A gem gate has two pictures: shut and open. Its number is drawn over the lower
   half of the shut one.
 - The four ice corners are one picture, turned.
+- A lever's turn is drawn over it in the editor alone.
 - A brazier has three pictures: with embers, and two alight.
 - Creatures have a picture for each way they face, or for each foot.
 - The pictures of secret doors, invisible walls and fake walls are only seen in

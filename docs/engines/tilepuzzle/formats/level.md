@@ -59,6 +59,7 @@ solution: R50
 | `spider 1 3 right` | A creature: its kind, column, row (from 0), and the way it faces |
 | `sign 4 1 Hurry...` | What the sign in that column and row says, to the end of the line |
 | `gate 9 4 12` | How many gems the gem gate in that column and row takes, 1 to 999; without such a line, as many as the exit |
+| `lever 3 0 2` | The turn, 1 to 9, of the lever in that column and row; without such a line, 1 |
 | `door 6 2 levels/...` | The file of the level behind the level door in that column and row, as [game.pack](pack.md#the-hub) has it, to the end of the line |
 | `solution:` | The recorded moves; long ones go on in more such lines |
 
@@ -84,12 +85,12 @@ solution: R50
 | `d` | Dirt | `W` | Fake wall |
 | `D` | Secret door | `i` | Invisible wall |
 | `z` | Brazier | `0` | Goal square |
-| `q` | Thief | | |
+| `q` | Thief | `e` | Lever |
 | `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours
 
-Gates, burrows, jets, traps, switches, plates and teleporters have a
+Gates, burrows, jets, traps, switches, plates, levers and teleporters have a
 [link colour](../systems/rules.md#link-colours). The `colors:` grid has its
 first letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p`
 purple or `c` cyan. Every other cell has a `.`; so may a linked one, which is
@@ -132,8 +133,8 @@ editor saves them as version 2.
 
 A piece the editor keeps (`pieces/<name>.txt`,
 [editor.md](../systems/editor.md#pieces)) is written the same way, with only
-the lines about its cells: `size:`, the grids, creatures, signs, level doors
-and gem gates. It can be as small as one cell, and its first line is
+the lines about its cells: `size:`, the grids, creatures, signs, level doors,
+gem gates and levers. It can be as small as one cell, and its first line is
 `tilepuzzle piece 1`. The game itself doesn't read them.
 
 ```text

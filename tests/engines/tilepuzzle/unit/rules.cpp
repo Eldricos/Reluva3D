@@ -966,6 +966,50 @@ void testThief() {
     CHECK(snake.shots().empty());
 }
 
+void testLevers() {
+    Level level = levelOf({"#eee#", "#.@.#", "#|..#", "#####"});
+    level.setLeverTurn(1, 0, 2);
+    level.setLeverTurn(3, 0, 3);
+    World world(level);
+    const auto pull = [&world](int x) {
+        while (world.player().x != x)
+            walk(world, world.player().x < x ? kRight : kLeft);
+        world.tick(kUp);
+        return world.happened();
+    };
+    // In turn: then the colour is worked, for good. A pull is no move.
+    CHECK(pull(2) == happening::kLever && world.pulled(2, 0) && world.moves() == 0 && !world.worked(0));
+    CHECK(pull(1) == happening::kLever && !world.gateOpen(1, 2));
+    CHECK(pull(3) == (happening::kLever | happening::kGates) && world.gateOpen(1, 2));
+    CHECK(pull(1) == 0 && world.gateOpen(1, 2));
+
+    // Out of turn, and all of the colour spring back. Held on, it's one pull.
+    World wrong(level);
+    wrong.tick(kUp);
+    walk(wrong, kRight);
+    wrong.tick(kUp);
+    CHECK(wrong.happened() == happening::kSprungBack && !wrong.pulled(2, 0) && !wrong.pulled(3, 0));
+    wrong.tick(kUp);
+    CHECK(wrong.happened() == 0);
+    wrong.tick(kStill);
+    wrong.tick(kUp);
+    CHECK(wrong.happened() == happening::kSprungBack);
+
+    // Those with the same turn go in any order, and other colours don't matter.
+    Level any = levelOf({"#eee#", "#.@.#", "#####"});
+    any.setGround(1, 0, Ground::kLever, 1);
+    any.setLeverTurn(1, 0, 5);
+    World same(any);
+    walk(same, kRight);
+    same.tick(kUp);
+    walk(same, kLeft, 2);
+    same.tick(kUp);
+    CHECK(same.worked(1) && !same.worked(0));
+    walk(same, kRight);
+    same.tick(kUp);
+    CHECK(same.worked(0) && same.worked(1));
+}
+
 void testNoPlayer() {
     World world(levelOf({"###", "#.#", "###"}));
     hold(world, kRight, 50);
@@ -1010,6 +1054,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"statue", [](const auto &) { testStatue(); }},
                                             {"goals", [](const auto &) { testGoals(); }},
                                             {"thief", [](const auto &) { testThief(); }},
+                                            {"levers", [](const auto &) { testLevers(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

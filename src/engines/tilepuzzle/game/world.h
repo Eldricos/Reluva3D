@@ -77,6 +77,8 @@ constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
 constexpr uint32_t kDart = 1 << 19;
 constexpr uint32_t kPlaced = 1 << 20; // a boulder on a goal square
 constexpr uint32_t kRobbed = 1 << 21;
+constexpr uint32_t kLever = 1 << 22;      // pulled, in its turn
+constexpr uint32_t kSprungBack = 1 << 23; // levers, for one out of turn
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -190,6 +192,8 @@ public:
         const Ground g = ground(x, y);
         return g == Ground::kFire || (isJets(g) && (g == Ground::kJetsOn) != worked(linkColor(x, y)));
     }
+    /** Whether the lever in that cell is pulled. */
+    bool pulled(int x, int y) const;
     /** Whether there's a trap in that cell that lets nothing out now. */
     bool holds(int x, int y) const {
         const Ground g = ground(x, y);
@@ -248,6 +252,12 @@ public:
 
 private:
     size_t index(int x, int y) const { return size_t(y) * size_t(_width) + size_t(x); }
+    struct Lever {
+        size_t cell = 0;
+        int turn = 1;
+        bool isPulled = false;
+    };
+
     // A burrow with a creature to let out.
     struct Burrow {
         size_t cell = 0;
@@ -297,6 +307,7 @@ private:
     void moveShots();
     // Something has stepped on a switch.
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
+    void pull(size_t cell);
     void updateGates();
     void updateGoals();
     void updateBurrows();
@@ -312,6 +323,7 @@ private:
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<size_t> _goals;
+    std::vector<Lever> _levers;
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
     std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
@@ -323,7 +335,8 @@ private:
     std::vector<Blast> _blasts;
     Mover _player;
     std::array<int, kKeyColors> _keys{};
-    uint8_t _worn = 0; // a bit for each, from kSpikedBoots
+    bool _isPulling = false; // was held against a lever in the last tick, which pulls it only once
+    uint8_t _worn = 0;       // a bit for each, from kSpikedBoots
     int _gemsLeft = 0;
     int _goalsLeft = 0;
     int _treasures = 0;
@@ -332,6 +345,7 @@ private:
     int _ticks = 0;
     int _moves = 0;
     uint8_t _toggled = 0; // by the switches, a bit for each link colour
+    uint8_t _levered = 0; // whose levers are all pulled
     uint8_t _opened = 0;  // from outside
     uint8_t _swapped = 0; // by all of them together
     Status _status = Status::kPlaying;

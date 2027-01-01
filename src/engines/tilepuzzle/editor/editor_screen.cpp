@@ -460,6 +460,7 @@ private:
                 _from == _last && !_dragged)
                 ctx.push(_brush.ground == Ground::kSign      ? signForm(_from)
                          : _brush.ground == Ground::kGemGate ? gateForm(_from)
+                         : _brush.ground == Ground::kLever   ? leverForm(_from)
                                                              : doorForm(ctx, _from));
         } else if (done == Stroke::kSelect) {
             if (const std::optional<Level> piece = _edit.copy(_from, _last)) {
@@ -798,6 +799,19 @@ private:
                         });
     }
 
+    std::unique_ptr<Screen> leverForm(Point at) {
+        std::vector<Field> fields = {{"Its turn", std::to_string(level().leverTurn(at.x, at.y)),
+                                      "1 to 9, the lowest first. Those with the same go in any order.",
+                                      Field::Kind::kNumber}};
+        return makeForm("Lever", std::move(fields), [this, at](Context &c, const std::vector<Field> &f) -> std::string {
+            int turn = 1;
+            if (!f[0].text.empty() && (!parseNumber(f[0].text, turn) || turn < 1 || turn > kLastTurn))
+                return "A lever's turn is 1 to " + std::to_string(kLastTurn) + ".";
+            change(c, [&](LevelEdit &edit) { edit.setLeverTurn(at.x, at.y, turn); });
+            return {};
+        });
+    }
+
     std::unique_ptr<Screen> doorForm(const Context &ctx, Point at) {
         std::string file = level().door(at.x, at.y);
         // A new one is likely for a level that no door leads to yet.
@@ -1123,6 +1137,8 @@ private:
                 text = "The sign says: " + level().signText(c.x, c.y);
             else if (level().ground(c.x, c.y) == Ground::kGemGate)
                 text = "Gems the gate takes: " + std::to_string(level().gateGems(c.x, c.y));
+            else if (level().ground(c.x, c.y) == Ground::kLever)
+                text = "The lever's turn, among those of its colour: " + std::to_string(level().leverTurn(c.x, c.y));
             else if (const std::optional<size_t> to = ctx.pack.levelIn(level().door(c.x, c.y)))
                 text = "The door leads to " + std::to_string(*to + 1) + ". " + ctx.pack.levels[*to].level.title;
         }

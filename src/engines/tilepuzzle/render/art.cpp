@@ -225,6 +225,9 @@ Art::Art() {
     set(Tile::kSign, read(pic::kSign));
     set(Tile::kGoal, readHalf(pic::kGoalHalf));
     set(Tile::kThief, read(pic::kThief));
+    const TilePixels lever = read(pic::kLever);
+    set(Tile::kLever, lever);
+    set(Tile::kLeverPulled, mirrored(lever));
     set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
     set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
     set(Tile::kGem1, read(pic::kGem1));
@@ -534,6 +537,7 @@ Tile Art::groundTile(Ground ground) {
         Tile::kJetsOn1,
         Tile::kTrapSet,
         Tile::kTrapOpen,
+        Tile::kLever,
         Tile::kSign,
         Tile::kThief,
         Tile::kExitShut,
