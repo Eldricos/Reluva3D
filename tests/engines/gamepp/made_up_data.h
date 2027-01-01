@@ -67,6 +67,8 @@ struct MadeUpModel {
     bool weights = false; ///< And a second root, joint 2, as the models with weights have.
     int64_t parentOfThird = 1;
     uint32_t see = 0;
+    /** Its second material's: its own, what the ambient light is by, its shine and its glow. */
+    std::array<std::array<int, 4>, 4> colours{{{200, 100, 50, 255}, {200, 100, 50, 255}, {0, 0, 0, 255}, {}}};
 };
 
 /**
@@ -97,8 +99,8 @@ inline Bytes makeModel(const MadeUpModel &m = {}) {
     if (m.version >= 2)
         f.string("skin");
     f.u32({0, m.see, 0}).u8({1, 0, 1, 0});
-    for (int i = 0; i < 4; ++i)
-        f.u8({200, 100, 50, 255});
+    for (const std::array<int, 4> &c : m.colours)
+        f.u8({c[0], c[1], c[2], c[3]});
     f.f32({0, 0, 0, 0, 0, 1});
     f.string("skin.bmp").u32({0, 4}).u8({0, 0}).u32({0});
     f.string("").u32({0, 4}).u8({0, 0}).u32({0});

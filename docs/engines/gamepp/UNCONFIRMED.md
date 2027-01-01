@@ -21,9 +21,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **How a point light falls off** ([systems/scene.md](systems/scene.md#lights)):
-  fitted to the hosted game's picture of two lights with an inner radius
-  of 0. A mission with another would settle it.
 - **What a script's object no longer names is taken off the screen**
   ([systems/scene.md](systems/scene.md#what-goes-with-its-object)). The
   menus look right for it; where the program does it wasn't found.

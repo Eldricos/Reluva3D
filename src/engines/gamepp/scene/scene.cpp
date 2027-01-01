@@ -425,8 +425,9 @@ SceneColour Scene::lit(const Instance &instance, const SceneColour &colour, cons
             const float squared = dot(to, to);
             if (squared > l.outer * l.outer || l.outer <= 0)
                 continue;
-            // As measured on the original's own two; exactly so with an inner distance of 0.
-            const float fall = 16 / (l.outer * l.outer + 3 * l.inner * l.outer);
+            // By what the original gives Direct3D; none at all where the two distances are the same.
+            const float both = l.outer + l.inner;
+            const float fall = std::max(0.0f, 16 * (l.outer - l.inner) / (l.outer * both * both));
             much *= dot(*normal, unit(to)) / (1 + fall * squared);
         }
         for (size_t k = 0; k < 3; ++k)
@@ -500,6 +501,11 @@ std::array<float, 2> Scene::slidBy(const Material &material) const {
     return {std::fmod(_textureFrame * material.slide[0], 1.0f), std::fmod(_textureFrame * material.slide[1], 1.0f)};
 }
 
+static SceneColour colourOf(const std::array<uint8_t, 4> &colour) {
+    return {float(colour[0]) / kFullColour, float(colour[1]) / kFullColour, float(colour[2]) / kFullColour,
+            float(colour[3]) / 255};
+}
+
 void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Shown> &out) const {
     const Model *near = modelOf(instance);
     if (!near)
@@ -525,7 +531,9 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
         Shown shown;
         SceneColour colour{1, 1, 1, 1};
         bool bothSides = false;
+        Material own; // What the light is by.
         if (instead) {
+            own = *instead;
             shown.batch.texture = instead->texture;
             shown.batch.blended = instead->blended;
             shown.batch.adds = instead->adds;
@@ -536,9 +544,9 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
             shown.batch.blended = material.modes[1] == Model::kBlended;
             shown.batch.keyed = material.modes[1] == Model::kKeyed;
             bothSides = material.flags[3];
-            for (size_t k = 0; k < 3; ++k)
-                colour[k] = float(material.colours[0][k]) / kFullColour;
-            colour[3] = float(material.colours[0][3]) / 255;
+            colour = colourOf(material.colours[0]);
+            own.ambient = colourOf(material.colours[1]);
+            own.emissive = colourOf(material.colours[3]);
         }
         colour[3] *= instance.fade;
         shown.batch.blended = shown.batch.blended || instance.fade < 1;
@@ -550,12 +558,12 @@ void Scene::addModel(const Instance &instance, const Stage &seen, std::vector<Sh
             const Model::Vec3 at = instance.placed.at(placed[v].place);
             vertices[v].place = seen.camera.seen(at);
             vertices[v].uv = {list.vertices[v].uv[0] + slid[0], list.vertices[v].uv[1] + slid[1]};
-            SceneColour own = colour;
+            SceneColour lightBy = colour;
             if (instance.shaded && _shade.columns > 0)
-                std::fill_n(own.begin(), 3, _shade.at(at));
-            vertices[v].colour = own;
+                std::fill_n(lightBy.begin(), 3, _shade.at(at));
+            vertices[v].colour = lightBy;
             if (list.hasNormals)
-                vertices[v].colour = lit(instance, own, instead, at, unit(instance.placed.turned(placed[v].normal)));
+                vertices[v].colour = lit(instance, lightBy, &own, at, unit(instance.placed.turned(placed[v].normal)));
         }
         shown.backwards = instance.backwards;
         shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides, seen.flat);

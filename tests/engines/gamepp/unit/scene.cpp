@@ -227,6 +227,57 @@ void testShapes(const std::filesystem::path &) {
     CHECK(scene.object(i.object)->parts.empty() && scene.views()[0].batches.empty());
 }
 
+void testLights(const std::filesystem::path &dir) {
+    test::MadeUpModel how{2}; // whose parts are all drawn from near
+    how.colours = {{{100, 100, 100, 255}, {0, 127, 0, 255}, {0, 0, 0, 255}, {0, 0, 63, 255}}};
+    const test::Bytes made = test::makeModel(how);
+    test::makeForceCommander(dir);
+    const std::vector<uint8_t> main =
+        test::makeRpk({{"One/body.3dm", std::string("\7\0\0\0", 4)},
+                       {"Subsystems/RE3D/Models/7_body.rto", std::string(made.begin(), made.end())}});
+    test::writeMadeUp(dir, {{gamepp::kMainArchive, std::string(main.begin(), main.end())}});
+    GameFiles files;
+    CHECK(!files.open(dir));
+    Scene scene(files);
+    scene.stage(1).active = true;
+    Scene::Light all;
+    all.stages = {1};
+    all.colour = {0.5f, 0.5f, 0.5f, 1};
+    scene.addLight(all);
+    Scene::Light lamp;
+    lamp.kind = Scene::LightKind::kOmni;
+    lamp.stages = {1};
+    lamp.colour = {1, 0, 0, 1};
+    const uint32_t number = scene.addLight(lamp);
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.model = scene.modelOf("One/body.rto");
+    i.placed.place = {0, 0, 5};
+    i.backwards = true; // the model faces away from the camera
+    CHECK(i.model);
+    scene.addInstance(i);
+    // The corner at 0, 2, 5 faces the lamp straight.
+    const auto from = [&](float away, float inner, float outer) {
+        Scene::Light &l = *scene.light(number);
+        l.place = {0, 2, 5 - away};
+        l.inner = inner;
+        l.outer = outer;
+        SceneColour out{};
+        const std::vector<SceneView> views = scene.views();
+        for (const SceneBatch &b : views[0].batches)
+            for (const SceneVertex &v : b.vertices)
+                if (b.texture == "skin.bmp" && v.place == Model::Vec3{0, 2, 5})
+                    out = v.colour;
+        CHECK(std::fabs(out[1] - 0.5f) < 1e-4f && std::fabs(out[2] - 63 / 127.0f) < 1e-4f);
+        return out[0] * 1.27f;
+    };
+    CHECK(std::fabs(from(500, 0, 1000) - 1 / 5.0f) < 1e-4f);
+    // The front end's, by what the original gives Direct3D.
+    CHECK(std::fabs(from(500, 5, 1000) - 1 / (1 + 1.5762e-5f * 250000)) < 1e-4f);
+    CHECK(std::fabs(from(400, 500, 500) - 1) < 1e-4f && from(600, 500, 500) == 0);
+}
+
 // Of two at the same depth the later one is seen, as on a graphics card.
 void testSameDepth(const std::filesystem::path &) {
     const GameFiles files;
@@ -529,6 +580,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.scene", {{"text", testText}
                                                               {"far", testFar},
                                                               {"sprites", testSprites},
                                                               {"shapes", testShapes},
+                                                              {"lights", testLights},
                                                               {"same depth", testSameDepth},
                                                               {"lines", testLines},
                                                               {"ribbons", testRibbons},

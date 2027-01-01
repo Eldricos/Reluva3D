@@ -37,15 +37,27 @@ the same.
 
 A light is ambient, directional or a point (`0x225`/`0x0`, `0x5`, `0xa`),
 and belongs to the stages it's added to. A vertex's colour is its
-material's times the sum of its lights', each at most 1. A point light of
-radii *i* and *o* gives at a distance *d*, up to *o*:
+material's times the sum of its lights', and its material's glow, each at
+most 1; by an ambient light it's the material's own ambient colour. A
+point light of radii *i* and *o* gives at a distance *d*, up to *o*:
 
 ```text
-1 / (1 + 16 d² / (o² + 3 i o))
+1 / (1 + 16 d² (o - i) / (o (o + i)²))
 ```
 
-*(inferred)*: it's Direct3D's own form, and agrees with the hosted game's
-picture for the front end's two, which have *i* = 0.
+So with *i* and *o* the same it's as bright all the way. The formula is
+*(inferred)* from what the original gives Direct3D for its lights, which
+is the fall-off by *d²* alone:
+
+| *i*, *o* | Given |
+|---|---|
+| 0, 1 | 16 |
+| 0, 20000 | 4e-08 |
+| 5, 1000 | 1.5762e-05 |
+| 500, 500 | 0 |
+
+No other kind of pair stays in use: a few lights are made with one, and
+given two equal ones at once.
 
 A light can be moved (`0xa0000`), given other radii (`0xa000f`), or a
 colour and how many times it (`0xa0006` *(inferred)*).
@@ -178,8 +190,9 @@ buttons again and again, and takes none away.
   the picture, of 255: main menu 1.5, players 0.9, a new player's name
   1.2, a player chosen 1.1, single player 1.3, skirmish 1.0, rebel
   missions 1.2, the multiplayer connections 1.2. The imperial missions,
-  saved games, the exit question and the credits were compared by eye. The GPU's picture (Vulkan, in software) is within 0.12 of the
-  one painted without. The tutorial's orders before it starts were
+  saved games, the exit question, the credits and the Empire's briefing
+  room were compared by eye. The GPU's picture (Vulkan, in software) is
+  within 0.12 of the one painted without. The tutorial's orders before it starts were
   compared by eye, and so were the boxes round a mission's chosen
   troopers, which go when another is chosen. `gamepp.unit.scene`, `gamepp.unit.models` and
   `gamepp.gamedata.menus` keep to it.
@@ -187,5 +200,4 @@ buttons again and again, and takes none away.
 
 ## Open questions
 
-- How a point light with an inner radius falls off.
 - When the program takes away what no object has any more.
