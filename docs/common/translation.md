@@ -115,10 +115,35 @@ from the program (from the code):
 - the scrapbook's pages (every file but `clippings.txt`) in style 4,
   410 wide (0x41e860): named for a word wider than the page.
 
-Not measured: the fingerprint card (font 12, 115 by 136), the
-clippings' boxes, the placard (`ingamemenu2`, one row on `placard.tga`,
-about 270 wide), the map's bar and the entries' columns, whose places
-aren't traced yet.
+**The interface (T69).** The check now holds the rest of the places
+whose room the program gives (from the code):
+
+- combine's messages (`combine1` to `3`) in the item bar, as the items'
+  descriptions;
+- the map's names (`map1` to `5`) in their sections of the bar, 175,
+  172, 173, 176 and 179 wide (the bar's ends, 0x48d650, drawn at
+  0x417290), a wider name taking a second row below the bar's 15; and
+  `map6` over the player's car, 40 high at the narrowest car's 172;
+- a fingerprint card's description (the `print` items) in its 115 by
+  136, in font 12 from its foot up (0x41d7c0), no longer held to the
+  bar, where a card is never drawn;
+- the placard's `ingamemenu2` on `placard.tga`'s width, 270 in the game,
+  in the location descriptions' font (0x415511);
+- the sliders' labels (`options1` to `3`) on the options screen's
+  `sliderbar.jpg`, 256 in the game, in the options screens' font
+  (0x42c090);
+- a clipping's parts in their boxes (0x41f8d0, 0x41fbc0): the date in
+  352 by 16 (font 11), the headline in 372 by 56 (font 9, or 10 where 9
+  takes more than 2 rows), the sub-headline in 200 by 82 (font 10), the
+  caption in 136 by 40 (font 11). A part is its row's place under its
+  sub-heading; the fourth is the photograph's file name.
+
+The pictures' widths are read from the game's files as the check runs.
+Not held: the check boxes' labels (`options4` to `9`), which end 10 to
+the left of their box with nothing known to stop them; the entries'
+columns, set by the other rows; a clipping's name in the list, never
+cut; `quit`, `quit2` and `over` on `mainmenuwin.tga`, not traced for
+this game.
 
 ### And Then There Were None
 
@@ -183,8 +208,17 @@ the journal's words to their places, from the program (from the code):
   (0x41ccb0);
 - a sub-heading in font 5, whose second row is wider than 230.
 
-Not measured: the interface's tabs (76, 66, 64 and 61 wide) and the
-options, whose fonts aren't traced.
+**The interface (T69).** The check now holds (from the code): the
+journal's tabs (`tab1` to `4`) centred in 76, 66, 64 and 61, in font 5
+for the tab shown and 4 for the others, the wider of the two measured
+(0x41b544, 0x41bdc6); a tab's name as the contents' title, in font 5,
+cut in rows of 230 as a sub-heading; the sliders' labels (`options1` to
+`3`) in font 7, centred in 200 from x 512 (0x424290); and the quit
+question (`quit2`) on `mainmenuwin.tga`'s width, 338 in the game, in
+font 8 (0x42a9a0). Not held: the check boxes' labels (`options4` to
+`9`), ending at x 645 with nothing known to stop them on the left; the
+contents' sub-headings (font 4, from x + 115), whose drawn width isn't
+known, the 200 its click box takes not being one.
 
 ### Star Trek Generations
 
@@ -5363,7 +5397,8 @@ only where the run says what the game does, with the cause recorded.
     gives: Orient Express's and And Then There Were None's interface,
     Harbinger's reply labels, Midtown Madness 2's columns, SimAnt's
     dialog captions, the Mummy's notebook, New Worlds' mission titles
-    and Birth of the Federation's save description.
+    and Birth of the Federation's save description. Done:
+    [T69](#t69-reluvas-own-lines-and-the-other-rooms-2027-01-01).
 70. **T70, shots of the places**: each place T67 lists reached in the
     real game with a made-up pack and a `font.ttf`, in each game that
     has one; where a shot shows a line past its room and the check
@@ -5638,6 +5673,24 @@ them; T66's saved checks are from an older build.) None of the
 made-up `{1}` lines takes a line more than as written. The English as
 its own translation is 0 too long. The game-files step's record:
 *too long* 104 to 107, the three titles.
+
+**Orient Express and And Then There Were None.** The interface's
+places their program gives are held
+([Orient Express](#orient-express),
+[And Then There Were None](#and-then-there-were-none)).
+
+| Pack | Orient Express, before | Now | ATTWN, before | Now |
+| --- | --- | --- | --- | --- |
+| Latin (`qps`) | 75 | 80 | 19 | 22 |
+| Central European | 75 | 80 | 20 | 23 |
+| Cyrillic | 80 | 91 | 35 | 40 |
+| Greek | 77 | 88 | 31 | 36 |
+
+Orient Express's new findings are `map5` and clippings' captions and
+sub-headlines; And Then There Were None's the tabs and, in Cyrillic and
+Greek, `options2`. No line found before is lost. The game-files steps'
+records: *too long* 75 to 80 and 19 to 22, the rest of each record,
+the route's play, the same.
 
 **Birth of the Federation.** Save Game's description of a game, as
 `saveDescription` puts it together (*Ferengi 0 Medium Ring Galaxy*: the
