@@ -14,10 +14,11 @@ files):
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
-| `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; the sky's dome |
+| `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; lines against it; the sky's dome |
 | `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
+| `gamepp.unit.radar` | The radar: where places are on it, its layers, its units, and points between two stages |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 | `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |
 | `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |

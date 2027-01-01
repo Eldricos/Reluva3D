@@ -7,6 +7,7 @@
 #include "engines/gamepp/formats/text.h"
 #include "engines/gamepp/scene/shape.h"
 #include "engines/gamepp/scene/text_layout.h"
+#include "image/image.h"
 
 #include <array>
 #include <cstdint>
@@ -43,15 +44,18 @@ struct SceneVertex {
 
 /** Triangles drawn at once. */
 struct SceneBatch {
-    std::string texture;               ///< Of the textures' folder; empty for none.
-    bool blended = false;              ///< By alpha, and then its depth isn't kept.
-    bool adds = false;                 ///< To what's behind, where it's blended.
-    bool keyed = false;                ///< Its magenta isn't drawn.
-    bool brightAsAlpha = false;        ///< The texture is how much of the colour shows, as a font's is.
-    std::vector<SceneVertex> vertices; ///< In threes.
+    std::string texture;                           ///< Of the textures' folder; empty for none.
+    bool blended = false;                          ///< By alpha, and then its depth isn't kept.
+    bool adds = false;                             ///< To what's behind, where it's blended.
+    bool keyed = false;                            ///< Its magenta isn't drawn.
+    bool brightAsAlpha = false;                    ///< The texture is how much of the colour shows, as a font's is.
+    std::shared_ptr<const image::Image> picture{}; ///< Made as the game runs, instead of a texture.
+    std::vector<SceneVertex> vertices{};           ///< In threes.
 };
-/** Whether a picture is added to what's behind it, by how its name starts (0x67f23e). */
+/** Whether a picture is added to what's behind it, by how its name starts (0x724f8c). */
 bool isAdded(const std::string &picture);
+/** Whether a picture is how much of a colour shows, by its name's start too (0x67f286). */
+bool isBrightAsAlpha(const std::string &picture);
 
 /** What a stage shows. The stages are drawn over one another in order, each with depths of its own. */
 struct SceneView {
@@ -166,7 +170,8 @@ public:
         float farZ = 1000;
         Placed camera;
         std::optional<SceneColour> background;
-        int32_t extends = -1; ///< The stage whose camera and lens it has; -1 for its own.
+        std::vector<SceneBatch> drawn; ///< Besides the instances, placed in the stage.
+        int32_t extends = -1;          ///< The stage whose camera and lens it has; -1 for its own.
     };
     struct Font {
         std::string name;
@@ -175,6 +180,14 @@ public:
 
     /** @param files Outlives this. */
     explicit Scene(const GameFiles &files) : _files(files) {}
+
+    /**
+     * A point as another stage has it at the same place of the screen, and
+     * as far along from its nearest to its furthest (0x742670); without
+     * perspective that's from the stage's least depth, and with it from the
+     * camera.
+     */
+    Model::Vec3 convert(int32_t from, const Model::Vec3 &point, int32_t to) const;
 
     /** A new one's number. */
     ///@{
@@ -201,6 +214,8 @@ public:
     const Font *font(uint32_t number) const;
     ///@}
     Stage &stage(int32_t number) { return _stages[number]; }
+    /** A stage's own, or the one it has from another. */
+    Placed cameraOf(int32_t stage) const;
     /** The stage whose camera a stage is seen by: its own, or the one it extends. */
     const Stage &seenBy(const Stage &stage) const;
     uint32_t modelOf(const std::string &path);

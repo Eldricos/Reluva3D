@@ -72,7 +72,7 @@ background's (`0x50019`), behind the sky.
 ### Pictures that are added
 
 What a picture's name starts with says how it's laid over what's behind:
-one whose name starts with `ad_` is added to it (0x67f23e). Most skies
+one whose name starts with `ad_` is added to it (0x724f8c). Most skies
 are.
 
 ## In Reluva

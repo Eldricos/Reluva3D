@@ -42,10 +42,28 @@ SceneRenderer::~SceneRenderer() {
     for (const auto &[what, id] : _made)
         if (id)
             _renderer.destroyTexture(id);
+    for (const auto &[picture, id] : _pictures)
+        _renderer.destroyTexture(id);
+}
+
+Error SceneRenderer::findPicture(const std::shared_ptr<const image::Image> &picture, gfx::TextureId &out) {
+    const auto [it, isNew] = _pictures.try_emplace(picture, 0);
+    if (isNew) {
+        gfx::TextureParams params;
+        params.mipmaps = false;
+        if (Error err = _renderer.createTexture(picture->w, picture->h, picture->rgba.data(), params, it->second)) {
+            _pictures.erase(it);
+            return err;
+        }
+    }
+    out = it->second;
+    return Error::success();
 }
 
 Error SceneRenderer::findTexture(const SceneBatch &batch, gfx::TextureId &out) {
     out = 0;
+    if (batch.picture)
+        return findPicture(batch.picture, out);
     if (batch.texture.empty())
         return Error::success();
     const Reading reading = batch.brightAsAlpha ? Reading::kBrightAsAlpha
@@ -137,6 +155,12 @@ Error SceneRenderer::draw(const std::vector<SceneView> &views) {
         }
     }
     _renderer.endFrame(nullptr);
+    std::erase_if(_pictures, [this](const auto &p) {
+        if (p.first.use_count() > 1)
+            return false;
+        _renderer.destroyTexture(p.second);
+        return true;
+    });
     return failed;
 }
 

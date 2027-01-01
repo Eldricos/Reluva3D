@@ -501,6 +501,9 @@ void Scene::addObject(const Instance &instance, const Object &object, const Stag
 bool isAdded(const std::string &picture) {
     return text::toLower(picture).starts_with("ad_");
 }
+bool isBrightAsAlpha(const std::string &picture) {
+    return text::toLower(picture).starts_with("a2_");
+}
 
 void Scene::addGroup(const Instance &instance, const Group &group, float depth, const Placed &camera,
                      std::vector<Shown> &out) const {
@@ -595,6 +598,28 @@ const Scene::Stage &Scene::seenBy(const Stage &stage) const {
     return from != _stages.end() ? from->second : stage;
 }
 
+Placed Scene::cameraOf(int32_t stage) const {
+    const auto it = _stages.find(stage);
+    return it != _stages.end() ? seenBy(it->second).camera : Placed();
+}
+
+Model::Vec3 Scene::convert(int32_t from, const Model::Vec3 &point, int32_t to) const {
+    const auto a = _stages.find(from);
+    const auto b = _stages.find(to);
+    if (a == _stages.end() || b == _stages.end())
+        return {};
+    const Stage &source = seenBy(a->second);
+    const Stage &target = seenBy(b->second);
+    const Model::Vec3 seen = source.camera.seen(point);
+    const float by = source.flat ? 1 : seen[2];
+    const float across = seen[0] / by / source.width;
+    const float up = seen[1] / by / source.width;
+    const float along = source.flat ? (seen[2] - source.nearZ) / (source.farZ - source.nearZ) : seen[2] / source.farZ;
+    const float ahead = target.flat ? target.nearZ + along * (target.farZ - target.nearZ) : along * target.farZ;
+    const float wide = target.width * (target.flat ? 1 : ahead);
+    return target.camera.at({across * wide, up * wide, ahead});
+}
+
 std::vector<SceneView> Scene::views() const {
     std::vector<std::pair<int32_t, const Stage *>> stages;
     for (const auto &[number, stage] : _stages)
@@ -619,6 +644,20 @@ std::vector<SceneView> Scene::views() const {
             else
                 addModel(i, seen, shown);
         }
+        for (const SceneBatch &batch : stage->drawn) {
+            Shown own;
+            own.batch = batch;
+            for (SceneVertex &v : own.batch.vertices) {
+                // A flat stage's camera isn't turned quite exactly, which
+                // mustn't change the order of what's at the same depth.
+                const Model::Vec3 &middle = seen.camera.place;
+                const float flatDepth = seen.camera.seen({middle[0], middle[1], v.place[2]})[2];
+                v.place = seen.camera.seen(v.place);
+                if (seen.flat)
+                    v.place[2] = flatDepth;
+            }
+            own.addTo(shown);
+        }
         // What's solid first, then what's seen through from the furthest.
         std::stable_sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) {
             if (a.batch.blended != b.batch.blended)
@@ -627,6 +666,8 @@ std::vector<SceneView> Scene::views() const {
         });
         for (Shown &s : shown)
             view.batches.push_back(std::move(s.batch));
+        for (SceneBatch &b : view.batches)
+            b.brightAsAlpha = b.brightAsAlpha || isBrightAsAlpha(b.texture);
         out.push_back(std::move(view));
     }
     return out;

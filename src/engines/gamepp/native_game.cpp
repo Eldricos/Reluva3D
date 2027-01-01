@@ -49,6 +49,7 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _landscapes = std::make_unique<Landscapes>(_files);
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
+    _radar = std::make_unique<RadarCommands>(*_machine, *_scene, *_landscapes, _units->units());
     _machine->boot(*first);
     return Error::success();
 }
@@ -74,6 +75,7 @@ void NativeGame::draw() {
     _machine->draw((inFrame + float(_owed) / 1000) / float(kSteps));
     _models->drawShapes();
     _landscape->drawSky();
+    _radar->draw();
 }
 
 void NativeGame::moveMouse(float x, float y) {

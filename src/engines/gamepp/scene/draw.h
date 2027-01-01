@@ -31,11 +31,14 @@ private:
     enum class Reading : uint8_t { kPlain, kKeyed, kBrightAsAlpha };
 
     Error findTexture(const SceneBatch &batch, gfx::TextureId &out);
+    Error findPicture(const std::shared_ptr<const image::Image> &picture, gfx::TextureId &out);
     Error fillMesh(const std::vector<SceneView> &views);
 
     gfx::Renderer3D &_renderer;
     TextureStore &_textures;
     std::map<std::pair<std::string, Reading>, gfx::TextureId> _made;
+    /** Those made as the game runs, for as long as they're drawn. */
+    std::map<std::shared_ptr<const image::Image>, gfx::TextureId> _pictures;
     gfx::MeshId _mesh = 0;
     std::vector<gfx::Vertex> _vertices; ///< A frame's, and unused ones up to the mesh's size.
 };

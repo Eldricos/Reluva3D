@@ -44,6 +44,30 @@ void testGround(const std::filesystem::path &) {
     CHECK(groundKind(ways, -1, 0) == 0 && groundKind(ways, 0, 192) == 0);
 }
 
+void testLines(const std::filesystem::path &) {
+    // Level, 10 high, and 40 by 30.
+    HeightMap map;
+    map.width = map.depth = 2;
+    map.bounds.least = {0, 0, 0};
+    map.bounds.most = {40, 20, 30};
+    map.heights.assign(4, 32768);
+    const auto met = groundMet(map, {5, 15, 5}, {2, -1, 0}, 12);
+    CHECK(met && near((*met)[0], 15) && near((*met)[1], 10) && near((*met)[2], 5));
+    CHECK(!groundMet(map, {5, 15, 5}, {2, 1, 0}, 8) && !groundMet(map, {5, 15, 5}, {0, 0, 0}, 8));
+    // One that starts off the map starts at its edge; one that leads away never meets it.
+    const auto fromOff = groundMet(map, {-20, 15, 5}, {2, -0.25f, 0}, 12);
+    CHECK(fromOff && near((*fromOff)[0], 20));
+    CHECK(!groundMet(map, {-20, 15, 5}, {-2, -1, 0}, 8));
+    // One that starts under the ground comes out first.
+    const auto up = groundMet(map, {5, 9, 5}, {1, 1, 0}, 8);
+    CHECK(!up);
+
+    map.heights = {32768, 65535, 32768, 65535};
+    CHECK(isOverGround(map, {5, 15, 5}, {10, 16, 20}, 1));
+    CHECK(!isOverGround(map, {5, 15, 5}, {35, 16, 20}, 1));
+    CHECK(isOverGround(map, {5, 15, 5}, {35, 16, 5}, 1)); // along an axis
+}
+
 void testSky(const std::filesystem::path &dir) {
     const auto sky = [](uint32_t which, std::initializer_list<Words> values) {
         MadeUpLine line{kSet, join({structure(0), operation(kSky, which)})};
@@ -90,4 +114,5 @@ void testSky(const std::filesystem::path &dir) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.landscape", {{"ground", testGround}, {"sky", testSky}});
+static const reluva::test::Suite kSuite("gamepp.unit.landscape",
+                                        {{"ground", testGround}, {"lines", testLines}, {"sky", testSky}});

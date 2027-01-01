@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace reluva::gamepp {
@@ -20,6 +21,16 @@ class GameFiles;
  * an edge it's as if the ground were folded back there (0x6a8260).
  */
 float groundHeight(const HeightMap &map, float x, float z);
+
+/**
+ * Where a line first goes under the ground (0x6a8600): `by` at a time, for
+ * as far as the map is across, and then halved so many times. Nothing for
+ * one that stays over it.
+ */
+std::optional<std::array<float, 3>> groundMet(const HeightMap &map, const std::array<float, 3> &from,
+                                              const std::array<float, 3> &by, int32_t halvings);
+/** Whether the ground isn't between two places, looked at each `step` along (0x6a8c10). */
+bool isOverGround(const HeightMap &map, const std::array<float, 3> &from, const std::array<float, 3> &to, float step);
 
 /** The column and row of the cell a place is in, which there may be none of. */
 std::array<int32_t, 2> cellOf(const PassabilityMap &map, float x, float z);

@@ -76,6 +76,19 @@ void LandscapeCommands::addMaps() {
         for (size_t i = 0; i < out.size(); ++i)
             *c.at((i + 1) * kPart) = std::bit_cast<uint32_t>(out[i]);
     });
+    _machine.setCommand(kHeightMap, 0x14, [this](ScriptCall &c) {
+        const HeightMap *map = _landscapes.heights(pathOf(c.bits(0)));
+        const auto met = map ? groundMet(*map, vectorOf(c.at(kPart)), vectorOf(c.at(2 * kPart)), c.integer(3 * kPart))
+                             : std::nullopt;
+        if (met)
+            putVector(c.at(4 * kPart), *met);
+        *c.at(5 * kPart) = met.has_value();
+    });
+    _machine.setCommand(kHeightMap, 0x1e, [this](ScriptCall &c) {
+        const HeightMap *map = _landscapes.heights(pathOf(c.bits(0)));
+        *c.at(4 * kPart) =
+            map && isOverGround(*map, vectorOf(c.at(kPart)), vectorOf(c.at(2 * kPart)), c.number(3 * kPart));
+    });
     _machine.setCommand(kGradeMap, 0x5, [](ScriptCall &) {}); // of the makers' tools
     // Where it starts and ends, which its file has too.
     _machine.setCommand(kWays, 0xa, [](ScriptCall &) {});

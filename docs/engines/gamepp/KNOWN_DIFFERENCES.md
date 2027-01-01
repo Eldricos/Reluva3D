@@ -15,9 +15,10 @@ None yet.
 
 - **No mission can be played to its end.** The menus run; a campaign, a
   tutorial, a single mission or a skirmish starts, its units land and
-  walk as the original's do, and its orders are shown. There's no radar
-  and no frame round the panel, no flames, smoke or shots, and nothing
-  heard. What's to come, and in what order, is in [PLAN.md](PLAN.md).
+  walk as the original's do, and its orders and radar are shown. There are
+  no flames, smoke, shots or portraits, the land isn't darkened where it
+  isn't seen, and nothing is heard. What's to come, and in what order, is
+  in [PLAN.md](PLAN.md).
 - **The menus are silent**, without their music, sounds and voice, and the
   opening movies aren't shown.
 - **The options screen can't be reached.** The game itself opens it only

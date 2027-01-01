@@ -6,8 +6,9 @@
 
 The scripts build what's on the screen from stages, lights, models, flat
 objects and text, through the commands of RE3D's libraries. This page is
-what the front end uses of it, and the first tutorial's units, effects
-and radar. The land and the sky are in [landscape.md](landscape.md);
+what the front end uses of it, and the first tutorial's units and effects.
+The land and the sky are in [landscape.md](landscape.md), and the radar in
+[radar.md](radar.md);
 particles aren't worked out.
 
 ## How it works

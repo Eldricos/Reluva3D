@@ -64,7 +64,9 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                 halfW + p.x * across * by, halfH - p.y * down * by, near, p.u, p.v, p.s, p.r, p.g, p.b};
         };
         for (const SceneBatch &batch : view.batches) {
-            const image::Image *texture = batch.texture.empty() ? nullptr : textures.find(batch.texture);
+            const image::Image *texture = batch.picture           ? batch.picture.get()
+                                          : batch.texture.empty() ? nullptr
+                                                                  : textures.find(batch.texture);
             for (size_t i = 0; i + 2 < batch.vertices.size(); i += 3) {
                 std::vector<soft3d::ViewVertex> shape;
                 for (size_t k = i; k < i + 3; ++k) {

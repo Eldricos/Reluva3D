@@ -6,6 +6,7 @@
 #include "engines/gamepp/commands/landscape.h"
 #include "engines/gamepp/commands/models.h"
 #include "engines/gamepp/commands/pictures.h"
+#include "engines/gamepp/commands/radar.h"
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
 #include "engines/gamepp/commands/units.h"
@@ -73,6 +74,7 @@ private:
     std::unique_ptr<Landscapes> _landscapes;
     std::unique_ptr<LandscapeCommands> _landscape;
     std::unique_ptr<UnitCommands> _units;
+    std::unique_ptr<RadarCommands> _radar;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<uint32_t, 2> _point{};
     std::array<uint32_t, 2> _buttons{};

@@ -116,6 +116,9 @@ void PictureCommands::addStages() {
     _machine.setCommand(kStages, 0x5001a, [this](ScriptCall &c) { _scene.stage(c.integer(0)).background.reset(); });
     _machine.setCommand(kStages, 0x50037,
                         [this](ScriptCall &c) { _scene.stage(c.integer(0)).extends = c.integer(kPart); });
+    _machine.setCommand(kStages, 0x5003c, [this](ScriptCall &c) {
+        putVector(c.at(3 * kPart), _scene.convert(c.integer(0), vectorOf(c.at(kPart)), c.integer(2 * kPart)));
+    });
     _machine.setCommand(kStages, 0x50046,
                         [this](ScriptCall &c) { putVector(c.at(kPart), _scene.stage(c.integer(0)).camera.place); });
 }
