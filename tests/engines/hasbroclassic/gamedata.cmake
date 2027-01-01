@@ -208,6 +208,11 @@ elseif(STEP STREQUAL "import")
                -fixed-clock 25000 -for 22 ${sign_in} -click 7 ${solitaire} -click 9 583 172
                -shot 21 "${OUTPUT}/tutorial.tga")
     record_file(tutorial.21 "${OUTPUT}/tutorial.tga")
+    # A new player, past the two opening movies: Ace's, as large as the screen.
+    file(REMOVE_RECURSE "${OUTPUT}/import-save")
+    record_run(ace " turns" hasbroclassic play "${into}" -save "${OUTPUT}/import-save" -fixed-clock 25000 -for 15
+               -key 1.5 escape -key 3 escape -type 5 Tom -click 6 358 434 -click 8 766 580 -shot 14 "${OUTPUT}/ace.tga")
+    record_file(ace.14 "${OUTPUT}/ace.tga")
     file(REMOVE_RECURSE "${into}" "${OUTPUT}/import-save")
 elseif(STEP STREQUAL "data")
     # Without the CD's files, so an install and an import make the same record.

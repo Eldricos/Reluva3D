@@ -36,6 +36,15 @@ PC of 1999 took longer over a turn than that, by how much isn't known, so
 the original may well have played a little slower than Reluva does
 ([UNCONFIRMED.md](../UNCONFIRMED.md)).
 
+### Its window
+
+The program makes an 800 by 600 window with a thin frame, maximizes it
+(0x418f72), and takes the size of its inside (0x418f8f) for its screen's
+*(from the code)*. Windows puts a maximized window's frame outside the
+screen, so that's 800 by 600. If it were any less, the edges would stay
+black, and Ace's movie, which is 800 by 600 itself, would lose its first
+picture, the only whole one.
+
 ### The movies
 
 `SMACKW32.DLL` plays them, 15 frames a second, by the clock: the two at
@@ -122,6 +131,7 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
 - **`GameProcess`** sets the program up: the game's folder as drive C:,
   with the program at its root; `cd/` as drive D:, a CD drive labelled
   `PBCLASSIC`; and its settings, full screen at 800 by 600 in 256 colours.
+- **Its window** is sized as it's maximized (`maximizeWindows`).
 - **`PALFILE`** says `D:\Classic.pal`, so it doesn't search the drives and
   find `cd/` inside drive C:. With no CD's files it names
   `C:\ClassicCard.exe`, and the program plays without them.

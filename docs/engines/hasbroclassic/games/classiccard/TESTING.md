@@ -45,7 +45,7 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 |---|---|
 | `release` | What the game is |
 | `files` | Verify Game Files |
-| `import` | The game imported from the CD, each file compared with the install's; its movies and music read, and one movie played for three seconds in the data viewer; a tutorial, twelve seconds in |
+| `import` | The game imported from the CD, each file compared with the install's; its movies and music read, and one movie played for three seconds in the data viewer; a tutorial, twelve seconds in; Ace's movie, which fills the screen |
 | `data` | Every picture and sound unpacked, and every menu, font and character's voice read |
 | `viewer` | The data viewer's other pages, each after a few keys, and the pictures they make |
 | `games` | The program run once for each of the nine games: a player signed in, the game dealt, and the picture kept |

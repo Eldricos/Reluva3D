@@ -1,5 +1,5 @@
-given_up: 548aa41b5e404705 | Tom, Solitaire, variation 0: 1 played, 0 won, hardest beaten: none
-given_up.end: f504c4ccebe09ae7
-solitaire.dealt: 47700865a34e45af | stopped after 36.0 s, 405 turns
-solitaire: d3ddaa833d19ae38 | Tom, Solitaire, variation 0: 2 played, 2 won, hardest beaten: none
-solitaire.end: 4688940e603a6e9a
+given_up: ec76cb8f1e29834c | Tom, Solitaire, variation 0: 1 played, 0 won, hardest beaten: none
+given_up.end: 68124b37ef42f579
+solitaire.dealt: d483005471663661 | stopped after 36.0 s, 450 turns
+solitaire: 81533eaecc2dafd5
+solitaire.end: d870ba3bd54c69b6

@@ -1,2 +1,2 @@
-rack_o: 8a194024c5506445 | Tom, Rack-O, variation 2: 1 played, 0 won, hardest beaten: none
-rack_o.end: 003179f3e6c1894a
+rack_o: b6379fb4d47c4fce | Tom, Rack-O, variation 2: 1 played, 0 won, hardest beaten: none
+rack_o.end: 8be071d9f973bbaf

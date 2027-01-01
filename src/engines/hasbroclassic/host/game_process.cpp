@@ -71,6 +71,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     directX().formats = x86::DirectX::Formats::kPlain;
     directX().offerPalettized();
     _process->useEraGdi();
+    // It maximizes its window, and takes the inside for its screen (0x418f72).
+    _process->maximizeWindows = true;
     _process->provideXpCalls();
     // DirectSound by its class.
     directSound().provideVersion8();

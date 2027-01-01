@@ -1,2 +1,2 @@
-spades: 6af17d459e5a8b87 | Tom, Spades, variation 0: 1 played, 1 won, hardest beaten: Beginner
-spades.end: bff2c7b69ef8f6ff
+spades: d1423ca0d0d18740 | Tom, Spades, variation 0: 2 played, 0 won, hardest beaten: none
+spades.end: 2dd5321865d76ed2

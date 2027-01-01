@@ -1,16 +1,16 @@
-spades: 140a18ba01be2912 | stopped after 41.0 s, 18429 turns
-spades.36: 7877b7193dec2488
-spades.resumed: 5d59c2bbcbd5062d | stopped after 28.0 s, 3748 turns
-spades.resumed.27: b78f25faa3a74dee
-rook: 9adc67a97a5ab86f | stopped after 41.0 s, 16713 turns
-rook.36: bdc763ab1be627ab
-rook.resumed: ac325e419f0153ad | stopped after 28.0 s, 1833 turns
-rook.resumed.27: 19fa110430973ddf
-hearts: 13cea2f3906f5b43 | stopped after 41.0 s, 5573 turns
-hearts.36: 7f8f02a9f30d6b9d
-hearts.resumed: 3cf91265cd20c80f | stopped after 28.0 s, 3198 turns
-hearts.resumed.27: 886c0717f398f3af
-cribbage: c94f9dfcaa2c8ad6 | stopped after 41.0 s, 2601 turns
-cribbage.36: 1078c8ae56927cff
-cribbage.resumed: cca77ee5e2207f52 | stopped after 28.0 s, 537 turns
-cribbage.resumed.27: 335c5c80883c71a9
+spades: 2abf959ade9fa38c | stopped after 41.0 s, 20512 turns
+spades.36: c2bed15983dd9a08
+spades.resumed: 58b502e4fa279721 | stopped after 28.0 s, 4062 turns
+spades.resumed.27: d736379aa1d9804d
+rook: 447e94827687e16e | stopped after 41.0 s, 17502 turns
+rook.36: 887ec21459d420e4
+rook.resumed: fbfa1cd2fbf9da14 | stopped after 28.0 s, 1917 turns
+rook.resumed.27: b77510dacfb6199e
+hearts: 86d40693a2362df8 | stopped after 41.0 s, 6339 turns
+hearts.36: 0b9fb6278fa7728a
+hearts.resumed: 95c7085ffaa7748a | stopped after 28.0 s, 3346 turns
+hearts.resumed.27: 4d781a665a9f8fc5
+cribbage: c90fa452c58e8a0d | stopped after 41.0 s, 3098 turns
+cribbage.36: f003cb6429a35b8a
+cribbage.resumed: a29d2d17c10099a7 | stopped after 28.0 s, 557 turns
+cribbage.resumed.27: 8aa3eb043e64c0ba
