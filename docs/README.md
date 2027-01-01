@@ -82,6 +82,8 @@ Laid out as `src/common/` is, a page per component:
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
   files (SZDD and KWAJ: `SETUP.EX_`).
+- **[ms-cabinet.md](common/ms-cabinet.md):** Microsoft's cabinets
+  (`.cab`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield

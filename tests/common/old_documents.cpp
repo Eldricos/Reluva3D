@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What came on setup disks with Windows 3.1's games: files packed by
-// COMPRESS.EXE, and Windows Write's documents. All made here.
+// What came on setup disks with old Windows games: files packed by
+// COMPRESS.EXE, cabinets, and Windows Write's documents. All made here.
 //
 //   reluva-tests common.unit.old_documents
 
 #include "common/bytes.h"
+#include "common/ms_cabinet.h"
 #include "common/ms_compress.h"
 #include "common/winwrite.h"
 #include "image/write_html.h"
+#include "tests/support/ms_cabinet_writer.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -442,12 +444,49 @@ void testWrite() {
     }
 }
 
+// A cabinet's files as one text, or why there are none.
+std::string cabinet(std::span<const uint8_t> file, size_t maxSize = 1000) {
+    std::vector<CabinetFile> files;
+    if (const Error err = unpackCabinet(file, files, maxSize)) {
+        CHECK(files.empty());
+        return err.message;
+    }
+    std::string out;
+    for (const CabinetFile &f : files)
+        out += f.name + "=" + std::string(f.data.begin(), f.data.end()) + ";";
+    return out;
+}
+
+void testCabinet() {
+    const std::vector<std::pair<std::string, std::string>> files = {
+        {"A\\one.txt", std::string(50, '1')}, {"empty", ""}, {"B\\two.txt", "the second"}};
+    const std::string whole = "A/one.txt=" + std::string(50, '1') + ";empty=;B/two.txt=the second;";
+    for (const uint16_t method : {0, 1})
+        for (const bool reserve : {false, true})
+            CHECK(cabinet(test::makeCabinet(files, {.method = method, .reserve = reserve})) == whole);
+
+    Bytes file = test::makeCabinet(files);
+    for (size_t size = 0; size < file.size(); ++size)
+        CHECK(cabinet(std::span(file).first(size)).find("cabinet") != std::string::npos);
+    CHECK(cabinet(file, 59) == "the cabinet is too large" && cabinet(file, 60) == whole);
+    file.back() ^= 1;
+    CHECK(cabinet(file) == "the cabinet is damaged or cut short");
+    file = test::makeCabinet(files, {.checksums = false});
+    file.back() ^= 1;
+    CHECK(cabinet(file).ends_with("the secone;"));
+
+    CHECK(cabinet(bytesOf(std::string(40, 'x'))) == "isn't a cabinet");
+    CHECK(cabinet(test::makeCabinet(files, {.flags = 1})) == "the cabinet is one of several");
+    CHECK(cabinet(test::makeCabinet(files, {.method = 3})).find("method") != std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("common.unit.old_documents",
            {
                {"compressed files", [](const std::filesystem::path &) { testCompressed(); }},
+               {"cabinets", [](const std::filesystem::path &) { testCabinet(); }},
                {"deflate blocks", [](const std::filesystem::path &) { testMoreInflate(); }},
                {"Write documents", [](const std::filesystem::path &) { testWrite(); }},
            });
