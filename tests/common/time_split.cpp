@@ -4,7 +4,7 @@
 // The x86 emulator's split of the wall clock by what it went on
 // (x86::TimeSplit), on a clock of the test's own: parts inside parts,
 // another thread moving between parts, and the processor's own, the
-// program's code and native functions.
+// program's code and native functions, each stand-in by its label.
 //
 //   reluva-tests common.unit.time_split
 
@@ -93,11 +93,64 @@ void testProcessor() {
     CHECK(spent[Split::kGuest] == cpu.executed() * 1000 && cpu.executed() >= 2);
 }
 
+// Stand-ins labelled: kNative's time is theirs too, a part inside one
+// keeps its label, and one labelled inside another is its own.
+void testLabels() {
+    uint64_t now = 0;
+    Split split([&] { return now; });
+    {
+        const Split::Scope first(&split, Split::kNative, 2);
+        now += 5;
+        {
+            const Split::Scope com(&split, Split::kNative); // a COM method's, inside the native
+            now += 1;
+        }
+        {
+            const Split::Scope guest(&split, Split::kGuest); // a callback into the program
+            now += 7;
+            const Split::Scope second(&split, Split::kNative, 4);
+            now += 3;
+            CHECK(split.labelled()[4] == 3);
+        }
+        {
+            const Split::Scope sound(&split, Split::kSound, 0);
+            now += 2;
+        }
+    }
+    {
+        const Split::Scope unlabelled(&split, Split::kNative);
+        now += 9;
+    }
+    const auto labelled = split.labelled();
+    CHECK(labelled.size() == 5 && labelled[2] == 6 && labelled[4] == 3 && labelled[0] == 0);
+    CHECK(split.spent()[Split::kNative] == 18 && split.spent()[Split::kGuest] == 7);
+}
+
+// The processor labels each native function by its number, from 1.
+void testNativeLabels() {
+    x86::Cpu cpu(16u << 20);
+    uint64_t now = 0;
+    Split split([&] { return now; });
+    cpu.setStack(0x100000);
+    cpu.split = &split;
+    cpu.addNative("first", [](x86::Cpu &) { return 0u; });
+    const uint32_t second = cpu.addNative("second", [&](x86::Cpu &) {
+        now += 4;
+        return 0u;
+    });
+    uint32_t result = 0;
+    CHECK(!cpu.call(second, {}, result));
+    CHECK(split.labelled().size() == 3 && split.labelled()[2] == 4 && split.labelled()[1] == 0);
+    CHECK(cpu.nativeNameAt(1) && *cpu.nativeNameAt(1) == "second" && !cpu.nativeNameAt(2));
+}
+
 const test::Suite kSuite("common.unit.time_split",
                          {
                              {"nested", [](const std::filesystem::path &) { testNested(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},
                              {"processor", [](const std::filesystem::path &) { testProcessor(); }},
+                             {"labels", [](const std::filesystem::path &) { testLabels(); }},
+                             {"native labels", [](const std::filesystem::path &) { testNativeLabels(); }},
                          });
 
 } // namespace

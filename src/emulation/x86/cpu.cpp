@@ -172,6 +172,10 @@ const std::string *Cpu::nativeName(uint32_t address) const {
     return i < _natives.size() ? &_natives[i].name : nullptr;
 }
 
+const std::string *Cpu::nativeNameAt(size_t index) const {
+    return index < _natives.size() ? &_natives[index].name : nullptr;
+}
+
 void Cpu::memoryFault(uint32_t a, uint32_t size, bool write) {
     uncountBlock();
     throw Fault{"memory access at " + hex(a) + " (" + std::to_string(size) + " bytes) outside memory at " +
@@ -1349,7 +1353,7 @@ void Cpu::callNative(uint32_t address) {
     uint32_t popBytes;
     {
         Taking taking(*this);
-        const TimeSplit::Scope timed(split, TimeSplit::kNative);
+        const TimeSplit::Scope timed(split, TimeSplit::kNative, i + 1);
         if (nativeTrace)
             nativeTrace(*this, _natives[i].name);
         popBytes = _natives[i].fn(*this);

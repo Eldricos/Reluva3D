@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace reluva::x86 {
 
@@ -40,14 +41,21 @@ public:
     /** A split by `clock`; without one, the steady clock's. */
     explicit TimeSplit(Clock clock = {});
 
-    /** From now on time goes to `part`, on the calling thread, until the leave() that matches. */
-    ///@{
-    void enter(Part part);
+    /**
+     * From now on time goes to `part`, on the calling thread, until the
+     * leave() that matches.
+     * @param label Which stand-in it is, from 1 (the processor's native
+     *     functions, by Cpu::nativeNameAt()): kNative's time is also
+     *     charged to it, for labelled(). 0 keeps the label it's inside.
+     */
+    void enter(Part part, uint32_t label = 0);
+    /** Back to the part the matching enter() was inside. */
     void leave();
-    ///@}
 
     /** Nanoseconds spent on each part, by Part, the one now up to now. */
     std::array<uint64_t, kParts> spent() const;
+    /** kNative's nanoseconds by label, the one now up to now; index 0 unlabelled. */
+    std::vector<uint64_t> labelled() const;
     /** Its name, for a report. */
     static const char *name(Part part);
 
@@ -55,9 +63,9 @@ public:
     class Scope {
     public:
         /** Enters `part` of `split`, if there's one. */
-        Scope(TimeSplit *split, Part part) : _split(split) {
+        Scope(TimeSplit *split, Part part, uint32_t label = 0) : _split(split) {
             if (_split) [[unlikely]]
-                _split->enter(part);
+                _split->enter(part, label);
         }
         ~Scope() {
             if (_split) [[unlikely]]
@@ -76,8 +84,10 @@ private:
 
     Clock _clock;
     Part _current = kHost;
+    uint32_t _label = 0; // the current part's
     uint64_t _since = 0;
     std::array<uint64_t, kParts> _spent{};
+    std::vector<uint64_t> _labelled; // kNative's, by label
 };
 
 } // namespace reluva::x86

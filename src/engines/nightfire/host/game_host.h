@@ -153,6 +153,8 @@ public:
      * Options::sound, the sound's mixing and underruns.
      */
     GateSnapshot snapshot() const;
+    /** The stand-ins' names, by GateSnapshot::standIns's index; "" for index 0. */
+    std::vector<std::string> standInNames() const;
     /** The snapshot as the map command was given, with Options::measure; nothing before. */
     std::optional<GateSnapshot> mapCommand() const { return _mapCommand; }
     /** Where Direct3D's triangles are drawn: Options::drawThreads, kAuto once there's no GPU for kGpu. */

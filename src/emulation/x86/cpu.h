@@ -276,6 +276,11 @@ public:
     std::vector<std::pair<std::string, uint64_t>> nativeCallCounts() const;
     /** The name of the native function at `address`, or null if it isn't one. */
     const std::string *nativeName(uint32_t address) const;
+    /**
+     * The name of the `index`th native function addNative() gave, from 0,
+     * or null: TimeSplit's label for it is `index` + 1.
+     */
+    const std::string *nativeNameAt(size_t index) const;
     /** Where the reserved range begins: memory below it is the program's. */
     uint32_t nativeBase() const { return _nativeBase - kNativeStride; }
     /** From a native function: its n'th argument (from 0) on the stack. */

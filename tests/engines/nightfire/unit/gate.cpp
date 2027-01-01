@@ -185,9 +185,38 @@ void testSlowest() {
     CHECK(nightfire::slowestReport(result, 2).empty());
 }
 
+// The other stand-ins by name: the most first, in the report those of a
+// twentieth of a millisecond a frame or more, in a slow frame's line
+// those of half a millisecond or more.
+void testStandIns() {
+    nightfire::GateResult result;
+    result.standInNames = {"", "K!Sleep", "K!Tiny", "K!CreateFileA", "K!None"};
+    nightfire::GateSnapshot from;
+    from.standIns = {0, 1'000'000};
+    nightfire::GateSnapshot to = from;
+    to.nanoseconds = 20'000'000;
+    to.split[Split::kNative] = 5'000'000;
+    to.standIns = {7'000'000, 4'000'000, 400'000, 1'600'000, 10'000};
+    result.from = from;
+    result.to = to;
+    result.frames = {to};
+    result.frameMs = {20};
+    result.fromFrame = 60;
+    CHECK(nightfire::slowestReport(result, 1).starts_with(
+        "  the slowest frames, ms:\n"
+        "    frame 61, 20.0: other stand-ins 5.0 (K!Sleep 3.0, K!CreateFileA 1.6); the draw threads 0.0;"));
+    CHECK(nightfire::gateReport({}, result)
+              .find("       5.00 other stand-ins\n"
+                    "              3.00 K!Sleep\n"
+                    "              1.60 K!CreateFileA\n"
+                    "              0.40 K!Tiny\n"
+                    "       0.00 Direct3D, the rest\n") != std::string::npos);
+}
+
 const test::Suite kSuite("nightfire.unit.gate",
                          {
                              {"percentile", [](const std::filesystem::path &) { testPercentile(); }},
+                             {"stand-ins", [](const std::filesystem::path &) { testStandIns(); }},
                              {"options", [](const std::filesystem::path &) { testOptions(); }},
                              {"report", [](const std::filesystem::path &) { testReport(); }},
                              {"lists", [](const std::filesystem::path &) { testLists(); }},

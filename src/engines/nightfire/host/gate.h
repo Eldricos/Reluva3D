@@ -27,6 +27,8 @@ struct GateSnapshot {
     std::vector<std::pair<std::string, uint64_t>> byModule; // instructions, by module
     // Where the wall clock's time went (x86::TimeSplit), by part.
     std::array<uint64_t, x86::TimeSplit::kParts> split{};
+    // The other stand-ins' part of it, by the one called (TimeSplit::labelled()).
+    std::vector<uint64_t> standIns;
     uint64_t drawThreadNanoseconds = 0; // added up over the draw threads
     uint64_t mixNanoseconds = 0;        // the sound's mixing, on its own thread
     uint64_t draws = 0;
@@ -66,6 +68,8 @@ struct GateResult {
     int frameWidth = 0;
     int frameHeight = 0;
     x86::DirectX::DrawThreads drewOn = x86::DirectX::DrawThreads::kAuto;
+    // The stand-ins' names, by GateSnapshot::standIns's index.
+    std::vector<std::string> standInNames;
 };
 
 /**
@@ -89,14 +93,15 @@ const char *drawThreadsName(x86::DirectX::DrawThreads threads);
 /**
  * The gate's report of a run, in lines of text: its settings; the load,
  * on both clocks; its window's frames a second, frame times and where a
- * frame's time went; the draws only the processor draws; and the sound's
- * underruns. Nothing of the install or the CD key is in it.
+ * frame's time went, with the other stand-ins that took the most; the
+ * draws only the processor draws; and the sound's underruns. Nothing of the install or the CD key is in it.
  */
 std::string gateReport(const GateRun &run, const GateResult &result);
 /**
  * The window's `count` slowest frames, the slowest first, each on a line
  * of its own: its number and time, where its wall clock went (the parts of
- * a millisecond or more), the draw threads' time, its draws, and its guest
+ * a millisecond or more, and the 6 other stand-ins that took the most,
+ * half a millisecond or more, by name), the draw threads' time, its draws, and its guest
  * instructions, by the modules with a tenth of them or more.
  */
 std::string slowestReport(const GateResult &result, size_t count);

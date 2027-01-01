@@ -123,7 +123,11 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   (Direct3D's vertices, draws, waits for the draw threads and frames
   shown, DirectSound's methods, every thread waiting:
   [directx.md](directx.md), [windows.md](windows.md)). A part entered
-  inside another is the inner one's alone. How exact:
+  inside another is the inner one's alone. The other stand-ins' time is
+  also kept by which one it was (`TimeSplit::labelled`): each native
+  function is labelled by its number (from 1, `Cpu::nativeNameAt`), and
+  a part entered inside one without a label of its own keeps its label
+  (a COM method inside its native). How exact:
   - the program's threads run one at a time, so one split serves them
     all; each host thread keeps its own nesting, and what passes while
     the turn changes hands goes to the part the last thread to move

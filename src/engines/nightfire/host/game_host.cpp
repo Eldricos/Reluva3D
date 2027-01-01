@@ -663,8 +663,10 @@ GateSnapshot GameHost::snapshot() const {
             .count());
     now.instructions = _cpu->executed();
     now.byModule = instructionsByModule();
-    if (_split)
+    if (_split) {
         now.split = _split->spent();
+        now.standIns = _split->labelled();
+    }
     if (const x86::DirectX::Measures *m = direct3D()) {
         now.drawThreadNanoseconds = m->drawThreadNanoseconds;
         now.draws = m->draws;
@@ -679,6 +681,13 @@ GateSnapshot GameHost::snapshot() const {
         now.staleAudible = f.staleAudible;
     }
     return now;
+}
+
+std::vector<std::string> GameHost::standInNames() const {
+    std::vector<std::string> names(1);
+    while (const std::string *name = _cpu->nativeNameAt(names.size() - 1))
+        names.push_back(*name);
+    return names;
 }
 
 x86::DirectX::DrawThreads GameHost::drawThreads() const {

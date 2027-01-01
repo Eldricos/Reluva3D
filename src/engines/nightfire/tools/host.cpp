@@ -172,6 +172,7 @@ Ran run(Settings settings, bool printAll) {
     const GameHost::Stop stop = host.start();
     result.mapCommand = host.mapCommand();
     result.drewOn = host.drawThreads();
+    result.standInNames = host.standInNames();
     if (const reluva::x86::DirectX::Measures *m = host.direct3D()) {
         ran.refused = m->refused;
         ran.techniques = m->techniques;

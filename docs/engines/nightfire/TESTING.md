@@ -175,13 +175,14 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | `-interpret` | Native code for the x86 blocks off |
 | `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |
 | `-techniques` | With `-measure`, every draw of the run, the loading screen's too, by how it was made, by Direct3D 8's states |
-| `-slowest N` | With `-measure`, the window's N slowest frames, the slowest first: each one's number and time, where its wall clock went (the parts of 1 ms or more), the draw threads' time, its draws, and its guest instructions, by the modules with a tenth of them or more |
+| `-slowest N` | With `-measure`, the window's N slowest frames, the slowest first: each one's number and time, where its wall clock went (the parts of 1 ms or more, and the 6 other stand-ins that took the most, 0.5 ms or more, by name), the draw threads' time, its draws, and its guest instructions, by the modules with a tenth of them or more |
 | `-load` | Ends at the first frame drawn, after the map's command, and gives the load's time on both clocks |
 | `-gate` | The whole set above |
 
 - **The wall clock's split** (`x86::TimeSplit`,
   [cpu.md](../../common/x86/cpu.md)), in ms a frame: the host's own; the
-  program's code; the other stand-ins; Direct3D: vertices (transformed,
+  program's code; the other stand-ins, with the 8 that took the most
+  by name (0.05 ms a frame or more); Direct3D: vertices (transformed,
   lit or shaded on the processor), drawing (draws set up, queued or
   drawn on the game's thread), waiting for the draw threads, presenting,
   and the rest of its methods; sound (DirectSound's methods); and every

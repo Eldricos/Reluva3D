@@ -35,6 +35,22 @@ double perFrameMs(uint64_t nanoseconds, uint32_t frames) {
     return frames ? double(nanoseconds) / 1e6 / frames : 0.0;
 }
 
+// The other stand-ins' time from `a` to `b`, by name, the most first:
+// those of `least` nanoseconds or more, `most` of them at most.
+std::vector<std::pair<std::string, uint64_t>> standInsBetween(const GateResult &result, const GateSnapshot &a,
+                                                              const GateSnapshot &b, uint64_t least, size_t most) {
+    std::vector<std::pair<std::string, uint64_t>> all;
+    for (size_t label = 1; label < b.standIns.size(); ++label) {
+        const uint64_t spent = b.standIns[label] - (label < a.standIns.size() ? a.standIns[label] : 0);
+        if (spent >= least && spent)
+            all.emplace_back(label < result.standInNames.size() ? result.standInNames[label] : "?", spent);
+    }
+    std::stable_sort(all.begin(), all.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
+    if (all.size() > most)
+        all.resize(most);
+    return all;
+}
+
 } // namespace
 
 double percentile(std::vector<double> values, double fraction) {
@@ -135,9 +151,15 @@ std::string gateReport(const GateRun &run, const GateResult &result) {
     out += format("  frame times, ms: median %.1f, 95th %.1f, 99th %.1f, worst %.1f\n", percentile(result.frameMs, 0.5),
                   percentile(result.frameMs, 0.95), percentile(result.frameMs, 0.99), percentile(result.frameMs, 1));
     out += "  a frame's wall clock, ms:\n";
-    for (size_t part = 0; part < x86::TimeSplit::kParts; ++part)
+    for (size_t part = 0; part < x86::TimeSplit::kParts; ++part) {
         out += format("    %7.2f %s\n", perFrameMs(b.split[part] - a.split[part], frames),
                       x86::TimeSplit::name(x86::TimeSplit::Part(part)));
+        if (part != x86::TimeSplit::kNative)
+            continue;
+        // A twentieth of a millisecond a frame or more, the 8 that took the most.
+        for (const auto &[name, spent] : standInsBetween(result, a, b, uint64_t(frames) * 50000, 8))
+            out += format("           %7.2f %s\n", perFrameMs(spent, frames), name.c_str());
+    }
     out += format("  beside it, ms a frame: the draw threads %.2f, added up; the sound's mixing %.2f\n",
                   perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, frames),
                   perFrameMs(b.mixNanoseconds - a.mixNanoseconds, frames));
@@ -179,9 +201,20 @@ std::string slowestReport(const GateResult &result, size_t count) {
         const GateSnapshot &a = i ? result.frames[i - 1] : *result.from;
         const GateSnapshot &b = result.frames[i];
         out += format("    frame %u, %.1f:", result.fromFrame + uint32_t(i) + 1, result.frameMs[i]);
-        for (size_t part = 0; part < x86::TimeSplit::kParts; ++part)
-            if (const double ms = perFrameMs(b.split[part] - a.split[part], 1); ms >= 1)
-                out += format(" %s %.1f;", x86::TimeSplit::name(x86::TimeSplit::Part(part)), ms);
+        for (size_t part = 0; part < x86::TimeSplit::kParts; ++part) {
+            const double ms = perFrameMs(b.split[part] - a.split[part], 1);
+            if (ms < 1)
+                continue;
+            out += format(" %s %.1f", x86::TimeSplit::name(x86::TimeSplit::Part(part)), ms);
+            if (part == x86::TimeSplit::kNative) {
+                std::string calls;
+                for (const auto &[name, spent] : standInsBetween(result, a, b, 500000, 6))
+                    calls += format("%s%s %.1f", calls.empty() ? "" : ", ", name.c_str(), perFrameMs(spent, 1));
+                if (!calls.empty())
+                    out += " (" + calls + ")";
+            }
+            out += ";";
+        }
         const uint64_t instructions = b.instructions - a.instructions;
         out += format(" the draw threads %.1f; %llu draws; %.2f million instructions",
                       perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, 1),
