@@ -686,7 +686,8 @@ division worked out per row, not per pixel, it passes, why it differed
 not traced. Every test passes on both processors there. The render
 check's window, asked for at 960 pixels square, was kept to 645 by the
 Mac's screen: the check now expects the picture fitted to the window's
-real size. E35: an AArch64 JIT (XL). E35
+real size. CI's whole macOS job passes now, the tests and the render
+check on ARM64 and the tests and the benchmark under Rosetta 2. E35: an AArch64 JIT (XL). E35
 done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
 returns and faults in A64, with the moves, the ALU (its x86 flags
 worked out from the operands), IMUL, SETcc and the jumps made, every
