@@ -14,7 +14,7 @@ game id, and each is listed under the title its own file gives.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: twenty-six levels in four chapters, each with a solution that is checked, a hub to walk to them through, and a story |
+| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: twenty-seven levels in four chapters, each with a solution that is checked, a hub to walk to them through, and a story |
 | Your own | `tilepuzzle` | You | Reluva | Any | |
 
 ## Where it stands
@@ -24,7 +24,7 @@ doors, water, fire, ice and its corners, rollers, gates, gem gates, dark
 levels, treasures, fire jets, traps, goal squares for boulders, a thief,
 levers, water pipes, beams of light and mirrors, mines, teleporters, things to
 wear, crumbling floors, dirt, hidden walls, thin walls, powder kegs, burrows,
-boulder makers, signs, time limits and seven creatures, with music and sound
+boulder makers, spears, signs, time limits and seven creatures, with music and sound
 effects, chapters that open as one plays, stories, going back a move at a time
 or a number of lives, medals for few moves, and replays and a ghost of the
 best run, a map of the whole level, going on with a level that was left, and a
