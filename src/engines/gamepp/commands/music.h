@@ -8,6 +8,7 @@
 #include "audio/stream.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <cstdint>
 #include <memory>
@@ -68,6 +69,9 @@ public:
 
     /** The music of a state; a number that isn't one is silence. */
     static State stateOf(uint32_t number);
+
+    /** What's to be played, for a new one that has no mixer yet. */
+    void keep(Snapshot &s) { s(_state); }
 
 private:
     void enter(uint32_t number);

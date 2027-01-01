@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/scene/scene.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -34,6 +35,7 @@ public:
         std::array<float, 2> units{1, 1}; ///< Of the landscape to one of the stage's, across and down.
         float dotSize = 0;                ///< Of a dot whose own size is 1.
         int32_t stage = 0;
+        void keep(Snapshot &s) { s(chosen, frame, whole, units, dotSize, stage); }
     };
     struct Dot {
         Place place{};
@@ -42,6 +44,7 @@ public:
         bool shown = false;
         bool chosen = false;
         bool flashes = false; ///< In the pointer's colour, for now.
+        void keep(Snapshot &s) { s(place, colour, size, shown, chosen, flashes); }
     };
     /** Where the radar looks. */
     struct View {
@@ -49,6 +52,7 @@ public:
         float depth = 0;
         float scale = 1; ///< Larger shows more.
         bool shown = false;
+        void keep(Snapshot &s) { s(centre, depth, scale, shown); }
     };
 
     /** @param units Outlives this. */
@@ -72,6 +76,11 @@ public:
     void show(bool is) { _shown = is; }
     void showUnknown(bool is) { _fog = is; }
     void showCamera(bool is) { _camera = is; }
+    /** All but the picture of what's unknown, which is made again. */
+    void keep(Snapshot &s) {
+        s(_settings, _started, _processed, _view, _rect, _part, _picture, _cameraPicture, _cameraStage, _shown, _fog,
+          _camera, _dots, _placed);
+    }
     void setCamera(int32_t stage, std::string texture) {
         _cameraStage = stage;
         _cameraPicture = std::move(texture);
@@ -86,6 +95,7 @@ private:
         float y = 0;
         float size = 0;
         SceneColour colour{};
+        void keep(Snapshot &s) { s(x, y, size, colour); }
     };
 
     Place middleOf(const Place &centre, float scale) const;

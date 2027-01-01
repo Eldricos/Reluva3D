@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/formats/maps.h"
 #include "engines/gamepp/scene/scene.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -28,6 +29,7 @@ public:
         bool shown = false;
         std::array<float, 2> least{}; ///< In x and z, of the box it's under, from `place`.
         std::array<float, 2> most{};
+        void keep(Snapshot &s) { s(picture, place, colour, yaw, shown, least, most); }
     };
 
     /** @param stage What they're drawn in. */
@@ -37,6 +39,8 @@ public:
     void add(const Shadow &shadow);
     /** Adds them to what their stage draws. @param ground What they lie on; nullptr draws none. */
     void draw(Scene &scene, const HeightMap *ground);
+
+    void keep(Snapshot &s) { s(_stage, _pictures, _shadows, _drawn); }
 
 private:
     int32_t _stage = -1; ///< -1 for none yet.

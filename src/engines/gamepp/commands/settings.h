@@ -68,6 +68,11 @@ public:
     /** One of them with that of all sound in it, 0 to 1. */
     float volume(Volume of) const { return _volumes[of] * _volumes[kAllVolume]; }
 
+    /** Whether the options there are have been read, which the first screen's scripts do. */
+    bool optionsAreRead() const { return _optionsAreRead; }
+    /** The player's choices and their players, from another's that's going. */
+    void takeChoices(const SettingsCommands &other);
+
 private:
     void addText();
     void addSaved(uint32_t library, SavedValues &values);
@@ -96,6 +101,7 @@ private:
     int32_t _cursor = -1;
     bool _mouseIsOn = true;
     bool _keyboardIsOn = true;
+    bool _optionsAreRead = false;
 };
 
 } // namespace reluva::gamepp

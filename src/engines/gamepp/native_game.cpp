@@ -7,6 +7,8 @@
 
 #include "engines/gamepp/formats/script_libraries.h"
 
+#include "common/log.h"
+#include "common/stream.h"
 #include <algorithm>
 
 namespace reluva::gamepp {
@@ -44,31 +46,105 @@ constexpr int32_t kPointsACount = 4;
 } // namespace
 
 Error NativeGame::start(const std::filesystem::path &saveFolder) {
-    if (Error err = _templates.open(_files.main()))
+    if (Error err = begin(saveFolder))
         return err;
-    const ScriptTemplate *first = _templates.find(kFirstObject);
+    const ScriptTemplate *first = _templates->find(kFirstObject);
     if (!first)
         return Error::fail(std::string("The game has no ") + kFirstObject);
-    _machine = std::make_unique<ScriptMachine>(_templates);
-    _settings = std::make_unique<SettingsCommands>(*_machine, _files, saveFolder);
+    _machine->boot(*first);
+    return Error::success();
+}
+
+Error NativeGame::begin(const std::filesystem::path &saveFolder) {
+    _saveFolder = saveFolder;
+    _templates = std::make_unique<ScriptTemplates>();
+    if (Error err = _templates->open(_files->main()))
+        return err;
+    _machine = std::make_unique<ScriptMachine>(*_templates);
+    _settings = std::make_unique<SettingsCommands>(*_machine, *_files, saveFolder);
+    _saved = std::make_unique<SavedGameCommands>(*_machine, savedGamesIn(saveFolder));
     _session = std::make_unique<SessionCommands>(*_machine);
-    _scene = std::make_unique<Scene>(_files);
+    _scene = std::make_unique<Scene>(*_files);
     _pictures = std::make_unique<PictureCommands>(*_machine, *_scene);
     _models = std::make_unique<ModelCommands>(*_machine, *_scene);
-    _landscapes = std::make_unique<Landscapes>(_files);
+    _landscapes = std::make_unique<Landscapes>(*_files);
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
     _trees = std::make_unique<TreeCommands>(*_machine, *_scene, _units->units());
     _radar = std::make_unique<RadarCommands>(*_machine, *_scene, _units->units());
     _shadows = std::make_unique<ShadowCommands>(*_machine, *_scene, *_landscapes);
     _particles = std::make_unique<ParticleCommands>(*_machine, *_scene);
-    _sounds = std::make_unique<SoundCommands>(*_machine, _files, *_settings);
-    _music = std::make_unique<MusicCommands>(*_machine, _files, *_settings);
-    _machine->boot(*first);
+    _sounds = std::make_unique<SoundCommands>(*_machine, *_files, *_settings);
+    _music = std::make_unique<MusicCommands>(*_machine, *_files, *_settings);
     return Error::success();
 }
 
+void NativeGame::keep(Snapshot &s) {
+    s(*_templates, *_machine, *_session, *_scene, *_models, *_landscape, *_units, *_trees, *_radar, *_shadows,
+      *_particles, *_sounds, *_music);
+}
+
+std::vector<uint8_t> NativeGame::save() {
+    MemoryWriteStream out;
+    Serializer to(nullptr, &out);
+    Snapshot s(to);
+    keep(s);
+    return out.data();
+}
+
+Error NativeGame::load(const std::vector<uint8_t> &game) {
+    NativeGame loaded(*_files);
+    if (Error err = loaded.begin(_saveFolder))
+        return err;
+    MemoryReadStream in(game);
+    Serializer from(&in, nullptr);
+    Snapshot s(from);
+    loaded.keep(s);
+    if (s.failed() || in.pos() != in.size())
+        return Error::fail("The saved game is damaged, or from another version of the game");
+    // What the player has chosen isn't the saved game's.
+    loaded._settings->takeChoices(*_settings);
+    loaded._owed = _owed;
+    loaded._point = _point;
+    loaded._pushed = _pushed;
+    loaded._buttons = _buttons;
+    audio::Mixer *mixer = _mixer;
+    setMixer(nullptr);
+    *this = std::move(loaded);
+    setMixer(mixer);
+    _machine->event(kEventLoad);
+    return Error::success();
+}
+
+Error NativeGame::resume(int32_t slot) {
+    std::vector<uint8_t> game;
+    if (Error err = _saved->read(slot, game))
+        return err;
+    // The first screen's scripts read the player's options, about a second in.
+    constexpr int32_t kMostSteps = 320;
+    for (int32_t i = 0; i < kMostSteps && !_settings->optionsAreRead(); ++i) {
+        draw();
+        step();
+    }
+    return load(game);
+}
+
+void NativeGame::saveOrLoad() {
+    Error err = Error::success();
+    if (const auto request = _saved->takeSave())
+        err = _saved->write(*request, save());
+    if (const auto slot = _saved->takeLoad()) {
+        std::vector<uint8_t> game;
+        err = _saved->read(*slot, game);
+        if (!err)
+            err = load(game);
+    }
+    if (err)
+        log::warning("%s", err.message.c_str());
+}
+
 void NativeGame::setMixer(audio::Mixer *mixer) {
+    _mixer = mixer;
     _sounds->setMixer(mixer);
     _music->setMixer(mixer);
 }
@@ -88,6 +164,7 @@ void NativeGame::step() {
     _pictures->clearUnused(_trees->instances());
     _particles->clearUnused();
     _units->clean();
+    saveOrLoad();
 }
 
 void NativeGame::draw() {

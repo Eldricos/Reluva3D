@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/formats/maps.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/routes.h"
 
 #include <cstddef>
@@ -146,6 +147,8 @@ public:
     void forget(IsThere &&isThere) {
         std::erase_if(_ways, [&](const auto &w) { return !isThere(w.first); });
     }
+
+    void keep(Snapshot &s) { s(_ways); }
 
 private:
     const Routes &routesOf(const PassabilityMap &map);

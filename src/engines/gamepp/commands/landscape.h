@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/landscapes.h"
 
 #include <cstddef>
@@ -27,6 +28,8 @@ public:
     /** Puts the domes round the camera, for the picture to come. */
     void drawSky();
 
+    void keep(Snapshot &s) { s(_domes); }
+
 private:
     /** Part of a dome, ahead of the camera, under a picture that stays where it is in the world. */
     struct Dome {
@@ -39,6 +42,7 @@ private:
         uint32_t instance = 0;
         uint32_t by = 0; ///< The script object that has its Sky,
         size_t at = 0;   ///< and where in its data.
+        void keep(Snapshot &s) { s(rings, height, radius, tiles, object, material, instance, by, at); }
     };
 
     void addMaps();

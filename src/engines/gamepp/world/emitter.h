@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/scene/scene.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -17,6 +18,7 @@ namespace reluva::gamepp {
 struct EmitterChance {
     uint32_t whole = 0xabbadaba;
     uint32_t fraction = 0xabbadaba;
+    void keep(Snapshot &s) { s(whole, fraction); }
 
     /** From -range up to, but not, range. */
     int32_t around(int32_t range);
@@ -39,6 +41,7 @@ public:
     struct Spread {
         Value middle{};
         Value range{};
+        void keep(Snapshot &s) { s(middle, range); }
     };
     struct Stage {
         int32_t next = -1;   ///< The stage after it; -1 for none.
@@ -72,6 +75,11 @@ public:
 
         float owed = 0; ///< The part of one that the rate still asks for.
         std::optional<Model::Vec3> last;
+        void keep(Snapshot &s) {
+            s(next, life, lives, becomes, velocity, acceleration, moreAcceleration, fastest, keepsVelocity, size,
+              growth, moreGrowth, fastestGrowth, keepsSize, keepsGrowth, angle, spin, keepsAngle, keepsSpin, colours,
+              pictures, trail, trails, owed, last);
+        }
     };
 
     Emitter() = default;
@@ -96,11 +104,13 @@ public:
     void draw(Scene &scene, float part) const;
 
     size_t count() const { return _particles.size(); }
+    void keep(Snapshot &s) { s(_rate, _room, _sceneStage, _shown, _pictures, _stages, _particles); }
 
 private:
     struct Picture {
         std::string name;
         std::array<float, 4> part{};
+        void keep(Snapshot &s) { s(name, part); }
     };
     struct Particle {
         Model::Vec3 place{};
@@ -116,6 +126,10 @@ private:
         int32_t life = 0;
         int32_t age = 0;
         int32_t stage = 0;
+        void keep(Snapshot &s) {
+            s(place, before, velocity, acceleration, size, sizeBefore, growth, angle, angleBefore, spin, life, age,
+              stage);
+        }
     };
 
     explicit Emitter(float rate) : _rate(rate) {}

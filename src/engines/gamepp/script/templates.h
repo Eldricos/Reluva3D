@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/formats/script.h"
 #include "engines/gamepp/formats/text.h"
+#include "engines/gamepp/snapshot.h"
 
 #include "common/types.h"
 
@@ -133,6 +134,8 @@ public:
     const ScriptResource *resource(uint32_t number) const;
     /** That number, for a file. */
     uint32_t numberOf(const ScriptResource &resource);
+    /** Which have been read, in order: the numbers of their files go by it. Loading is for none read yet. */
+    void keep(Snapshot &s);
 
 private:
     struct Files {
@@ -146,6 +149,7 @@ private:
     std::map<uint32_t, Files> _files;
     std::vector<ScriptResource> _resources;
     std::map<std::string, uint32_t> _resourceNumbers;
+    std::vector<uint32_t> _order; ///< Of those read.
 };
 
 /** An object's id as its three numbers in an info.pro: a project, a folder, and it. 0 for none. */

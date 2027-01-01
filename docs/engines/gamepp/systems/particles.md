@@ -94,8 +94,10 @@ commands, and keeps an emitter for as long as a variable has its number.
 
 `Weather` is the snow and the rain, which `ParticleCommands` keeps likewise.
 
-The command that puts particles in a box (`0x73`), which no script uses, and
-those that save and load an emitter (`0x10f`, `0x110`) aren't done.
+The command that puts particles in a box (`0x73`), which no script uses,
+isn't done. Those that save and load an emitter (`0x10f`, `0x110`) have
+nothing to do: a saved game has it as it is
+([saved-games.md](saved-games.md)).
 
 ## Sources and checks
 

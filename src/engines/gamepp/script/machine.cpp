@@ -62,6 +62,7 @@ enum : uint32_t {
     kDeleteContext = 0x32,
     kSetPauseClock = 0x3c,
     kClearPauseClock = 0x41,
+    kRemoveFromSave = 0x43,
     kSleep = 0x46,
     kAwaken = 0x4b,
 };
@@ -940,10 +941,49 @@ void ScriptMachine::addContextCommands() {
     of(kDeleteContext, [this](ScriptObject &o) { stopContext(o.context); });
     of(kSetPauseClock, [](ScriptObject &o) { o.whilePaused = true; });
     of(kClearPauseClock, [](ScriptObject &o) { o.whilePaused = false; });
+    of(kRemoveFromSave, [](ScriptObject &o) { o.unsaved = true; });
     of(kSleep, [](ScriptObject &o) { o.asleep = true; });
     of(kAwaken, [](ScriptObject &o) { o.asleep = false; });
     setCommand(kSystem, kPauseGame, [this](ScriptCall &) { pause(true); });
     setCommand(kSystem, kResumeGame, [this](ScriptCall &) { pause(false); });
+}
+
+void ScriptMachine::keep(Snapshot &s) {
+    auto count = uint32_t(_objects.size());
+    s(count, _sent, _strings, _generator, _steps, _contexts);
+    if (s.isLoading())
+        _objects.clear();
+    for (uint32_t i = 0; i < count && !s.failed(); ++i) {
+        if (s.isLoading())
+            _objects.emplace_back();
+        keepObject(s, _objects[i]);
+    }
+}
+
+void ScriptMachine::keepObject(Snapshot &s, std::unique_ptr<ScriptObject> &object) {
+    bool is = object && !object->stopped && !object->unsaved;
+    s(is);
+    if (!is)
+        return;
+    if (s.isLoading())
+        object = std::make_unique<ScriptObject>();
+    ScriptObject &o = *object;
+    uint32_t id = o.is ? o.is->id() : 0;
+    s(id, o.id, o.data, o.context, o.flags, o.asleep);
+    o.is = _templates.find(id);
+    if (!o.is || o.data.size() != o.is->data().size())
+        return s.fail();
+    o.threads.resize(o.is->threads().size());
+    for (size_t i = 0; i < o.threads.size(); ++i) {
+        ScriptThread &t = o.threads[i];
+        std::string state = t.state ? t.state->name : std::string();
+        bool has = t.state != nullptr;
+        s(has, state, t.cursor, t.running, t.starts);
+        if (has)
+            t.state = o.is->state(o.is->threads()[i], state);
+        if (has && !t.state)
+            s.fail();
+    }
 }
 
 } // namespace reluva::gamepp

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/landscapes.h"
 #include "engines/gamepp/world/unit_motion.h"
 #include "engines/gamepp/world/unit_register.h"
@@ -31,17 +32,21 @@ public:
     /** Drops what's kept for objects that are gone. */
     void clean();
 
+    void keep(Snapshot &s);
+
 private:
     struct Listed {
         std::array<float, 3> place{};
         uint32_t id = 0;
         int32_t side = 0;
         float radius = 0;
+        void keep(Snapshot &s) { s(place, id, side, radius); }
     };
     /** What a list that a script has holds; the script's own words only count it, and have its number. */
     struct List {
         uint32_t owner = 0;
         std::vector<Listed> units;
+        void keep(Snapshot &s) { s(owner, units); }
     };
     using Matches = std::function<bool(uint32_t id)>;
 
@@ -67,6 +72,7 @@ private:
     UnitMotion _motion;
     std::map<uint32_t, List> _lists;
     uint32_t _nextList = 1;
+    std::string _mapPath; ///< What the register was started with.
 };
 
 } // namespace reluva::gamepp

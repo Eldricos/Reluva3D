@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/commands/held.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/emitter.h"
 #include "engines/gamepp/world/weather.h"
 
@@ -25,6 +26,8 @@ public:
     void draw();
     /** All there are. */
     size_t count() const;
+
+    void keep(Snapshot &s) { s(_emitters, _weathers, _next, _chance); }
 
 private:
     void addEmitters();

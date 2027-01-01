@@ -115,6 +115,7 @@ void LandscapeCommands::addSky() {
             sky[i * kEach] = *c.at(kGiven + i * kPart);
         snap(sky);
     });
+    set(0x10e, [](ScriptCall &, uint32_t *) {}); // makes its dome again for a game that's loaded, which here has it
     set(0x119, [snap](ScriptCall &, uint32_t *sky) { snap(sky); });
     set(0x11a, [](ScriptCall &, uint32_t *sky) {
         for (size_t i = 0; i < kChanging; i += kEach) {

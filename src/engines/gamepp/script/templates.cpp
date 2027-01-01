@@ -301,8 +301,22 @@ const ScriptTemplate *ScriptTemplates::find(uint32_t id) {
     const int32_t first = files.properties.number("bootThread", -1);
     if (first >= 0)
         t->_first = t->stateOfName(*t, uint32_t(first));
+    _order.push_back(id);
     files.loaded = std::move(t);
     return files.loaded.get();
+}
+
+void ScriptTemplates::keep(Snapshot &s) {
+    std::vector<uint32_t> order = _order;
+    uint32_t files = uint32_t(_resources.size());
+    s(order, files);
+    if (!s.isLoading())
+        return;
+    for (const uint32_t id : order)
+        if (!find(id))
+            s.fail();
+    if (_resources.size() != files)
+        s.fail();
 }
 
 const ScriptResource *ScriptTemplates::resource(uint32_t number) const {

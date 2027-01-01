@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -27,6 +28,8 @@ public:
     /** Has the scripts draw the shapes that are theirs, for the picture to come. */
     void drawShapes();
 
+    void keep(Snapshot &s) { s(_drawings); }
+
 private:
     /** The events of the one that draws an object. */
     struct Drawing {
@@ -34,6 +37,7 @@ private:
         std::string newFrame;
         std::string corners;
         std::string lines;
+        void keep(Snapshot &s) { s(by, newFrame, corners, lines); }
     };
 
     void addObjects();

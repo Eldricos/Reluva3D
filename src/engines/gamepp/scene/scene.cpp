@@ -724,6 +724,37 @@ void Scene::keepOnly(Kept kept) {
     clear(_objects, kept.objects);
 }
 
+void Scene::keep(Snapshot &s) {
+    auto count = uint32_t(_instances.size());
+    s(_stages, _detail, _textureFrame, _lights, _materials, _flats, count, _objects, _motions);
+    if (s.isLoading())
+        _instances.clear();
+    // Most are ones that were cleared, as their numbers aren't given again.
+    for (uint32_t i = 0; i < count && !s.failed(); ++i) {
+        if (s.isLoading())
+            _instances.emplace_back();
+        bool is = _instances[i] != Instance();
+        s(is);
+        if (is)
+            s(_instances[i]);
+    }
+    // The files are read again, in the order that gives them the same numbers.
+    std::map<std::string, uint32_t> read = _read;
+    s(read);
+    if (!s.isLoading())
+        return;
+    std::vector<std::pair<uint32_t, std::string>> files;
+    for (const auto &[path, number] : read)
+        files.emplace_back(number, path);
+    std::stable_sort(files.begin(), files.end());
+    for (const auto &[number, path] : files) {
+        const std::string kind = text::toLower(path.substr(std::min(path.rfind('.'), path.size())));
+        const uint32_t again = kind == ".rto" ? modelOf(path) : kind == ".fnt" ? fontOf(path) : animationOf(path);
+        if (again != number)
+            s.fail();
+    }
+}
+
 const Scene::Stage &Scene::seenBy(const Stage &stage) const {
     const auto from = _stages.find(stage.extends);
     return from != _stages.end() ? from->second : stage;

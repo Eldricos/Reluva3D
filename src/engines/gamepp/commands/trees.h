@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/unit_register.h"
 
 #include <cstdint>
@@ -28,11 +29,14 @@ public:
     /** Drops the lists of objects that are gone. */
     void clean();
 
+    void keep(Snapshot &s) { s(_lists, _next); }
+
 private:
     struct Kind {
         uint32_t model = 0;
         float girth = 0;  ///< How near units come, for one of its own size; 0 for one they walk through.
         float radius = 0; ///< What distances to it are measured to, likewise.
+        void keep(Snapshot &s) { s(model, girth, radius); }
     };
     struct Tree {
         Model::Vec3 place{};
@@ -41,12 +45,14 @@ private:
         int32_t kind = 0;
         float fade = 0;
         uint32_t instance = 0;
+        void keep(Snapshot &s) { s(place, scale, yaw, kind, fade, instance); }
     };
     struct List {
         uint32_t owner = 0;
         int32_t stage = 0;
         std::vector<Kind> kinds;
         std::vector<Tree> trees;
+        void keep(Snapshot &s) { s(owner, stage, kinds, trees); }
     };
 
     List &listOf(ScriptCall &call);

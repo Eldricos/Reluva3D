@@ -541,4 +541,9 @@ int32_t UnitRegister::raised(const std::array<float, 3> &place) const {
     return _raised[size_t(std::min(row, kRaised - 1)) * kRaised + size_t(std::min(column, kRaised - 1))];
 }
 
+void UnitRegister::keep(Snapshot &s) {
+    s(_least, _most, _columns, _rows, _teams, _player, _frame, _units, _cells, _watchFrame, _looked, _watchers, _sight,
+      _allies, _neutral, _sees, _shared, _raiseFrame, _raised);
+}
+
 } // namespace reluva::gamepp

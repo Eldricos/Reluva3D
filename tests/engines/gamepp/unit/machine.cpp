@@ -5,7 +5,9 @@
 //
 //   reluva-tests gamepp.unit.machine
 
+#include "common/stream.h"
 #include "engines/gamepp/script/angles.h"
+#include "engines/gamepp/snapshot.h"
 
 #include "tests/engines/gamepp/scripts.h"
 #include "tests/support/damage.h"
@@ -182,6 +184,46 @@ void testThreads(const std::filesystem::path &dir) {
     CHECK(w.value(o, "A") == 1 && w.value(o, "B") == 1 && w.value(o, "C") == 1 && w.value(o, "D") == 0);
     frame();
     CHECK(w.value(o, "C") == 1);
+}
+
+// A machine put back in the middle of a wait goes on from there, without the objects that aren't saved.
+void testKept(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({{kObjectID, join({{0x43}, number(2)})}});
+    s.names.push_back({"Main", kRun, 0, 5}); // 4: a thread, and its first state's name
+    s.names.push_back({"Begin", kState, 0, 4});
+    s.threads = {{"Main",
+                  {{"Begin",
+                    {setInt(variable(0), kPlus, number(1)), command(kWait, {number(2)}),
+                     setInt(variable(1), kPlus, number(1)), command(kWaitForever, {})}}}}};
+    const std::vector<MadeUpObject> objects = {{"One", property("id", "0 0 1") + property("bootThread", "4"), s}};
+    ScriptWorld w(dir, objects);
+    const uint32_t one = w.machine->boot(*w.templates.find("One")).id;
+    ScriptObject &two = w.machine->boot(*w.templates.find("One"));
+    const uint32_t unsaved = two.id;
+    CHECK(unsaved == 2 && w.machine->call(two, "Go") && two.unsaved);
+    for (int i = 0; i < ScriptMachine::kStepsAFrame; ++i)
+        w.machine->step();
+
+    const auto kept = [](ScriptWorld &of) {
+        MemoryWriteStream out;
+        Serializer to(nullptr, &out);
+        Snapshot s(to);
+        s(of.templates, *of.machine);
+        return out.data();
+    };
+    ScriptWorld again(dir, objects);
+    MemoryReadStream in(kept(w));
+    Serializer from(&in, nullptr);
+    Snapshot back(from);
+    back(again.templates, *again.machine);
+    CHECK(!back.failed() && again.machine->object(one) && !again.machine->object(unsaved));
+    CHECK(again.machine->steps() == w.machine->steps());
+    for (int i = 0; i < 2 * ScriptMachine::kStepsAFrame; ++i) {
+        w.machine->step();
+        again.machine->step();
+        CHECK(again.value(*again.machine->object(one), "B") == w.value(*w.machine->object(one), "B"));
+    }
+    CHECK(again.value(*again.machine->object(one), "A") == 1 && again.value(*again.machine->object(one), "B") == 1);
 }
 
 void testInherited(const std::filesystem::path &dir) {
@@ -581,6 +623,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"switch", testSwitch},
                                                                 {"arguments", testArguments},
                                                                 {"threads", testThreads},
+                                                                {"kept", testKept},
                                                                 {"inherited", testInherited},
                                                                 {"objects", testObjects},
                                                                 {"events", testEvents},

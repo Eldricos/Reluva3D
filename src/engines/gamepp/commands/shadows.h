@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/landscapes.h"
 #include "engines/gamepp/world/shadows.h"
 
@@ -21,6 +22,8 @@ public:
     void draw() { _shadows.draw(_scene, ground()); }
     /** What they lie on; nullptr for none yet. */
     const HeightMap *ground() { return _heights.empty() ? nullptr : _landscapes.heights(_heights); }
+
+    void keep(Snapshot &s) { s(_shadows, _heights); }
 
 private:
     Scene &_scene;

@@ -119,6 +119,20 @@ SettingsCommands::SettingsCommands(ScriptMachine &machine, const GameFiles &file
     addSystem();
 }
 
+void SettingsCommands::takeChoices(const SettingsCommands &other) {
+    _players = other._players;
+    _settings = other._settings;
+    _keyboard = other._keyboard;
+    _volumes = other._volumes;
+    _frameMultiplier = other._frameMultiplier;
+    _mouseSpeed = other._mouseSpeed;
+    _keySpeed = other._keySpeed;
+    _cursor = other._cursor;
+    _mouseIsOn = other._mouseIsOn;
+    _keyboardIsOn = other._keyboardIsOn;
+    _optionsAreRead = other._optionsAreRead;
+}
+
 float SettingsCommands::setting(uint32_t number) const {
     const auto it = _settings.find(number);
     return it != _settings.end() ? std::bit_cast<float>(it->second) : 0;
@@ -180,7 +194,8 @@ void SettingsCommands::addSaved(uint32_t library, SavedValues &values) {
     _machine.setCommand(library, 0xa000a, writeNumber);
     _machine.setCommand(library, 0xa000f, writeNumber);
     _machine.setCommand(library, 0xa0014, [v](ScriptCall &c) { v->writeString(c.string(0)); });
-    const auto end = [v](ScriptCall &) {
+    const auto end = [this, v](ScriptCall &) {
+        _optionsAreRead = _optionsAreRead || v == &_options;
         if (const Error err = v->close())
             log::warning("%s", err.message.c_str());
     };

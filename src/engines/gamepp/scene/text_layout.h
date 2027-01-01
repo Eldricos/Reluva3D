@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/formats/text.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -18,6 +19,7 @@ struct TextQuad {
     int32_t picture = 0;         ///< Which of the font's.
     std::array<float, 4> on{};   ///< Left, top, right, bottom.
     std::array<float, 4> from{}; ///< The same in the picture, in pixels.
+    void keep(Snapshot &s) { s(picture, on, from); }
 };
 
 /** A rectangle of whole numbers: left, top, right, bottom. */

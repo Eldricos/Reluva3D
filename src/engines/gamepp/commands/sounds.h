@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/sound_environment.h"
 
 #include <cstdint>
@@ -30,6 +31,8 @@ public:
     /** What to play on; nullptr for nothing. It has to outlast this, or be taken away again. */
     void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
     const SoundEnvironment &environment() const { return _environment; }
+
+    void keep(Snapshot &s) { s(_environment, _fadeDistance); }
 
 private:
     using Kind = SoundEnvironment::Kind;

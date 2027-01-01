@@ -56,6 +56,9 @@ void ParticleCommands::addEmitters() {
     set(0x10a, [](ScriptCall &c, Emitter &e) { e.start(c.number(kGiven) / float(ScriptMachine::kFramesASecond)); });
     set(0x114, [this](ScriptCall &, Emitter &e) { e.update(_chance); });
     set(0x11e, [](ScriptCall &, Emitter &) {}); // the program's does nothing (0x58c5e0)
+    // To be ready for a saved game, and back: here a saved game has them as they are.
+    for (const uint32_t which : {0x10fu, 0x110u})
+        set(which, [](ScriptCall &, Emitter &) {});
     const auto command = [this](uint32_t which, auto does) {
         _machine.setCommand(kEmitter, which, [this, does](ScriptCall &c) { does(c, emitter(c.at(0))); });
     };

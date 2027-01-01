@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 #include "engines/gamepp/world/landscapes.h"
 #include "engines/gamepp/world/radar.h"
 #include "engines/gamepp/world/unit_register.h"
@@ -22,6 +23,8 @@ public:
 
     /** Puts the radar on its stage, for a picture. @param ground The landscape's; nullptr for none. */
     void draw(const HeightMap *ground) { _radar.draw(_scene, ground); }
+
+    void keep(Snapshot &s) { s(_radar); }
 
 private:
     void addSettings();

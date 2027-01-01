@@ -5,6 +5,7 @@
 
 #include "engines/gamepp/script/members.h"
 #include "engines/gamepp/script/templates.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <bit>
@@ -56,6 +57,7 @@ struct ScriptCursor {
     int32_t waited = 0;
     uint32_t switched = 0;           ///< What the last Switch is of.
     std::array<int32_t, 16> loops{}; ///< How often each has gone round, by how deep it's nested.
+    void keep(Snapshot &s) { s(line, came, waiting, finished, waited, switched, loops); }
 };
 
 /** A thread of an object's, in one of its states. */
@@ -75,6 +77,7 @@ struct ScriptObject {
     std::array<uint32_t, 2> flags{};   ///< What it's marked as; its template says where each flag is.
     bool whilePaused = false;          ///< It runs while the game is paused, and only then.
     bool asleep = false;               ///< Its threads wait; messages still reach it.
+    bool unsaved = false;              ///< A saved game is made without it.
     bool stopped = false;
 };
 
@@ -177,6 +180,12 @@ public:
     /** Calls an object's message at once; false if it has none of that name. */
     bool call(ScriptObject &object, const std::string &message, const std::vector<uint32_t *> &arguments = {});
 
+    /**
+     * All but what the game runs in a pause: a game that's loaded isn't
+     * paused. Loading is for a new machine, whose templates have been kept.
+     */
+    void keep(Snapshot &s);
+
     bool ended() const { return _ended; }
     /** Of the clock that's running: the game's, or the one for pauses. */
     uint64_t steps() const { return _steps[size_t(_paused)]; }
@@ -214,6 +223,7 @@ private:
         uint32_t object = 0;
         std::string message;
         std::vector<ScriptValue> values;
+        void keep(Snapshot &s) { s(object, message, values); }
     };
     /** Where a routine's names lead in an object of a template: worked out once for each two. */
     struct Links {
@@ -247,6 +257,7 @@ private:
     const Links &linksOf(const ScriptTemplate &code, const ScriptTemplate &object) const;
     const uint32_t *operate(const ScriptFrame &frame, std::span<const uint32_t> words);
     void clearStopped();
+    void keepObject(Snapshot &s, std::unique_ptr<ScriptObject> &object);
     void addContextCommands();
     /** Whether the clock it goes by is running. */
     bool isRunning(const ScriptObject &object) const { return object.whilePaused == _paused; }

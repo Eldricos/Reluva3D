@@ -9,6 +9,7 @@
 #include "engines/gamepp/commands/particles.h"
 #include "engines/gamepp/commands/pictures.h"
 #include "engines/gamepp/commands/radar.h"
+#include "engines/gamepp/commands/saved_games.h"
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
 #include "engines/gamepp/commands/shadows.h"
@@ -19,6 +20,7 @@
 #include "engines/gamepp/scene/scene.h"
 #include "engines/gamepp/script/machine.h"
 #include "engines/gamepp/script/templates.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -42,12 +44,19 @@ public:
     };
 
     /** @param files Outlives this. */
-    explicit NativeGame(const GameFiles &files) : _files(files) {}
+    explicit NativeGame(const GameFiles &files) : _files(&files) {}
 
     /** Starts the first object. @param saveFolder Where players and options are kept. */
     Error start(const std::filesystem::path &saveFolder);
     /** Plays its sound on a mixer, which has to outlast this, or on nothing; once started. */
     void setMixer(audio::Mixer *mixer);
+    /** All there is of a game being played, and back. A load that fails changes nothing. */
+    ///@{
+    std::vector<uint8_t> save();
+    Error load(const std::vector<uint8_t> &game);
+    ///@}
+    /** Goes on with a saved game instead of the first screen; once started. */
+    Error resume(int32_t slot);
     /** Runs the steps of so much time, and what a picture then needs. */
     void run(uint32_t milliseconds);
     /** One step, a 32nd of a second. */
@@ -79,12 +88,19 @@ private:
         std::array<int32_t, 2> past{};
         int32_t clicks = 0;
     };
+    /** Everything but the first object. */
+    Error begin(const std::filesystem::path &saveFolder);
+    void keep(Snapshot &s);
+    void saveOrLoad();
     void sendMouse(const MouseMove &move);
 
-    const GameFiles &_files;
-    ScriptTemplates _templates;
+    const GameFiles *_files;
+    std::filesystem::path _saveFolder;
+    audio::Mixer *_mixer = nullptr;
+    std::unique_ptr<ScriptTemplates> _templates;
     std::unique_ptr<ScriptMachine> _machine;
     std::unique_ptr<SettingsCommands> _settings;
+    std::unique_ptr<SavedGameCommands> _saved;
     std::unique_ptr<SessionCommands> _session;
     std::unique_ptr<Scene> _scene;
     std::unique_ptr<PictureCommands> _pictures;

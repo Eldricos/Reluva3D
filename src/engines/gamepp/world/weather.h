@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/scene/scene.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,7 @@ public:
     void update();
     /** Adds them to what their stage draws. @param part How far it is to the next frame. */
     void draw(Scene &scene, float part) const;
+    void keep(Snapshot &s) { s(_picture, _stage, _shown, _half, _size, _velocity, _spin, _colour, _flakes); }
 
 private:
     struct Flake {
@@ -43,6 +45,7 @@ private:
         Model::Vec3 before{}; ///< A frame ago.
         int32_t angle = 0;
         int32_t angleBefore = 0;
+        void keep(Snapshot &s) { s(place, before, angle, angleBefore); }
     };
 
     std::string _picture;

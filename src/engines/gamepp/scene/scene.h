@@ -7,6 +7,7 @@
 #include "engines/gamepp/formats/text.h"
 #include "engines/gamepp/scene/shape.h"
 #include "engines/gamepp/scene/text_layout.h"
+#include "engines/gamepp/snapshot.h"
 #include "image/image.h"
 
 #include <array>
@@ -31,6 +32,8 @@ struct Placed {
     Model::Vec3 at(const Model::Vec3 &v) const;
     /** A point's place as seen from here, for one that turns and doesn't scale. */
     Model::Vec3 seen(const Model::Vec3 &v) const;
+    void keep(Snapshot &s) { s(rows, place); }
+    bool operator==(const Placed &) const = default;
 };
 
 /** Channels 0 to 1, red first. */
@@ -92,6 +95,7 @@ public:
         Model::Vec3 place{}; ///< Or where a directional one shines to.
         float inner = 0;
         float outer = 0;
+        void keep(Snapshot &s) { s(kind, on, stages, colour, place, inner, outer); }
     };
     struct Material {
         std::string texture;
@@ -103,6 +107,7 @@ public:
         bool bothSides = false;
         std::array<float, 2> slide{}; ///< How far across and down its picture moves in one of setTextureFrame's.
         bool isLit = false;           ///< For a shape without normals: it goes dark, but for the light from all round.
+        void keep(Snapshot &s) { s(texture, colour, ambient, emissive, blended, adds, bothSides, slide, isLit); }
     };
     /** A part of a flat object, shown by itself. */
     struct Group {
@@ -117,10 +122,12 @@ public:
         std::vector<std::array<float, 2>>
             corners; ///< Top left, top right, bottom left, bottom right; a line's two ends.
         std::vector<TextQuad> text;
+        void keep(Snapshot &s) { s(kind, shown, texture, material, sharing, part, font, colour, corners, text); }
     };
     struct Flat {
         float depth = 0; ///< Larger is nearer.
         std::vector<Group> groups;
+        void keep(Snapshot &s) { s(depth, groups); }
     };
     /** What an instance shows: a file's model, or shapes that a script draws. */
     struct Object {
@@ -128,12 +135,14 @@ public:
             uint32_t corners = 0;
             uint32_t lines = 0;
             uint32_t material = 0; ///< In `materials`.
+            void keep(Snapshot &s) { s(corners, lines, material); }
         };
         uint32_t model = 0;
         std::vector<Part> parts;
         std::vector<uint32_t> materials; ///< The scene's.
         std::vector<ShapeCorners> corners;
         std::vector<ShapeLines> lines;
+        void keep(Snapshot &s) { s(model, parts, materials, corners, lines); }
     };
     /** One animation, or two mixed. */
     struct Motion {
@@ -141,16 +150,20 @@ public:
             uint32_t animation = 0;
             float faster = 1; ///< Its frame is the instance's by this, and then
             float later = 0;  ///< this more.
+            void keep(Snapshot &s) { s(animation, faster, later); }
         };
         enum class Kind : uint8_t { kFirst, kSecond, kBlend } kind = Kind::kFirst;
         std::array<Source, 2> of{};
         float much = 0; ///< Of the second.
+        void keep(Snapshot &s) { s(kind, of, much); }
     };
     struct Instance {
         /** Another model to show from a distance on. */
         struct Further {
             float squared = 0;
             uint32_t model = 0;
+            void keep(Snapshot &s) { s(squared, model); }
+            bool operator==(const Further &) const = default;
         };
         bool shown = false;
         int32_t stage = 0;
@@ -170,6 +183,11 @@ public:
         bool measured = false;  ///< Its bounds are to be known.
         Placed placed;
         std::map<uint32_t, uint32_t> materials; ///< Instead of the model's, by their numbers in it.
+        bool operator==(const Instance &) const = default;
+        void keep(Snapshot &s) {
+            s(shown, stage, flat, model, object, further, animation, motion, turns, light, frame, fade, testDepth,
+              shaded, backwards, measured, placed, materials);
+        }
     };
     /** How much light there is by where it is in x and z, in cells. */
     struct Shade {
@@ -194,6 +212,9 @@ public:
         std::optional<SceneColour> background;
         std::vector<SceneBatch> drawn; ///< Besides the instances, placed in the stage.
         int32_t extends = -1;          ///< The stage whose camera and lens it has; -1 for its own.
+        void keep(Snapshot &s) {
+            s(order, active, flat, width, nearZ, farZ, fog, fogColour, camera, background, extends);
+        }
     };
     struct Font {
         std::string name;
@@ -281,6 +302,9 @@ public:
 
     /** Everything to draw now, the furthest stage first. */
     std::vector<SceneView> views() const;
+
+    /** All but what's put there for each picture. Loading is for a new one. */
+    void keep(Snapshot &s);
 
     void setShade(Shade shade) { _shade = std::move(shade); }
 

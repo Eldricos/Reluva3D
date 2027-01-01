@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -27,6 +28,8 @@ public:
     /** What has come in since the last step; before each one. */
     void update();
 
+    void keep(Snapshot &s) { s(_running, _started, _joined, _changed, _name, _playerName, _numbers, _requests, _open); }
+
 private:
     static constexpr size_t kMostSlots = 16;
     static constexpr uint32_t kNobody = 0;
@@ -35,6 +38,7 @@ private:
     struct Request {
         std::string key;
         uint32_t value = 0;
+        void keep(Snapshot &s) { s(key, value); }
     };
 
     void addAnswers();

@@ -54,10 +54,15 @@ the second CD. An install can be imported the same way.
 its readme, troubleshooting guide and cutscene script under *Manual and
 Documents*, *Verify Game Files*, which checks the program and the two
 archives, *Import Game...*, and what an install lacks (its cut scenes, its
-music) under *Missing Content*. Continue Game, manual pause and the frame cap
-aren't offered, as there's no mission to use them in; the game's own
-controls aren't reviewed; saves and Game Controls wait for the phases that
-bring them ([PLAN.md](PLAN.md)).
+music) under *Missing Content*. Everything the game writes, its players,
+options and saved games, is in the save folder, for *Backup*. *Continue
+Game* lists the saved games ([systems/saved-games.md](systems/saved-games.md)),
+and *Game Controls* has every action of the game's
+([systems/controls.md](systems/controls.md)), which has no screen for them
+itself. Manual pause is offered, and a frame cap from 40 to 60: with more
+pictures than steps the same mission came out the same, and with fewer some
+units' places differed. Pausing and a controller haven't been tried by
+hand.
 
 ## This folder
 
@@ -66,7 +71,7 @@ bring them ([PLAN.md](PLAN.md)).
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts), [rto.md](formats/rto.md) (models), [rta.md](formats/rta.md) (animations), [maps.md](formats/maps.md) (landscapes), [fnt.md](formats/fnt.md) (fonts), [gtx.md](formats/gtx.md) (texts), [pro.md](formats/pro.md) (properties), [sfe.md](formats/sfe.md) (players and options) |
-| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [scene.md](systems/scene.md) (what it shows), [landscape.md](systems/landscape.md) (the ground and the sky), [units.md](systems/units.md) (whose units are where and what they see), [movement.md](systems/movement.md) (how they move), [controls.md](systems/controls.md) (the mouse and the keys), [radar.md](systems/radar.md) (the radar), [shadows.md](systems/shadows.md) (what's under units), [particles.md](systems/particles.md) (smoke, dust and sparks), [sound.md](systems/sound.md) (sound effects and speech), [music.md](systems/music.md) (the music), [mission-commands.md](systems/mission-commands.md) (what the first mission needs), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
+| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [scene.md](systems/scene.md) (what it shows), [landscape.md](systems/landscape.md) (the ground and the sky), [units.md](systems/units.md) (whose units are where and what they see), [movement.md](systems/movement.md) (how they move), [controls.md](systems/controls.md) (the mouse and the keys), [radar.md](systems/radar.md) (the radar), [shadows.md](systems/shadows.md) (what's under units), [particles.md](systems/particles.md) (smoke, dust and sparks), [sound.md](systems/sound.md) (sound effects and speech), [music.md](systems/music.md) (the music), [mission-commands.md](systems/mission-commands.md) (what the first mission needs), [saved-games.md](systems/saved-games.md) (saving and loading), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

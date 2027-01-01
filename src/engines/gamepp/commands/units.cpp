@@ -57,6 +57,12 @@ void UnitCommands::clean() {
     _motion.forget([this](uint32_t id) { return _machine.object(id) != nullptr; });
 }
 
+void UnitCommands::keep(Snapshot &s) {
+    s(_lists, _nextList, _units, _motion, _mapPath);
+    if (s.isLoading() && _units.started())
+        _units.setMap(_landscapes.views(_mapPath));
+}
+
 bool UnitCommands::isMarked(uint32_t id, const uint32_t *flags) {
     const ScriptObject *o = _machine.object(id);
     return o && gamepp::isMarked(*o, flags);
@@ -145,7 +151,8 @@ void UnitCommands::addLists() {
 
 void UnitCommands::addRegister() {
     _machine.setCommand(kRegister, 0xa, [this](ScriptCall &c) {
-        const VisibleMap *map = _landscapes.views(pathOf(c.bits(0)));
+        _mapPath = pathOf(c.bits(0));
+        const VisibleMap *map = _landscapes.views(_mapPath);
         const auto given = [&c](size_t i) { return c.number(i * kPart); };
         _units.start({given(1), given(2)}, {given(3), given(4)}, c.integer(5 * kPart), c.integer(6 * kPart),
                      c.integer(7 * kPart), c.integer(8 * kPart), map);

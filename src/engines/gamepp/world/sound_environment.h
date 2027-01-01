@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/formats/model.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -38,6 +39,7 @@ public:
         float near = 0;
         float far = 0;
         ///@}
+        void keep(Snapshot &s) { s(situation, whose, file, priority, volume, near, far); }
     };
     /** One to be played now. */
     struct Playing {
@@ -47,6 +49,7 @@ public:
         float volume = 1;
         float pan = 0;      ///< -1, the left, to 1.
         uint32_t delay = 0; ///< Frames of quiet after it.
+        void keep(Snapshot &s) { s(file, situation, whose, volume, pan, delay); }
     };
 
     /** Forgets a kind's sounds. */
@@ -79,12 +82,15 @@ public:
     /** Ends it, and with `waiting` those asked for too. */
     void stopSpeech(bool waiting);
 
+    void keep(Snapshot &s) { s(_kinds, _camera, _yaw, _speaking, _until); }
+
 private:
     static constexpr size_t kPriorities = 16;
     struct Sounds {
         /** By situation and whose, then by how near. */
         std::map<std::pair<int32_t, int32_t>, std::vector<std::vector<Sound>>> sounds;
         std::array<std::vector<Playing>, kPriorities> asked; ///< The oldest first.
+        void keep(Snapshot &s) { s(sounds, asked); }
     };
     /** How loud, and from which side; false if it's out of its range. */
     bool hear(const Sound &sound, const Model::Vec3 &place, Playing &out) const;

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/gamepp/formats/maps.h"
+#include "engines/gamepp/snapshot.h"
 
 #include <array>
 #include <cstdint>
@@ -52,6 +53,9 @@ public:
         int32_t status = Avoiding::kFree;
         int32_t column = 0;
         int32_t row = 0;
+        void keep(Snapshot &s) {
+            s(place, id, team, girth, radius, speed, yaw, wantedYaw, kind, priority, blocked, status, column, row);
+        }
     };
     struct Watcher {
         std::array<float, 3> place{};
@@ -60,6 +64,7 @@ public:
         bool looks = false; ///< It sees what the land's own map says can be seen from there.
         bool jams = false;  ///< Others don't sense what's round it.
         bool last = false;  ///< Its sensing is worked out after what's jammed.
+        void keep(Snapshot &s) { s(place, team, scan, looks, jams, last); }
     };
     /** Whose units a search is for, seen from the team that asks. */
     enum class Whose : uint32_t {
@@ -90,6 +95,9 @@ public:
     void start(std::array<float, 2> least, std::array<float, 2> most, int32_t columns, int32_t rows, int32_t teams,
                int32_t player, const VisibleMap *map);
     bool started() const { return _columns > 0; }
+    /** All but the map, which a load then gives it. */
+    void keep(Snapshot &s);
+    void setMap(const VisibleMap *map) { _map = map; }
     int32_t player() const { return _player; }
     const std::vector<Unit> &units() const { return _units; }
 
@@ -139,6 +147,7 @@ private:
         std::vector<uint8_t> seen;
         std::vector<uint8_t> sensed;
         std::vector<uint8_t> ever;
+        void keep(Snapshot &s) { s(seen, sensed, ever); }
     };
     struct Ahead {
         const Unit *unit = nullptr;
