@@ -370,8 +370,31 @@ the players' names and chat, and the launcher's list of saved games.
 dialog's box as the game wraps them (`DialogView::wrap`): How to Play in
 dialog 5's control 11 and dialog 39's control 3, the credits in dialog
 14's control 3. The check names a row wider than its box, or than the
-English's widest where that is wider. Reluva's own lines go in many
-boxes, what fills each known only as it plays, so they aren't measured.
+English's widest where that is wider.
+
+**Reluva's own lines (T69).** Each is held in the dialog controls the
+front end puts it in (`frontend.cpp`, `frontend_net.cpp`), the smallest
+where it's in several, as a game's dialog line is: the seat's *is|%1*
+in dialog 17's controls 23 to 28 and dialog 13's 22 to 27, with the
+levels and *Human* drawn in it; *Game %1* in dialog 3's and 36's slots;
+Host and Join Game's lines in dialog 11; a game's *%1: %2/%3* in dialog
+12's controls 6 to 10; the lobby's chat lines in dialog 13's 37 to 39;
+the network messages in dialog 27's control 1. What fills each is at its
+longest, in the font's widest letters: a name at the 32 letters every
+name box takes, a slot's number 1 to 8, a game's name at 37, its players
+at 6 of 2 to 6, an address as *###.###.###.###:#####*, the port 23398.
+The system's error text in *Cannot host: %1* has no bound: it's measured
+as written, with the English's width as the floor. Not held: the slot
+name typed in Save Game, whose boxes have no right edge; *Human* as the
+player's name in the game's own screens; a game's name from a host with
+another pack, which has no bound. Confirmed from the code and
+`dialogInfo.res`.
+
+**Centred labels with no box (T69).** There are none to hold:
+`ui.cpp` centres a label only in a box with a width (`centreX && w > 0`),
+so one with no right edge is drawn from its left, and no Text control of
+the 2.0 release's `dialogInfo.res` has *centreX* with no right edge.
+Confirmed from the code, for the one release whose dialogs were read.
 
 ### The Fallen
 
@@ -485,6 +508,24 @@ so a label longer is *too long*. The game's 1,717 labels are at most 24
 bytes. The other lines are measured in their font's pixels against
 their place: the confirmation box's 358 pixels, the description bar's
 325 (the name prompt, the automatic saves' names), the credits' 380.
+
+**The menu's room (T69).** The menu goes right of its conversation's
+hotspot, at x + w + 10, while the dialogue's widest label fits before
+640 less 20; else left, ending 10 before the hotspot and starting at 0
+at least (`Game::layoutMenu`). So a dialogue's labels have 619 − x − w
+or x − 10, the larger, beside each hotspot it's held at, and the check
+takes the tightest: each CONVERSE of the scene scripts (`CC`), its
+hotspot placed by the HOTSPOT and SETRECT that give its x and width as
+constants, the names from `CD` and `CH`. A label wider than that in
+`SHORT.FNT`, as cut to 24 bytes, is told, with its scene and hotspot;
+no dialogue's labels have less room than their widest English. The
+tightest ordinary room is TURBO's door for `com010`, 210 pixels. Two
+hotspots span the screen (HABITAT's *forcefld*, PROMBAR's *advance*),
+where even the English runs over the hotspot: there the English's 20
+pixels are the room. Not held: a hotspot placed only by variables (none
+in the game), and a choice's label taken from its spoken line, which
+the pack's tables don't hold. Confirmed from the code; the places match
+a second reading of the scripts' dump, 96 of 96.
 
 The menu's lines and the credits are kept as text files in the pack's
 layer (`TEXT/MENU.TXT`, `TEXT/CREDITS.TXT`, `TEXT/RELUVA.TXT`): a line's
@@ -789,9 +830,30 @@ own cuts too:
   alone is the least it takes.
 
 The counts are Reluva's own, shared with the screens, not the game's.
-The lobby's car name (cut at 19), the network messages (4 rows of 38)
-and the results' columns aren't measured: no table says which of
-`mmlang.dll`'s strings go there. The English held up as its own
+The lobby's car name (cut at 19) and the results' columns aren't
+measured for the game's strings: no table says which of `mmlang.dll`'s
+strings go there.
+
+**Reluva's own lines (T69).** Each is held where Reluva draws it, in
+its font's 6 pixels a letter at its scale: in its `tune/widget.csv`
+box, from x + 6 (not held where the game has no `widget.csv`); in the
+lobby's chat, cut at 58 letters; in the message box's 4 rows of 38
+(`wrapWords`); in a table heading's columns (the lobby's, the sessions'
+and the records'); centred by its bytes, as `drawCentred` places it; or
+to the screen's edge or the next thing from its x. What fills it is at
+its longest: a driver's name at the 20 letters typed, a player's at
+the network's 40, a server at 31, a replay's name at 40, the game's own
+strings by number, and the longest city, race, colour and key name
+shown. Where the English is already past its room (eight chat lines,
+the sessions' *via server* and its suffixes, the stunt's *%1 m from the
+end*, *%1 won*, *%1 (Professional)*, *Keypad Enter*), the room is the
+English's. Not held: the 12 help lines MM2 never draws (it opens the
+help in English), and fill-ins with no bound, measured by their known
+part (the system's error text, `options.txt`'s key numbers). Whether
+*%1  (%2)* at the top runs into the HUD's clock isn't known: the clock's
+pictures' width wasn't found, so it's held to the screen's edge.
+Confirmed from the code, the one heading's 85 letters from the records
+picture's width. The English held up as its own
 translation fits. The made-up pack has 11 race names too long.
 
 ### LEGO Alpha Team
@@ -946,6 +1008,20 @@ box a `DLGINIT` fills.
 
 Not known: where the string tables' 532 strings are drawn, whose
 rectangles are set as the game plays.
+
+**Reluva's own lines (T69).** Each is held to its room: the Save and
+Load dialog's title in 374 pixels of its title font, *No saved games*
+in 360, *File name* and the status lines in 370, the buttons in 78, all
+in the dialog's letters (`gdi.cpp`); the help's title to the 49 letters
+its heading keeps; the help viewer's lines in its fixed 6 pixels a
+letter (12 at scale 2), the tabs in 79, the search field in 587, the
+foot in 499 up to Close and *Tab/Enter: follow link* in 135 up to
+Print, its buttons in 116, 80, 85 and 93 (`graphics/help_viewer.cpp`).
+Where the English is wider, its width is the room. Not held:
+*Illustration unavailable.*, only in a page saved for print, and *Tab:
+next link  Enter: follow*, only in a viewer without printing, which
+Yahtzee never opens. Confirmed from the code; a viewer room is whole
+letters, so a pixel either way within a letter changes nothing.
 
 ### The Need for Speeds
 
@@ -5489,6 +5565,121 @@ message starts; `[TextBx]`'s reading and drawing are confirmed from
 the code, its font inferred from the font's number; that the screen is
 never shown is inferred from what the program and the menus don't
 name.
+
+#### T69: Reluva's own lines and the other rooms (2027-01-01)
+
+Each of Reluva's own lines is held where it's drawn, with what fills
+its `%1` to `%9` at its longest, and so are the other places T67 found
+a room for. A line is told once, for the first room it's past; where a
+game's own English is already past a room, the English's width is the
+room, so a translation is told only for what it adds. The counts are of
+*too long for where it's drawn* with T66's made-up packs, before this
+round's code and after it. The English held up as its own translation
+is 0 too long in every game below but the Mummy (two lines, as before).
+
+**Clue.** Its own lines are held in the dialog controls they're drawn
+in ([Clue](#clue)). Centred labels with no box: none, as the code
+draws such a label from its left.
+
+| Pack | Before | Now | Own lines told |
+| --- | --- | --- | --- |
+| Latin (`qps`) | 3,796 | 3,805 | 9 |
+| Central European | 4,020 | 4,030 | 10 |
+| Cyrillic | 4,068 | 4,079 | 11 |
+| Greek | 4,068 | 4,079 | 11 |
+
+The 2.0 game-files step's record: *too long* 77 to 85, the made-up
+pack's 8 own lines (the three levels in a seat, *is|%1*, *%1 Game*,
+both *%1: %2/%3* and *%1 has joined*).
+
+**Midtown Madness 2.** Its own lines are held in their boxes, columns,
+rows and places ([Midtown Madness 2](#midtown-madness-2)). Each pack's
+count goes from 11 to 62, the same 51 own lines in each; the centred
+gold message is over by more in the scripts whose letters take two
+bytes, as it's placed by its bytes. The game-files step's record:
+*too long* 11 to 62.
+
+**Ultimate Yahtzee.** Its own lines are held in the Save and Load
+dialog and the help viewer ([Ultimate Yahtzee](#ultimate-yahtzee)).
+Each pack has 2 more: *Save for Print* (126 pixels in 116) and
+*Tab/Enter: follow link* (198 in 135). Latin and Central European 11 to
+13, Cyrillic 4 to 6, Greek 5 to 7. The records don't change.
+
+**Harbinger.** The reply labels are held beside their hotspots
+([Harbinger](#harbinger)). Each pack has 2 more, the labels of `com070`
+and `quarkx1`, at the hotspots that span the screen: Latin 299 to 301,
+Central European 293 to 295, Cyrillic 294 to 296, Greek 295 to 297. The
+game-files step's record: *too long* 296 to 298.
+
+**New Worlds.** A message's `{1}` is now measured as each name its
+event gives it (`fillInNames`): for *built*, every building's and
+vehicle's name, the economy's and the yard's (bees left out); for
+*hub-destroyed* and *side-failed*, each race with a colony hub. The
+name taking the most lines is told with the detail, for instance
+*3 lines … with {1} as Construction yard advanced*. A mission's title
+is held where it's drawn: in `fe8pt` in the front end's lists, as
+STNW.exe's two dialogs size them (the narrower, its box's inner width
+from x + 3, less the scroll bar's 16 where that list has more missions
+than it shows), in each list it's in (C in the tutorial's; J with F, K
+or R in a side's; J and D in the multiplayer list; the others aren't
+listed); and in capitals in `fe5pt` on COMMAND, for a mission with a
+script, in the 265 from x + 55 to the panel's right edge. A line is
+told once, so a title too wide for both is told for the list.
+
+| Pack | Too long, before | Now | Titles |
+| --- | --- | --- | --- |
+| Latin (`qps`) | 107 | 110 | C9, C10, C11 in the list |
+| Central European | 107 | 110 | the same |
+| Cyrillic | 75 | 78 | the same |
+| Greek | 91 | 94 | the same |
+
+(The before counts are from the code before this round, built again for
+them; T66's saved checks are from an older build.) None of the
+made-up `{1}` lines takes a line more than as written. The English as
+its own translation is 0 too long. The game-files step's record:
+*too long* 104 to 107, the three titles.
+
+**Birth of the Federation.** Save Game's description of a game, as
+`saveDescription` puts it together (*Ferengi 0 Medium Ring Galaxy*: the
+empire, the turn, the galaxy's size and shape, then *Galaxy*), is held
+in the slot's description field on `loadsave.wdf` (box 9530, one line,
+370 in `human15.fnt`) and to the save's 50 letters
+(`LoadSaveScreen::kMaxDescription`, the 51 bytes of `gameInfo`'s field).
+The widest of the 60 descriptions by pixels, and the longest by
+letters, are each measured, and each entry the pack gave it is told.
+Save Game is dimmed until a game can be played, so no step shows it
+yet.
+
+| Pack | Too long, before | Now | Told for the description |
+| --- | --- | --- | --- |
+| Latin (`qps`) | 13 | 17 | 4, 56 letters |
+| Central European | 17 | 20 | 3, 55 letters |
+| Cyrillic | 26 | 28 | 2, 451 pixels |
+| Greek | 25 | 27 | 2, 473 pixels |
+
+(The before counts are from the code before this round, built again for
+them; T66's saved checks, from an older build, were 11, 15, 6 and 6.) The English as its own translation is 0.
+The game-files step's record: *too long* 11 to 15.
+
+**SimAnt.** A dialog's caption, `dialog OPEN.0` and `dialog SAVEAS.0`,
+is held in its caption bar, as Reluva's Win16 draws it
+(`Win16User::drawCaption`): centred, and cut where it would run into
+the system menu's box, so the room is the dialog's width less the
+box's 18 and the 2 after it, 280 for both; its ampersands are drawn as
+they are. Only a dialog with a caption bar is held. Neither made-up
+caption is over (*[Łőáď Åńť Híłł ~~~~]* is the longer), so the counts
+don't change: 53 for each pack; a caption of 60 Ws is told, 420 in
+280. The records don't change.
+
+**The Mystery of the Mummy.** The notebook needs no check of its own:
+an entry is its message after `[m/d/y h:m] ` (at most 19 cells), on a
+page of 25 cells across and 28 lines, and an entry mustn't reach the
+last line (0x42cd28), so it has 27. A message is held to the frame's 5
+lines of 34 cells, 170 letters, which is at most 189 with the time, and
+even broken a line per word that is under 27 lines of 25. A message
+the frame holds is always on a page. The English as its own
+translation is 2 too long, as before: messages 13 of level 1 and 73 of
+level 2 take 6 of the frame's 5 lines in the game's own words.
 
 ### Decisions
 
