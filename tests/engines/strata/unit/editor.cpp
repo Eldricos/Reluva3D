@@ -13,6 +13,7 @@
 #include "engines/strata/content/palette.h"
 #include "engines/strata/editor/editor.h"
 #include "engines/strata/editor/project_ops.h"
+#include "engines/strata/editor/shape_ops.h"
 #include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
@@ -22,10 +23,13 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -1449,10 +1453,186 @@ void testMouseHeld(const std::filesystem::path &tmp) {
 
 } // namespace
 
+// Where the panel draws the field or button `label`, scrolled down to it if it's below the panel's bottom.
+std::optional<std::pair<int, int>> scrollTo(Kit &k, const std::string &label) {
+    for (int i = 0; i < 60 && !k.editor->fieldAt(label); ++i) {
+        Event e;
+        e.type = EventType::kMouseWheel;
+        // The panel's right margin, which no field reaches: over one that takes the wheel, it would change it.
+        e.mouseX = 1278;
+        e.mouseY = 400;
+        e.wheelY = -1;
+        k.send(e);
+    }
+    return k.editor->fieldAt(label);
+}
+
+// A panel button clicked by its label, where the last frame drew it.
+void press(Kit &k, const std::string &label) {
+    const auto at = scrollTo(k, label);
+    CHECK(at.has_value());
+    if (at)
+        k.click(at->first, at->second);
+}
+
+// The whole map turned from the panel: turned left, then undone, the map as it was; turned left four times, or
+// mirrored east-west twice, or turned 90 degrees typed and back, as it was too. Turned once, the things go round
+// with it. With nothing selected, there's nothing to turn.
+void testReshapePanel(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const std::string start = mapText(k);
+    k.key('3');
+    k.key('a', keymod::kCtrl);
+    const Vec2 thing = k.editor->level().things[0].pos;
+    press(k, "Turn left");
+    CHECK(mapText(k) != start && k.editor->level().things[0].pos != thing);
+    CHECK(k.editor->statusText().starts_with("Reshaped "));
+    k.key('z', keymod::kCtrl);
+    CHECK(mapText(k) == start);
+    for (int i = 0; i < 4; ++i)
+        press(k, "Turn left");
+    CHECK(mapText(k) == start);
+    press(k, "Mirror east-west");
+    CHECK(mapText(k) != start);
+    press(k, "Mirror east-west");
+    CHECK(mapText(k) == start);
+    const auto by = scrollTo(k, "Turn by (degrees)");
+    CHECK(by.has_value());
+    if (by)
+        typeInto(k, by->first, by->second, "90");
+    CHECK(mapText(k) != start);
+    press(k, "Turn right");
+    CHECK(mapText(k) == start);
+    k.key(key::kEscape);
+    CHECK(!k.editor->fieldAt("Turn left"));
+}
+
+// Every sector selected, lowest numbered first: Light gradient spreads their light from the first's to the last's,
+// as edit::gradient() does, in one step undone; Same textures selects those with the first's floor and ceiling.
+void testGradientAndSame(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level before = k.editor->level();
+    k.key('3');
+    k.key('a', keymod::kCtrl);
+    std::vector<int> order;
+    for (size_t i = 0; i < before.sectors.size(); ++i)
+        order.push_back(int(i));
+    Level expected = before;
+    std::string error;
+    CHECK(edit::gradient(expected, order, edit::Graded::kLight, error));
+    press(k, "Light gradient");
+    bool spread = false;
+    for (size_t i = 0; i < before.sectors.size(); ++i) {
+        CHECK(k.editor->level().sectors[i].light == expected.sectors[i].light);
+        spread |= expected.sectors[i].light != before.sectors[i].light;
+    }
+    CHECK(spread);
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->level().sectors[1].light == before.sectors[1].light);
+    press(k, "Same textures");
+    const std::vector<int> like = edit::sectorsLike(before, 0, edit::Same::kLook);
+    CHECK(k.editor->selection() == std::set<int>(like.begin(), like.end()) && like.size() < before.sectors.size());
+}
+
+// Ctrl+F, a tag typed and Enter: what has it selected, in the mode in use; a tag nothing has said so.
+void testFindTag(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    int tag = 0;
+    for (const Sector &s : level.sectors)
+        tag = tag ? tag : s.tag;
+    CHECK(tag > 0);
+    const auto find = [&](const std::string &text) {
+        k.key('f', keymod::kCtrl);
+        Event e;
+        e.type = EventType::kTextInput;
+        std::snprintf(e.text, sizeof e.text, "%s", text.c_str());
+        k.send(e);
+        k.key(key::kReturn);
+    };
+    k.key('3');
+    find(std::to_string(tag));
+    const std::vector<int> tagged = edit::withTag(level, tag).sectors;
+    CHECK(k.editor->modeIndex() == 2 && k.editor->selection() == std::set<int>(tagged.begin(), tagged.end()));
+    find("999");
+    CHECK(k.editor->statusText() == "Nothing has tag 999.");
+}
+
+std::string fileText(const std::filesystem::path &f) {
+    std::ifstream in(f, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// Changes left unsaved three minutes are backed up; the map opened again offers them, and Yes opens them, unsaved.
+// Each save keeps the file it replaces, the last three, and takes the backup away; a backup older than the map
+// isn't offered.
+void testBackups(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const auto backups = k.content.project.folder(kBackupsFolder);
+    const auto file = k.content.project.mapFile("map01");
+    const float floor = k.editor->level().sectors[0].floorZ;
+    k.key('3');
+    k.key('a', keymod::kCtrl);
+    k.key(key::kPageUp);
+    k.sys.delayMillis(2 * 60 * 1000);
+    k.frame();
+    CHECK(!std::filesystem::exists(backups / "map01-auto.smap"));
+    k.sys.delayMillis(60 * 1000);
+    k.frame();
+    CHECK(std::filesystem::exists(backups / "map01-auto.smap"));
+
+    k.editor->open("map01");
+    k.frame();
+    CHECK(k.editor->level().sectors[0].floorZ == floor && !k.editor->unsaved());
+    press(k, "Yes");
+    CHECK(k.editor->level().sectors[0].floorZ == floor + 8 && k.editor->unsaved());
+
+    std::vector<std::string> saved;
+    for (int i = 0; i < 4; ++i) {
+        saved.push_back(fileText(file));
+        k.key('3');
+        k.key('a', keymod::kCtrl);
+        k.key(key::kPageUp);
+        k.key('s', keymod::kCtrl);
+    }
+    CHECK(!std::filesystem::exists(backups / "map01-auto.smap") && !k.editor->unsaved());
+    CHECK(fileText(backups / "map01-1.smap") == saved[3] && fileText(backups / "map01-2.smap") == saved[2]);
+    CHECK(fileText(backups / "map01-3.smap") == saved[1] && !std::filesystem::exists(backups / "map01-4.smap"));
+
+    std::ofstream(backups / "map01-auto.smap") << fileText(backups / "map01-3.smap");
+    std::filesystem::last_write_time(backups / "map01-auto.smap",
+                                     std::filesystem::last_write_time(file) - std::chrono::hours(1));
+    k.editor->open("map01");
+    k.frame();
+    CHECK(!k.editor->fieldAt("Yes"));
+}
+
+// F1's list has every key, the new ones among them; it scrolls to its last line, and opens again at its first.
+void testKeyList(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const auto &keys = editorKeys();
+    for (const char *needed : {"Ctrl+F", "Ctrl+A, Escape", "3D: Ctrl+C, Ctrl+V", "M", "K"})
+        CHECK(std::any_of(keys.begin(), keys.end(), [&](const auto &l) { return l.first == needed; }));
+    k.key(key::kF1);
+    CHECK(k.editor->helpShown().first == 0 && k.editor->helpShown().second > 10);
+    CHECK(k.editor->helpShown().second < int(keys.size()));
+    for (int i = 0; i < 60; ++i)
+        k.key(key::kDown);
+    CHECK(k.editor->helpShown().second == int(keys.size()));
+    k.key(key::kEscape);
+    k.key(key::kF1);
+    CHECK(k.editor->helpShown().first == 0);
+}
+
 static const reluva::test::Suite
     kSuite("strata.unit.editor",
            {
                {"keys mid-drag", [](const std::filesystem::path &tmp) { testKeysMidDrag(tmp); }},
+               {"reshape panel", [](const std::filesystem::path &tmp) { testReshapePanel(tmp); }},
+               {"gradient and same", [](const std::filesystem::path &tmp) { testGradientAndSame(tmp); }},
+               {"find tag", [](const std::filesystem::path &tmp) { testFindTag(tmp); }},
+               {"backups", [](const std::filesystem::path &tmp) { testBackups(tmp); }},
+               {"key list", [](const std::filesystem::path &tmp) { testKeyList(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
                {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},

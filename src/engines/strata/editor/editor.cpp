@@ -21,6 +21,9 @@ namespace {
 constexpr size_t kUndoSteps = 200;
 // A nudge this soon after the last of the same, in milliseconds, joins its step.
 constexpr uint64_t kJoinNudges = 2000;
+// How long after a change not saved it's backed up, in milliseconds; and how many saves are kept.
+constexpr uint64_t kBackUpAfter = 3 * 60 * 1000;
+constexpr int kBackupsKept = 3;
 
 // "1 wall", "2 walls".
 std::string several(size_t n, const std::string &one) {
@@ -66,6 +69,7 @@ void Editor::open(const std::string &name) {
     _level = std::move(level);
     _mapName = name;
     _dirty = false;
+    _changedAt.reset();
     _undo.clear();
     _redo.clear();
     _redoDropped.clear();
@@ -103,6 +107,7 @@ void Editor::open(const std::string &name) {
     _camera.sector = _level.sectorAt(_camera.pos);
     if (_camera.sector != kNone)
         _camera.z = _level.sectors[size_t(_camera.sector)].floorZ + rules::kViewHeight;
+    offerBackup();
 }
 
 Error Editor::save() {
@@ -110,11 +115,14 @@ Error Editor::save() {
         return Error::fail("no map is open");
     std::error_code ec;
     std::filesystem::create_directories(_content.project.folder(kMapsFolder), ec);
+    keepSaves();
     if (Error e = saveMap(_content.project.mapFile(_mapName), _level, _content.textures)) {
         status("Not saved: " + e.message);
         return e;
     }
     _dirty = false;
+    _changedAt.reset();
+    std::filesystem::remove(backupFile(_mapName, "auto"), ec);
     _problems = checkMapInProject(_level, _content);
     const size_t errors = size_t(std::count_if(
         _problems.begin(), _problems.end(), [](const Problem &p) { return p.severity == Problem::Severity::kError; }));
@@ -165,6 +173,8 @@ void Editor::unchange() {
 void Editor::changed() {
     _level.rebuild();
     _dirty = true;
+    if (!_changedAt)
+        _changedAt = _now;
     // What's selected may have gone.
     size_t count = 0;
     switch (_mode) {
@@ -238,6 +248,8 @@ void Editor::restore(Step s) {
     _level = std::move(s.level);
     _level.rebuild();
     _dirty = true;
+    if (!_changedAt)
+        _changedAt = _now;
     // The mode first: changing it clears the selection.
     if (_mode != s.mode)
         setMode(s.mode);
@@ -748,6 +760,171 @@ void Editor::selectUsing(bool sectors) {
                    name + ".");
         },
         sectors, sectors ? "Select the sectors with" : "Select the walls with", true);
+}
+
+void Editor::reshape(const edit::Reshape &r) {
+    if (_selection.empty() || (_mode != Mode::kSectors && _mode != Mode::kThings)) {
+        status("Select sectors or things to turn, mirror or scale.");
+        return;
+    }
+    const std::vector<int> chosen(_selection.begin(), _selection.end());
+    Box box;
+    if (_mode == Mode::kSectors)
+        for (int s : chosen)
+            for (int w : _level.sectors[size_t(s)].walls) {
+                box.add(_level.vertices[size_t(_level.walls[size_t(w)].v1)]);
+                box.add(_level.vertices[size_t(_level.walls[size_t(w)].v2)]);
+            }
+    else
+        for (int t : chosen)
+            box.add(_level.things[size_t(t)].pos);
+    const Vec2 about = edit::middleOnGrid(box, _snap ? _grid : 1);
+    change();
+    std::string error;
+    if (_mode == Mode::kThings) {
+        if (!edit::reshapeThings(_level, chosen, about, r, error)) {
+            unchange();
+            status(error);
+            return;
+        }
+        changed();
+        status("Reshaped " + several(chosen.size(), "thing") + ".");
+        return;
+    }
+    const std::vector<int> moved = edit::reshapeSectors(_level, chosen, about, r, error);
+    if (moved.empty()) {
+        unchange();
+        status(error);
+        return;
+    }
+    status("Reshaped " + several(chosen.size(), "sector") + ".");
+    joinDropped(moved);
+    changed();
+}
+
+void Editor::grade(edit::Graded what) {
+    if (_mode != Mode::kSectors)
+        return;
+    change();
+    std::string error;
+    const std::vector<int> order = selectedInOrder();
+    if (!edit::gradient(_level, order, what, error)) {
+        unchange();
+        status(error);
+        return;
+    }
+    changed();
+    const char *name = what == edit::Graded::kLight ? "Light" : what == edit::Graded::kFloor ? "Floors" : "Ceilings";
+    status(std::string(name) + " spread from sector " + std::to_string(order.front()) + " to sector " +
+           std::to_string(order.back()) + ".");
+}
+
+void Editor::selectLike(edit::Same same) {
+    if (_selection.empty())
+        return;
+    const int first = selectedInOrder().front();
+    std::vector<int> found;
+    if (_mode == Mode::kThings)
+        found = edit::thingsLike(_level, first, same);
+    else if (_mode == Mode::kWalls)
+        found = edit::wallsLike(_level, first, same);
+    else if (_mode == Mode::kSectors)
+        found = edit::sectorsLike(_level, first, same);
+    else
+        return;
+    _selection = std::set<int>(found.begin(), found.end());
+    _clickOrder = {first};
+    const char *kind = _mode == Mode::kThings ? "thing" : _mode == Mode::kWalls ? "wall" : "sector";
+    status("Selected " + several(found.size(), kind) + " like " + kind + " " + std::to_string(first) + ".");
+}
+
+void Editor::findTag(int tag) {
+    const edit::Tagged found = edit::withTag(_level, tag);
+    const std::pair<Mode, const std::vector<int> *> modes[] = {
+        {Mode::kSectors, &found.sectors}, {Mode::kWalls, &found.walls}, {Mode::kThings, &found.things}};
+    const std::vector<int> *in = nullptr;
+    for (const auto &[mode, list] : modes)
+        if (mode == _mode && !list->empty())
+            in = list;
+    for (const auto &[mode, list] : modes)
+        if (!in && !list->empty()) {
+            setMode(mode);
+            in = list;
+        }
+    if (!in) {
+        status("Nothing has tag " + std::to_string(tag) + ".");
+        return;
+    }
+    _selection = std::set<int>(in->begin(), in->end());
+    Box box;
+    for (int i : *in) {
+        if (_mode == Mode::kThings) {
+            box.add(_level.things[size_t(i)].pos);
+        } else if (_mode == Mode::kWalls) {
+            box.add(_level.vertices[size_t(_level.walls[size_t(i)].v1)]);
+            box.add(_level.vertices[size_t(_level.walls[size_t(i)].v2)]);
+        } else {
+            box.add(_level.sectors[size_t(i)].bounds.min);
+            box.add(_level.sectors[size_t(i)].bounds.max);
+        }
+    }
+    jumpTo((box.min + box.max) * 0.5f);
+    const size_t others = found.sectors.size() + found.walls.size() + found.things.size() - in->size();
+    const char *kind = _mode == Mode::kThings ? "thing" : _mode == Mode::kWalls ? "wall" : "sector";
+    status(several(in->size(), kind) + " with tag " + std::to_string(tag) +
+           (others ? ", and " + std::to_string(others) + " more in the other modes." : "."));
+}
+
+std::filesystem::path Editor::backupFile(const std::string &map, const std::string &which) const {
+    return _content.project.folder(kBackupsFolder) / (map + "-" + which + ".smap");
+}
+
+void Editor::keepSaves() {
+    std::error_code ec;
+    const auto file = _content.project.mapFile(_mapName);
+    if (!std::filesystem::is_regular_file(file, ec))
+        return;
+    std::filesystem::create_directories(_content.project.folder(kBackupsFolder), ec);
+    for (int n = kBackupsKept; n > 1; --n)
+        std::filesystem::rename(backupFile(_mapName, std::to_string(n - 1)), backupFile(_mapName, std::to_string(n)),
+                                ec);
+    std::filesystem::copy_file(file, backupFile(_mapName, "1"), std::filesystem::copy_options::overwrite_existing, ec);
+}
+
+void Editor::backUp() {
+    if (!hasMap() || !_dirty || !_changedAt || _now - *_changedAt < kBackUpAfter)
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(_content.project.folder(kBackupsFolder), ec);
+    _changedAt.reset();
+    if (Error e = saveMap(backupFile(_mapName, "auto"), _level, _content.textures))
+        status("Not backed up: " + e.message);
+}
+
+void Editor::offerBackup() {
+    std::error_code ec;
+    const auto backup = backupFile(_mapName, "auto");
+    const auto file = _content.project.mapFile(_mapName);
+    if (!std::filesystem::is_regular_file(backup, ec))
+        return;
+    if (std::filesystem::is_regular_file(file, ec) &&
+        std::filesystem::last_write_time(backup, ec) <= std::filesystem::last_write_time(file, ec))
+        return;
+    const std::string name = _mapName;
+    confirm("A backup of " + name + " has changes that were never saved. Open it?",
+            [this, backup, name] {
+                Level level;
+                if (Error e = loadMap(backup, _content.textures, level)) {
+                    status("Can't open the backup: " + e.message);
+                    return;
+                }
+                change();
+                _level = std::move(level);
+                _selection.clear();
+                changed();
+                status("Opened the backup of " + name + ": save to keep it, as the map's file is still as it was.");
+            },
+            {});
 }
 
 } // namespace reluva::strata

@@ -26,6 +26,12 @@ constexpr const char *kMusicFolder = "music";
 ///@}
 /** The folder of a project's prefabs, sectors to insert in maps (docs/engines/strata/formats/smap.md#prefabs). */
 constexpr const char *kPrefabsFolder = "prefabs";
+/**
+ * The folder of the editor's copies of a project's maps, the last saves and
+ * the changes not saved (docs/engines/strata/systems/editor.md#backups),
+ * left out of a packed game as its prefabs are.
+ */
+constexpr const char *kBackupsFolder = "backups";
 /** The file in a project's folder that changes the things' numbers (docs/engines/strata/formats/things.md). */
 constexpr const char *kThingsFile = "things.ini";
 

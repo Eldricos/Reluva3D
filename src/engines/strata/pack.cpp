@@ -131,7 +131,8 @@ Error packFiles(const std::filesystem::path &dir, std::vector<PackFile> &out) {
         const std::string first = relative.begin()->string();
         const std::string name = relative.filename().string();
         const bool skipped =
-            (name.size() > 0 && name[0] == '.') || (it.depth() == 0 && fs::toLower(first) == kPrefabsFolder);
+            (name.size() > 0 && name[0] == '.') ||
+            (it.depth() == 0 && (fs::toLower(first) == kPrefabsFolder || fs::toLower(first) == kBackupsFolder));
         if (it->is_directory(ec)) {
             // A folder linked from elsewhere isn't the project's; a hidden one is a tool's.
             if (skipped || it->is_symlink(ec))

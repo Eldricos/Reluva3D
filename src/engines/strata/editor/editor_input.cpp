@@ -587,15 +587,28 @@ void Editor::keyDown(const Event &e) {
             _filter.clear();
             _scroll = 0;
             return;
+        case 'f':
+            // The map's panel, with nothing selected, has the Find field the typing goes to.
+            clearSelection();
+            startTyping("Tag", "", [this](const std::string &s) {
+                const int tag = std::atoi(s.c_str());
+                if (tag > 0)
+                    findTag(tag);
+                else
+                    status("Type a tag, 1 or more.");
+            });
+            status("Type the tag to find, then Enter.");
+            return;
         default:
             break;
         }
     }
     if (k >= key::kF1 && k <= key::kF1 + 11) {
         const int f = int(k - key::kF1) + 1;
-        if (f == 1)
+        if (f == 1) {
             _popup = Popup::kHelp;
-        else if (f == 5)
+            _scroll = 0;
+        } else if (f == 5)
             runChecks();
         else if (f == 9)
             testPlay(shift(e));
@@ -798,8 +811,10 @@ void Editor::key3D(const Event &e) {
             save();
         return;
     }
-    if (k == key::kF1)
+    if (k == key::kF1) {
         _popup = Popup::kHelp;
+        _scroll = 0;
+    }
     if (k == key::kF1 + 4)
         runChecks();
     if (k == key::kF1 + 8)
@@ -1040,6 +1055,7 @@ void Editor::update(uint64_t millis) {
     _lastMillis = millis;
     if (_3d)
         move3D(dt);
+    backUp();
 }
 
 } // namespace reluva::strata

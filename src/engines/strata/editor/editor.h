@@ -8,11 +8,13 @@
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/editor/shape_ops.h"
 #include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/world/level.h"
 
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <set>
@@ -20,6 +22,9 @@
 #include <vector>
 
 namespace reluva::strata {
+
+/** Every key of the editor and what it does, as its Help page lists them. */
+const std::vector<std::pair<std::string, std::string>> &editorKeys();
 
 /**
  * Strata's level editor: a map from above on a grid, its vertices,
@@ -76,13 +81,15 @@ public:
     Vec2 toScreen(Vec2 p) const;
     /** What the status line last said: for tests. */
     const std::string &statusText() const { return _status; }
-    /** The centre of the panel field `label` the last frame drew, if it drew one: for tests. */
+    /** The centre of the panel field or button `label` the last frame drew, if it drew one: for tests. */
     std::optional<std::pair<int, int>> fieldAt(const std::string &label) const;
     /** The mode (0 vertices, 1 walls, 2 sectors, 3 things) and what's selected in it: for tests. */
     ///@{
     int modeIndex() const { return int(_mode); }
     const std::set<int> &selection() const { return _selection; }
     ///@}
+    /** The lines of editorKeys() the Help page last drew, the first and one past the last: for tests. */
+    std::pair<int, int> helpShown() const { return _helpShown; }
 
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
@@ -97,7 +104,7 @@ private:
         int h;
         std::function<void()> click;
         std::function<void(int)> wheel;
-        std::string field = {}; // the panel field's label, for the wheel's steps to merge
+        std::string field = {}; // the panel field's or button's label, for the wheel's steps to merge and tests to find
     };
     // What undo goes back to: the map, without what rebuild() works out, and what was selected in it.
     struct Step {
@@ -163,6 +170,20 @@ private:
     void alignSelected(bool back, bool matchY);
     void replaceTexture(int from, bool inSelection); // kNone: the one to replace chosen first
     void selectUsing(bool sectors);
+    // Sectors with what stands in them, or things, reshaped about the middle of the selection on the grid; sectors
+    // joined to what they touch after, as a drop is.
+    void reshape(const edit::Reshape &r);
+    // The selected sectors' light, floor or ceiling spread evenly from the first clicked to the last.
+    void grade(edit::Graded what);
+    // What's like the first selected in `same` selected instead, in the same mode.
+    void selectLike(edit::Same same);
+    // What has the tag selected, in the mode it's found in first (the mode in use if it has any), and shown.
+    void findTag(int tag);
+    // A backup of map `map`: `which` is "auto" for the changes not saved, or 1 (the last save) to kBackupsKept.
+    std::filesystem::path backupFile(const std::string &map, const std::string &which) const;
+    void keepSaves();   // before a save: the file it replaces kept, the older ones moved down
+    void backUp();      // the changes not saved, a while after the first of them
+    void offerBackup(); // as a map opens: its changes not saved, if they're newer than its file
 
     // editor_input.cpp: the mouse and the keys.
     void mouseDown(const Event &e);
@@ -196,6 +217,7 @@ private:
     void panelSectors(int &y);
     void panelThings(int &y);
     void panelMap(int &y);
+    void panelShape(int &y); // turning, mirroring and scaling, for sectors and things
     void heading(int &y, const std::string &text);
     void field(int &y, const std::string &label, const std::string &value, std::function<void()> click,
                std::function<void(int)> wheel = {});
@@ -246,6 +268,7 @@ private:
     Level _level;
     std::string _mapName;
     bool _dirty = false;
+    std::optional<uint64_t> _changedAt; // _now at the first change since the map was saved or backed up
     std::vector<Step> _undo;
     std::vector<Step> _redo;
     // What the last change() dropped, for unchange() to put back.
@@ -341,6 +364,7 @@ private:
     std::optional<Camera> _testFrom;
     int _testSkill = kStandard; // F9 plays at it, and the map panel's totals are its
     bool _skillOnly = false;    // only the things on _testSkill are drawn and picked
+    std::pair<int, int> _helpShown;
 };
 
 } // namespace reluva::strata

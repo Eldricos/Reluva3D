@@ -82,7 +82,7 @@ bool Editor::button(int x, int y, int w, int h, const std::string &label, std::f
     const float size = 15 * _u;
     _canvas.centred(x + w / 2, y + (h - _canvas.lineHeight(size)) / 2, label, size,
                     on ? Rgba{255, 255, 255, 255} : kText, on);
-    _nextHits.push_back({x, y, w, h, std::move(click), {}});
+    _nextHits.push_back({x, y, w, h, std::move(click), {}, label});
     return hot;
 }
 
@@ -123,7 +123,10 @@ void Editor::drawToolbar() {
         _filter.clear();
         _scroll = 0;
     });
-    add("Help", 48, [this] { _popup = Popup::kHelp; });
+    add("Help", 48, [this] {
+        _popup = Popup::kHelp;
+        _scroll = 0;
+    });
     add("Game", 54, [this] { leave(Request::kGame); });
 }
 
@@ -360,6 +363,109 @@ void Editor::panelMap(int &y) {
     const char *ammoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
     for (int a = 0; a < kAmmoTypes; ++a)
         field(y, ammoNames[a], std::to_string(totals.ammo[size_t(a)]), {});
+    heading(y, "Find");
+    textField(y, "Tag", "", [this](const std::string &s) {
+        const int tag = std::atoi(s.c_str());
+        if (tag > 0)
+            findTag(tag);
+        else
+            status("Type a tag, 1 or more.");
+    });
+    buttonRow(y, {{"Things of a kind",
+                   [this] {
+                       chooseThing([this](const std::string &type) {
+                           std::vector<int> found;
+                           for (size_t i = 0; i < _level.things.size(); ++i)
+                               if (_level.things[i].type == type)
+                                   found.push_back(int(i));
+                           if (found.empty()) {
+                               status("The map has no " + type + ".");
+                               return;
+                           }
+                           setMode(Mode::kThings);
+                           _selection = std::set<int>(found.begin(), found.end());
+                           status(std::to_string(found.size()) + " of " + type + ".");
+                       });
+                   }},
+                  {"Walls with a special", [this] {
+                       chooseSpecial([this](const Special &sp) {
+                           std::vector<int> found;
+                           for (size_t i = 0; i < _level.walls.size(); ++i)
+                               if (_level.walls[i].special.action == sp.action && sp.action != Action::kNone)
+                                   found.push_back(int(i));
+                           if (found.empty()) {
+                               status("No wall has that special.");
+                               return;
+                           }
+                           setMode(Mode::kWalls);
+                           _selection = std::set<int>(found.begin(), found.end());
+                           status(std::to_string(found.size()) + " walls with that special.");
+                       });
+                   }}});
+}
+
+const std::vector<std::pair<std::string, std::string>> &editorKeys() {
+    static const std::vector<std::pair<std::string, std::string>> kKeys = {
+        {"F1", "These keys; Up, Down and the wheel scroll them"},
+        {"1 2 3 4, or V L S T", "Vertices, walls, sectors, things"},
+        {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
+        {"Ctrl+A, Escape", "Select everything; nothing, or leave a tool"},
+        {"Drag and drop", "What's dropped joins what it touches; Escape mid-drag puts it back"},
+        {"D", "Draw a sector corner by corner: Enter or the first corner ends it, Backspace takes one back"},
+        {"R", "Draw a sector as a rectangle"},
+        {"M", "Measure: the length and direction of a line dragged out"},
+        {"K", "Cut: a sector split in two by a line dragged from wall to wall"},
+        {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
+        {"Delete", "Delete what's selected"},
+        {"Right-drag, arrows, wheel", "Pan and zoom"},
+        {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},
+        {"PageUp / PageDown", "Floor up or down 8 (Alt: ceiling; Shift: by 1)"},
+        {"= and -", "Light up or down (sectors), zoom (otherwise)"},
+        {", and .", "Turn the things selected"},
+        {"F (walls)", "Flip the walls selected"},
+        {"O, J (sectors)", "Make a door, make a lift"},
+        {"Ctrl+C, Ctrl+V, Ctrl+E", "Copy settings; paste only the look (textures), or everything"},
+        {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse on the map"},
+        {"Ctrl+Shift+P", "Prefabs: save what's copied as one, insert one"},
+        {"Ctrl+F", "Find what has a tag"},
+        {"Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z", "Undo, redo, redo"},
+        {"Ctrl+S", "Save, keeping the last saves in backups"},
+        {"Ctrl+O, H", "The project and its maps, the map's settings"},
+        {"F5", "Check the map"},
+        {"F9, Shift+F9", "Test from the start, test from the 3D camera"},
+        {"Tab", "The 3D view, and back"},
+        {"3D: W A S D, Space, C", "Move, up, down"},
+        {"3D: right-drag, click", "Look around; pick what's under the mouse"},
+        {"3D: PageUp / PageDown", "The floor or ceiling under the mouse up or down 8 (Shift: 1)"},
+        {"3D: = and -", "The light of the sector under the mouse up or down"},
+        {"3D: arrows", "The texture's offsets (Shift: by 1)"},
+        {"3D: T, U", "Choose the texture, unpeg it"},
+        {"3D: L, Shift+L", "Align the texture across the walls it runs on to (Shift: up too)"},
+        {"3D: R", "Replace the texture across the map"},
+        {"3D: Ctrl+C, Ctrl+V", "Copy and paste a surface's texture"},
+        {"3D: Ctrl+Shift+C", "Copy the sectors selected"},
+        {"3D: Enter", "Test from here"},
+        {"3D: Tab, Escape", "Back to the map"},
+    };
+    return kKeys;
+}
+
+void Editor::panelShape(int &y) {
+    heading(y, "Turn, mirror, scale");
+    buttonRow(
+        y, {{"Turn left", [this] { reshape({false, 90, 1}); }}, {"Turn right", [this] { reshape({false, -90, 1}); }}});
+    buttonRow(y, {{"Mirror east-west", [this] { reshape({true, 0, 1}); }},
+                  {"Mirror north-south", [this] { reshape({true, 180, 1}); }}});
+    textField(y, "Turn by (degrees)", "0", [this](const std::string &s) {
+        float v = 0;
+        if (parseNumber(s, v) && v != 0)
+            reshape({false, v, 1});
+    });
+    textField(y, "Scale by", "1", [this](const std::string &s) {
+        float v = 0;
+        if (parseNumber(s, v) && v != 1)
+            reshape({false, 0, v});
+    });
 }
 
 void Editor::panelVertex(int &y) {
@@ -604,18 +710,25 @@ void Editor::panelWalls(int &y) {
     flag("Middle half see-through", wallflag::kTranslucent);
     flag("Ladder", wallflag::kLadder);
     // Only an opening breaks, into the opening it was.
-    if (!w.twoSided())
-        return;
-    heading(y, "Breaks");
-    textField(
-        y, "Damage to break (0: never)", std::to_string(w.strength),
-        [each](const std::string &s) {
-            each([&](Wall &x) { x.strength = std::clamp(std::atoi(s.c_str()), 0, kMaxWallStrength); });
-        },
-        [each](int d) { each([&](Wall &x) { x.strength = std::clamp(x.strength + d * 10, 0, kMaxWallStrength); }); });
-    if (w.strength > 0)
-        field(y, "Broken texture", w.brokenTex == kNone ? std::string("(none)") : _content.textures.name(w.brokenTex),
-              [this, each] { chooseTexture([each](int t) { each([&](Wall &x) { x.brokenTex = t; }); }, false); });
+    if (w.twoSided()) {
+        heading(y, "Breaks");
+        textField(
+            y, "Damage to break (0: never)", std::to_string(w.strength),
+            [each](const std::string &s) {
+                each([&](Wall &x) { x.strength = std::clamp(std::atoi(s.c_str()), 0, kMaxWallStrength); });
+            },
+            [each](int d) {
+                each([&](Wall &x) { x.strength = std::clamp(x.strength + d * 10, 0, kMaxWallStrength); });
+            });
+        if (w.strength > 0)
+            field(y, "Broken texture",
+                  w.brokenTex == kNone ? std::string("(none)") : _content.textures.name(w.brokenTex),
+                  [this, each] { chooseTexture([each](int t) { each([&](Wall &x) { x.brokenTex = t; }); }, false); });
+    }
+    heading(y, "Select the same");
+    buttonRow(y, {{"Same special", [this] { selectLike(edit::Same::kSpecial); }},
+                  {"Same tag", [this] { selectLike(edit::Same::kTag); }}});
+    buttonRow(y, {{"Same textures", [this] { selectLike(edit::Same::kLook); }}});
 }
 
 void Editor::panelSectors(int &y) {
@@ -777,6 +890,19 @@ void Editor::panelSectors(int &y) {
     };
     cycle("Light colour", &Sector::tint, kTints, tintName);
     cycle("Fog", &Sector::fog, kFogs, fogName);
+    // Spread from the first clicked to the last.
+    if (_selection.size() > 2) {
+        heading(y, "Gradients");
+        buttonRow(y, {{"Light gradient", [this] { grade(edit::Graded::kLight); }},
+                      {"Floor gradient", [this] { grade(edit::Graded::kFloor); }}});
+        buttonRow(y, {{"Ceiling gradient", [this] { grade(edit::Graded::kCeiling); }}});
+    }
+    heading(y, "Select the same");
+    buttonRow(y, {{"Same tag", [this] { selectLike(edit::Same::kTag); }},
+                  {"Same light", [this] { selectLike(edit::Same::kLight); }}});
+    buttonRow(y, {{"Same heights", [this] { selectLike(edit::Same::kHeights); }},
+                  {"Same textures", [this] { selectLike(edit::Same::kLook); }}});
+    panelShape(y);
 }
 
 void Editor::panelThings(int &y) {
@@ -835,6 +961,10 @@ void Editor::panelThings(int &y) {
               [this] { openMapInfo(); });
     }
     buttonRow(y, {{"Delete", [this] { deleteSelection(); }}});
+    heading(y, "Select the same");
+    buttonRow(y, {{"Same kind", [this] { selectLike(edit::Same::kKind); }},
+                  {"Same tag", [this] { selectLike(edit::Same::kTag); }}});
+    panelShape(y);
 }
 
 void Editor::drawPopup() {
@@ -1299,39 +1429,17 @@ void Editor::drawPopup() {
     }
     case Popup::kHelp: {
         title("The editor's keys");
-        const char *lines[][2] = {
-            {"1 2 3 4, or V L S T", "Vertices, walls, sectors, things"},
-            {"Tab", "The 3D view, and back"},
-            {"D / R", "Draw a sector corner by corner / as a rectangle"},
-            {"M", "Measure: the length and direction of a line dragged out"},
-            {"K", "Cut: a sector split in two by a line dragged from wall to wall"},
-            {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
-            {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
-            {"Delete", "Delete what's selected"},
-            {"Drag and drop", "What's dropped joins what it touches"},
-            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse on the map"},
-            {"Ctrl+Shift+P", "Prefabs: save what's copied as one, insert one"},
-            {"Right-drag, arrows, wheel", "Pan and zoom"},
-            {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},
-            {"PageUp / PageDown", "Floor up or down 8 (Alt: ceiling; Shift: by 1)"},
-            {"= and -", "Light up or down (sectors), zoom (otherwise)"},
-            {", and .", "Turn the things selected"},
-            {"F (walls), O (sectors), J", "Flip walls, make a door, make a lift"},
-            {"Ctrl+C, Ctrl+V, Ctrl+E", "Copy settings; paste only the look (textures), or everything"},
-            {"Ctrl+Z, Ctrl+Y", "Undo, redo"},
-            {"Ctrl+S, Ctrl+O, H", "Save, the project and its maps, the map's settings"},
-            {"F5, F9, Shift+F9", "Checks, test from the start, test from the 3D camera"},
-            {"3D: WASD, Space, C", "Move, up, down; right-drag to look; click to pick"},
-            {"3D: PageUp/PageDown", "The floor or ceiling under the mouse up or down"},
-            {"3D: arrows, T, U", "The texture's offsets, choose it, unpeg it"},
-            {"3D: L, Shift+L, R", "Align the texture across the walls on (Shift: up too); replace it"},
-            {"3D: Enter", "Test from here"},
-        };
-        for (const auto &l : lines) {
-            c.text(px + pad, y, l[0], size, kValue, true);
-            c.text(px + pad + int(300 * _u), y, l[1], size, kText);
-            y += int(25 * _u);
+        const std::vector<std::pair<std::string, std::string>> &lines = editorKeys();
+        // As many as fit, from the first scrolled to: Up, Down, PageUp and PageDown scroll.
+        const int rowH = int(25 * _u);
+        const int fit = std::max(1, (py + ph - pad - y) / rowH);
+        _scroll = std::clamp(_scroll, 0, std::max(0, int(lines.size()) - fit));
+        for (int i = _scroll; i < int(lines.size()) && i < _scroll + fit; ++i) {
+            c.text(px + pad, y, lines[size_t(i)].first, size, kValue, true);
+            c.text(px + pad + int(300 * _u), y, lines[size_t(i)].second, size, kText);
+            y += rowH;
         }
+        _helpShown = {_scroll, std::min(int(lines.size()), _scroll + fit)};
         break;
     }
     case Popup::kConfirm: {

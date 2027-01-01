@@ -248,6 +248,68 @@ scroll none.
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.
 
+### Turning, mirroring and scaling
+
+At the end of the panel for sectors, and for things, **Turn left** and
+**Turn right** turn what's selected a right angle, **Mirror east-west**
+and **Mirror north-south** mirror it, and **Turn by (degrees)** and
+**Scale by** take a number typed: degrees counter-clockwise, and a
+scale from 1/16 to 16. Each turns about the grid point nearest the
+middle of what's selected (with the grid off, the nearest whole unit),
+so what's on the grid and turned a right angle stays on it, and a turn
+left undone by a turn right leaves the map as it was, to the last
+digit. Sectors take what stands in them along, turned to face the same
+way about them; their walls are turned end for end when mirrored, so
+each side still faces its own sector. What's turned is then joined to
+what it touches, in the same step, as a drop is
+([Joining what's dropped](#joining-whats-dropped)). A wall of a sector
+not selected that meets them at a corner is stretched with it, as in a
+drag. The textures keep their offsets, so they may need lining up
+again ([Lining textures up](#lining-textures-up)). A turn or a scale
+that would take anything past the map's edge, a scale out of its range,
+or things that would end up outside every sector, is refused, saying
+why.
+
+### Gradients
+
+With three sectors or more selected, **Light gradient**, **Floor
+gradient** and **Ceiling gradient**, under **Gradients**, spread their
+light, floors or ceilings evenly from the first clicked to the last, in
+the order they were clicked: a corridor fading into the dark, a ramp
+of small steps. The first's and last's stay as they were; those between
+take whole numbers, light from 0 to 255 and heights in map units. A
+gradient that would leave a floor above its ceiling is refused, naming
+the sector.
+
+### Finding and selecting the same
+
+Under **Select the same**, at the end of each panel, buttons select what's
+like the first selected, in the same mode: for sectors, the **Same
+tag**, **Same light** (its light, effect and colour), **Same heights**
+(floor and ceiling) or **Same textures** (floor and ceiling); for walls,
+the **Same special** (its action, or none), **Same tag** or **Same
+textures** (every part of both sides); for things, the **Same kind** or
+**Same tag**. With nothing selected, the panel's **Find**, last, has a
+**Tag** to type, which Ctrl+F goes to: what has that tag is selected
+and the view moved to it, in the mode in use if anything there has it,
+else sectors, walls or things, the status line saying how many more
+have it in the other modes. **Things of a kind** and **Walls with a
+special** select those chosen from the lists.
+
+### Backups
+
+The editor keeps copies of each map in the project's `backups/` folder,
+which a packed game leaves out ([pack.md](../formats/pack.md)). Saving
+first keeps the file it replaces as `<map>-1.smap`, moving the ones
+before down to `-2` and `-3`, the oldest going. Three minutes after a
+change that hasn't been saved, the map as it is is written to
+`<map>-auto.smap`, and again three minutes after the next change; saving
+takes it away. A map opened whose `-auto` backup is newer than its
+file, after a crash say, asks whether to open the backup: Yes opens it,
+its changes unsaved, to save or undo. To go back to an older save, copy
+its backup over the map's file. A map renamed or deleted leaves its
+backups where they are.
+
 ### Copying and pasting settings
 
 Ctrl+C copies the settings of what's selected (the lowest numbered, if
@@ -483,6 +545,9 @@ an opening impassable says it's meant to stop the player, as a window
 does.
 
 ### Undo, saving and testing
+
+F1, or **Help** on the toolbar, lists every key of the editor, in 2D
+and 3D; Up, Down, PageUp, PageDown and the wheel scroll the list.
 
 Ctrl+Z and Ctrl+Y undo and redo, 200 steps. What turns out to change
 nothing, like a click that selects or light already at its limit, takes
