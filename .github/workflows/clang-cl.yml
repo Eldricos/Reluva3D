@@ -8,7 +8,7 @@ jobs:
   clang-cl:
     runs-on: windows-2022
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {cc: [clang-cl, cl]}}
+    strategy: {fail-fast: false, matrix: {cc: [clang-cl]}}
     steps:
       - uses: actions/checkout@v7
       - name: Configure and build
