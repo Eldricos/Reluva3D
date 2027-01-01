@@ -180,7 +180,6 @@ LoopArea Painter::place(const Sprite &sprite, const Movie::Found &found) {
     if (found.member && found.member->kind == MemberKind::kField) {
         at.left = sprite.x;
         at.top = sprite.y;
-        // The score has the height it was drawn at, and the text can have more lines now.
         at.height = _text.height(field(found), sprite.width);
     } else if (found.member && found.member->kind == MemberKind::kBitmap) {
         const Picture &picture = _pictures.get(found);
@@ -232,6 +231,9 @@ Field &Painter::field(const Movie::Found &field) {
     // One that can't be read stays empty.
     if (isNew && readField(field.cast->media(*field.member, "STXT"), entry->second))
         entry->second = {};
+    // One whose box can't be read is as high as its text.
+    if (isNew)
+        (void)readFieldHeight(field.member->details, entry->second.height);
     return entry->second;
 }
 

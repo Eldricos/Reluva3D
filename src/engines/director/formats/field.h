@@ -31,10 +31,14 @@ struct TextStyle {
 struct Field {
     std::string text; ///< in Windows' characters
     std::vector<TextStyle> styles;
+    int height = 0; ///< of its box, which cuts the text off; 0 for one as high as its text
 };
 
 /** A field from its `STXT`. */
 Error readField(std::span<const uint8_t> data, Field &out);
+
+/** The height of a field's box, from the member's own part; 0 for one as high as its text. */
+Error readFieldHeight(std::span<const uint8_t> details, int &out);
 
 /** The names of a movie's fonts by their numbers, from its `Fmap`. */
 Error readFonts(std::span<const uint8_t> data, std::map<int, std::string> &out);

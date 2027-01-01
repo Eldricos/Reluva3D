@@ -10,6 +10,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace reluva::director {
 
@@ -19,16 +20,18 @@ public:
     /** The names of the movie's fonts, by their numbers. */
     void setFonts(std::map<int, std::string> names) { _names = std::move(names); }
 
-    /** How high the text's lines are together at a width. */
+    /** How high a field is at a width: its box, or its text's lines together. */
     int height(const Field &field, int width);
     /**
-     * Draws the text from the top left of `at`, in lines no wider than it is.
+     * Draws the text from the top left of `at`, in lines no wider than it is,
+     * and nothing outside it.
      * @return What of it can't be drawn as it was; empty when nothing.
      */
     std::string draw(const Field &field, const LoopArea &at, Surface &out);
 
 private:
     ttf::Font &font(const TextStyle &style);
+    std::vector<std::string> lines(const Field &field, int width);
 
     std::map<int, std::string> _names;
     ttf::Font _regular;

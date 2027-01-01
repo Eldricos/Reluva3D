@@ -3,6 +3,7 @@
 
 // Director's unit tests: drawing a frame, and playing a score.
 
+#include "engines/director/stage/text_painter.h"
 #include "engines/director/stage/dissolve.h"
 #include "engines/director/stage/painter.h"
 #include "engines/director/stage/score_player.h"
@@ -10,6 +11,8 @@
 #include "tests/engines/director/install.h"
 #include "tests/support/test.h"
 
+#include <utility>
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -255,10 +258,42 @@ void testGoing(const std::filesystem::path &tmp) {
           reports.at(2) == "the sound member 9 of cast 1 isn't there");
 }
 
+void testFieldBox() {
+    director::Field field;
+    field.text = "Ig";
+    field.styles.push_back({0, 0, 24, 30, 22, true, false, false, Color{0, 0, 0}});
+    director::TextPainter painter;
+    // The first column and the last row of 60 that the text is in, drawn from 10,10.
+    const auto drawn = [&] {
+        Surface out;
+        out.create(100, 60, PixelFormat::kRGBA32);
+        std::fill(out.pixels.begin(), out.pixels.end(), uint8_t(255));
+        CHECK(painter.draw(field, {10, 10, 80, painter.height(field, 80)}, out).empty());
+        int first = out.w;
+        int last = 0;
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x)
+                if (out.row(y)[size_t(x) * 4] < 128) {
+                    first = std::min(first, x);
+                    last = y;
+                }
+        return std::pair(first, last);
+    };
+    CHECK(painter.height(field, 80) == 30);
+    const auto [first, last] = drawn();
+    CHECK(last > 32 && last < 40);
+    field.height = 20; // less than the letters need
+    CHECK(painter.height(field, 80) == 20 && drawn().second == 29);
+    // The spaces it begins with move it along.
+    field.text = "  Ig";
+    CHECK(drawn().first > first + 10);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("director.unit.stage",
                                         {
+                                            {"field box", [](const std::filesystem::path &) { testFieldBox(); }},
                                             {"inks", testInks},
                                             {"placing", testPlacing},
                                             {"loop in itself", testLoopInItself},

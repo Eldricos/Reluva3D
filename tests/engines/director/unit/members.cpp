@@ -184,6 +184,14 @@ void testFields() {
     for (size_t size = 0; size < text.size(); ++size)
         CHECK(director::readField(std::span(text).first(size), field));
 
+    // A box of 14 pixels, kept or not.
+    Bytes own = joined({Bytes{0, 0, 0, 3}, Bytes(10, 0), words({5, 0, 19, 60})});
+    int height = -1;
+    CHECK(!director::readFieldHeight(own, height) && height == 14);
+    own[3] = 0;
+    CHECK(!director::readFieldHeight(own, height) && height == 0);
+    CHECK(director::readFieldHeight(std::span(own).first(18), height) && height == 0);
+
     // Two names, each after its length in four bytes.
     const Bytes names = joined({longs({5}), test::toBytes("Arial"), longs({7}), test::toBytes("Courier")});
     const Bytes fonts = joined({longs({44, int64_t(names.size()), 0, 0, 2, 2}), words({28, 8}), longs({0, 0}),

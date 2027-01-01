@@ -123,6 +123,19 @@ What 26 looks like is in [stage.md](../systems/stage.md#transitions).
 
 ### Fields
 
+The member's own part, big-endian as all of it:
+
+| Offset | Size | Field |
+|---|---|---|
+| 3 | 1 | how it keeps its size: 3 in all five, as high as its box whatever the text *(inferred)* |
+| 6 | 2 each | the background's red, green, blue *(inferred)*: white |
+| 14 | 2 each | its box: top, left, bottom, right |
+| 26 | 2 | the height of a line |
+
+Battlegammon's names and scores have boxes 14 high and its message one of
+13, lower than their lines of 16. A recording shows their text cut off
+there *(confirmed)*.
+
 `STXT` has three 4-byte numbers: its header's size (12), the text's
 length and the styles' length. The text follows, then its styles: a
 2-byte count, and for each the 20 bytes that the Macintosh's text editor

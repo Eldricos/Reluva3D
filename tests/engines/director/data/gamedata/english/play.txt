@@ -1,2 +1,2 @@
-play: ee57fe674621676d
-continue: 14baf31a7975747d | 190 throws and moves, 15 hits, 1 undone, 0 refused, 1 doublings, 0 changes of view: Computer wins with a backgammon! Score 8 points.
+play: b4c7d7a2bf552182
+continue: cfa4b0d05f0beefd | 190 throws and moves, 15 hits, 1 undone, 0 refused, 1 doublings, 0 changes of view: Computer wins with a backgammon! Score 8 points.

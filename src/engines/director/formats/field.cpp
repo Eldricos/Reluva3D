@@ -5,6 +5,8 @@
 
 #include "engines/director/formats/chunk_reader.h"
 
+#include <algorithm>
+
 namespace reluva::director {
 
 namespace {
@@ -13,6 +15,10 @@ namespace {
 constexpr uint8_t kBold = 1;
 constexpr uint8_t kItalic = 2;
 constexpr uint8_t kUnderlined = 4;
+
+constexpr size_t kFrameAt = 3; // in the member's own part: how the field keeps its size
+constexpr size_t kBoxAt = 14;  // its top, left, bottom and right
+constexpr uint8_t kKeepsSize = 3;
 
 constexpr size_t kFontsHeader = 8;
 constexpr size_t kFontsList = 28; // after the header: how many, and more
@@ -47,6 +53,18 @@ Error readField(std::span<const uint8_t> data, Field &out) {
         out.styles.push_back(style);
     }
     return reader.failed() || styles.failed() ? Error::fail("is damaged") : Error::success();
+}
+
+Error readFieldHeight(std::span<const uint8_t> details, int &out) {
+    ChunkReader reader(details);
+    reader.seek(kFrameAt);
+    const bool keepsSize = reader.byte() == kKeepsSize;
+    reader.seek(kBoxAt);
+    const int top = reader.s16();
+    reader.skip(2); // its left
+    const int bottom = reader.s16();
+    out = keepsSize && !reader.failed() ? std::max(bottom - top, 0) : 0;
+    return reader.failed() ? Error::fail("is damaged") : Error::success();
 }
 
 Error readFonts(std::span<const uint8_t> data, std::map<int, std::string> &out) {
