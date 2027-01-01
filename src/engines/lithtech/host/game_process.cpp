@@ -22,6 +22,10 @@ namespace reluva::lithtech {
 namespace {
 
 constexpr const char *kProgram = "Lithtech.exe";
+// Else it locks the back buffer before each Present (0x5337be), for
+// nothing but to wait for the drawing, which then can't go on while the
+// program works out the next frame.
+constexpr const char *kNoWait = " +VSyncOnFlip 0";
 // The command line MJ2.exe starts it with
 // (docs/engines/lithtech/games/mj2/formats/files.md).
 constexpr const char *kCommandLine = "Lithtech.exe -rez engine.rez -rez Save -rez Game2.rez -rez Game.rez "
@@ -119,7 +123,7 @@ Error GameProcess::loadFile(const std::string &name, const x86::Win32Process::Mo
 Error GameProcess::load(const std::string &arguments) {
     if (_failed)
         return _failed;
-    _process->setCommandLine(kCommandLine + (arguments.empty() ? "" : " " + arguments));
+    _process->setCommandLine(std::string(kCommandLine) + kNoWait + (arguments.empty() ? "" : " " + arguments));
     const x86::Win32Process::Module *library = nullptr;
     if (Error e = x86::loadMsvcp60(*_process, library))
         return e;

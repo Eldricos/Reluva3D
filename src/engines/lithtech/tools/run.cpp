@@ -76,7 +76,8 @@ struct Options {
     size_t calls = 40;
     uint32_t memoryMb = GameProcess::kUsualMemoryMb;
     bool gpu = false;
-    bool idleGpu = false; // with one that does nothing
+    bool presentLate = false; // DirectX::presentLate, as `speeds` has it
+    bool idleGpu = false;     // with one that does nothing
     bool files = false;
     bool log = false;
 };
@@ -177,6 +178,10 @@ bool parse(int argc, char **argv, Options &o) {
         const std::string option = argv[a];
         if (option == "-idle-gpu") {
             o.gpu = o.idleGpu = true;
+            continue;
+        }
+        if (option == "-present-late") {
+            o.presentLate = true;
             continue;
         }
         if (option == "-gpu" || option == "-files" || option == "-log") {
@@ -400,6 +405,7 @@ int cmdRun(int argc, char **argv) {
         cpu.setInstructionLimit(o.limit);
     if (o.gpu)
         drawOnGpu(game, o.idleGpu);
+    game.directX().presentLate = o.presentLate;
     process.output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     process.messageBox = [](const std::string &caption, const std::string &text) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
@@ -545,6 +551,7 @@ double speedOf(const char *folder, const char *world, DrawnBy by, std::set<std::
         return std::chrono::duration<double>(Clock::now() - from).count();
     };
     GameProcess game(folder, {});
+    game.directX().presentLate = true;
     if (by != DrawnBy::kProcessor)
         drawOnGpu(game, by == DrawnBy::kIdleGpu);
     game.process().output = [&said](const std::string &text) {
@@ -644,7 +651,7 @@ const Commands kCommands(
          "<game folder> [-world name] [-set name=value]... [-save folder] [-shots folder] [-every frames] "
          "[-click frame@x,y]... [-key frame@key,frames]... [-look frame@x,y,frames]... [-play file or -] "
          "[-until frame] [-seconds seconds] [-limit instructions] [-fixed-clock instructions-per-ms] [-gpu] [-idle-gpu] "
-         "[-speed frames] [-files] [-log] [-calls count] [-at address]... [-memory MB]",
+         "[-present-late] [-speed frames] [-files] [-log] [-calls count] [-at address]... [-memory MB]",
          "run Lithtech.exe in the x86 emulator, at a world or from its menu, with scripted input, and say "
          "how far it gets: what nothing stands in for, the frames shown, where a failure was",
          cmdRun},
