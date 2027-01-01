@@ -19,6 +19,8 @@
 #             the films, a new player, and a game for two saved; then,
 #             started again, that game loaded and won. The pictures kept on
 #             the way and the program's own saves are recorded too
+#   capture   another game for two, on the Western board, and a pawn taken:
+#             a picture every five seconds, and so of the capture's scene
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/legochess/data/gamedata/<release>/<step>.txt. The step
 # passes when its record is the same as the committed one. Records so far:
@@ -59,6 +61,14 @@ function(record_play name until)
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
+# Times are of a computer of 20 million instructions a second, on which
+# the program draws about four frames a second and loads for a while:
+# sooner, a click would come before what it's for. The two films that
+# can be skipped are, by Space; the quick game's second player is made
+# a person, and the flat board shown.
+set(films -key 21000@space -key 25500@space)
+set(to_board -click 60000@320,240 -click 65000@520,179 -click 68000@592,408 -click 84000@440,60)
+
 if(STEP STREQUAL "release")
     record_run(release "legochess/legochess" detect "${game_dir}")
     record_run(verify "all there and whole" legochess verify "${game_dir}")
@@ -68,13 +78,6 @@ elseif(STEP STREQUAL "data")
     record_run(book "moves" legochess book "${game_dir}/RCBOOK.BOK")
 elseif(STEP STREQUAL "play")
     file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
-    # Times are of a computer of 20 million instructions a second, on which
-    # the program draws about four frames a second and loads for a while:
-    # sooner, a click would come before what it's for. The two films that
-    # can be skipped are, by Space; the quick game's second player is made
-    # a person, and the flat board shown.
-    set(films -key 21000@space -key 25500@space)
-    set(to_board -click 60000@320,240 -click 65000@520,179 -click 68000@592,408 -click 84000@440,60)
     # The player "ada"; f3, e5 and g4; the options, Save, the first of the
     # eight places, a name and OK.
     record_play(save 146000 ${films} -key 33000@a -key 34000@d -key 35000@a -click 37000@575,440
@@ -87,6 +90,12 @@ elseif(STEP STREQUAL "play")
     record_play(load 154000 ${films} -click 33000@320,190 -click 37000@575,440 ${to_board} -click 98000@40,200
                 -click 102000@360,258 -click 107000@250,170 -click 111000@392,195 -key 121000@right -key 123000@up -click 127000@440,60
                 -click 141000@298,44 -click 144000@474,204)
+elseif(STEP STREQUAL "capture")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
+    # The player "a"; e4, d5 and exd5, and the scene to its end.
+    record_play(pawns 136000 -every 5000 ${films} -key 33000@a -click 37000@575,440 -click 41000@575,440
+                ${to_board} -click 98000@342,284 -click 101000@342,204 -click 106000@298,84
+                -click 109000@298,164 -click 114000@342,204 -click 117000@298,164)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

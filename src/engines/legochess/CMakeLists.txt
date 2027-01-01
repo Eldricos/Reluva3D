@@ -65,4 +65,4 @@ reluva_add_gamedata_test(legochess
     GAME legochess
     ENV RELUVA_LEGOCHESS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release data play)
+    STEPS release data play capture)
