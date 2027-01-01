@@ -95,6 +95,7 @@ public:
     std::vector<std::pair<uint64_t, GamepadState>> pads; ///< a controller's states, each from its time on
     uint64_t leavesAt = 5000;
     uint32_t showTakes = 0; ///< milliseconds, as with a display that is waited for
+    int shows = 0;
     Surface screen;
 
     void add(uint64_t at, EventType type, int x = 0, int y = 0) {
@@ -116,6 +117,7 @@ public:
     }
     void updateScreen(const Surface &s) override {
         screen = s;
+        ++shows;
         delayMillis(showTakes);
     }
     bool readGamepad(GamepadState &out) override {
@@ -142,10 +144,10 @@ private:
     bool _left = false;
 };
 
-/** Writes down what scripts `note`, and what the screen has at a row of 24, a place each 8. */
+/** Writes down what scripts `note`, lets time pass where they `pause`, and writes what the screen has at a row of 24, a place each 8. */
 class Notes : public director::ScriptLibrary {
 public:
-    explicit Notes(const ActingSystem &system) : _system(system) {}
+    explicit Notes(ActingSystem &system) : _system(system) {}
     Texts all;
 
     bool call(const std::string &name, std::vector<Value> &arguments, Value &) override {
@@ -155,6 +157,9 @@ public:
                 text += _system.screen.row(24)[ptrdiff_t(x) * 4] == 9 ? 'X' : '.';
         } else if (name == "notice") {
             _notice = "Something to know";
+        } else if (name == "pause") {
+            _system.delayMillis(uint32_t(arguments.at(0).number()));
+            return true;
         } else if (name != "note") {
             return false;
         }
@@ -166,7 +171,7 @@ public:
     std::string takeNotice() override { return std::exchange(_notice, {}); }
 
 private:
-    const ActingSystem &_system;
+    ActingSystem &_system;
     std::string _notice;
 };
 
@@ -447,7 +452,7 @@ void testController(const std::filesystem::path &tmp) {
 
 void testSlowDisplay(const std::filesystem::path &tmp) {
     // Updates of the stage take as long as ever on a display that is waited for.
-    constexpr size_t kUpdates = 100;
+    constexpr size_t kUpdates = 800;
     std::vector<Bytes> code(kUpdates, tell("updateStage"));
     code.push_back(tell("quit"));
     MadeMovie made;
@@ -460,9 +465,24 @@ void testSlowDisplay(const std::filesystem::path &tmp) {
         return int64_t(system.getMillis());
     };
     const int64_t usual = length(0);
-    CHECK(usual >= 500 && usual < 700);
+    CHECK(usual >= 500 && usual < 600);
     for (const uint32_t takes : {3u, 5u, 17u, 34u})
         CHECK(std::abs(length(takes) - usual) < 120);
+
+    // In a script that waits between them, each is shown.
+    constexpr int kWaiting = 20;
+    std::vector<Bytes> waiting;
+    for (int i = 0; i < kWaiting; ++i) {
+        waiting.push_back(tell("pause", {number(33)}));
+        waiting.push_back(tell("updateStage"));
+    }
+    waiting.push_back(tell("quit"));
+    made.frame = {on("exitFrame", waiting)};
+    writeMovie(tmp / "a.dxr", made);
+    ActingSystem system;
+    system.showTakes = 17;
+    play(tmp, system);
+    CHECK(system.shows >= kWaiting);
 }
 
 /** Xtras over a stage of the size that Battlegammon's has. */

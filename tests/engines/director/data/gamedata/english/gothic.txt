@@ -1,1 +1,1 @@
-gothic: 9b1b06bee792657c | 128 throws and moves, 4 hits, 3 undone, 0 refused, 1 doublings, 2 changes of view: Computer wins with a backgammon! Score 8 points.
+gothic: e68456e7de9b6110 | 128 throws and moves, 4 hits, 3 undone, 0 refused, 1 doublings, 2 changes of view: Computer wins with a backgammon! Score 8 points.

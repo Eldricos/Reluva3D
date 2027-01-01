@@ -160,28 +160,32 @@ void Player::changeMovie(std::shared_ptr<ScorePlayer> score, std::shared_ptr<Mov
 }
 
 void Player::updateStage() {
-    // Something moved a pixel at a time, with an update for each, went as fast as the computer could draw (guessed).
-    constexpr uint64_t kLeastMillis = 5;
-    constexpr uint64_t kMostBehind = 50;
+    // The original took what it needed to draw. In a recording of Battlegammon a piece, which moves a pixel with each
+    // update, goes 1,600 pixels a second.
+    constexpr int64_t kUpdateMicros = 625;
+    constexpr int64_t kMicrosAMilli = 1000;
+    constexpr int64_t kMostBehindMillis = 50;
     takeEvents();
+    // What the script did since the last update took its own time: one that waits has nothing to make up for.
+    const int64_t since = int64_t(_sys.getMillis() - _updatedAt) * kMicrosAMilli;
+    _ahead = _ahead < 0 ? std::min<int64_t>(_ahead + since, 0) : std::max<int64_t>(_ahead - since, 0);
+    _ahead += kUpdateMicros;
+    while (!_over && _ahead >= kMicrosAMilli) {
+        const uint64_t before = _sys.getMillis();
+        waitAMilli();
+        _ahead -= int64_t(_sys.getMillis() - before) * kMicrosAMilli;
+    }
     // Where showing took longer, as with a display that is waited for, the updates it was too late for aren't shown, so
     // that nothing moves slower for it.
-    const bool isLate = _behind >= kLeastMillis;
-    if (isLate)
-        _behind -= kLeastMillis;
-    else
-        _behind = 0;
-    while (!_over && !isLate && _sys.getMillis() - _updatedAt < kLeastMillis)
-        waitAMilli();
+    const bool isLate = _ahead < 0;
     const uint64_t began = _sys.getMillis();
-    _updatedAt = began - _behind;
     const std::shared_ptr<ScorePlayer> score = _score; // its scripts can go to another
     score->updateStage(began);
-    if (isLate)
-        return;
-    show();
-    const uint64_t took = _sys.getMillis() - began;
-    _behind = took >= kLeastMillis ? std::min(took, kMostBehind) : 0;
+    if (!isLate) {
+        show();
+        _ahead -= std::min(int64_t(_sys.getMillis() - began), kMostBehindMillis) * kMicrosAMilli;
+    }
+    _updatedAt = _sys.getMillis();
 }
 
 std::optional<MemberRef> Player::member(const Arguments &arguments, std::optional<MemberKind> kind) {

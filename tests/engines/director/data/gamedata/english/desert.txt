@@ -1,1 +1,1 @@
-desert: cde1bd74a0a922b3 | 142 throws and moves, 2 hits, 4 undone, 0 refused, 1 doublings, 3 changes of view: Computer wins with a gammon! Score 4 points.
+desert: 03c9d6ab84175e7d | 142 throws and moves, 2 hits, 4 undone, 0 refused, 1 doublings, 3 changes of view: Computer wins with a gammon! Score 4 points.

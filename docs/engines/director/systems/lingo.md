@@ -1,6 +1,6 @@
 # Director: running Lingo
 
-> **Status:** partial · **Code:** `src/engines/director/lingo/interpreter.cpp`, `src/engines/director/player/player.cpp` · **Checked against:** Battlegammon's menus and boards, without a recording of the original · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/director/lingo/interpreter.cpp`, `src/engines/director/player/player.cpp` · **Checked against:** Battlegammon's menus and boards, and a recording of the original · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -77,8 +77,12 @@ between. `visible` belongs to the channel and stays *(published)*.
 A new `member` brings its own size with it (0x49831f, 0x415289)
 *(inferred)*.
 
-`updateStage` draws the stage as it is, in the middle of a handler. A film
-loop goes on by a frame with each *(inferred)*.
+`updateStage` draws the stage as it is, in the middle of a handler, and
+takes as long as the computer needs for it: nothing else holds it back.
+In a recording a piece that moves a pixel with each goes about 1,600
+pixels a second, so 0.6 ms each *(confirmed)*, on a computer some ten
+years younger than the game. A film loop goes on by a frame with each
+*(inferred)*.
 
 ### Numbered properties
 
@@ -137,10 +141,11 @@ whose picture isn't there changes nothing *(inferred)*. Handlers
 calling each other more than 64 deep are ended too.
 
 A loop in a script turns 60,000 times a second *(guessed)*, so that one
-that counts takes about the time it did, and `updateStage` takes 5 ms at
-least *(guessed)*. Where the display holds it up for longer, as with
+that counts takes about the time it did, and `updateStage` takes the 0.6
+ms of the recording. Where the display holds it up for longer, as with
 vertical sync, the updates that were due meanwhile aren't shown, so what
-scripts move keeps its speed.
+scripts move keeps its speed. A script that waits between its updates has
+each shown.
 
 Lists and objects are freed when nothing holds them, so one put inside
 itself stays in memory until Reluva ends. None of Battlegammon's scripts
@@ -174,4 +179,6 @@ listed with the frame it came in and a checksum of the stage.
 
 - How fast a script's loop ran, and how long `updateStage` took, on a
   computer of 1999.
-- Whether a film loop goes on with `updateStage`, or by the clock.
+- How fast a film loop goes in a script that waits. In the recording a
+  dying piece goes through its frames far faster than 30 a second, so they
+  go on with `updateStage` and not by the clock *(inferred)*.
