@@ -45,6 +45,23 @@ The farm goes on by a timer asked for every millisecond (1:07ae), which
 Windows gives [18.2 times a second](../../../common/x86/win16-windows.md#how-it-works).
 Two more, at 1000 and 400 milliseconds, are for the windows (5:0469).
 
+The program reads no clock: it counts that timer's messages (2:1d52), and a
+day has passed once more than so many have come (26:1035). A week is seven
+days.
+
+| Speed | Limit | Messages a day | A week |
+|---|---|---|---|
+| *Slow* | 64 (2:4179) | 65 | 25.0 s |
+| *Normal* | 32 (2:4043) | 33 | 12.7 s |
+| *Fast* | 16 (2:3f7d) | 17 | 6.5 s |
+| *Ultra* | 8 (2:423f) | 9 | 3.5 s |
+
+Those are the quickest it can go: a computer too slow to answer each message
+before the next is due takes longer. The DOS version, another program, is
+slower in a recording of it: about 21 seconds at *Normal* and 9.6 at *Ultra*.
+
+The first week of January still shows the old year, in both versions.
+
 ### Screen
 
 - The screen is 640x480 with 256 colours, or larger by *Screen Size*. The
@@ -90,9 +107,19 @@ found, by the names the program has.
 A farm that can't pay its taxes is warned, then has things auctioned until
 the debt is paid, and goes on. In three farms left to themselves at *Ultra*,
 to 2007 and beyond, that happened again and again, and no game came to an
-end. A bank loan is paid each quarter; the program has messages for a farm
-that can't, much the same: three months' warning, then an auction. The
-funds never go below 0 (16:0036).
+end. The funds never go below 0 (16:0036).
+
+**A bank loan** is paid each quarter, by the sum borrowed and its interest,
+over the 20 quarters of five years (7:0656). All of a payment comes off the
+debt (26:0f05). For a farm that can't pay, the program has messages much the
+same as for taxes: three months' warning, then an auction.
+
+**The *Bank* shows the wrong interest rate.** It always shows 6, from a number
+nothing changes (7:1772), and so does the picture of it in the game's own
+help. What a loan is charged is another, 15 at first and from 8 to 15 by
+chance from each new year (26:19ca): $40,000 borrowed in the first year costs
+$2,300 a quarter, not $2,120. In the recording of the DOS version, the
+payments are by the rate it shows.
 
 `CORN`, typed in the *Edit* window, gives the farm $10,000
 ([controls.md](controls.md#words)).
@@ -106,7 +133,13 @@ sound; `reluva-tool simfarm play` runs it from a script.
 ## Sources and checks
 
 - **Where the facts come from:** the program's own code, at the addresses
-  given, the CD's image for its sector's code, and running it.
+  given, the CD's image for its sector's code, and running it; and a
+  [recording of the DOS version](../REVERSE_ENGINEERING.md#sources), for
+  what's said of that.
+- The lengths of a week were measured in Reluva at each speed, and are the
+  table's. In the recording, 458 of its 705 weeks take 9 or 10 seconds; the
+  rest are mostly longer, as windows are open or the farm is being worked
+  *(inferred)*.
 - The [game-files test](../TESTING.md#the-game-files-test).
 
 ## Open questions
@@ -114,4 +147,4 @@ sound; `reluva-tool simfarm play` runs it from a script.
 - Whether a farm can be lost for good, and what's shown then. The printed
   manual says a bankrupt farm loses the game; the program's messages have
   none for that.
-- How fast *Ultra* ran on a computer of the time.
+- How much longer a week took on a computer of the time.

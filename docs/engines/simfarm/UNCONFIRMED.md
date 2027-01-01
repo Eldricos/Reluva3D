@@ -3,8 +3,9 @@
 What Reluva does that hasn't been checked against the running original.
 It's been compared with pictures of it on Windows 3.1
 ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources)), but nobody has
-seen it running there. What isn't known of the game's files is in each
-page's open questions.
+seen it running there. A recording of the DOS version, another program,
+has been used for the rules the two share. What isn't known of the game's
+files is in each page's open questions.
 
 ## Read from the code, not seen running
 
@@ -14,11 +15,6 @@ page's open questions.
 
 ## Seen running, not traced in the code
 
-- **The game's speed.** It counts Windows' timer, 18.2 times a second, as
-  [Windows 3.1's was](../../common/x86/win16-windows.md#how-it-works). A
-  week takes about 15 to 20 seconds at *Slow*, 10 at *Normal*, 5 to 7 at
-  *Fast* and 3.5 at *Ultra*. That hasn't been compared with a computer of
-  the time, where drawing took longer.
 - **No farm was lost for good**, only auctioned for its taxes, though the
   manual says that going bankrupt loses the game
   ([running.md](systems/running.md#money)).
@@ -34,6 +30,14 @@ page's open questions.
 None yet.
 
 ## Settled
+
+- **The game's speed** is by the count of Windows' timer, and Reluva's is the
+  same as the code's ([running.md](systems/running.md#time)). How much longer
+  a computer of the time took isn't known.
+- **Prices and sums:** twelve prices in *Buy*, five of the tools' costs, the
+  sum of a loan's payments, the town's vote at the end of the year, and the
+  messages of a farm that can't pay its taxes are the same in a recording of
+  the DOS version.
 
 - **The area behind the inner windows** is white, as in five pictures of the
   original.

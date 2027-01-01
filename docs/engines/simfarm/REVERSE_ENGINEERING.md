@@ -33,6 +33,12 @@ extended. The facts themselves are on their pages, each with its source.
   640x480; and
   [six at 800x600](https://collectionchamber.blogspot.com/p/simfarm.html),
   taken in DOSBox. No recording of it moving has been used.
+- **A recording of the DOS version,** two hours of one farm from 2022 to
+  2036, not kept here:
+  [a walkthrough on YouTube](https://www.youtube.com/watch?v=4exn9N8v30E).
+  It's another program, with windows and a pace of its own, so it was used
+  only for rules, prices and messages, each then looked for in the Windows
+  program.
 
 ## Methods
 
@@ -55,6 +61,9 @@ extended. The facts themselves are on their pages, each with its source.
   settled by the error-detecting code of its sector (2732 in the image).
 - **The pictures in the crops** were drawn in each arrangement of planes
   and sizes that fits their length, until one gave a picture in all 24.
+
+- **The recording** was read by a picture a second: where the date changes
+  gives each week's length, and each window that opens was looked at.
 
 ## The tools
 
