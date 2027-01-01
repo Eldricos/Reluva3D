@@ -61,6 +61,10 @@ a second. The frame shown is the one for the time gone by (0x40cab0), so a
 slow computer leaves some out, but not their sounds (0x410990) nor the
 faces' changes ([mod.md](mod.md#behaviour)).
 
+So it goes in a recording of the original *(confirmed)*: 61 captures, of 35
+of the 60 kinds, each lasting its frames at 30 a second and then 0.9 to 1.3
+seconds for the change from the board and back.
+
 ## In Reluva
 
 `CameraPath`, `SoundCues`, `SoundNames` and `parseObjectList()` read them.

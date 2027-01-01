@@ -8,7 +8,7 @@ Engine id `legochess`, in `src/engines/legochess/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Playable to the end, by script; not yet compared with the original |
+| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Playable to the end, by script; compared in part with a recording of the original |
 
 The CD's installer also names the game in Danish, French, German, Italian,
 Norwegian and Spanish. Only the English release has been studied.
@@ -19,9 +19,10 @@ The game plays: its own program runs in Reluva's x86 emulator
 ([running.md](systems/running.md)). A script has played it through: both
 stories won, every session of the tutorial, every capture's scene on both
 LEGO boards, and games against the computer won and lost
-([TESTING.md](TESTING.md#last-checked)). Nobody has yet played it by hand,
-and it hasn't been compared with the original on a PC of its time, or a
-recording of one.
+([TESTING.md](TESTING.md#last-checked)). A recording of the original, of both
+stories, has been compared with it: the boards, the scenes and how long
+they last agree. Nobody has yet played it by hand, and its sound hasn't
+been compared.
 
 Two copies play each other over a network ([network.md](systems/network.md)),
 and the certificates are kept as pictures

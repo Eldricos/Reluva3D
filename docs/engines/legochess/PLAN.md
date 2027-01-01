@@ -79,9 +79,9 @@ Each phase ends with something that runs, is tested and is committed.
 8. **A full playthrough** (done by script), by the checklist in
    [TESTING.md](TESTING.md#a-playthrough-by-hand): both stories to the
    end, every session of the tutorial, each capture's scene on both LEGO
-   sets, quick games on all three. Left of it, as each needs what wasn't
-   there: comparing with a recording of the original, a playthrough by
-   hand, and a slower computer.
+   sets, quick games on all three, and pictures and times compared with a
+   recording of the original. Left of it: the sound compared, a
+   playthrough by hand, and a slower computer.
 
 ### Risks
 
@@ -92,8 +92,8 @@ Each phase ends with something that runs, is tested and is committed.
 - **Speed.** DirectX gives 93 frames a second from the start to the board
   on four processors, and 45 held to one of them, with each frame worked
   out by the emulated processor. A slower machine hasn't been tried.
-- **No recording of the original has been compared.** What looks right may
-  still differ from it.
+- **What the one recording doesn't show:** DirectX and Glide as they
+  were, the Traditional set, the tutorial, the films and quick games.
 
 ## Decisions
 

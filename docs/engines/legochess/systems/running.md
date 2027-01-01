@@ -42,8 +42,12 @@ they have, all of 16 bits a pixel:
 - **With no choice kept,** it takes 640x480 and the driver of the highest
   rank (0x4496f3, 0x44ae35).
 - **What they look like:** DirectX and Glide smooth the textures; Software
-  doesn't, and its message boxes in a game are black (seen at 1024x768)
-  where the others' show the board through them.
+  doesn't, and its message boxes in a game are black where the others'
+  show the board through them. A recording of the original has both of
+  Software's ways *(confirmed)*.
+- **The two characters beside the board** are films, drawn without their
+  background: each pixel of exactly the colour 0x808090 is left clear
+  (0x4011d2).
 
 ### Which Windows it's on
 
@@ -161,5 +165,6 @@ the program's memory. It's for a script that plays by what it sees.
 
 - What the numbers after each name in the two lists are.
 - Whether the three renderers looked as they do here on the hardware of
-  the time: nothing has been compared with the game on a real PC.
+  the time. Software does in the one recording compared
+  ([TESTING.md](../TESTING.md#last-checked)); DirectX and Glide haven't been.
 - How loud the music was against the effects.
