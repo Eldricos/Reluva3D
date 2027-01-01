@@ -326,8 +326,12 @@ constexpr const char *kDosJoystick = "dos_joystick";        // "none" (default);
                                                             // left stick; "four-button": both, as two joysticks
 constexpr const char *kDosKeepMachine = "dos_keep_machine"; // "1": the machine kept on quitting, for
                                                             // Continue Game; "0" (default)
-// A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
-// have it as an option; "" (default): the FM synthesizer.
+// What a game's MIDI plays on (audio/midi_choice.h), for the engines whose
+// games have MIDI (GameplayCapabilities::midiSynth): "general", "opl3",
+// "file" or "windows"; unset, the engine's own choice, or "file" where
+// kMidiInstruments is set.
+constexpr const char *kMidiSynth = "midi_synth";
+// The sound font (.sf2) or DLS file kMidiSynth's "file" plays on.
 constexpr const char *kMidiInstruments = "midi_instruments";
 // The renderer a game's own program draws with, or the 3D card it finds,
 // for the games that have more than one (GraphicsCapabilities::renderers):
@@ -399,7 +403,8 @@ std::map<std::string, std::string> withDisplayProfile(std::map<std::string, std:
  * Moves the keys an older Reluva kept to the ones that replaced them, in
  * every section that has one: kOldSmooth to kPixels, and a Star Trek
  * Generations game's kMusicVolume, kSpeechVolume and kEffectsVolume to its
- * start_ ones, its own menu's. A section that has both keeps the new key.
+ * start_ ones, its own menu's; a kMidiInstruments file with no kMidiSynth
+ * gets kMidiSynth "file". A section that has both keeps the new key.
  * @return Whether anything moved.
  */
 bool moveOldKeys(Config &config);

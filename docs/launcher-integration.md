@@ -263,8 +263,11 @@ the CD, not broken, and how to get it.
     each requirement naming a row of the same settings, with that
     row's values and default. A game's own rows (`options`) have no
     sliders.
-- An engine that plays MIDI offers `settings::kMidiInstruments` and gives
-  the file to `audio::loadInstruments`, as SimAnt does.
+- An engine whose games have MIDI music sets
+  `GameplayCapabilities::midiSynth` to its own choice, so Game Settings
+  offers *MIDI Synthesizer* and *Music Instruments*, and plays on
+  `audio::midi_choice::instruments` of the game's settings, as SimAnt, the
+  DOS machine and the windows engine do.
 - An engine that hosts Glide offers `settings::kGlideBoard` and those of
   the other `glide_` keys that change something for its games, and applies
   `glide::playerOptions` to its board, as NFS does (it leaves

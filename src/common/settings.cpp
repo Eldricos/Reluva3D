@@ -877,6 +877,11 @@ bool moveOldKeys(Config &config) {
                 config.unset(section, key);
                 moved = true;
             }
+        // An instruments file chosen before there was a choice of synthesizer.
+        if (!config.get(section, kMidiInstruments).empty() && !config.has(section, kMidiSynth)) {
+            config.set(section, kMidiSynth, "file");
+            moved = true;
+        }
         if (!config.has(section, kOldSmooth))
             continue;
         if (!config.has(section, kPixels))

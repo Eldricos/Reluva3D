@@ -12,7 +12,7 @@ and played by commands, as numbers (`mciSendCommandA`) or as words
 | Device | Plays | Time formats |
 |---|---|---|
 | `waveaudio` | Sound files of any kind `src/audio/decode.h` reads (`.wav`) | Milliseconds, HMS, MSF, bytes, samples |
-| `sequencer` | MIDI files (`.mid`, `.rmi`), on [General MIDI instruments](../audio/general-midi.md) the host gives, else on a [synthesizer](../audio/midi.md) it makes, else the [FM one](../audio/fm.md) | Song pointers (sixteenth notes, the first set), SMPTE time, milliseconds, HMS, MSF |
+| `sequencer` | MIDI files (`.mid`, `.rmi`), on the [General MIDI instruments](../audio/general-midi.md) the host gives, the player's choice, else on [FM voices](../audio/fm.md) | Song pointers (sixteenth notes, the first set), SMPTE time, milliseconds, HMS, MSF |
 | `avivideo`, `digitalvideo` | [AVI files](../video/avi.md) (`.avi`) | Frames (the first set), milliseconds, HMS, MSF |
 | `cdaudio` | The engine's [CD audio](cdaudio.md), if it gives one | As there |
 

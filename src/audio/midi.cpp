@@ -135,7 +135,7 @@ void GeneralMidiSynth::send(uint32_t message, double ms) {
         }
         ahead = c;
     }
-    if ((message & 0xf0) == 0xc0 || (message & 0xf0) == 0x90)
+    if (((message & 0xf0) == 0xc0 || (message & 0xf0) == 0x90) && !_instruments->frequencyModulation())
         patchOf(channel, ahead);
     if ((message & 0xff) >= 0x80 && (message & 0xff) < 0xf0)
         add({ms, message, {}});
@@ -166,6 +166,8 @@ void GeneralMidiSynth::clear(double ms) {
 
 void GeneralMidiSynth::start() {
     _channels = {};
+    if (_fm)
+        _fm->reset();
     if (!_synth)
         return;
     _synth = std::make_unique<DlsSynth>(_synth->rate());
@@ -180,6 +182,8 @@ void GeneralMidiSynth::setVolume(double left, double right) {
 
 size_t GeneralMidiSynth::voices() const {
     std::lock_guard<std::mutex> lock(_mutex);
+    if (_fm)
+        return size_t(_fm->voices());
     return _synth ? _synth->voices() : 0;
 }
 
@@ -278,6 +282,12 @@ void GeneralMidiSynth::play(const Event &event) {
     const int channel = int(event.message & 15);
     const int a = int(event.message >> 8 & 0x7f);
     const int b = int(event.message >> 16 & 0x7f);
+    if (_fm) {
+        // The FM synthesizer keeps its own channels: programs, controllers
+        // and the bend's range.
+        _fm->send(uint8_t(event.message), uint8_t(a), uint8_t(b));
+        return;
+    }
     Channel &c = _channels[size_t(channel)];
     switch (event.message & 0xf0) {
     case 0x80:
@@ -316,7 +326,12 @@ void GeneralMidiSynth::read(int16_t *out, int frames, int rate) {
     std::fill_n(out, size_t(frames) * 2, int16_t(0));
     if (frames <= 0 || rate <= 0)
         return;
-    if (!_synth || _synth->rate() != rate) {
+    if (_instruments->frequencyModulation()) {
+        if (!_fm || _fm->rate() != rate) {
+            _fm = std::make_unique<FMSynth>(rate);
+            start();
+        }
+    } else if (!_synth || _synth->rate() != rate) {
         _synth = std::make_unique<DlsSynth>(rate);
         start();
     }
@@ -342,7 +357,10 @@ void GeneralMidiSynth::read(int16_t *out, int frames, int rate) {
             next = std::min(
                 frames,
                 std::max(done + 1, int(std::ceil(std::min((_events.front().ms - _at) * perMs, double(frames))))));
-        _synth->render(_mix.data() + size_t(done) * 2, size_t(next - done));
+        if (_fm)
+            _fm->render(_mix.data() + size_t(done) * 2, size_t(next - done));
+        else
+            _synth->render(_mix.data() + size_t(done) * 2, size_t(next - done));
         done = next;
     }
     _at += span;

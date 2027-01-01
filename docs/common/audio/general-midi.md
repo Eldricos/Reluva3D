@@ -27,10 +27,23 @@ SoundFonts: [midi.md](midi.md).
   twice over for Windows' MIDI Mapper is found by `hasTwoParts`, and
   `keepExtendedPart` leaves the part for extended synthesizers.
 - **Voices:** 64 at once; a note beyond them cuts the oldest.
-- **Instruments:** Reluva's own set, or any DLS level 1 collection
-  (`dlsInstruments`), such as the `gm.dls` that Windows has in
-  `System32\drivers`, for the sound its players had. Reluva has no copy of
-  that file, and doesn't look for one.
+- **Instruments:** Reluva's own set, any DLS level 1 collection or
+  SoundFont (`dlsInstruments`), such as the `gm.dls` that Windows has in
+  `System32\drivers`, for the sound its players had, or an OPL3's FM
+  voices (`fmVoices`, played by the [FM synthesizer](fm.md) in the
+  synthesizer's place). Reluva has no copy of `gm.dls`; it looks for the
+  player's own only on Windows, and only when they choose it.
+- **The player's choice** (`audio/midi_choice.h`), offered in Game
+  Settings for every game with MIDI music (`GameplayCapabilities::midiSynth`,
+  the engine's own choice first): *MIDI Synthesizer* (`midi_synth`) is
+  Reluva's General MIDI Set (`general`), OPL3 FM (`opl3`), an Instruments
+  File (`file`, *Music Instruments*: `midi_instruments`) or, on Windows
+  where it's there, Windows' gm.dls (`windows`). Every hosted API plays on
+  the one choice: midiOut, MCI's sequencer in Windows 3.1 and in Win32,
+  the DOS machine's MPU-401, and DirectMusic, which keeps Reluva's set
+  for FM, as its synthesizer plays only DLS collections. A file that can't
+  be read plays the engine's own choice, and the game says why as it
+  starts. An instruments file set before there was a choice gets `file`.
 
 `reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls]` writes
 what a file sounds like; `fm` for the instruments plays it on the
@@ -80,11 +93,20 @@ moves with the sound.
 - **How it was checked:** `common.unit.general_midi`: every eighth program's keys
   and loops, notes' pitch with the bend and tuning, the controllers, a
   message heard at its time to the sample, files whole, cut short and wrong.
-- **Not checked:** a real `gm.dls`, or a game's own music.
+- **The choice:** `gui.unit.midi_choice`: each choice read as an engine
+  reads it, a DLS file's instrument found, a file gone or not chosen
+  giving the engine's own and the reason; the synthesizer on FM voices
+  sounding a note and a drum, counting them, and GM System On cutting
+  them; the launcher's rows; an old file setting moved. `dos.unit.fable`:
+  the MPU-401's MIDI on the choice.
+- **Not checked:** a real `gm.dls`, or a game's own music on FM through
+  the synthesizer (SimAnt's, which played on FM before by another route).
 - **Confidence:** published for the messages and files.
 
 ## Used by
 
 - **WINMM's MIDI output** in the emulator ([midi-out.md](../x86/midi-out.md)).
+- **MCI's sequencer**, in Win32 and in Windows 3.1 (SimAnt's music, on
+  OPL3 FM unless the player chooses otherwise).
 - **The DOS machine's MPU-401** ([mpu401.md](../pc/mpu401.md)), its
   UART's MIDI played in the machine's time.

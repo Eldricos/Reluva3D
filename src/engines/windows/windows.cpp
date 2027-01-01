@@ -7,6 +7,7 @@
 
 #include "audio/game_audio.h"
 #include "audio/mixer.h"
+#include "audio/midi_choice.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/hosted_machine.h"
@@ -40,6 +41,8 @@ public:
         // Without an audio device nothing is heard; the game still plays.
         audio::GameAudio sound(_sys, _target.settings);
         setup.mixer = sound.heard();
+        if (const Error e = audio::midi_choice::instruments(_target.settings, audio::midi_choice::kGeneral, setup.midi))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
         return play(setup);
     }
 
@@ -214,6 +217,8 @@ public:
         caps.resumeRestriction = r->resumeRestriction;
         caps.pauseRestriction = r->pauseRestriction;
         caps.fpsRestriction = r->fpsRestriction;
+        // midiOut, MCI's sequencer and DirectMusic, whichever the game uses.
+        caps.midiSynth = audio::midi_choice::kGeneral;
         return caps;
     }
 

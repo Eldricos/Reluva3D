@@ -81,10 +81,10 @@ private:
 };
 
 Win16Multimedia::Win16Multimedia(Win16Process &process, Win16User &user, audio::Mixer &mixer,
-                                 audio::MidiPlayer::MakeSynth makeSynth)
+                                 std::shared_ptr<const audio::MidiInstruments> instruments)
     : _process(process), _user(user), _cpu(process.cpu()), _mixer(mixer),
       _mciHost(std::make_unique<MciHost>(process, user)),
-      _mci(std::make_unique<mci::State>(*_mciHost, mci::Sound{&mixer, std::move(makeSynth)})) {
+      _mci(std::make_unique<mci::State>(*_mciHost, mci::Sound{&mixer, nullptr, std::move(instruments)})) {
     provideWaves();
     provideMci();
     provide("sndPlaySound", {4, 2},

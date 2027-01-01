@@ -5,6 +5,7 @@
 // making an Engine to run one) and its Engine, which plays the retail
 // program (JK.EXE, JKM.EXE) in the x86 emulator (host/player.h).
 
+#include "audio/game_audio.h"
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "common/verify.h"
@@ -134,17 +135,9 @@ private:
         } windowPolicy{_sys};
         _sys.setFocusPauseAllowed(false);
         // Without an audio device the game still has its sound card, unheard.
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
         // What follows the program's name, as a shortcut on Windows would
         // give it: `commandline` (reluva.ini; -windowGUI...), and the level
         // select's -devMode.

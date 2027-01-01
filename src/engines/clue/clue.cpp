@@ -22,6 +22,7 @@
 #include "common/adventure_pointer.h"
 #include "common/detection.h"
 #include "common/fs.h"
+#include "audio/game_audio.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/verify.h"
@@ -135,18 +136,10 @@ public:
         if (Error err = _sys.initGraphics(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32);
-        audio::Mixer mixer(_sys.audioRate());
-        // The launcher's master volume, over the game's own sliders.
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
-        struct AudioStop {
-            System &sys;
-            bool on;
-            ~AudioStop() {
-                if (on)
-                    sys.stopAudio();
-            }
-        } audioStop{_sys, audioOut};
+        // The player's volumes, over the game's own sliders.
+        audio::GameAudio sound(_sys, _target.settings);
+        audio::Mixer &mixer = sound.mixer();
+        const bool audioOut = sound.heard() != nullptr;
 
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");

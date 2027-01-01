@@ -370,41 +370,19 @@ struct Music {
 };
 
 uint32_t readMusic(const std::vector<uint8_t> &bytes, const Sound &sound, Music &out) {
-    if (sound.instruments) {
-        auto song = std::make_shared<audio::MidiSequence>();
-        if (audio::readMidiFile(bytes, *song))
-            return kErrInvalidFile;
-        if (audio::hasTwoParts(*song))
-            audio::keepExtendedPart(*song);
-        out.ticksPerQuarter = song->ticksPerQuarter;
-        out.msPerTick = song->msPerTick;
-        out.lengthMs = song->lengthMs;
-        out.msAt = [song](double tick) { return song->msAt(tick); };
-        out.tickAt = [song](double ms) { return song->tickAt(ms); };
-        out.play = [song, instruments = sound.instruments](double from, double to, double speed) {
-            return std::make_shared<audio::MidiSong>(song, instruments, from, to, speed);
-        };
-        return 0;
-    }
-    auto file = std::make_shared<audio::MidiFile>();
-    if (audio::readMidi(bytes, *file))
+    auto song = std::make_shared<audio::MidiSequence>();
+    if (audio::readMidiFile(bytes, *song))
         return kErrInvalidFile;
-    if (audio::hasTwoParts(*file))
-        audio::keepPart(*file, audio::MidiPart::kExtended);
-    out.ticksPerQuarter = file->ticksPerQuarter;
-    out.msPerTick = file->tempos.front().secondsPerTick * 1000;
-    out.lengthMs = file->seconds * 1000;
-    out.msAt = [file](double tick) { return file->secondsAt(tick) * 1000; };
-    out.tickAt = [file](double ms) { return file->tickAt(ms / 1000); };
-    audio::MidiPlayer::MakeSynth makeSynth = sound.makeSynth;
-    if (!makeSynth)
-        makeSynth = [](int rate) { return std::make_unique<audio::FMSynth>(rate); };
-    out.play = [file, makeSynth = std::move(makeSynth)](double from, double, double speed) {
-        auto player = std::make_shared<audio::MidiPlayer>(file, makeSynth);
-        player->setSpeed(speed);
-        if (from > 0)
-            player->seek(from / 1000);
-        return player;
+    if (audio::hasTwoParts(*song))
+        audio::keepExtendedPart(*song);
+    out.ticksPerQuarter = song->ticksPerQuarter;
+    out.msPerTick = song->msPerTick;
+    out.lengthMs = song->lengthMs;
+    out.msAt = [song](double tick) { return song->msAt(tick); };
+    out.tickAt = [song](double ms) { return song->tickAt(ms); };
+    out.play = [song, instruments = sound.instruments ? sound.instruments : audio::fmVoices()](double from, double to,
+                                                                                               double speed) {
+        return std::make_shared<audio::MidiSong>(song, instruments, from, to, speed);
     };
     return 0;
 }

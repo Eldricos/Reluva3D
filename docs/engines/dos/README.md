@@ -70,14 +70,16 @@ Each DOS game's page in the launcher has the machine's settings
 | Sound Card | `dos_sound_card` | Sound Blaster 16 (`sb16`, the default), with its MPU-401 at 330h; Pro 2 (`sbpro2`), Pro (`sbpro`), 2.0 (`sb20`), or none (`none`); at 220h, IRQ 5, DMA 1 (and 5 on the 16) |
 | Joystick | `dos_joystick` | None (`none`, the default: no game port), Two Buttons (`two-button`: the controller's left stick, and its south and east buttons) or Four Buttons (`four-button`: both sticks as joysticks A and B, and the four face buttons); [the game port](../../common/pc/game-port.md) |
 | Memory (advanced) | `dos_memory` | 32 MB (the default), 8, 16 or 64 |
-| Music Instruments | `midi_instruments` | A SoundFont or DLS file for the MPU-401's MIDI; empty, Reluva's own General MIDI set |
 | Keep the Machine on Quit | `dos_keep_machine` | Off (`0`, the default) or on (`1`): the machine kept on quitting, for [Continue Game](#continue-game) |
 
 A value not known is taken as the default. A game's own settings file
 is written for the card chosen (Fable's `FABLE.CFG`,
 [its README](games/fable/README.md#using-it)), so the game's driver
-finds it. Instruments that can't be read are said, and the music plays
-on Reluva's own.
+finds it. The MPU-401's MIDI plays on the player's *MIDI Synthesizer*
+([general-midi.md](../../common/audio/general-midi.md)), Reluva's
+General MIDI set unless they choose otherwise; Game Settings offers it for
+games with MIDI music, which Fable isn't. Instruments that can't be read
+are said, and the music plays on Reluva's own.
 
 The processor's figures are Intel's as widely quoted, not from its own
 sheets *(guessed)*; they cap the instructions a second, which on

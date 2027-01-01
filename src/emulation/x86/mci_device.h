@@ -191,10 +191,9 @@ class Device;
 
 /** What the files' devices play with. */
 struct Sound {
-    audio::Mixer *mixer = nullptr;          // none: silence, in the same time
-    audio::MidiPlayer::MakeSynth makeSynth; // none: the FM one
-    audio::Mixer *midiMixer = nullptr;      // the sequencer's own; none: `mixer`
-    // What the sequencer plays on, in makeSynth's place, if given.
+    audio::Mixer *mixer = nullptr;     // none: silence, in the same time
+    audio::Mixer *midiMixer = nullptr; // the sequencer's own; none: `mixer`
+    // What the sequencer plays on; none: FM voices (audio::fmVoices).
     std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
     std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: all of it is heard
     bool mp3 = false;                            // whether WAVE files and films' sound in MP3 are heard

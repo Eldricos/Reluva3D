@@ -9,6 +9,7 @@
 //
 //   reluva-tests dos.unit.fable
 
+#include "audio/general_midi.h"
 #include "engines/dos/fable/fable.h"
 #include "engines/dos/host.h"
 #include "engines/dos/machine_settings.h"
@@ -199,7 +200,7 @@ void testMachineSettings(const stdfs::path &tmp) {
     using Model = pc::SoundBlaster::Model;
     dos::HostOptions o;
     CHECK(!dos::machineSettings({}, o));
-    CHECK(o.speedLimit == 0 && o.memoryBytes == 32u << 20 && !o.midiInstruments);
+    CHECK(o.speedLimit == 0 && o.memoryBytes == 32u << 20 && o.midiInstruments == audio::generalMidi());
     CHECK(o.soundBlaster && o.soundBlaster->model == Model::kSb16 && o.mpu401 && o.mpu401->base == 0x330);
     CHECK(o.joysticks == 0);
     CHECK(!dos::machineSettings({{"dos_joystick", "two-button"}}, o) && o.joysticks == 1);
@@ -213,20 +214,21 @@ void testMachineSettings(const stdfs::path &tmp) {
     CHECK(o.speedLimit == 150000000 && !o.soundBlaster && !o.mpu401);
     CHECK(!dos::machineSettings({{"dos_cpu_speed", "z80"}, {"dos_sound_card", "awe64"}, {"dos_memory", "3"}}, o));
     CHECK(o.speedLimit == 0 && o.soundBlaster->model == Model::kSb16 && o.memoryBytes == 32u << 20);
-    // Instruments that can't be read fail, the rest set all the same.
+    // The MPU-401's MIDI on the player's choice: OPL3 FM voices.
+    CHECK(!dos::machineSettings({{"midi_synth", "opl3"}}, o) && o.midiInstruments->frequencyModulation());
+    // Instruments that can't be read fail, playing on Reluva's set, the rest set all the same.
     put(tmp / "bad.sf2", "not a sound font");
     const Error bad = dos::machineSettings({{"midi_instruments", (tmp / "bad.sf2").string()}, {"dos_memory", "16"}}, o);
     CHECK(bad && bad.message.find("bad.sf2") != std::string::npos);
-    CHECK(o.memoryBytes == 16u << 20 && !o.midiInstruments);
+    CHECK(o.memoryBytes == 16u << 20 && o.midiInstruments == audio::generalMidi());
     CHECK(dos::machineSettings({{"midi_instruments", (tmp / "none.dls").string()}}, o));
     // Offered for every game: each key, and its values the ones read.
     const std::vector<GameOption> offered = dos::machineOptions();
-    CHECK(offered.size() == 6 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
+    CHECK(offered.size() == 5 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
     CHECK(offered[1].key == "dos_sound_card" && offered[1].choices.size() == 5);
     CHECK(offered[2].key == "dos_joystick" && offered[2].choices[0].first == "none" && offered[3].key == "dos_memory");
-    CHECK(offered[4].key == "midi_instruments" && offered[4].text);
     // Kept on quitting only when asked: off, a checkbox.
-    CHECK(offered[5].key == "dos_keep_machine" && !offered[5].defaultOn && offered[5].choices.empty());
+    CHECK(offered[4].key == "dos_keep_machine" && !offered[4].defaultOn && offered[4].choices.empty());
     CHECK(!dos::machineSettings({}, o) && !o.keepMachine);
     CHECK(!dos::machineSettings({{"dos_keep_machine", "1"}}, o) && o.keepMachine);
 }

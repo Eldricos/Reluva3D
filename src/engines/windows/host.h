@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/general_midi.h"
 #include "common/types.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/hosted_program.h"
@@ -12,6 +13,7 @@
 
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -43,6 +45,7 @@ struct HostSetup {
     std::optional<glide::Board> voodoo;                      // with kVoodooOpenGl: voodooBoard's
     bool voodooPipeline = false;                             // the MiniGL drawn by its pipeline
     audio::Mixer *mixer = nullptr;                           // where its sound goes; none, unheard
+    std::shared_ptr<const audio::MidiInstruments> midi;      // what its MIDI plays on; none, Reluva's set
 };
 
 /** The setup a record gives, for a game in `game` with its saves in `saves`. */

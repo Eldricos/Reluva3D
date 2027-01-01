@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/fm_synth.h"
 #include "audio/general_midi.h"
 #include "audio/mixer.h"
 #include "audio/synth.h"
@@ -30,8 +31,9 @@ public:
     /** Milliseconds, asked on the audio thread. */
     using Clock = std::function<double()>;
     /**
-     * Plays on `instruments`. Without a clock, messages take effect at the
-     * start of the next read().
+     * Plays on `instruments`, on FM voices where they're
+     * MidiInstruments::frequencyModulation's. Without a clock, messages
+     * take effect at the start of the next read().
      */
     explicit GeneralMidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock = nullptr);
 
@@ -90,6 +92,7 @@ private:
     Clock _clock;
     mutable std::mutex _mutex;
     std::unique_ptr<DlsSynth> _synth;
+    std::unique_ptr<FMSynth> _fm; // in _synth's place, for FM instruments
     std::array<Channel, 16> _channels;
     std::array<Channel, 16> _sent; // the programs, as of the last message sent
     std::deque<Event> _events;

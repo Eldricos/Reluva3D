@@ -3,8 +3,8 @@
 
 // SimAnt's MetaEngine, and the Engine that starts its program.
 
-#include "audio/mixer.h"
-#include "audio/sample_synth.h"
+#include "audio/game_audio.h"
+#include "audio/midi_choice.h"
 #include "common/fs.h"
 #include "common/ne.h"
 #include "common/settings.h"
@@ -26,6 +26,8 @@ namespace {
 
 constexpr const char *kGameId = "simant";
 constexpr const char *kScreenSize = "screen_size";
+// What the music plays on unless the player chooses: as on a sound card of the time.
+constexpr const char *kMidiDefault = audio::midi_choice::kFm;
 
 const std::vector<GameVariant> kVariants = {
     {kGameId,
@@ -112,30 +114,21 @@ public:
                                         (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
                                     toLauncher);
         };
-        audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
-        const bool hasSound = !audio::startMixerOutput(_sys, mixer);
-        if (hasSound) {
-            options.mixer = &mixer;
-            options.makeSynth = instruments();
-        }
-        const Error e = runGame(_sys, options);
-        if (hasSound)
-            _sys.stopAudio();
-        return e;
+        audio::GameAudio sound(_sys, _target.settings);
+        options.mixer = sound.heard();
+        if (options.mixer)
+            options.instruments = instruments();
+        return runGame(_sys, options);
     }
 
 private:
-    // What the music plays on: the player's own instruments, or nothing for
-    // the FM synthesizer, which plays too if they can't be used.
-    audio::MidiPlayer::MakeSynth instruments() {
-        audio::MidiPlayer::MakeSynth make;
-        const auto file = _target.settings.find(settings::kMidiInstruments);
-        if (file == _target.settings.end() || file->second.empty())
-            return make;
-        if (const Error e = audio::loadInstruments(file->second, make))
-            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
-        return make;
+    // What the music plays on, as the player chose: FM voices unless they
+    // chose otherwise, and if what they chose can't be used.
+    std::shared_ptr<const audio::MidiInstruments> instruments() {
+        std::shared_ptr<const audio::MidiInstruments> chosen;
+        if (const Error e = audio::midi_choice::instruments(_target.settings, kMidiDefault, chosen))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on FM voices instead.");
+        return chosen;
     }
 
     System &_sys;
@@ -201,20 +194,11 @@ public:
     }
 
     std::vector<GameOption> engineOptions() const override {
-        GameOption instruments{settings::kMidiInstruments,
-                               "Music Instruments",
-                               "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
-                               "Reluva's own instruments, which sound like a sound card of the time.",
-                               true,
-                               {}};
-        instruments.text = true;
-        instruments.fileTypes = "sf2;dls";
         return {{kScreenSize,
                  "Screen Size",
                  "The size of the Windows desktop the game's windows are on.",
                  false,
-                 {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}}},
-                instruments};
+                 {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}}}};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
@@ -225,6 +209,7 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game loads its saves only from its own menus, not as it starts.";
         caps.manualPause = true;
+        caps.midiSynth = kMidiDefault;
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
         return caps;
     }

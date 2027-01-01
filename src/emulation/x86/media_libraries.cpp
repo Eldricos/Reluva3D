@@ -63,7 +63,7 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         instruments = audio::generalMidi();
     if (machine.midiMixer)
         _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments, _lines);
-    _mci = std::make_unique<Mci>(process, Mci::Options{machine.waveMixer, nullptr, _cdAudio.get(), machine.midiMixer,
+    _mci = std::make_unique<Mci>(process, Mci::Options{machine.waveMixer, _cdAudio.get(), machine.midiMixer,
                                                        instruments, _lines, machine.waveMixer != nullptr,
                                                        machine.midiMixer != nullptr, machine.mp3Codec});
     _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines, machine.mp3Codec);
@@ -75,8 +75,12 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
     _audioCompression = std::make_unique<AudioCompression>(process, machine.mp3Codec);
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process, _lines);
+    // DirectMusic's synthesizer plays the DLS collections it's given, so it
+    // has no FM voices: there, Reluva's set.
     if (machine.directMusicMixer)
-        _directMusic = std::make_unique<DirectMusic>(process, *machine.directMusicMixer, instruments, _lines);
+        _directMusic = std::make_unique<DirectMusic>(
+            process, *machine.directMusicMixer, instruments->frequencyModulation() ? audio::generalMidi() : instruments,
+            _lines);
     if (machine.directShowMixer)
         _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines, machine.mp3Codec);
     if (machine.voodoo)

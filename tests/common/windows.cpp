@@ -3041,7 +3041,7 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     cd.disc = [&] { return x86::CdAudio::discIn(second ? tmp / "second" : tmp); };
     audio::Mixer mixer(44100);
     cd.mixer = &mixer;
-    x86::Mci commands(process, {nullptr, nullptr, &cd});
+    x86::Mci commands(process, {nullptr, &cd});
     uint32_t r = 0;
     auto mci = [&](uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
         CHECK(!cpu.call(process.provided("WINMM.dll", "mciSendCommandA"), {device, message, flags, parms}, r));

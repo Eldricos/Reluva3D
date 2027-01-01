@@ -307,7 +307,8 @@ reluva_add_tests(gui
         ${PROJECT_SOURCE_DIR}/tests/gui/library_move.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_scan.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_view.cpp
-    TOPICS unit.binding_capture unit.display_profiles unit.key_register unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view)
+        ${PROJECT_SOURCE_DIR}/tests/gui/midi_choice.cpp
+    TOPICS unit.binding_capture unit.display_profiles unit.key_register unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view unit.midi_choice)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)

@@ -29,6 +29,11 @@ public:
      * the sound's thread should only ask for one asked for before.
      */
     virtual Patch patch(uint32_t bank, uint32_t program) const = 0;
+    /**
+     * Whether these are played by FM voices, as an OPL3's MIDI driver plays
+     * them (fm_synth.h), rather than on recorded waves: patch() has none.
+     */
+    virtual bool frequencyModulation() const { return false; }
 };
 
 /**
@@ -37,6 +42,11 @@ public:
  */
 std::shared_ptr<const MidiInstruments> generalMidi();
 
+/**
+ * General MIDI on an OPL3's FM voices (fm_synth.h), for a synthesizer to
+ * play as a sound card of the time did. One set, shared.
+ */
+std::shared_ptr<const MidiInstruments> fmVoices();
 /**
  * The instruments of a DLS collection, Windows' gm.dls say. A bank it
  * hasn't plays bank 0's program, and a drum kit it hasn't its first.

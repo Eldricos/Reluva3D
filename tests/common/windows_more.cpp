@@ -632,7 +632,7 @@ void testMci(const std::filesystem::path &tmp) {
         disc.lengthMs = [](int track) { return track == 2 ? 61000u : 0u; };
         return disc;
     };
-    x86::Mci mci(process, {&mixer, nullptr, &cd});
+    x86::Mci mci(process, {&mixer, &cd});
 
     const uint32_t out = process.memory().alloc(128);
     const uint32_t message = process.memory().alloc(28);

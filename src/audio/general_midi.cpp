@@ -1046,6 +1046,16 @@ std::shared_ptr<const MidiInstruments> generalMidi() {
     return kSet;
 }
 
+std::shared_ptr<const MidiInstruments> fmVoices() {
+    class Fm : public MidiInstruments {
+    public:
+        Patch patch(uint32_t, uint32_t) const override { return {}; }
+        bool frequencyModulation() const override { return true; }
+    };
+    static const auto kSet = std::make_shared<const Fm>();
+    return kSet;
+}
+
 std::shared_ptr<const MidiInstruments> dlsInstruments(DlsCollection collection) {
     return std::make_shared<const DlsSet>(std::move(collection));
 }

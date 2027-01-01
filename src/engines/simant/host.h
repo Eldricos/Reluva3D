@@ -3,12 +3,14 @@
 
 #pragma once
 
-#include "audio/midi_player.h"
+#include "audio/general_midi.h"
+#include "audio/mixer.h"
 #include "common/types.h"
 
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 
 namespace reluva {
@@ -23,9 +25,9 @@ struct HostOptions {
     std::filesystem::path saves; ///< Where it writes; may not exist yet.
     int width = 640;             ///< The screen's size.
     int height = 480;
-    std::map<std::string, std::string> settings; ///< For the controls' bindings.
-    audio::Mixer *mixer = nullptr;               ///< Null for a computer with no sound card.
-    audio::MidiPlayer::MakeSynth makeSynth;      ///< What its music plays on; without one, the FM synthesizer.
+    std::map<std::string, std::string> settings;               ///< For the controls' bindings.
+    audio::Mixer *mixer = nullptr;                             ///< Null for a computer with no sound card.
+    std::shared_ptr<const audio::MidiInstruments> instruments; ///< What its music plays on; none: FM voices.
     /** Whether to leave after the window was closed, or `toLauncher`. */
     std::function<bool(bool toLauncher)> confirmQuit;
 };

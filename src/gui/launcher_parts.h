@@ -24,6 +24,13 @@ using namespace library;
 
 /** The settings every engine has (common/settings.h), as the launcher shows them; each one's first choice is Reluva's default. */
 const std::vector<GameOption> &sharedSettings();
+
+/**
+ * The MIDI rows of a game that has MIDI music: what it plays on, the
+ * engine's own choice (`fallback`, a midi_choice value) first, and the
+ * instruments file. Windows' gm.dls is offered where `windowsDls`.
+ */
+std::vector<GameOption> midiSettings(const std::string &fallback, bool windowsDls);
 /** One line of a setting's dropdown (settingEntries). */
 struct SettingEntry {
     std::string value; ///< the value it sets; for `inherit`, the level above's

@@ -3,11 +3,8 @@
 
 #include "engines/dos/machine_settings.h"
 
-#include "audio/dls.h"
-#include "audio/general_midi.h"
-#include "audio/sample_synth.h"
+#include "audio/midi_choice.h"
 #include "common/settings.h"
-#include "common/stream.h"
 
 #include <utility>
 
@@ -88,14 +85,7 @@ std::vector<GameOption> machineOptions() {
     keep.tooltip = "On quitting, the game's PC is kept as it is, and Continue Game comes back to it: where you "
                    "left off, not a save of the game's own. The game's saves stay as they are.";
     keep.defaultOn = false;
-    GameOption instruments;
-    instruments.key = settings::kMidiInstruments;
-    instruments.label = "Music Instruments";
-    instruments.tooltip = "A sound font (.sf2) or DLS file of your own for MIDI music to play on. Left empty, "
-                          "Reluva's own instruments.";
-    instruments.text = true;
-    instruments.fileTypes = "sf2;dls";
-    return {speed, card, joystick, memory, instruments, keep};
+    return {speed, card, joystick, memory, keep};
 }
 
 Error machineSettings(const std::map<std::string, std::string> &settings, HostOptions &options) {
@@ -125,18 +115,9 @@ Error machineSettings(const std::map<std::string, std::string> &settings, HostOp
     options.joysticks = joystick == "two-button" ? 1 : joystick == "four-button" ? 2 : 0;
     options.keepMachine = valueOf(settings, settings::kDosKeepMachine) == "1";
 
-    options.midiInstruments.reset();
-    const std::string file = valueOf(settings, settings::kMidiInstruments);
-    if (file.empty())
-        return {};
-    std::vector<uint8_t> data;
-    if (!readFile(file, data))
-        return Error::fail(file + " can't be read.");
-    audio::DlsCollection collection;
-    if (const Error e = audio::readInstruments(data, collection))
-        return Error::fail(file + " isn't a sound font or DLS file Reluva can use: " + e.message);
-    options.midiInstruments = audio::dlsInstruments(std::move(collection));
-    return {};
+    // The MPU-401's MIDI, as the player chose (the launcher offers it for
+    // games with MIDI music, GameplayCapabilities::midiSynth).
+    return audio::midi_choice::instruments(settings, audio::midi_choice::kGeneral, options.midiInstruments);
 }
 
 } // namespace reluva::dos

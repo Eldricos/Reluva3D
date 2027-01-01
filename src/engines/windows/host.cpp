@@ -249,6 +249,7 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     x86::MediaLibraries::Machine pc;
     pc.waveMixer = setup.mixer;
     pc.midiMixer = setup.mixer;
+    pc.midiInstruments = setup.midi;
     pc.directX8 = setup.parts & kDirectX8;
     pc.a3d = setup.parts & kA3d;
     pc.voodoo = setup.voodoo;

@@ -11,7 +11,8 @@ synthesizer ([general-midi.md](../audio/general-midi.md)).
 - **One device**, "Reluva MIDI synthesizer", as number 0 and as the MIDI
   mapper, which any number of programs' handles may have open. A host asks
   for it by giving `MediaLibraries::Machine` a `midiMixer`, and may give it
-  other instruments than Reluva's own. Without a mixer, WINMM has no MIDI
+  other instruments than Reluva's own: the player's *MIDI Synthesizer*,
+  OPL3 FM voices among them ([general-midi.md](../audio/general-midi.md)). Without a mixer, WINMM has no MIDI
   device, and the program plays its music another way or not at all.
 - **`midiOut`:** short messages (running status too), long ones, reset,
   volume left and right, capabilities, and the headers' preparing.

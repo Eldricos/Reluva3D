@@ -21,8 +21,9 @@ and samples in a sound card's own memory. Compressed fonts (`.sf3`) aren't
 read.
 
 Reluva comes with no font. A player's own is used, picked in the launcher
-where an engine offers the setting (`midi_instruments`,
-`audio::loadInstruments`). The whole file is read as the game starts.
+for a game with MIDI music (*MIDI Synthesizer*: Instruments File,
+`midi_instruments`; [general-midi.md](general-midi.md)). The whole file is
+read as the game starts.
 
 ## The format
 

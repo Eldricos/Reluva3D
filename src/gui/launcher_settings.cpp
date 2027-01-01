@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "audio/midi_choice.h"
 #include "common/developer.h"
 #include "common/frame_pacer.h"
 #include "common/settings.h"
@@ -413,6 +414,39 @@ int launcher_parts::sliderValue(const GameOption::Slider &slider, const std::str
 
 std::string launcher_parts::sliderText(const GameOption::Slider &slider, int value) {
     return std::to_string(value) + slider.unit;
+}
+
+std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback, bool windowsDls) {
+    namespace choice = audio::midi_choice;
+    std::vector<std::pair<std::string, std::string>> kinds{
+        {choice::kGeneral, "Reluva's General MIDI Set"},
+        {choice::kFm, "OPL3 FM"},
+        {choice::kFile, "Instruments File"},
+    };
+    if (windowsDls)
+        kinds.emplace_back(choice::kWindows, "Windows' gm.dls");
+    std::stable_partition(kinds.begin(), kinds.end(), [&](const auto &k) { return k.first == fallback; });
+    GameOption synth{settings::kMidiSynth, "MIDI Synthesizer",
+                     "What the game's MIDI music plays on, whichever way the game sends it: Reluva's own "
+                     "instruments, worked out from partials and noise; a sound card's OPL3 FM voices; a sound "
+                     "font (.sf2) or DLS file of your own, Windows' gm.dls among them; or Windows' own gm.dls "
+                     "where this is Windows.",
+                     true, std::move(kinds)};
+    GameOption file{settings::kMidiInstruments,
+                    "Music Instruments",
+                    "The sound font (.sf2) or DLS file the MIDI plays on. One that can't be read plays the "
+                    "synthesizer above's first choice instead, and says so.",
+                    true,
+                    {}};
+    file.text = true;
+    file.fileTypes = "sf2;dls";
+    std::vector<std::string> notFile;
+    for (const auto &[value, label] : synth.choices)
+        if (value != choice::kFile)
+            notFile.push_back(value);
+    file.requirement = GameOption::Requirement{settings::kMidiSynth, fallback, std::move(notFile),
+                                               "Needs MIDI Synthesizer: Instruments File."};
+    return {std::move(synth), std::move(file)};
 }
 
 bool launcher_parts::requirementOff(const GameOption::Requirement &requirement, const std::string *value) {
@@ -902,6 +936,9 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             "Manual pause and custom frame rate limits are available in Game Settings only for verified games.");
         return;
     }
+    if (!capabilities->midiSynth.empty())
+        for (const GameOption &row : midiSettings(capabilities->midiSynth, !audio::midi_choice::windowsGmDls().empty()))
+            drawSetting(section, engineId, row);
     if (capabilities->manualPause)
         drawSetting(section, engineId,
                     {settings::kManualPause,

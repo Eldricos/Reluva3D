@@ -36,11 +36,10 @@ class Mci {
 public:
     /** What it plays with; all of it optional. */
     struct Options {
-        audio::Mixer *mixer = nullptr;          // none: silence, in the same time
-        audio::MidiPlayer::MakeSynth makeSynth; // none: the FM one
-        CdAudio *cdAudio = nullptr;             // made before, for the same process; none: no such device
-        audio::Mixer *midiMixer = nullptr;      // where MIDI files go; none: `mixer`
-        // What they're played on, in makeSynth's place, if given.
+        audio::Mixer *mixer = nullptr;     // none: silence, in the same time
+        CdAudio *cdAudio = nullptr;        // made before, for the same process; none: no such device
+        audio::Mixer *midiMixer = nullptr; // where MIDI files go; none: `mixer`
+        // What they're played on; none: FM voices (audio::fmVoices).
         std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
         std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: its own
         // Whether the PC has anything to play them on: without, there's no such device.

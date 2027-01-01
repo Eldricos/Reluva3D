@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "audio/midi_player.h"
+#include "audio/general_midi.h"
 #include "audio/mixer.h"
 #include "emulation/x86/win16.h"
 #include "emulation/x86/win16_user.h"
@@ -35,10 +35,10 @@ public:
     /**
      * Gives `process` the functions; it, `user` and the mixer have to
      * outlive this. It takes Win16User::watch.
-     * @param makeSynth What MIDI files play on; the FM one if there's none given.
+     * @param instruments What MIDI files play on; FM voices if there are none given.
      */
     Win16Multimedia(Win16Process &process, Win16User &user, audio::Mixer &mixer,
-                    audio::MidiPlayer::MakeSynth makeSynth = nullptr);
+                    std::shared_ptr<const audio::MidiInstruments> instruments = nullptr);
     ~Win16Multimedia();
     Win16Multimedia(const Win16Multimedia &) = delete;
     Win16Multimedia &operator=(const Win16Multimedia &) = delete;

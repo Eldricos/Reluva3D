@@ -16,8 +16,9 @@ should find a sound card; without it `LoadLibrary` finds no such library.
   function.
 - **MCI:** [the same devices and commands](mci.md) as for 32-bit programs,
   by `mciSendCommand` and `mciSendString`, but only `waveaudio` and
-  `sequencer`: sounds, and MIDI music on the synthesizer the engine gives,
-  else the [FM one](../audio/fm.md).
+  `sequencer`: sounds, and MIDI music on the instruments the engine gives
+  ([general-midi.md](../audio/general-midi.md)), else on
+  [FM voices](../audio/fm.md).
 - **`sndPlaySound`:** a WAV file, one in the program's memory, or an event's
   from `WIN.INI`'s `[sounds]`. Without `SND_ASYNC` it returns at the sound's
   end.
