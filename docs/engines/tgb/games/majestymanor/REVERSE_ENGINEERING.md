@@ -27,6 +27,9 @@ extended. The facts themselves are on their pages, each with its source.
   0x400000; addresses in the docs are there.
 - **The original running,** under Wine 9 on Linux with no graphics card
   and no sound.
+- **A recording of the original,** a whole playthrough on YouTube
+  (`9n0ykx4lWjE`): 2 hours and 50 minutes, 1280 x 720 at 25 frames a
+  second, with sound. The game's picture is scaled by 0.94.
 - **Published standards:** AES and SHA-256 (NIST), PNG and zlib, and the
   *Vorbis I specification* (Xiph.Org).
 - **7-Zip, FFmpeg, Wine, Pillow and Xiph's `oggdec`,** run as programs. Their
@@ -59,6 +62,8 @@ extended. The facts themselves are on their pages, each with its source.
   pointer is on its sprites, so each stayed until the end.
 - **Sounds were asked** with an `OpenAL32.dll` of ours in the place of the
   game's. It plays nothing, and writes down each call with its numbers.
+- **The recording's sounds** were found by comparing it with each of the
+  game's files at every moment, which gives when each plays and how loud.
 - **The whole game was asked:** a script added to the game's own played it
   in both programs, with the same seed for each day, and logged what each
   screen said. The original took about 20 minutes for it.

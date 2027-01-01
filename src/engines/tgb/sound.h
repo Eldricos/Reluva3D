@@ -53,6 +53,7 @@ private:
         int32_t number = 0;
         size_t channel = 0;
         float volume = 1;
+        float share = 1; ///< Of its loudness, what each side gets.
         bool loops = false;
         bool hasStarted = false;
         double left = 0; ///< Milliseconds, if it doesn't loop.

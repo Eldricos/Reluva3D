@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: sound
 
-> **Status:** done · **Code:** `src/engines/tgb/sound.cpp` · **Checked against:** the files, and what the original gives OpenAL · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/tgb/sound.cpp` · **Checked against:** the files, what the original gives OpenAL, and a recording of it · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -74,6 +74,11 @@ use it as it is, but by a table of its own, in 128 steps *(seen, not traced)*:
 `alxListenerf` sets the loudness of everything: `AL_GAIN_LINEAR` by the
 same table.
 
+**A mono sound** is then played on each side at √½ of its loudness, 3 dB
+below a stereo one, which is played as it is *(seen, not traced)*. The
+game's `OpenAL32.dll` does this, a version by Creative of 2001. So the
+theme is louder than the four songs, which are mono.
+
 | Channel | What | The player's slider |
 |---|---|---|
 | 2 | Effects | Sound effects |
@@ -106,6 +111,7 @@ classes.
   one that's heard.
 - **Sounds are decoded on another thread,** and begin once they're ready.
   The original stops for up to a second to decode a song.
+- **A mono sound** is at √½ on each side, as the original's.
 - **The table** is ten points with straight lines between them (Reluva's
   own), within about a decibel of the original's from 0.15 up.
 - **The launcher's volume** comes on top of the game's.
@@ -137,7 +143,19 @@ Vorbis files, hasn't got floor type 0 and refuses all 43, so
   but for which thunder it is, and songs, which go by the clock
   ([days.md](days.md#sources-and-checks)).
 
+- **The game's `OpenAL32.dll`** was given two tones of 16,000 by a program
+  of ours, and what it played recorded: the mono one was 11,314 on each
+  side, the stereo one 16,000.
+- **A recording of the original**
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#sources)) has the
+  same: 23 of the longer sounds are clear in it, and the mono ones are
+  nearly 3 dB below the stereo. The theme fades as the script and the table
+  say, within 2.5% of its full loudness. The three songs follow one another
+  in the script's order for 2 hours and 28 minutes, each from half a second
+  sooner to 13 seconds later than the script's time.
+
 ## Open questions
 
 - **Whether the original plays `thunder09.ogg`'s last block the same way.**
-  The computer it was run on had no sound.
+  The computer it was run on had no sound, and the recording's is too
+  coarse to tell.

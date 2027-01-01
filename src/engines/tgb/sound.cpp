@@ -237,10 +237,19 @@ void SoundBoard::hear() {
     for (Voice &voice : _voices) {
         if (!voice.hasStarted)
             continue;
-        const int volume = int(level(voice) * _master * float(audio::kMaxVolume) + 0.5F);
-        if (voice.heard != audio::kNoSound)
+        Decoded sound;
+        if (voice.heard == audio::kNoSound) {
+            sound = decoded(voice.file);
+            if (!sound)
+                continue;
+            // The game's OpenAL32.dll shares a mono sound between the two sides at equal power.
+            constexpr float kShared = 0.70710678F; // the square root of 1/2
+            voice.share = sound->channels == 1 ? kShared : 1.0F;
+        }
+        const int volume = int(level(voice) * _master * voice.share * float(audio::kMaxVolume) + 0.5F);
+        if (!sound)
             _mixer->setVolume(voice.heard, volume);
-        else if (const Decoded sound = decoded(voice.file))
+        else
             voice.heard = _mixer->play(
                 sound, voice.channel >= kFirstMusic ? audio::SoundType::kMusic : audio::SoundType::kEffects, volume, 0,
                 voice.loops);

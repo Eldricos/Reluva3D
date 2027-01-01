@@ -129,6 +129,13 @@ void testHeard(const stdfs::path &tmp) {
                        "return alxPlay(Bad);") == "0");
         CHECK(played.run("Kind.type = 99; $song = alxPlay(Song); return alxIsPlaying($song);") == "1");
         CHECK(firstHeard(played, mixer) == whole);
+
+        // A stereo sound is louder than the same in mono, by the square root of 2.
+        played.add("ghost_hunter/data/audio/both.wav", writeSound(600, 2));
+        played.run("alxStopAll(); new AudioProfile(Both) { filename = \"ghost_hunter/data/audio/both.wav\";"
+                   "description = Kind; }; alxPlay(Both);");
+        const int both = firstHeard(played, mixer);
+        CHECK(std::abs(float(whole) / float(both) - 0.7071F) < 0.01F);
     }
     // The program ends with a song playing.
     CHECK(loudest(mixer) == 0);
