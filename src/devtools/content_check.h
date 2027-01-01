@@ -29,9 +29,11 @@ class ContentCheck {
 public:
     /**
      * Sets it up in `scratch`, emptied first, for `game` (its engine, game
-     * ID and folder; its target name is given here).
+     * ID and folder; its target name is given here). With `keep`, a
+     * content system kept there before is opened as it is, its mods,
+     * layers and profiles with it, as the launcher opens the player's.
      */
-    Error open(const std::filesystem::path &scratch, const GameTarget &game);
+    Error open(const std::filesystem::path &scratch, const GameTarget &game, bool keep = false);
     /**
      * A mod folder of `files` (names with '/', and their bytes) in the
      * scratch folder, registered; enabled in the modded profile if `used`.

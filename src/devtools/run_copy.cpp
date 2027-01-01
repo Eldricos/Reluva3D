@@ -9,6 +9,7 @@
 
 #include "backends/networking/sockets/socket_net.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/content_dedup.h"
 #include "common/fs.h"
 #include "common/headless_system.h"
 #include "common/net_bound.h"
@@ -388,6 +389,7 @@ int cmdRunCopy(int argc, char **argv) {
     std::map<std::string, std::string> settings;
     std::vector<std::pair<std::filesystem::path, bool>> addOns;
     bool release = false;
+    bool kept = false;
     bool runCode = false;
     uint32_t address = 0;
     std::vector<uint32_t> broadcasts;
@@ -401,6 +403,8 @@ int cmdRunCopy(int argc, char **argv) {
             addOns.emplace_back(argv[++i], a == "-expansion");
         else if (a == "-release")
             release = true;
+        else if (a == "-kept")
+            kept = true;
         else if (a == "-runcode")
             runCode = true;
         else if (a == "-gpu")
@@ -458,11 +462,15 @@ int cmdRunCopy(int argc, char **argv) {
                       scratch / "saves",
                       settings,
                       {}};
-    if (!release || !addOns.empty()) {
+    if (kept && (!mods.empty() || !addOns.empty())) {
+        std::fprintf(stderr, "-kept starts the mods and layers kept before: no -mod, -patch or -expansion\n");
+        return 1;
+    }
+    if (!release || !addOns.empty() || kept) {
         // Each mod a file of its own, so that copies given other mods play other files.
         ContentCheck check;
         check.runCode = runCode;
-        Error err = check.open(scratch / "content", target);
+        Error err = check.open(scratch / "content", target, kept);
         for (const auto &[from, expansion] : addOns)
             if (!err)
                 err = check.addAddOn(*meta, from, expansion);
@@ -504,14 +512,40 @@ int cmdRunCopy(int argc, char **argv) {
     std::_Exit(err ? 1 : 0);
 }
 
+// Share Identical Files over folders named, as the Mods window does over
+// the content system's stores, with nothing of the launcher's around it.
+int cmdShareFiles(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool share-files <folder>...\n");
+        return 1;
+    }
+    std::vector<std::filesystem::path> stores(argv + 2, argv + argc);
+    ContentDedupReport report;
+    if (Error err = dedupContentStores(stores, report)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("shared identical files: %zu looked at, %zu shared (%llu bytes), %zu on a disk that can't share, "
+                "%zu problems\n",
+                report.files, report.shared, static_cast<unsigned long long>(report.bytes), report.unsupported,
+                report.problems.size());
+    for (const std::string &problem : report.problems)
+        std::printf("  %s\n", problem.c_str());
+    return report.problems.empty() ? 0 : 1;
+}
+
 const Commands kCommands(
     "",
-    {{"run-copy",
-      "<game folder> <scratch folder> [-mod name]... [-patch file] [-expansion folder] [-release] [-runcode] [-gpu] [-set key=value]... [-netaddr a.b.c.d] "
+    {{"share-files", "<folder>...",
+      "let the identical files of the folders named (a content system's stores) share their disk blocks, as the "
+      "Mods window's Share Identical Files does, where the disk can (Btrfs, XFS, APFS)",
+      cmdShareFiles},
+     {"run-copy",
+      "<game folder> <scratch folder> [-mod name]... [-patch file] [-expansion folder] [-release] [-kept] [-runcode] [-gpu] [-set key=value]... [-netaddr a.b.c.d] "
       "[-broadcast a.b.c.d]... [-keysfile file] [-frames folder] [-every ms] [-seconds N]",
       "run one copy of a game as reluva starts it, without a window: a profile in the scratch folder with a "
       "mod for each -mod (none: an empty profile; -release: no profile), each -patch and -expansion kept as "
-      "official layers as the launcher keeps them, the entry's settings, 3D with -gpu (SDL's, its window off screen: SDL_VIDEODRIVER=offscreen), the network "
+      "official layers as the launcher keeps them (-kept: those kept in the scratch folder before, with its profiles, as they are), the entry's settings, 3D with -gpu (SDL's, its window off screen: SDL_VIDEODRIVER=offscreen), the network "
       "kept to -netaddr with broadcasts to -broadcast; keys from a file as lines are added (enter, esc, up, "
       "a..., f1, text:abc, click:x,y, wait:ms, quit), the screen saved every -every ms as PNG files",
       cmdRunCopy}});

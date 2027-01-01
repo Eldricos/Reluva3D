@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T63 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T64 done.
 
 ## What it is
 
@@ -4790,7 +4790,8 @@ says what the game does, with the cause recorded.
     and Btrfs), over the stores of the real games' imports and their
     profiles: what it shares, that each game plays as before with
     every content step's record, and that writing one file leaves its
-    twin. Windows' ReFS stays not asked.
+    twin. Windows' ReFS stays not asked. Done:
+    [T64](#t64-shared-identical-files-with-the-real-stores-2027-01-01).
 65. **T65, a real mod**: a real mod's installer or signed package
     brought in through the content system end to end, for a game that
     has one to hand: from the owner's files, or one its author
@@ -5063,6 +5064,59 @@ T59 found wrong are corrected: SimAnt's check tells the help's markup,
 not its fit, and MM2's "too long" lines are those it can't write. NFS
 III's three text boxes and NFS II SE's screen edges could be measured
 from their data, but aren't yet.
+
+#### T64: shared identical files with the real stores (2027-01-01)
+
+Two disks that clone, made for it: XFS with `reflink=1` and Btrfs,
+each an 8 GB file mounted on this machine (Linux 6.18). Three things
+were added to run it without the launcher's window: `reluva-tool
+share-files <folder>...` does what *Share Identical Files* does over
+the folders named; a content check shares its own stores before each
+start when `RELUVA_CONTENT_SHARE` names a file, and writes there what
+it shared; and `run-copy -kept` starts again from the content system
+an earlier run kept, with its layers and profiles as they are
+([content-system.md](content-system.md)).
+
+**The real stores.** Elite Force is the game whose real add-ons give
+the stores twins: the Expansion Pack's `pak3.pk3` and DLLs are the
+same in the layer it makes over a 1.0 install and over a 1.2 one.
+`run-copy` kept the Expansion Pack (`-expansion`) over the 1.0 install
+(as `patch-1.2` and `expansion-pack`) and over the 1.2 one (as
+`expansion-pack`), in two content systems, each with its Empty and
+Modded profiles, and started each with no profile, playing its
+layers. Then `share-files` over the two systems' stores:
+
+| | XFS | Btrfs |
+| --- | --- | --- |
+| files looked at (64 KiB or more) | 8 | 8 |
+| shared | 3: `pak3.pk3`, `efgamex86.dll`, `efuix86.dll` | the same 3 |
+| bytes | 90,344,034 | 90,344,034 |
+| the disk's used space | 671,236,096 → 580,882,432 | 315,723,776 → 225,206,272 |
+| a second run | the same 3 told again, nothing changed | the same |
+
+The space freed is the three files' size within the disks' own
+rounding. `pak1.pk3` and `pak2.pk3` have no twin here: the 1.2
+install's are its own folder's, not a store's, which sharing never
+touches. `filefrag -v` shows each of the six files with a shared
+extent afterwards, one name each (the readers' one-name rule holds).
+Every store file's SHA-256 was the same before and after. Each system
+started again from its shared stores (`-kept`) played the same game,
+layers and game files as before, to the end of its ten seconds. Then
+one byte was written into the 1.2 system's `pak3.pk3`: its twin's
+SHA-256 didn't change, the written one's did, and the 1.0 system
+still played. `common.unit.content_dedup` with `RELUVA_TEST_CLONE_DIR`
+on each disk passed its real-clone case (shared, and writing one left
+the other).
+
+**Every content step.** The 21 content steps, with the game-files
+folder on the disk and `RELUVA_CONTENT_SHARE` set, each passed with
+its record unchanged, on XFS and on Btrfs. Their stores hold nothing
+of 64 KiB: their made-up mods are a few bytes, and a game's release is
+read from its own folder. So sharing looked at nothing there, and they
+show only that a start which shares first plays as it did.
+
+Not done: Windows' ReFS, still not asked; the Clue and NFS III add-ons
+have one layer each, so they make no twins.
 
 ### Decisions
 

@@ -1581,6 +1581,13 @@ P6.5, `content_dedup.*`, `content_manager.*` and the launcher:
   it again is harmless.
 - **Share Identical Files** in the Mods window runs it on a thread of
   its own and tells how many files and megabytes are shared.
+  `reluva-tool share-files <folder>...` runs it over the folders named,
+  and a content check (`tool::ContentCheck`) runs it over its own
+  stores before each start when `RELUVA_CONTENT_SHARE` names a file,
+  adding a line of what it shared to it. `reluva-tool run-copy -kept`
+  starts again from the content system a run kept in its scratch
+  folder, so the same stores can be played before and after they're
+  shared ([T64](translation.md#t64-shared-identical-files-with-the-real-stores-2027-01-01)).
 - Tests: `common.unit.content_dedup`. A copy stands in for a clone to
   check the choosing, checking and replacing on any disk: the first by
   name, sizes and digests, the smallest size, links, a file with two
@@ -1592,6 +1599,8 @@ P6.5, `content_dedup.*`, `content_manager.*` and the launcher:
   `reflink=1`; CI's disks can't clone, so it isn't checked there. Each
   check was shown to fail with the code it guards broken, but reading
   only the files whose size another has, which only spares reading.
+  T64 ran it on XFS and Btrfs over Elite Force's real layers and every
+  content step.
   Not done:
   Windows, and a game's own install, whose files aren't Reluva's.
 

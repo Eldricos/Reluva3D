@@ -40,12 +40,28 @@ void printList(const char *what, const std::vector<std::string> &list, size_t mo
 
 } // namespace
 
-Error ContentCheck::open(const std::filesystem::path &scratch, const GameTarget &game) {
+Error ContentCheck::open(const std::filesystem::path &scratch, const GameTarget &game, bool keep) {
     _scratch = scratch;
     _game = game;
     std::error_code ec;
-    std::filesystem::remove_all(_scratch, ec);
     const std::filesystem::path data = _scratch / "data";
+    if (keep) {
+        if (!std::filesystem::exists(data / "reluva.ini"))
+            return Error::fail("No content system kept in " + _scratch.string());
+        if (Error err =
+                _manager.open({data, data, data, data}, data / "reluva.ini", _game.target, _game.gameId, _game.path))
+            return err;
+        for (const ContentProfileInventoryEntry &entry : _manager.profiles()) {
+            if (entry.profile.name == "Empty")
+                _empty = entry.profile.profileId;
+            else if (entry.profile.name == "Modded")
+                _modded = entry.profile.profileId;
+        }
+        if (_empty.empty() || _modded.empty())
+            return Error::fail("The content system kept in " + _scratch.string() + " lacks its profiles");
+        return Error::success();
+    }
+    std::filesystem::remove_all(_scratch, ec);
     std::filesystem::create_directories(data, ec);
     Config config;
     if (Error err = config.load(data / "reluva.ini"))

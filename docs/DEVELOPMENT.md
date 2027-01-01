@@ -116,7 +116,8 @@ the player.
   `-broadcast 127.0.0.3` for the other copy), its keys read from a
   file as lines are added and its screen saved as PNG files. Two of
   them play each other on one machine; `reluva-tool help run-copy`
-  lists the options.
+  lists the options. With `-kept` it starts again from the mods and
+  layers kept in the scratch folder by an earlier run.
 
 ## Code style
 
