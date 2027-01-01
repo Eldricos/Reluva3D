@@ -106,20 +106,25 @@ size_t addImageToImport(ImportPlan &plan, const IsoImage &from, const std::strin
 FileLookup importLookup(const ImportPlan &plan) {
     std::map<std::string, ImportPlan::File> files;
     for (const ImportPlan::File &f : plan.files)
-        if (!f.packed && !f.cabinetFile && !f.audioTrack && !f.archiveFile && !f.contents)
+        if (!f.packed && !f.cabinetFile && !f.audioTrack && !f.archiveFile)
             files.insert_or_assign(fs::toLower(f.to), f);
     return [files = std::move(files)](const std::string &name) -> std::optional<FoundFile> {
         const auto it = files.find(fs::toLower(name));
         if (it == files.end())
             return std::nullopt;
         return FoundFile{it->second.size, [file = it->second]() -> std::optional<std::string> {
+                             Md5 md5;
+                             if (file.contents) {
+                                 md5.update(file.contents->data(),
+                                            size_t(std::min<uint64_t>(file.contents->size(), kDetectionHashBytes)));
+                                 return md5.hexDigest();
+                             }
                              if (!file.disc)
                                  return fs::md5File(file.from, kDetectionHashBytes);
                              IsoTrackReader reader;
                              std::vector<uint8_t> start(size_t(std::min<uint64_t>(file.size, kDetectionHashBytes)));
                              if (reader.open(*file.disc) || reader.read(file.discSector, 0, start.data(), start.size()))
                                  return std::nullopt;
-                             Md5 md5;
                              md5.update(start.data(), start.size());
                              return md5.hexDigest();
                          }};

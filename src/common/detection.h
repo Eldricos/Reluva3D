@@ -171,8 +171,8 @@ size_t addImageToImport(ImportPlan &plan, const IsoImage &from, const std::strin
 
 /**
  * A FileLookup for the files a plan copies, by where they go in the
- * import: which release it will be, before it's copied. Only files on
- * disk or on a disc's image are found, not those still packed.
+ * import: which release it will be, before it's copied. Files still packed
+ * in an installer or a cabinet aren't found.
  */
 FileLookup importLookup(const ImportPlan &plan);
 
