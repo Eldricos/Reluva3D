@@ -106,7 +106,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   top-level window the first time activates it (`WM_ACTIVATEAPP`,
   `WM_ACTIVATE`, `WM_SETFOCUS`), whether by `ShowWindow` or by making it
   with `WS_VISIBLE`, as Windows does: Jedi Knight makes its window visible
-  and waits for the activation before it starts. Other pieces:
+  and waits for the activation before it starts. Maximizing one only marks
+  it so, unless the engine sets `maximizeWindows`: then it's sized to the
+  screen with its frame outside it, and goes back to its place when
+  restored. Other pieces:
   - the active window and the focus (`SetFocus`, with `WM_KILLFOCUS` and
     `WM_SETFOCUS`), and window longs (`GetWindowLongA`, `SetWindowLongA`:
     the procedure, style, identifier and user data);

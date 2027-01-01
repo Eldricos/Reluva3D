@@ -949,6 +949,60 @@ static void testWindowsAndRegistry() {
 // More of USER32 and KERNEL32: window timers, a window's longs, the work
 // area, WIN.INI's defaults; with host threads, semaphores and named
 // mutexes.
+// A window maximized, and restored: its frame goes outside the screen, so
+// that the inside is as large as the screen, but for a caption.
+static void testMaximizing() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.screenWidth = 800;
+    process.screenHeight = 600;
+    auto user = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.provided("USER32.dll", name), args, r));
+        return r;
+    };
+    std::vector<std::array<uint32_t, 2>> sizes; // each WM_SIZE's kind and size
+    const uint32_t proc = cpu.addNative("test!WndProc", [&](x86::Cpu &c) {
+        if (c.arg(1) == 5)
+            sizes.push_back({c.arg(2), c.arg(3)});
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE goes on
+        return 16u;
+    });
+    const uint32_t name = process.memory().alloc(16);
+    cpu.writeString(name, "TestClass", 16);
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, name);
+    CHECK(user("RegisterClassA", {wc}) != 0);
+    using Area = std::array<int, 4>;
+    constexpr uint32_t kFramed = 0x864b0008; // WS_POPUP and WS_DLGFRAME
+    constexpr uint32_t kOverlapped = 0x00cf0000;
+    const uint32_t framed = user("CreateWindowExA", {0, name, name, kFramed, 10, 20, 406, 306, 0, 0, 0, 0});
+    const uint32_t captioned = user("CreateWindowExA", {0, name, name, kOverlapped, 10, 20, 408, 327, 0, 0, 0, 0});
+    CHECK(framed != 0 && captioned != 0);
+
+    // Unless asked for, it's only marked.
+    user("ShowWindow", {framed, 3});
+    CHECK(user("IsZoomed", {framed}) == 1 && process.clientArea(framed) == (Area{13, 23, 400, 300}) && sizes.empty());
+    user("ShowWindow", {framed, 1});
+
+    process.maximizeWindows = true;
+    user("ShowWindow", {framed, 3});
+    user("ShowWindow", {framed, 3});
+    CHECK(process.clientArea(framed) == (Area{0, 0, 800, 600}));
+    CHECK((sizes == std::vector<std::array<uint32_t, 2>>{{2, 800u | 600u << 16}}));
+    const uint32_t place = process.memory().alloc(44);
+    cpu.write32(place, 44);
+    CHECK(user("GetWindowPlacement", {framed, place}) == 1 && cpu.read32(place + 8) == 3 &&
+          cpu.read32(place + 28) == 10 && cpu.read32(place + 36) == 416);
+    user("ShowWindow", {framed, 9});
+    CHECK(process.clientArea(framed) == (Area{13, 23, 400, 300}));
+    CHECK(sizes.size() == 2 && (sizes.back() == std::array<uint32_t, 2>{0, 400u | 300u << 16}));
+
+    user("ShowWindow", {captioned, 3});
+    CHECK(process.clientArea(captioned) == (Area{0, 19, 800, 581}));
+}
+
 static void testUserAndKernelMore(const std::filesystem::path &tmp) {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
@@ -7125,6 +7179,7 @@ static const test::Suite kSuite(
         {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
         {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
         {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
+        {"a window maximized", [](const std::filesystem::path &) { testMaximizing(); }},
         {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
         {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
         {"directx", [](const std::filesystem::path &) { testDirectX(); }},

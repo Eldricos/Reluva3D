@@ -671,6 +671,7 @@ public:
         int y = 0;
         int width = 0;
         int height = 0;
+        std::optional<std::array<int, 4>> restored; // while maximized: the x, y, width and height it goes back to
         bool visible = false;
         uint32_t classStyle = 0; // its class's (CS_DBLCLKS: it gets double clicks)
         uint32_t parent = 0;
@@ -726,6 +727,12 @@ public:
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
+    /**
+     * Whether ShowWindow sizes a top-level window it maximizes, as Windows
+     * does: to the screen, its frame outside it. Without, it's only marked
+     * as maximized.
+     */
+    bool maximizeWindows = false;
     /**
      * Whether a move of the pointer sends WM_SETCURSOR first, as Windows
      * does, for a program that picks its cursor there.
@@ -1138,6 +1145,8 @@ private:
         for (const auto &f : rawInput)
             f(r);
     }
+    /** Gives a window the place its style now asks for, once it's been maximized or restored. */
+    void placeMaximized(uint32_t handle);
     std::map<uint32_t, Window> _windows;
     uint32_t _nextWindow = 0x10010;
     struct Message {

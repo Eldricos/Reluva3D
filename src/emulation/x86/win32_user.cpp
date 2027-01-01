@@ -533,6 +533,27 @@ void Win32Process::moveWindow(uint32_t handle, int x, int y, int width, int heig
     it->second.x = x, it->second.y = y, it->second.width = width, it->second.height = height;
 }
 
+void Win32Process::placeMaximized(uint32_t handle) {
+    auto it = _windows.find(handle);
+    if (it == _windows.end() || (it->second.style & (kWsChild | kWsMinimize)))
+        return;
+    Window &w = it->second;
+    const bool maximized = (w.style & kWsMaximize) != 0;
+    if (maximized == w.restored.has_value())
+        return;
+    const Insets frame = frameOf(w.style, false, w.exStyle);
+    std::array<int, 4> place{-frame.left, -frame.left, screenWidth + 2 * frame.left, screenHeight + 2 * frame.left};
+    if (maximized)
+        w.restored = {w.x, w.y, w.width, w.height};
+    else
+        place = *std::exchange(w.restored, std::nullopt);
+    moveWindow(handle, place[0], place[1], place[2], place[3]);
+    sendMessage(handle, kWmMove, 0, point(place[0] + frame.left, place[1] + frame.top));
+    constexpr uint32_t kSizeMaximized = 2;
+    if (const auto area = clientArea(handle))
+        sendMessage(handle, kWmSize, maximized ? kSizeMaximized : 0, point((*area)[2], (*area)[3]));
+}
+
 uint32_t Win32Process::mainWindow() const {
     return _windows.empty() ? 0 : _windows.begin()->first;
 }
@@ -1260,6 +1281,8 @@ void Win32Process::addUserStandIns() {
             style &= ~(kWsMinimize | kWsMaximize);
         if (show != was)
             sendMessage(handle, kWmShowWindow, show, 0);
+        if (maximizeWindows)
+            placeMaximized(handle);
         if (const Window *win = window(handle); win && show && !was && !(win->style & kWsChild))
             activate(handle);
         if (paintOnShow && show && !was && window(handle)) {
@@ -1554,7 +1577,8 @@ void Win32Process::addUserStandIns() {
         c.write32(out + 8, show);
         for (uint32_t offset = 12; offset < 28; offset += 4)
             c.write32(out + offset, 0xffffffffu);
-        rect(c, out + 28, win->x, win->y, win->x + win->width, win->y + win->height);
+        const auto [x, y, width, height] = win->restored.value_or(std::array{win->x, win->y, win->width, win->height});
+        rect(c, out + 28, x, y, x + width, y + height);
         return 1u;
     });
     stdcall(u, "GetWindowRect", 2, [this, rect](Cpu &c) {
