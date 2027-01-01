@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <set>
@@ -381,6 +382,128 @@ static void testOverlong() {
     CHECK(overlong("setup.txt", "line 1", std::string(300, 'E')) == "fits");
 }
 
+// The dialogs Reluva's own lines are put in, their controls at their
+// places, each box in the test font: the picker's seats, two lines of
+// 200 pixels (17); Host Game's title, its label of a line 120 wide and
+// its name's box 300 wide (11); Load Game's slots 100 wide (3) and Save
+// Game's 50 (36); the lobby's chat, lines 240 wide (13).
+static Bytes ownResi() {
+    Bytes b = {'R', 'E', 'S', 'I', 5, 3};
+    for (uint32_t id = 0; id < 3; ++id) {
+        put32(b, id);
+        putResiText(b, "font:Afont");
+        put32(b, 1);
+        put32(b, 0);
+    }
+    const auto dialog = [&](int id, size_t controls, const std::function<void(size_t)> &control) {
+        for (int i = 0; i < 9; ++i)
+            put32(b, i == 0 ? id : 0);
+        putResiText(b, "");
+        b.push_back(uint8_t(controls));
+        for (size_t c = 0; c < controls; ++c)
+            control(c);
+    };
+    const auto blank = [&] { putControl(b, 0, 9999, 0, 0, 0, 0, 0, 0, 0, "", ""); };
+    dialog(17, 29, [&](size_t c) {
+        if (c >= 23)
+            putControl(b, 1, int(c), 0, 0, 200, 16, 1, 0, 1, "is", "");
+        else
+            blank();
+    });
+    dialog(11, 13, [&](size_t c) {
+        if (c == 1)
+            putControl(b, 1, 9999, 0, 0, 60, 8, 1, 0, 0, "Host Game", "");
+        else if (c == 4)
+            putControl(b, 1, 9999, 0, 10, 120, 18, 1, 0, 0, "Please Enter a Game Name", "");
+        else if (c == 12)
+            putControl(b, 5, 0, 0, 20, 300, 28, 0, 0, 0, "", "");
+        else
+            blank();
+    });
+    dialog(3, 10, [&](size_t c) {
+        if (c >= 2)
+            putControl(b, 3, int(c) - 2, 0, 0, 100, 8, 1, 0, 0, "", "");
+        else
+            blank();
+    });
+    dialog(36, 19, [&](size_t c) {
+        if (c >= 4 && c % 2 == 0)
+            putControl(b, 3, int(c / 2), 0, 0, 50, 8, 1, 0, 0, "", "");
+        else
+            blank();
+    });
+    dialog(13, 40, [&](size_t c) {
+        if (c >= 37)
+            putControl(b, 1, int(c) + 24, 0, 0, 240, 8, 0, 0, 0, "", "");
+        else
+            blank();
+    });
+    return b;
+}
+
+// Reluva's own lines held to the boxes they're put in (T69), what fills
+// their %n at its longest: a name 32 of the font's widest letters, a slot
+// its widest digit; the system's error as it's written.
+static void testOverlongOwn() {
+    const auto adapter = translationAdapter();
+    const Files files({{"font.a", pack(drive({{"Afont", fontAnimation()}}))},
+                       {"font.res", pack(drive({{"Ibar", image100()}, {"Icolours", image200()}}))},
+                       {"dialoginfo.res", ownResi()},
+                       {kOwnTextFile, bytesOf(ownTextFile())}});
+    const std::vector<TranslatableText> text = adapter->text(files);
+    const auto told = [&](const std::map<std::string, std::string> &written) {
+        std::map<TranslationKey, std::string> applied;
+        for (const auto &[english, line] : written)
+            applied[{kOwnTextFile, english, ""}] = line;
+        std::map<std::string, std::string> out;
+        for (const TranslationOverflow &o : adapter->overlong(files, text, applied))
+            out[o.key.key] = o.detail;
+        return out;
+    };
+    const auto overlong = [&](const std::string &english, const std::string &written) {
+        const auto found = told({{english, written}});
+        return found.empty() ? std::string("fits") : found.size() == 1 ? found.begin()->second : std::string("other");
+    };
+    // A seat's two lines, its name 32 letters of 6 pixels.
+    CHECK(overlong("is|%1", "is|%1E") == "fits");
+    CHECK(overlong("is|%1", "is|%1EE") == "204 pixels wide, the box holds 200, in dialog 17's control 23");
+    CHECK(overlong("is|%1", "is|%1|E") == "3 lines, the box holds 2, in dialog 17's control 23");
+    // A computer's level is drawn in it, as the pack has it.
+    CHECK(overlong("Novice CPU", std::string(33, 'E')) == "fits");
+    CHECK(overlong("Novice CPU", std::string(34, 'E')) ==
+          "204 pixels wide, the box holds 200, in dialog 17's control 23");
+    CHECK(told({{"is|%1", "is|%1E"}, {"Human", std::string(32, 'E')}}).empty());
+    CHECK((told({{"is|%1", "is|%1E"}, {"Human", std::string(33, 'E')}}) ==
+           std::map<std::string, std::string>{
+               {"Human", "204 pixels wide, the box holds 200, in dialog 17's control 23"}}));
+
+    // The game's name in its box: the name, a blank's 4 pixels, then 17 letters.
+    CHECK(overlong("%1 Game", "%1 " + std::string(17, 'E')) == "fits");
+    CHECK(overlong("%1 Game", "%1 " + std::string(18, 'E')) ==
+          "304 pixels wide, the box holds 300, in dialog 11's control 12");
+    // The system's error, as it's written: %1 two blanks.
+    CHECK(overlong("Cannot host: %1", std::string(18, 'E') + "%1") == "fits");
+    CHECK(overlong("Cannot host: %1", std::string(19, 'E') + "%1") ==
+          "122 pixels wide, the box holds 120, in dialog 11's control 4");
+    CHECK(overlong("Join Game", std::string(10, 'E')) == "fits");
+    CHECK(overlong("Join Game", std::string(11, 'E')) == "66 pixels wide, the box holds 60, in dialog 11's control 1");
+
+    // A slot's name held to the smaller of its buttons, Save Game's; its
+    // number a blank, the font having no digits.
+    CHECK(overlong("Game %1", "EEEEEEE%1") == "fits");
+    CHECK(overlong("Game %1", "EEEEEEEE%1") == "52 pixels wide, the box holds 50, in dialog 36's control 4");
+
+    // The chat's line: a name and 8 letters, or the port's five blanks and 36.
+    CHECK(overlong("%1 has joined.", "%1" + std::string(8, 'E')) == "fits");
+    CHECK(overlong("%1 has joined.", "%1" + std::string(9, 'E')) ==
+          "246 pixels wide, the box holds 240, in dialog 13's control 37");
+    CHECK(overlong("Hosting on port %1.", "%1" + std::string(36, 'E')) == "fits");
+    CHECK(overlong("Hosting on port %1.", "%1" + std::string(37, 'E')) ==
+          "242 pixels wide, the box holds 240, in dialog 13's control 37");
+    // A line whose dialog isn't there isn't held.
+    CHECK(overlong("The game is full.", std::string(300, 'E')) == "fits");
+}
+
 // How to Play's boxes, the front end's 60 pixels wide and the game
 // menu's 30, and the credits' 24, all in the test font.
 static Bytes scrollingResi() {
@@ -547,6 +670,7 @@ static const reluva::test::Suite
             {"font letters", [](const std::filesystem::path &) { testFontLetters(); }},
             {"too long", [](const std::filesystem::path &) { testOverlong(); }},
             {"too wide to scroll", [](const std::filesystem::path &) { testOverlongScrolling(); }},
+            {"own lines too long", [](const std::filesystem::path &) { testOverlongOwn(); }},
             {"translate files", [](const std::filesystem::path &tmp) { testTranslateFiles(tmp); }},
             {"butler's lines", [](const std::filesystem::path &) { testButlerLines(); }}});
 

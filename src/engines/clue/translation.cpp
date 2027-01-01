@@ -7,6 +7,7 @@
 #include "common/fs.h"
 #include "common/text.h"
 #include "engines/clue/formats/resi.h"
+#include "engines/clue/game/netplay.h"
 #include "engines/clue/game/play.h"
 #include "engines/clue/own_text.h"
 #include "engines/clue/ui/ui.h"
@@ -211,6 +212,101 @@ std::vector<std::string> changeable(const Archive &files) {
             out.insert(drive + ".a");
         }
     return {out.begin(), out.end()};
+}
+
+// What fills a %n of a line of Reluva's own at its longest: `shape`, each
+// # in it the widest of the letters `from`, or of any the font has.
+struct FillIn {
+    std::string_view shape;
+    std::string_view from;
+};
+
+// A name as it's typed: the boxes for it in dialogInfo.res (Host Game's,
+// Join Game's, a suspect's set-up's) take 32 letters, their maxLength.
+constexpr FillIn kName{"################################", ""};
+// A game's name from a Reluva host: a name, or "%1 Game" with one in it.
+constexpr FillIn kGameName{"#####################################", ""};
+// What the system says went wrong, of no known length: measured as it's written.
+constexpr FillIn kAsWritten{"%1", ""};
+
+// Where a line of Reluva's own is drawn: the controls, by their place in
+// the dialog, that FrontEnd puts it in. A computer player's level and
+// "Human" are drawn in the seats' "is|%1".
+struct OwnPlace {
+    std::string_view english;
+    int32_t dialog;
+    std::vector<size_t> controls;
+    std::vector<FillIn> args;
+    bool inSeat = false;
+};
+
+const std::vector<OwnPlace> &ownPlaces() {
+    static_assert(netplay::kDefaultPort == 23398);
+    static const std::vector<OwnPlace> kPlaces = [] {
+        // The seats of the players' picker (dialog 17) and of the network's (13).
+        const std::vector<size_t> picker = {23, 24, 25, 26, 27, 28};
+        const std::vector<size_t> lobby = {22, 23, 24, 25, 26, 27};
+        // The network's lobby's three lines of chat.
+        const std::vector<size_t> chat = {37, 38, 39};
+        // Host Game's label over its name's box, which Join Game by address also shows.
+        const std::vector<size_t> label = {4};
+        return std::vector<OwnPlace>{
+            {"Novice CPU", 17, picker, {}, true},
+            {"Novice CPU", 13, lobby, {}, true},
+            {"Normal CPU", 17, picker, {}, true},
+            {"Normal CPU", 13, lobby, {}, true},
+            {"Expert CPU", 17, picker, {}, true},
+            {"Expert CPU", 13, lobby, {}, true},
+            {"Human", 17, picker, {}, true},
+            {"is|%1", 17, picker, {kName}},
+            {"is|%1", 13, lobby, {kName}},
+            // An empty slot's name in Load Game (dialog 3) and in the game's Save Game (36).
+            {"Game %1", 3, {2, 3, 4, 5, 6, 7, 8, 9}, {{"#", "12345678"}}},
+            {"Game %1", 36, {4, 6, 8, 10, 12, 14, 16, 18}, {{"#", "12345678"}}},
+            {"Internet|by address", 9, {2}, {}},
+            {"Join Game", 11, {1}, {}},
+            {"Please Enter the Address of the Host", 11, label, {}},
+            {"No such address. Please Enter the Address of the Host", 11, label, {}},
+            {"Cannot host: %1", 11, label, {kAsWritten}},
+            {"Cannot connect: %1", 11, label, {kAsWritten}},
+            {"%1 Game", 11, {12}, {kName}},
+            // Join Game's games: how many play, of the most that may (2 to 6).
+            {"%1: %2/%3", 12, {6, 7, 8, 9, 10}, {kGameName, {"#", "123456"}, {"#", "23456"}}},
+            {"%1: %2/%3 playing", 12, {6, 7, 8, 9, 10}, {kGameName, {"#", "123456"}, {"#", "23456"}}},
+            {"Hosting on port %1.", 13, chat, {{"23398", ""}}},
+            {"Connecting to %1 ...", 13, chat, {{"###.###.###.###:#####", "0123456789"}}},
+            {"Variant: No Die Roll.", 13, chat, {}},
+            {"Variant: Classic.", 13, chat, {}},
+            {"%1 has joined.", 13, chat, {kName}},
+            {"%1 has joined, with other files.", 13, chat, {kName}},
+            {"A player has left.", 13, chat, {}},
+            {"The host plays other files.", 13, chat, {}},
+            {"The Game Session|Has Been Lost", 27, {1}, {}},
+            {"No game answered at|that address", 27, {1}, {}},
+            {"The game has already begun.", 27, {1}, {}},
+            {"The game is full.", 27, {1}, {}},
+            {"The host plays only with|the same files as its own.", 27, {1}, {}},
+        };
+    }();
+    return kPlaces;
+}
+
+// A %n's fill-in at its longest in `font`.
+std::string longest(const BitmapFont &font, const FillIn &fill) {
+    std::string from(fill.from);
+    if (from.empty())
+        for (int c = 0x21; c <= 0xff; ++c)
+            from.push_back(char(c));
+    char widest = 0;
+    int most = -1;
+    for (const char c : from)
+        if (const int width = font.width(std::string(1, c)); width > most) {
+            most = width;
+            widest = c;
+        }
+    std::string out(fill.shape);
+    std::replace(out.begin(), out.end(), '#', widest);
+    return out;
 }
 
 // Where a translated line is measured against: the box it's drawn in.
@@ -471,8 +567,14 @@ public:
                         tooWideInBoxes(data, fonts, resi, kindOf(line.key.file) == Kind::kRules, english, written))
                     out.push_back({line.key, *detail});
                 break;
+            case Kind::kOwn: {
+                const auto seat = applied.find({line.key.file, "is|%1", ""});
+                const std::string seatLine = seat == applied.end() ? "is|%1" : shown(seat->second, codePage());
+                if (const auto detail = ownTooLong(data, fonts, resi, line.english, english, written, seatLine))
+                    out.push_back({line.key, *detail});
+                break;
+            }
             default:
-                // Reluva's own lines go in many boxes, with what fills %1 known only as it plays.
                 break;
             }
         }
@@ -526,6 +628,37 @@ private:
         const int roomLines = std::max(box.h / std::max(1, font->lineHeight()), englishLines);
         if (control.type == ResiControl::kText && box.h > 0 && !scrolls && lines > roomLines)
             return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
+        return std::nullopt;
+    }
+
+    // A line of Reluva's own too long for a box it's drawn in, with what
+    // fills its %n at its longest, as the game's own labels are held: the
+    // first box it's over.
+    static std::optional<std::string> ownTooLong(const GameData &data, const Fonts &fonts, const Resi &resi,
+                                                 std::string_view key, const std::string &english,
+                                                 const std::string &written, const std::string &seatLine) {
+        for (const OwnPlace &place : ownPlaces()) {
+            const ResiDialog *dialog = place.english == key ? resi.dialog(place.dialog) : nullptr;
+            if (!dialog)
+                continue;
+            for (const size_t c : place.controls) {
+                const BitmapFont *font = c < dialog->controls.size() ? fonts.get(dialog->controls[c].font) : nullptr;
+                if (!font)
+                    continue;
+                std::vector<std::string> args;
+                for (const FillIn &fill : place.args)
+                    args.push_back(longest(*font, fill));
+                std::string englishLine = text::withArgs(english, args);
+                std::string writtenLine = text::withArgs(written, args);
+                if (place.inSeat) {
+                    englishLine = text::withArgs("is|%1", {englishLine});
+                    writtenLine = text::withArgs(seatLine, {writtenLine});
+                }
+                if (const auto detail =
+                        tooLongInDialog(data, fonts, resi, dialogKey(place.dialog, c), englishLine, writtenLine))
+                    return *detail + ", in dialog " + std::to_string(place.dialog) + "'s control " + std::to_string(c);
+            }
+        }
         return std::nullopt;
     }
 
