@@ -434,6 +434,31 @@ void testPositions(const std::filesystem::path &dir) {
     CHECK(std::bit_cast<float>(at[39]) == 6 && at[12] == 0 && w.machine->unsupported().empty());
 }
 
+void testScaledPoints(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({});
+    s.names.push_back({"Spot", kStructure, kPoint}); // 4
+    s.names.push_back({"Half", kStructure, kPoint}); // 5
+    s.names.push_back({"Speed", kVariable, kFloat}); // 6
+    s.structures = {{"Spot", kPoint}, {"Half", kPoint}};
+    s.variables.push_back({"Speed", kFloat, std::bit_cast<uint32_t>(-31.5f)});
+    s.messages = {
+        {{},
+         {"Go",
+          {{kSet, join({structure(4), operation(kPoint, 0x11e), number(7), number(-7), operation(kPoint, 0xa)})},
+           {kSet, join({structure(5), operation(kPoint, 0x5), structure(4), operation(kPoint, 0x65), number(0.5f)})},
+           {kSet, join({structure(4), operation(kPoint, 0x6e), number(0.25f)})},
+           // Between two limits, the higher of them first.
+           {kSet, join({variable(6), operation(kFloat, 0x114), number(20.0f), number(-20.0f)})}}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+    CHECK(w.machine->call(o, "Go") && w.machine->unsupported().empty());
+    const auto at = [&](const char *name, uint32_t word) {
+        return int32_t(w.value(o, name, kPoint, kStructure, word));
+    };
+    CHECK(at("Spot", 0) == 28 && at("Spot", 1) == -28 && at("Half", 0) == 3 && at("Half", 1) == -3);
+    CHECK(std::bit_cast<float>(w.value(o, "Speed", kFloat)) == -20);
+}
+
 void testText(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({});
     s.names.push_back({"Word", kStructure, kString}); // 4
@@ -534,6 +559,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"flags", testFlags},
                                                                 {"find marked", testFindMarked},
                                                                 {"positions", testPositions},
+                                                                {"scaled points", testScaledPoints},
                                                                 {"text", testText},
                                                                 {"angles", testAngles},
                                                                 {"damaged", testDamaged}});

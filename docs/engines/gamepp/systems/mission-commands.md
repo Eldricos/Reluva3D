@@ -18,7 +18,7 @@ task: 138 with those they inherit from. Their scripts have:
 | | In the scripts | Done | Not done | Of those, ran by the second task |
 |---|---|---|---|---|
 | Commands | 408 | 330 | 78 | 18 |
-| Operators | 271 | 260 | 11 | 7 |
+| Operators | 271 | 261 | 10 | 6 |
 
 "Done" is that Reluva has something for it, for the front end's use of it:
 some of what a mission asks of the same command may be missing
@@ -54,7 +54,6 @@ bold. "None" is one the program has no function for, which does nothing.
 | Library | How many | Operators |
 |---|---|---|
 | `0x183` Transformation | 1 | **0x10d** 0x5fad50 |
-| `0x186` Point | 1 | **0x65** 0x60c490 |
 | `0x1ab` TemplateFlag | 1 | **0x115** 0x5e77d0 |
 | `0x1bc` Sky | 7 | **0x10a** 0x5f1bf0, 0x10e 0x5f20e0, **0x10f** 0x5f2470, **0x114** 0x5f25a0, 0x119 0x5f2360, **0x11a** 0x5f23e0, 0x11b none |
 | `0x1ca` Focom Emitter | 1 | 0x110 0x580e70 |

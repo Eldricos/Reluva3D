@@ -520,7 +520,7 @@ const uint32_t *Operation::workConversion() {
         kMakeSize = 0x151,
         kSquare = 0x10d,
         kRoot = 0x10e,
-        kSet = 0x114,
+        kKeepBetween = 0x114,
         kFromInt = 0x11e,
         kAddInt = 0x11f,
         kSubtractInt = 0x120,
@@ -567,7 +567,12 @@ const uint32_t *Operation::workConversion() {
         }
         case kRoot:
             return store(std::sqrt(asFloat(*rest())));
-        case kSet:
+        case kKeepBetween: {
+            // Which limit is the lower doesn't matter (0x64e3c0).
+            const float one = asFloat(*given(0));
+            const float other = asFloat(*given(1));
+            return store(std::clamp(here, std::min(one, other), std::max(one, other)));
+        }
         case kFromInt:
             return store(by());
         case kAddInt:
@@ -934,6 +939,18 @@ const uint32_t *Operation::workPoint() {
     case kPointMinusSize:
     case kPointMinusPoint:
         return sum(_machine.scratch(), given(0), true);
+    case kMultiplyByFloat:
+    case kTimesFloat:
+    case kDivideByFloat:
+    case kOverFloat: {
+        const bool kept = which == kMultiplyByFloat || which == kDivideByFloat;
+        const bool divide = which == kDivideByFloat || which == kOverFloat;
+        const double by = asFloat(*(kept ? rest() : given(0)));
+        uint32_t *out = kept ? to : _machine.scratch();
+        for (size_t i = 0; i < 2; ++i)
+            out[i] = uint32_t(whole(int32_t(to[i]) * (divide ? 1 / by : by)));
+        return out;
+    }
     case kIsZero:
         return is(!to[0] && !to[1]);
     case kIsNotZero:
