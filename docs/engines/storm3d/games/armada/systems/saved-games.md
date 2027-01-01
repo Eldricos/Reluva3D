@@ -1348,13 +1348,40 @@ fields, and there was no saved game of the program's to check one on.
   route point at 39.4 *(confirmed)*.
   Reluva's steer their models' middles as the program's
   ([movement](movement.md#in-reluva)), so `attack_force1_3` sinks to
-  38.565 by 92.4, meets its partner the lower and goes down. But its
-  push stops at 28.5 where the program's reaches the floor, 10; it
-  stops at (732, 3358), not (923, 3371), and at about 222 s leaves for
-  (1920, 3997), where it kills Federation turrets the program's keep,
-  so over the program's saves from 389 to 965 its units alive by kind
+  38.565 by 92.4, meets its partner the lower and goes down. After
+  that the two games part at the Sensor1 turrets:
+  - In the program the two battleships fly side by side 89 apart at
+    80. From 94.4 the push takes `attack_force1_3` from 38.9 to 29.8
+    by 95.1 and its partner up to 48.6, where it levels at 52.
+  - By 95.5 all three ships fire at `fturret3`. The cruiser
+    `attack_force1_2` slows to 15 there, and to 1.7 by 97.0, stopping
+    at (1197, 42, 2582). Still moving faster than 1, it gives way by
+    its smaller `avoidanceClass` (5 to the battleship's 9), so
+    `attack_force1_3` keeps straight on under it. The push takes it to
+    the floor, 10, by 97.5, and it stops at (1242, 10, 2552).
+  - It's the partner that turns away, west from 95.6, and it stops at
+    (1124, 48, 2579).
+  - The program's frames there are 12 ms apart, with 0.15 of the push
+    each, so it sinks about 12 a second.
+
+  In Reluva it's `attack_force1_3` that turns, east round its partner
+  from 95.65. Sized by their boxes, the two need 103 clear and are 93
+  apart; the program's spheres, 44.46 each, need 97.8. Braking for its
+  end while its partner keeps at 80, it's out of the push at 28.5 by
+  95.9, and it stops at (1342, 32, 2584). From there it goes to
+  (732, 3358), not (923, 3371). At about 222 s it leaves for
+  (1920, 3997), where it kills Federation turrets the program's keep.
+  So over the program's saves from 389 to 965, its units alive by kind
   and side are 170 off the program's in all, against 138 with ships on
   the map's height *(confirmed)*.
+
+  Pushing between the models' middles, as the program does (0x460f49),
+  and steering round others from the spheres' middles doesn't change
+  that turn: Call to Power, Assimilation and A Line in the Sand score
+  44, 19 and 175, against 26, 24 and 170. Sizing them by their spheres
+  too, it turns less, to 1303, but still turns, and they score 60, 16
+  and 196 *(confirmed)*. What's left is how Reluva reads where the
+  partner is going *(inferred)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
