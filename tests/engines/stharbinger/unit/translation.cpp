@@ -338,6 +338,53 @@ void testOverlong() {
     CHECK(barOver.size() == 1 && barOver[0].detail == "327 pixels wide, the line holds 325");
 }
 
+// The reply menu beside the hotspot a scene's CONVERSE holds its dialogue
+// at: the right side's room to 619, the left's to the hotspot's x less 10.
+void testMenuRoom() {
+    const auto adapter = translationAdapter();
+    std::map<std::string, ByteList> game = gameText();
+    game["ccr.all/com030"] = bytesOf("Here");
+    game["ccr.all/com050"] = bytesOf(std::string(20, 'a'));
+    // door, 40 to 570: 49 right of it, 30 left. wall, 600 to 639 and then
+    // by SETRECT 60 to 630: 50 to its left, the less. moved only by a variable.
+    const ScriptBuilder script = ScriptBuilder()
+                                     .cmd(kCmdHotspot, {sym(0), num(40), num(0), num(530), num(10)})
+                                     .cmd(kCmdHotspot, {sym(1), num(600), num(0), num(39), num(10)})
+                                     .cmd(kCmdSetRect, {sym(1), num(60), num(0), num(570), num(10)})
+                                     .cmd(kCmdSetRect, {sym(2), var(0), num(0), num(570), num(10)})
+                                     .cmd(kCmdConverse, {sym(0), sym(0)})
+                                     .cmd(kCmdConverse, {sym(1), sym(1)})
+                                     .cmd(kCmdConverse, {sym(2), sym(2)})
+                                     .cmd(kCmdConverse, {sym(3), sym(0)});
+    game["cc.all/0"] = script.build();
+    game["cd.all/0"] = nameList({"com010", "com020", "com030", "com050"}, "test.ccg");
+    game["ch.all/0"] = nameList({"door", "wall", "moved"}, "test.ccg");
+    const Files files(game);
+    const std::vector<TranslatableText> text = adapter->text(files);
+    // The font's letters are 3 wide, its space 1.
+    const std::map<TranslationKey, std::string> applied = {
+        {{"ccr.all/com010", "choice 0", ""}, std::string(16, 'a') + " "},
+        {{"ccr.all/com010", "choice 2", ""}, std::string(16, 'a') + "  "},
+        {{"ccr.all/com020", "choice 0", ""}, std::string(16, 'a') + "  "},
+        {{"ccr.all/com030", "choice 0", ""}, std::string(24, 'a')},
+        // Held to its English's 60, not the door's 49.
+        {{"ccr.all/com050", "choice 0", ""}, std::string(20, 'a') + " "},
+    };
+    std::map<std::string, std::string> found;
+    for (const TranslationOverflow &o : adapter->overlong(files, text, applied))
+        found[o.key.file + ": " + o.key.key] = o.detail;
+    CHECK(found.size() == 2);
+    CHECK(found["ccr.all/com010: choice 2"] == "50 pixels wide, the menu holds 49 beside hotspot door in TEST");
+    CHECK(found["ccr.all/com050: choice 0"] == "61 pixels wide, the menu holds 60 beside hotspot door in TEST");
+    const std::map<TranslationKey, std::string> wider = {
+        {{"ccr.all/com020", "choice 0", ""}, std::string(17, 'a')},
+        {{"ccr.all/com050", "choice 0", ""}, std::string(20, 'a')},
+    };
+    const std::vector<TranslationOverflow> over = adapter->overlong(files, text, wider);
+    CHECK(over.size() == 1 && over[0].key.file == "ccr.all/com020" &&
+          over[0].detail == "51 pixels wide, the menu holds 50 beside hotspot wall in TEST");
+}
+
 void writeText(const stdfs::path &file, const std::string &text) {
     stdfs::create_directories(file.parent_path());
     std::ofstream(file, std::ios::binary) << text;
@@ -465,6 +512,7 @@ static const reluva::test::Suite kSuite("stharbinger.unit.translation",
                                             {"text", [](const stdfs::path &) { testText(); }},
                                             {"fill", [](const stdfs::path &) { testFill(); }},
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},
+                                            {"menu room", [](const stdfs::path &) { testMenuRoom(); }},
                                             {"translate files", testTranslateFiles},
                                             {"game shows", testGameShows},
                                         });

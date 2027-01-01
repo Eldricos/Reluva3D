@@ -11,6 +11,8 @@
 #include "engines/stharbinger/formats/dialogue.h"
 #include "engines/stharbinger/formats/font.h"
 #include "engines/stharbinger/formats/resources.h"
+#include "engines/stharbinger/formats/script.h"
+#include "engines/stharbinger/harbinger.h"
 
 #include <algorithm>
 #include <fstream>
@@ -27,6 +29,11 @@ constexpr std::string_view kLabelsPrefix = "ccr.all/";
 // A dialogue's spoken lines and their clips' names, read for subtitles only.
 constexpr std::string_view kLinesPrefix = "ccq.all/";
 constexpr std::string_view kClipsPrefix = "ccf.all/";
+// Each scene slot's script and its dialogues' and hotspots' names, by the
+// slot's number, read for where a dialogue's reply menu is drawn only.
+constexpr std::string_view kScriptsPrefix = "cc.all/";
+constexpr std::string_view kDialogueNamesPrefix = "cd.all/";
+constexpr std::string_view kHotspotNamesPrefix = "ch.all/";
 constexpr const char *kMenuFont = "SHORT.FNT";
 constexpr const char *kCreditsFont = "HAN.FNT";
 constexpr const char *kMenuFontFile = "art/short.fnt";
@@ -39,6 +46,10 @@ constexpr const char *kCreditsFontFile = "art/han.fnt";
 constexpr int kConfirmRoom = 520 - 162;
 constexpr int kBarRoom = 626 - 301;
 constexpr int kCreditsRoom = 638 - 258;
+// The reply menu's gap from its hotspot; it goes right of the hotspot while
+// hx + hw + its widest label + twice this < the screen's width, else left
+// (Game::layoutMenu).
+constexpr int kMenuGap = 10;
 
 enum class Kind { kNone, kLabels, kMenu, kCredits, kOwn };
 
@@ -131,6 +142,107 @@ Error loadFont(const TranslationAdapter &adapter, const Archive &files, std::str
     return Error::success();
 }
 
+// Where a dialogue's reply menu is drawn: the least room it has, beside
+// which of the scenes' hotspots.
+struct MenuPlace {
+    int room = 0;
+    std::string scene;
+    std::string hotspot;
+};
+
+// The menu's room beside a hotspot at x, w wide: to the screen's right
+// edge, where the menu goes while its widest label is in that, else to the
+// hotspot's left, less the gap.
+int menuRoom(int x, int w) {
+    return std::max(kScreenWidth - 2 * kMenuGap - 1 - x - w, x - kMenuGap);
+}
+
+std::vector<NameEntry> namesOf(const Archive &files, std::string_view prefix, const std::string &slot) {
+    std::vector<uint8_t> bytes;
+    if (files.read(std::string(prefix) + slot, bytes))
+        return {};
+    return readNameList(bytes.data(), uint32_t(bytes.size()));
+}
+
+// A scene's name as Resources::loadScenes gives it, the .CCG file most of
+// its names come from, of these lists only.
+std::string sceneName(const std::vector<std::vector<NameEntry>> &lists, const std::string &slot) {
+    std::map<std::string, int> sources;
+    for (const auto &list : lists)
+        for (const NameEntry &n : list)
+            if (const std::string src = text::toUpper(n.source); src.size() > 4 && src.ends_with(".CCG"))
+                sources[src.substr(0, src.size() - 4)]++;
+    const auto best = std::max_element(sources.begin(), sources.end(),
+                                       [](const auto &a, const auto &b) { return a.second < b.second; });
+    return best != sources.end() ? best->first : "SCENE" + std::string(slot.size() < 2 ? "0" : "") + slot;
+}
+
+// Each dialogue's place, by its labels' member, of every CONVERSE of the
+// scene scripts: its hotspot where a HOTSPOT or SETRECT gives its x and
+// width as constants. A hotspot placed only by variables is left out.
+std::map<std::string, MenuPlace> menuPlaces(const Archive &files) {
+    std::map<std::string, MenuPlace> out;
+    for (const std::string &member : files.list()) {
+        const std::string name = normalizeArchiveName(member);
+        if (!name.starts_with(kScriptsPrefix))
+            continue;
+        const std::string slot = name.substr(kScriptsPrefix.size());
+        std::vector<uint8_t> bytes;
+        DirectiveList script;
+        uint32_t pos = 0;
+        if (files.read(member, bytes) || !readDirectiveList(bytes.data(), uint32_t(bytes.size()), pos, script))
+            continue;
+        const std::vector<NameEntry> dialogues = namesOf(files, kDialogueNamesPrefix, slot);
+        const std::vector<NameEntry> hotspots = namesOf(files, kHotspotNamesPrefix, slot);
+        const std::string scene = sceneName({dialogues, hotspots}, slot);
+        // Each hotspot's x and width; HOTSPOT takes a slot without data as 0,
+        // SETRECT as 0xFFFF (Game::getValue), which is no place.
+        std::map<uint32_t, std::vector<std::pair<int, int>>> rects;
+        std::set<uint32_t> moved;
+        for (const Directive &d : script) {
+            const Argument *hotspot = d.getArg(0);
+            if (!hotspot || (d.command != kCmdHotspot && d.command != kCmdSetRect))
+                continue;
+            const Argument *x = d.getArg(1);
+            const Argument *w = d.getArg(3);
+            const auto constant = [&](const Argument *a) {
+                return a ? a->type != kArgSymbol : d.command == kCmdHotspot;
+            };
+            if (constant(x) && constant(w))
+                rects[hotspot->value].emplace_back(x ? int(x->value) : 0, w ? int(w->value) : 0);
+            else
+                moved.insert(hotspot->value);
+        }
+        for (const Directive &d : script) {
+            const Argument *dialogue = d.getArg(0);
+            const Argument *hotspot = d.getArg(1);
+            if (d.command != kCmdConverse || !dialogue || dialogue->value >= dialogues.size())
+                continue;
+            const int index = findDialogue(dialogues[dialogue->value].name);
+            if (index < 0)
+                continue;
+            // No hotspot, or one never placed, is at 0 (Game::layoutMenu).
+            std::vector<std::pair<int, int>> at = {{0, 0}};
+            std::string held = "no hotspot";
+            if (hotspot && hotspot->value < hotspots.size()) {
+                held = "hotspot " + hotspots[hotspot->value].name;
+                if (const auto it = rects.find(hotspot->value); it != rects.end())
+                    at = it->second;
+                else if (moved.contains(hotspot->value))
+                    at.clear();
+            }
+            const std::string labels = normalizeArchiveName(std::string(kLabelsPrefix) + getDialogueName(index));
+            for (const auto &[x, w] : at) {
+                const int room = menuRoom(x, w);
+                const auto found = out.find(labels);
+                if (found == out.end() || room < found->second.room)
+                    out[labels] = {room, scene, held};
+            }
+        }
+    }
+    return out;
+}
+
 // Each dialogue's labels as a member of its own, the text files Reluva
 // holds, and the fonts, over the game's files.
 class TextView : public Archive {
@@ -145,6 +257,22 @@ public:
                 _files[normalizeArchiveName(std::string(prefix) + getDialogueName(int(i)))] = {opened.get(), i};
             _archives.push_back(std::move(opened));
         }
+        const auto scripts = LstArchive::open(_search, "CC");
+        const std::pair<std::shared_ptr<LstArchive>, std::string_view> lists[] = {
+            {LstArchive::open(_search, getListArchiveName(kListDialogues)), kDialogueNamesPrefix},
+            {LstArchive::open(_search, getListArchiveName(kListHotspots)), kHotspotNamesPrefix}};
+        for (uint32_t slot = 0; scripts && slot < scripts->size(); slot++) {
+            if (!scripts->getEntry(slot)->size())
+                continue;
+            const std::string number = std::to_string(slot);
+            _files[std::string(kScriptsPrefix) + number] = {scripts.get(), slot};
+            for (const auto &[names, prefix] : lists)
+                if (names && slot < names->size())
+                    _files[std::string(prefix) + number] = {names.get(), slot};
+        }
+        for (const auto &archive : {scripts, lists[0].first, lists[1].first})
+            if (archive)
+                _archives.push_back(archive);
         _text[normalizeArchiveName(kMenuTextFile)] = linesFile(menuText());
         _text[normalizeArchiveName(kOwnTextFile)] = linesFile(ownText());
         const std::vector<std::string> credits = creditsText(resources.loadCredits());
@@ -384,6 +512,19 @@ public:
         (void)lettersFont(*this, made); // unreadable, it's measured without: the check says so
         const bool haveMenu = !loadFont(*this, files, kMenuFontFile, {}, menu, made);
         const bool haveCredits = !loadFont(*this, files, kCreditsFontFile, kCreditsOtherShapes, credits, made);
+        const std::map<std::string, MenuPlace> places =
+            haveMenu ? menuPlaces(files) : std::map<std::string, MenuPlace>();
+        // Each dialogue's widest English label, as shown: no translation is
+        // held to less room than the game's own takes.
+        std::map<std::string, int> englishWidest;
+        if (haveMenu)
+            for (const TranslatableText &line : text)
+                if (kindOf(line.key.file) == Kind::kLabels) {
+                    const std::string english =
+                        text::toCodePage(line.english, text::CodePage::kWindows1252).substr(0, kLabelBytes);
+                    int &widest = englishWidest[line.key.file];
+                    widest = std::max(widest, menu.getStringWidth(english));
+                }
         for (const TranslatableText &line : text) {
             const auto found = applied.find(line.key);
             if (found == applied.end())
@@ -391,9 +532,22 @@ public:
             const std::string written = shown(found->second, codePage());
             const Kind kind = kindOf(line.key.file);
             if (kind == Kind::kLabels) {
-                if (written.size() > kLabelBytes)
+                if (written.size() > kLabelBytes) {
                     out.push_back({line.key, std::to_string(written.size()) + " letters, the menu shows " +
                                                  std::to_string(kLabelBytes)});
+                    continue;
+                }
+                const auto place = places.find(line.key.file);
+                if (place == places.end())
+                    continue;
+                // The widest label puts the menu where it fits: one wider than
+                // both sides runs off the screen's left, over the hotspot.
+                const int room = std::max(place->second.room, englishWidest[line.key.file]);
+                const int width = menu.getStringWidth(written);
+                if (width > room)
+                    out.push_back({line.key, std::to_string(width) + " pixels wide, the menu holds " +
+                                                 std::to_string(room) + " beside " + place->second.hotspot + " in " +
+                                                 place->second.scene});
                 continue;
             }
             // The name prompt and the automatic saves' names are in the bar.
@@ -513,7 +667,9 @@ Error translateFiles(Resources &resources, const ContentSession *session, const 
     }
     // The text files and the fonts, under the names the game reads them by.
     for (const std::string &name : game->list()) {
-        if (name.starts_with(kLabelsPrefix) || name.starts_with(kLinesPrefix) || name.starts_with(kClipsPrefix))
+        if (name.starts_with(kLabelsPrefix) || name.starts_with(kLinesPrefix) || name.starts_with(kClipsPrefix) ||
+            name.starts_with(kScriptsPrefix) || name.starts_with(kDialogueNamesPrefix) ||
+            name.starts_with(kHotspotNamesPrefix))
             continue;
         std::vector<uint8_t> bytes;
         std::vector<uint8_t> original;
