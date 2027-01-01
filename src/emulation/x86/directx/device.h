@@ -578,6 +578,8 @@ public:
     void depthFilled(uint32_t value);
 
 protected:
+    /** Whether a draw to the target is to be passed over (DirectX::drawNothing). */
+    bool leftOut() const;
     /** Before a draw's vertices: takes its states, and its textures. `projected` if they come transformed. */
     void beginVertices(bool projected);
     /**
@@ -627,6 +629,7 @@ private:
     Matrix worldToClip() const;
     std::vector<std::array<float, 4>> _clipPlanes; // in clip space, for this draw
     void setClipPlanes();
+    bool toDisplay() const; // whether what's drawn goes to one of the display's surfaces
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();

@@ -601,6 +601,28 @@ void testPoints(Threads threads) {
     CHECK(across == 24);
 }
 
+// DirectX::drawNothing: what's drawn to the display is left out, and what's
+// drawn to a texture, which may be used again later, isn't.
+void testDrawNothing(Threads threads) {
+    Harness h(threads);
+    const uint32_t t = h.made(kCreateTexture, {64, 64, 1, 1, kX8R8G8B8, 0});
+    CHECK(h.call(t, 15, {0, h.out}) == 0);
+    const uint32_t surface = h.cpu.read32(h.out);
+    const uint32_t back = h.made(kGetBackBuffer, {0, 0});
+    h.clear(0x202020);
+    h.dx.drawNothing = true;
+    h.quad(10, 10, 20, 20, 0xffff0000u);
+    CHECK(h.drawn(15, 15) == 0x202020);
+    CHECK(h.on(kSetRenderTarget, {surface, 0}) == 0);
+    CHECK(h.on(kClear, {0, 0, 1, 0, bits(1), 0}) == 0);
+    h.quad(10, 10, 20, 20, 0xff00ff00u);
+    CHECK(h.drawn(15, 15) == 0x00ff00);
+    CHECK(h.on(kSetRenderTarget, {back, 0}) == 0);
+    h.dx.drawNothing = false;
+    h.quad(10, 10, 20, 20, 0xff0000ffu);
+    CHECK(h.drawn(15, 15) == 0x0000ff);
+}
+
 void testTargets(Threads threads) {
     Harness h(threads);
     const uint32_t t = h.made(kCreateTexture, {64, 64, 1, 1, kX8R8G8B8, 0});
@@ -1683,6 +1705,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"output", onBoth<testOutput>},
                                                       {"stages", onBoth<testStages>},
                                                       {"points", onBoth<testPoints>},
+                                                      {"drawnothing", onBoth<testDrawNothing>},
                                                       {"targets", onBoth<testTargets>},
                                                       {"states", onBoth<testStates>},
                                                       {"blends", onBoth<testBlends>},

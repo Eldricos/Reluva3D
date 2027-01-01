@@ -1209,6 +1209,8 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
         if (!parts.back())
             return kD3DErrInvalidCall;
     }
+    if (leftOut())
+        return kDDOk;
     std::vector<bool> used(count, !order);
     if (order)
         for (const uint32_t i : *order)

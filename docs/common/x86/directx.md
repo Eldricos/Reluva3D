@@ -48,6 +48,9 @@ are the SDK headers' (`directx/interfaces.cpp`).
   draws it, after that frame's draws and before the next's, and the blt
   shows the frame before. LEGO Island's island frames are 40 to 54%
   quicker for it on four processors, the same pixels a frame later.
+  `DirectX::drawNothing`, set for the frames nobody looks at, leaves out
+  what Direct3D draws to the display, so that a tool gets through them
+  sooner; what's drawn to textures is still drawn.
 - **Direct3D 1 and 2** (DirectX 3 and 5), on the same DirectDraw object:
   `IDirect3D` and `IDirect3D2`, listing the same RGB emulation and HAL
   devices with DirectX 5's `D3DDEVICEDESC` (204 bytes), a description for

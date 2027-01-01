@@ -849,7 +849,7 @@ void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t 
 void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride,
                           uint32_t vertexCount, const std::vector<uint32_t> *indices) {
     const VertexLayout layout(fvf);
-    if (!layout.position || !target || !vertexCount)
+    if (!layout.position || !target || !vertexCount || leftOut())
         return;
     beginVertices(layout.rhw);
     std::vector<ClipVertex> v;
@@ -1319,10 +1319,17 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
 
 // Scenes kept for the engine.
 
+bool Device::toDisplay() const {
+    return target && target->d.caps[0] & (kCapsPrimarySurface | kCapsBackBuffer | kCapsFrontBuffer);
+}
+
+bool Device::leftOut() const {
+    return s->owner.drawNothing && toDisplay();
+}
+
 DirectX::Scene *Device::capturing() {
-    if (s->owner.sceneCapture == DirectX::SceneCapture::kNone || !target ||
-        (target->d.format.flags & kPfPaletteIndexed8) || // its colours are the palette's
-        !(target->d.caps[0] & (kCapsPrimarySurface | kCapsBackBuffer | kCapsFrontBuffer)))
+    if (s->owner.sceneCapture == DirectX::SceneCapture::kNone || !toDisplay() ||
+        (target->d.format.flags & kPfPaletteIndexed8)) // its colours are the palette's
         return nullptr;
     std::shared_ptr<DirectX::Scene> &scene = s->scenes[target->d.memory];
     if (!scene) {
