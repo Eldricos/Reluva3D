@@ -13,6 +13,7 @@
 // The commands are registered by the files that hold them (devtools/tool.h):
 // the shared ones in src/devtools/, each engine's in src/engines/<engine>/tools/.
 
+#include "devtools/crash_report.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -133,6 +134,7 @@ int notFound(const std::string &engine, const std::string &name) {
 } // namespace
 
 int main(int argc, char **argv) {
+    reluva::tool::reportCrashes();
     reluva::tool::setProgramPath(argv[0]);
     if (argc < 2)
         return usage();

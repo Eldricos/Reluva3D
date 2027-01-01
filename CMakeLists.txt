@@ -250,4 +250,16 @@ reluva_add_tests(gui
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)
+    # What reluva-tool writes of a crash, which has to be of a program that
+    # does crash.
+    if(WIN32)
+        add_executable(reluva-crash-test ${PROJECT_SOURCE_DIR}/tests/devtools/crash_report.cpp)
+        target_link_libraries(reluva-crash-test PRIVATE reluva_crash_report reluva_warnings)
+        foreach(how throw thread abort access)
+            add_test(NAME crash_report.${how} COMMAND reluva-crash-test ${how})
+        endforeach()
+        set_tests_properties(crash_report.throw crash_report.thread PROPERTIES PASS_REGULAR_EXPRESSION "no such luck")
+        set_tests_properties(crash_report.abort PROPERTIES PASS_REGULAR_EXPRESSION "it ended itself")
+        set_tests_properties(crash_report.access PROPERTIES PASS_REGULAR_EXPRESSION "a memory access it may not make")
+    endif()
 endif()
