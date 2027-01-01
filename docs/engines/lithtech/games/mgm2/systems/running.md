@@ -308,7 +308,7 @@ The power was not quite the same, as it goes by whole frames, so the last
 hundredths of the ball's times mean nothing.
 
 The pictures of nine holes from their tees, the panels, Course Selection,
-the Hall of Fame and the Settings are as in Reluva. At his size the hole's
+the Hall of Fame and the Settings are as in Reluva. At that size the hole's
 view is drawn too low in height and too far right: a strip of the last
 screen shows under it. Reluva doesn't offer that size.
 
