@@ -67,10 +67,12 @@ Each phase ends with something that runs, is tested and is committed.
    [checklist](../../../../launcher-integration.md#checklist), done or
    explained. The bindings are in the game's `default.cfg`; its manual is
    `instructions.htm`.
-8. **Testing and a playthrough** (next): the basic engine test on a small made-up
-   install; the game-files test (`RELUVA_MGM2`), which loads all 162
-   holes and plays a scripted route; a playthrough of every cup by a
-   person, compared with the original running.
+8. **Testing and a playthrough** (the tests done, the playthrough next): the
+   basic engine test on a small made-up install; the game-files test
+   (`RELUVA_MGM2`), which loads all 162 holes and plays a scripted route; a
+   playthrough of every cup by a person, compared with the original running
+   ([TESTING.md](TESTING.md#a-playthrough-by-hand)). A script has played
+   every course meanwhile.
 
 ### Risks
 
