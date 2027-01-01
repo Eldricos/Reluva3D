@@ -242,7 +242,9 @@ void testEvents(const std::filesystem::path &dir) {
                                   {0},
                                   number(0),
                                   operation(kString, 0xa)})}}},
-                {kEventUpdate, {"Each", {setInt(variable(0), kPlus, number(1))}}}};
+                {kEventUpdate, {"Each", {setInt(variable(0), kPlus, number(1))}}},
+                // After the updates, whatever their order in the file.
+                {kEventFire, {"Shoot", {setInt(variable(1), kPut, variable(0))}}}};
     ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
     ScriptObject &o = w.machine->boot(*w.templates.find("One"));
     for (const char c : {'H', 'i'})
@@ -251,7 +253,7 @@ void testEvents(const std::filesystem::path &dir) {
     CHECK(slot && w.machine->string(&o.data[slot->offset]) == "Hi");
     for (int i = 0; i < 2 * ScriptMachine::kStepsAFrame; ++i)
         w.machine->step();
-    CHECK(w.value(o, "A") == 2);
+    CHECK(w.value(o, "A") == 2 && w.value(o, "B") == 2);
 }
 
 void testCommands(const std::filesystem::path &dir) {

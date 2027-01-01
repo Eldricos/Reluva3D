@@ -38,16 +38,26 @@ MadeUpScript withShape() {
                {"Corners", kStructure, kVector},
                {"Lines", kVariable, kInt},
                {"Corner List", kEventFunction, 0},
-               {"Line List", kEventFunction, 0}};
-    s.variables = {{"Shown", kInt, 0}, {"Object", kInt, 0}, {"Height", kFloat, 0},
-                   {"Drawn", kInt, 0}, {"Three", kInt, 3},  {"Lines", kInt, 0}};
+               {"Line List", kEventFunction, 0},
+               {"Each", kEventFunction, 0},
+               {"Watches", kVariable, kInt},
+               {"Seen", kVariable, kInt}};
+    s.variables = {{"Shown", kInt, 0}, {"Object", kInt, 0}, {"Height", kFloat, 0}, {"Drawn", kInt, 0},
+                   {"Three", kInt, 3}, {"Lines", kInt, 0},  {"Watches", kInt, 0},  {"Seen", kInt, 0}};
     s.structures = {{"Where", kTransformation}, {"Corners", kVector}};
     s.messages = {{{},
                    {"Go",
                     {command(kObject, 0x5000f, {variable(1), number(1), number(0)}),
                      command(kObject, 0x140005, {variable(1), {8}}), command(kObject, 0x14000a, {variable(1), {9}}),
-                     command(kInstance, 0xa, {variable(0), number(1), number(2), structure(4), variable(1)})}}}};
-    s.events = {{13,
+                     command(kInstance, 0xa, {variable(0), number(1), number(2), structure(4), variable(1)})}}},
+                  // One with no corners, only there to be told of each picture.
+                  {{},
+                   {"Watch",
+                    {command(kObject, 0x5000f, {variable(11), number(1), number(0)}),
+                     command(kObject, 0x140000, {variable(11), {10}}),
+                     command(kInstance, 0xa, {variable(0), number(1), number(2), structure(4), variable(11)})}}}};
+    s.events = {{12, {"Each", {setInt(variable(12), 0x32, number(1))}}},
+                {13,
                  {"Corner List",
                   {command(kShapes, 0xf000a, {number(3)}), command(kShapes, 0xf000f, {number(1), structure(6)}),
                    setInt(variable(3), 0x32, number(1))}}},
@@ -75,6 +85,10 @@ void testShapes(const std::filesystem::path &dir) {
     shown->shown = false;
     commands.drawShapes();
     CHECK(w.value(o, "Drawn") == 2);
+    CHECK(w.machine->call(o, "Watch") && w.value(o, "Seen") == 0);
+    commands.drawShapes();
+    commands.drawShapes();
+    CHECK(w.value(o, "Seen") == 2 && w.value(o, "Drawn") == 2);
 }
 
 void testMotions(const std::filesystem::path &dir) {

@@ -367,7 +367,7 @@ void ModelCommands::drawShapes() {
     _scene.eachShown([&](const Scene::Instance &i) { shown.insert(i.object); });
     std::erase_if(_drawings, [this](const auto &d) { return !_scene.object(d.first); });
     for (const uint32_t number : shown)
-        if (const auto it = _drawings.find(number); it != _drawings.end() && !it->second.corners.empty())
+        if (const auto it = _drawings.find(number); it != _drawings.end())
             if (Scene::Object *object = _scene.object(number))
                 draw(*object, it->second);
 }

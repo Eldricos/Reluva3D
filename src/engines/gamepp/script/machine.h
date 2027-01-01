@@ -35,7 +35,7 @@ enum ScriptEvent : int32_t {
     kEventPostCamera = 8,
     kEventMove = 9, ///< Once a frame, after the updates.
     kEventCollide = 10,
-    kEventFire = 11,
+    kEventFire = 11, ///< Once a frame, after the moves.
     kEventLoad = 26,
     kEventKeyAscii = 28,
 };
