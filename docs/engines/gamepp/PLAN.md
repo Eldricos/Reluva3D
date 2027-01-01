@@ -96,11 +96,12 @@ Each ends with something that runs, committed with its tests and pages.
    its score: landscape, units, orders, finding a path, turrets, combat,
    what can be seen, radar, the camera, speech and music. What isn't
    checked against the hosted game is in [UNCONFIRMED.md](UNCONFIRMED.md).
-8. **The game** (next): the other tutorials and both campaigns, the computer
-   player, saves, weather and effects, and
-   every item of the
-   [launcher checklist](../../launcher-integration.md#checklist).
-9. **Skirmish and multiplayer:** the 31 maps, up to 4 players over UDP
+8. **The game** (done): the other tutorials, played to their ends, both
+   campaigns' missions, the computer player, saves, weather and effects,
+   and the [launcher checklist](../../launcher-integration.md#checklist).
+   The campaigns' missions run and lead on to each other, but none has
+   been won by playing it: that's phase 10's.
+9. **Skirmish and multiplayer** (next): the 31 maps, up to 4 players over UDP
    between copies of Reluva. Each copy plays the same game in step, with
    the program's own check that they agree, so
    [maths](../../common/maths.md) and

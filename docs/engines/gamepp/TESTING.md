@@ -58,7 +58,7 @@ for it; skipped without either. The records are in
 
 ### What the automated checks don't cover
 
-How the game looks in the launcher, the viewer in a window and what it
+Missions: the tests run none. How the game looks in the launcher, the viewer in a window and what it
 plays, and the hosted program past its first
 seconds.
 
@@ -90,6 +90,14 @@ seconds.
 - An install added with *Add Game...* shows its cut scenes under *Missing
   Content*, until the second CD's are copied into it.
 
+- The second and third tutorials, in the same way. In the third, Dellis
+  goes into the house by Shift and a right-click on it; a right-click
+  alone fires at it. Dellis's death ends it with *Mission failure*.
+- In a mission: Esc's menu, its four screens of options, help,
+  objectives, and a game saved and loaded.
+- With a controller, with the window out of focus, and with the launcher's
+  own pause: nobody has tried these.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -101,3 +109,4 @@ seconds.
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | All 18 cut scenes decoded, the same pixels and samples as the game's `Smush.dll` run in an emulator gives, and all 30 pieces of music unpacked. Frames of three cut scenes and both new viewer pages looked at in pictures; nothing listened to |
 | 2026-12-31 | English 1.0, an import | Linux, under Xvfb, without a graphics card (Vulkan in software) | The menus in Reluva's own window, with a mouse and keyboard given by a program: a player made and chosen, single player and its lists, a skirmish's settings, the credits, the exit question; Campaign ends with the message. Eight screens compared with the hosted game's by measure, the others by eye ([systems/scene.md](systems/scene.md#sources-and-checks)). The saved player the same byte for byte. Not tried on a real graphics card, nor by a person |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The first tutorial in Reluva, from the menus through its orders and all its lessons to *Mission success* and the score, with the mouse and keys given by a program; seen in pictures. The menus' music plays, by its loudness; nothing listened to |
+| 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The second and third tutorials in Reluva to *Mission success*, and the third to *Mission failure*, with the mouse and keys given by a program. All 24 missions started and ran; the campaigns led from one to the next as far as the credits with each win called for, not earned. The options' screens, help, objectives, saving and loading from a mission's menu. Dust, the land and the Empire's briefing room beside the hosted game's, by eye. Not by a person, nothing listened to, no controller, no real graphics card |

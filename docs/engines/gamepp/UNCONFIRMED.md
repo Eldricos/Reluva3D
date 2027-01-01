@@ -14,6 +14,10 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/movement.md](systems/movement.md),
   [systems/units.md](systems/units.md)). The first tutorial has none, or
   doesn't show them enough; a later mission in the hosted game would.
+- **A unit can circle a building** that its next place to go lies in
+  ([systems/movement.md](systems/movement.md)). One walker did, round a
+  tower in the third tutorial. The code followed says so; whether the
+  original's does would show in its own third tutorial.
 - **What the scripts' operators do past the front end's.** They follow the
   program's code ([systems/scripts.md](systems/scripts.md)), but only
   those the menus use were seen to give what the hosted game shows. A
@@ -53,4 +57,5 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
-None yet.
+- **How a point light falls off** ([systems/scene.md](systems/scene.md#lights)):
+  by what the original gives Direct3D for its own.

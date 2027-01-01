@@ -10,7 +10,7 @@ its program calls Ronin's engine, which runs the game from its own scripts
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its menus run, its missions start but can't be played to their end |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials play to their end, its campaigns' missions start but none has been played through |
 
 ## Where it stands
 
@@ -22,9 +22,11 @@ Started, it runs the game's front end from the game's own scripts
 ([systems/scripts.md](systems/scripts.md)), as the original shows it
 ([systems/scene.md](systems/scene.md)): the main menu, making and choosing
 a player, the campaigns' and single missions' lists, a skirmish's
-settings, the credits. The first tutorial can be
-played from its briefing to its score; no other mission has been tried
-past its start. The opening movies aren't shown.
+settings, the credits. The three tutorials can be
+played from their briefings to their scores. Every mission of both
+campaigns starts, its units fight, and it saves and loads; each leads to
+the next when its win is called for, as far as the credits. None of them
+has been won by playing it. The opening movies aren't shown.
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
 they hold: models, animations, landscapes, fonts, texts, pictures, sounds
@@ -59,7 +61,8 @@ options and saved games, is in the save folder, for *Backup*. *Continue
 Game* lists the saved games ([systems/saved-games.md](systems/saved-games.md)),
 and *Game Controls* has every action of the game's
 ([systems/controls.md](systems/controls.md)), which has no screen for them
-itself. Manual pause is offered, and a frame cap from 40 to 60: with more
+itself. Game Settings has no tab for it: the game has screens of its own
+for its options, in a mission's menu. Manual pause is offered, and a frame cap from 40 to 60: with more
 pictures than steps the same mission came out the same, and with fewer some
 units' places differed. Pausing and a controller haven't been tried by
 hand.

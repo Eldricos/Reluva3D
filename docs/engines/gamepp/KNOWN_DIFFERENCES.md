@@ -5,7 +5,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **P selects the units against aircraft**, not F11, which is the
+  launcher's ([systems/controls.md](systems/controls.md)).
+- **Saved games are Reluva's own** ([systems/saved-games.md](systems/saved-games.md)):
+  neither game loads the other's. Players and options are in the game's
+  own files, which both read.
 
 ## Bugs fixed
 
@@ -13,15 +17,13 @@ None yet.
 
 ## Not yet as the original
 
-- **Only the first tutorial has been played to its end.** The menus run,
-  and a campaign, a tutorial, a single mission or a skirmish starts, but
-  what the others need hasn't been tried. What's to come, and in what
-  order, is in [PLAN.md](PLAN.md).
+- **Only the tutorials have been played to their ends.** What a campaign
+  mission needs late in it may still be missing: the log names any command
+  that isn't done. A skirmish starts, but hasn't been tried. What's to
+  come, and in what order, is in [PLAN.md](PLAN.md).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
 - **The opening movies aren't shown.**
-- **The options screen can't be reached.** The game itself opens it only
-  from within a mission.
 - **There's no game with other players.** *Multiplayer* finds no
   connection, as on a PC without a network.
 - **Chance falls otherwise.** The computer player's name in a skirmish is

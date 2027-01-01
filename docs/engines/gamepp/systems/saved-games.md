@@ -81,6 +81,9 @@ memory as it was, with the addresses in it, and can't be used.
   saved. The saved game was loaded in a second game and both were played
   on for 240 steps. What each would have saved then was the same, byte for
   byte.
+- The file of a player who has finished both campaigns
+  ([sfe.md](../formats/sfe.md)) was made in Reluva and read by the hosted
+  game, which then lists every mission.
 - In the first mission of the Empire a game was saved by the pause menu,
   and loaded by the same menu from within another mission.
 - Missions 7 and 21 were each loaded five times running, and played on for

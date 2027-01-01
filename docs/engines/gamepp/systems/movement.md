@@ -107,3 +107,11 @@ in [scripts.md](scripts.md).
 - Groups' places, turrets, and units that fly or are blocked by more than
   one other are only as read from the program.
 - **Automated tests:** `gamepp.unit.units`, over made-up ground.
+
+## Open questions
+
+- Whether a unit circles a building in the original too. In the third
+  tutorial a walker went round a tower for hundreds of frames: the next
+  place on its way lay inside it, and a new way is only looked for from
+  within 20 of that. The landscape's map of where units can go doesn't
+  have buildings in it, in the scripts either.
