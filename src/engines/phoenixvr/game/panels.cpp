@@ -172,6 +172,22 @@ std::vector<std::string> Panels::tipTexts() {
     return out;
 }
 
+std::vector<std::pair<std::string, int>> Panels::tipPlaces() {
+    const Panels panels;
+    std::vector<std::pair<std::string, int>> out;
+    const auto add = [&](const std::string &tip, int x) {
+        if (!tip.empty() && std::find(out.begin(), out.end(), std::pair{tip, x}) == out.end())
+            out.emplace_back(tip, x);
+    };
+    for (const std::vector<Button> &panel : panels._buttons)
+        for (const Button &b : panel)
+            add(b.tip, b.x);
+    for (const Button &b : panels._boxButtons)
+        add(b.tip, b.x);
+    add(panels._filter.tip, panels._filter.x);
+    return out;
+}
+
 Error Panels::load(const Folder &game, const Folder &level, ColourDepth colour,
                    const std::map<std::string, std::string> &tips) {
     _colour = colour;

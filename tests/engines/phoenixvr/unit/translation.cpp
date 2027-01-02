@@ -149,20 +149,43 @@ void testOverlong(const stdfs::path &tmp) {
     CHECK(over.size() == 2);
 }
 
-// A tip is one row of 8-pixel cells and 2 more: 79 letters fit the screen's 640, 80 don't.
+// A box's question, from the box's third line, a word of 20 letters to a line in its 263 from 50: OK and
+// Cancel are drawn over its sixth line and on, so four are seen of the seven it has room for.
+void testOverlongQuestion(const stdfs::path &tmp) {
+    writeGame(tmp / "game");
+    const std::unique_ptr<Archive> files = textFiles(Folder(tmp / "game"));
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> lines = adapter->text(*files);
+    const std::string word(20, 'q');
+    const std::string four = word + " " + word + " " + word + " " + word;
+    const TranslationKey key{"data/en/winmsgs.txt", "question 1", ""};
+    CHECK(adapter->overlong(*files, lines, applied({{key, four}})).empty());
+    const std::vector<TranslationOverflow> over = adapter->overlong(*files, lines, applied({{key, four + " q"}}));
+    CHECK(over.size() == 1);
+    if (over.size() == 1)
+        CHECK(over[0].detail == "5 lines, the box holds 4 above its buttons");
+}
+
+// A tip is one row of 8-pixel cells and 2 more, centred on the pointer: 80 letters are past the screen's
+// 640 wherever it is, and Back, over the loading menu's button at x 561, has 2 x 79 = 158: 19 letters fit,
+// 20 don't.
 void testOverlongTips(const stdfs::path &tmp) {
     writeGame(tmp / "game");
     const std::unique_ptr<Archive> files = textFiles(Folder(tmp / "game"));
     const auto adapter = translationAdapter();
     const std::vector<TranslatableText> lines = adapter->text(*files);
-    const std::vector<TranslationOverflow> over = adapter->overlong(
+    std::vector<TranslationOverflow> over = adapter->overlong(
         *files, lines,
-        applied({{{kTipsFile, "Options", ""}, std::string(79, 'o')}, {{kTipsFile, "Quit", ""}, std::string(80, 'q')}}));
+        applied({{{kTipsFile, "Back", ""}, std::string(19, 'b')}, {{kTipsFile, "Quit", ""}, std::string(80, 'q')}}));
     CHECK(over.size() == 1);
     if (over.size() == 1) {
         CHECK(over[0].key.key == "Quit");
         CHECK(over[0].detail == "642 pixels wide, past the screen's 640");
     }
+    over = adapter->overlong(*files, lines, applied({{{kTipsFile, "Back", ""}, std::string(20, 'b')}}));
+    CHECK(over.size() == 1);
+    if (over.size() == 1)
+        CHECK(over[0].detail == "162 pixels wide, centred on a button at x 561: past the screen's edge beyond 158");
 }
 
 void testTranslateFiles(const stdfs::path &tmp) {
@@ -284,6 +307,7 @@ const reluva::test::Suite kSuite("phoenixvr.unit.translation", {
                                                                    {"text", testText},
                                                                    {"fill", testFill},
                                                                    {"overlong", testOverlong},
+                                                                   {"overlong question", testOverlongQuestion},
                                                                    {"overlong tips", testOverlongTips},
                                                                    {"translate files", testTranslateFiles},
                                                                    {"font", testFont},

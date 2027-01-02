@@ -147,6 +147,9 @@ public:
     /** The tips' English, each once, as the program has them. */
     static std::vector<std::string> tipTexts();
 
+    /** Each tip's English with the x of the middle of a button or slider it's shown over, once a place. */
+    static std::vector<std::pair<std::string, int>> tipPlaces();
+
     /** The warp a panel is shown on, or "" for one shown over the warp. */
     static std::string_view warpOf(int panel);
 

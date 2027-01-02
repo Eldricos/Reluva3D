@@ -53,6 +53,13 @@ constexpr int kBoxLeft = 50;
 constexpr int kBoxTop = 40;
 constexpr int kLabelWidth = 400;
 constexpr int kLabelHeight = 60;
+// A box is drawn by its middle at the screen's, and its OK and Cancel over
+// it (0x42bc00), by their middles at y 267 (0x42b680), pictures 27 high: a
+// row from their top down is hidden by them, but for a cell's bottom row,
+// which is blank in the font.
+constexpr int kScreenWidth = 640;
+constexpr int kScreenHeight = 480;
+constexpr int kBoxButtonsTop = 267 - 13;
 
 enum class Kind { kNone, kItems, kQuestions, kMessages, kTips };
 
@@ -463,12 +470,26 @@ public:
             if (kind == Kind::kMessages && found->second.find('&') != std::string::npos)
                 out.push_back({line.key, "an & would end the message's text there: it is shown as +"});
             // A tip is one row, a cell a byte, centred on the pointer (0x413a6b):
-            // wider than the screen's 640 it's cut wherever the pointer is.
+            // wider than the screen's 640 it's cut wherever the pointer is, and
+            // with the pointer at the middle of a button near an edge, past twice
+            // the way to that edge. The English's own width is room too.
             if (kind == Kind::kTips) {
-                constexpr int kScreenWidth = 640;
-                if (const int width = int(written.size()) * font.cellWidth + 2; width > kScreenWidth)
+                const int width = int(written.size()) * font.cellWidth + 2;
+                const int english = int(line.english.size()) * font.cellWidth + 2;
+                if (width > kScreenWidth) {
                     out.push_back({line.key, std::to_string(width) + " pixels wide, past the screen's " +
                                                  std::to_string(kScreenWidth)});
+                    continue;
+                }
+                for (const auto &[tip, x] : Panels::tipPlaces()) {
+                    const int room = std::max(english, 2 * std::min(x, kScreenWidth - x));
+                    if (tip == line.key.key && width > room) {
+                        out.push_back({line.key, std::to_string(width) + " pixels wide, centred on a button at x " +
+                                                     std::to_string(x) + ": past the screen's edge beyond " +
+                                                     std::to_string(room)});
+                        break;
+                    }
+                }
                 continue;
             }
             int room = 0;
@@ -477,7 +498,8 @@ public:
                 room = frame.h / kCellHeight - kFrameTop / kCellHeight;
                 lines = linesTaken(font, written, frame.w, kFrameLeft, kFrameTop);
             } else if (kind == Kind::kQuestions && box.w > 0) {
-                room = box.h / kCellHeight - kBoxTop / kCellHeight;
+                const int buttonsTop = kBoxButtonsTop - (kScreenHeight / 2 - box.h / 2);
+                room = std::min(box.h, buttonsTop + 1) / kCellHeight - kBoxTop / kCellHeight;
                 lines = linesTaken(font, written, box.w, kBoxLeft, kBoxTop);
             } else if (kind == Kind::kItems) {
                 room = kLabelHeight / kCellHeight;
@@ -488,7 +510,8 @@ public:
                                              std::string(kind == Kind::kMessages    ? "the frame"
                                                          : kind == Kind::kQuestions ? "the box"
                                                                                     : "the label") +
-                                             " holds " + std::to_string(room)});
+                                             " holds " + std::to_string(room) +
+                                             (kind == Kind::kQuestions ? " above its buttons" : "")});
         }
         return out;
     }
