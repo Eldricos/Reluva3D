@@ -61,6 +61,8 @@ Error instruments(const std::map<std::string, std::string> &settings, const std:
     } else if (chosen == kGeneral) {
         out = generalMidi();
     }
+    if (const std::string *map = valueOf(settings, settings::kMidiMap); map && *map == kMt32)
+        out = fromMt32(std::move(out));
     return Error::success();
 }
 

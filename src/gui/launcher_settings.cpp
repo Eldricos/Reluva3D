@@ -508,8 +508,15 @@ std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback
             notPort.push_back(value);
     file.requirement = GameOption::Requirement{settings::kMidiSynth, fallback, std::move(notFile),
                                                "Needs MIDI Synthesizer: Instruments File."};
+    GameOption map{settings::kMidiMap,
+                   "Music Written For",
+                   "The synthesizer the game's music was written for. A Roland MT-32's has its own instruments "
+                   "at other numbers: this plays each on the General MIDI instrument most like it. Leave it "
+                   "at General MIDI for an MT-32 wired to a MIDI output, which plays them itself.",
+                   true,
+                   {{audio::midi_choice::kGeneral, "General MIDI"}, {audio::midi_choice::kMt32, "Roland MT-32"}}};
     if (ports.empty())
-        return {std::move(synth), std::move(file)};
+        return {std::move(synth), std::move(file), std::move(map)};
     GameOption output{settings::kMidiPort,
                       "MIDI Output",
                       "The output the music goes to. The game's own MIDI volume isn't applied: the device's "
@@ -520,7 +527,7 @@ std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback
         output.choices.emplace_back(port, port);
     output.requirement = GameOption::Requirement{settings::kMidiSynth, fallback, std::move(notPort),
                                                  "Needs MIDI Synthesizer: A MIDI Output of This Computer."};
-    return {std::move(synth), std::move(file), std::move(output)};
+    return {std::move(synth), std::move(file), std::move(output), std::move(map)};
 }
 
 bool launcher_parts::requirementOff(const GameOption::Requirement &requirement, const std::string *value) {

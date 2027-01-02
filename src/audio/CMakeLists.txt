@@ -23,6 +23,7 @@ add_library(reluva_audio STATIC
     general_midi.cpp
     ima4.cpp
     midi.cpp
+    mt32_map.cpp
     midi_file.cpp
     midi_player.cpp
     midi_port.cpp

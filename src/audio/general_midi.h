@@ -5,6 +5,7 @@
 
 #include "audio/dls.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -42,7 +43,21 @@ public:
      * patch() has none.
      */
     virtual std::shared_ptr<MidiPort> port() const { return nullptr; }
+    /**
+     * For music written for another synthesizer: the program each of its
+     * programs plays here, where a synthesizer is to change them; none
+     * for General MIDI's own.
+     */
+    virtual const std::array<uint8_t, 128> *programMap() const { return nullptr; }
 };
+
+/** By an MT-32 preset timbre's program (0-127), the General MIDI program most like it. */
+const std::array<uint8_t, 128> &mt32Programs();
+/**
+ * `instruments` played as by an MT-32: its melodic parts' program
+ * changes through mt32Programs() (docs/common/audio/mt32-map.md).
+ */
+std::shared_ptr<const MidiInstruments> fromMt32(std::shared_ptr<const MidiInstruments> instruments);
 
 /**
  * Reluva's own General MIDI set, every wave worked out here from partials

@@ -26,6 +26,9 @@ constexpr const char *kFile = "file";       ///< settings::kMidiInstruments, a S
 constexpr const char *kWindows = "windows"; ///< the player's Windows' own gm.dls
 constexpr const char *kPort = "port";       ///< settings::kMidiPort, an output of the player's computer (midi_port.h)
 
+/** settings::kMidiMap's value for music written for a Roland MT-32. */
+constexpr const char *kMt32 = "mt32";
+
 /**
  * The instruments `settings` choose, or `fallback`'s (one of the above)
  * where they choose none. A file that can't be read, or a port that won't

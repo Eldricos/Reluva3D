@@ -111,14 +111,40 @@ void testChoice() {
     CHECK(audio::host_midi::open("No Such Output 7", port) && !port);
 }
 
+// Music written for an MT-32: each melodic part's program change sent as
+// the General MIDI program the map gives, the rhythm part's and its notes
+// as they came, and the map there only when chosen.
+void testMt32Map() {
+    auto port = std::make_shared<FakePort>();
+    audio::GeneralMidiSynth synth(audio::fromMt32(audio::portInstruments(port)));
+    synth.send(0x30c1); // Str Sect 1 (program 49) on part 1's channel 2
+    synth.send(0x7fc2); // Jungle Tune (128)
+    synth.send(0x05c9); // the rhythm part
+    synth.send(0x7f2499);
+    std::vector<int16_t> out(2 * 64);
+    synth.read(out.data(), 64, 44100);
+    CHECK(port->sent == std::vector<uint32_t>({0x30c1, 0x60c2, 0x05c9, 0x7f2499}));
+    CHECK(audio::mt32Programs()[0] == 0 && audio::mt32Programs()[122] == 55); // Acou Piano 1, Orche Hit
+
+    std::shared_ptr<const audio::MidiInstruments> chosen;
+    CHECK(!audio::midi_choice::instruments({{settings::kMidiMap, choice::kMt32}}, choice::kGeneral, chosen));
+    CHECK(chosen && chosen->programMap() == &audio::mt32Programs() && !chosen->frequencyModulation());
+    CHECK(!audio::midi_choice::instruments({{settings::kMidiSynth, choice::kFm}, {settings::kMidiMap, choice::kMt32}},
+                                           choice::kGeneral, chosen));
+    CHECK(chosen && chosen->programMap() && chosen->frequencyModulation());
+    CHECK(!audio::midi_choice::instruments({{settings::kMidiMap, choice::kGeneral}}, choice::kGeneral, chosen));
+    CHECK(chosen && !chosen->programMap());
+}
+
 // The rows: the port offered only where there are outputs, and its row
 // needed only by its choice.
 void testRows() {
-    CHECK(launcher_parts::midiSettings(choice::kGeneral, false).size() == 2);
+    CHECK(launcher_parts::midiSettings(choice::kGeneral, false).size() == 3);
     const std::vector<GameOption> rows = launcher_parts::midiSettings(choice::kGeneral, false, {"Synth A", "Synth B"});
-    CHECK(rows.size() == 3);
-    if (rows.size() != 3)
+    CHECK(rows.size() == 4);
+    if (rows.size() != 4)
         return;
+    CHECK(rows[3].key == std::string(settings::kMidiMap) && rows[3].choices.size() == 2);
     CHECK(rows[0].choices.back().first == choice::kPort);
     CHECK(rows[2].key == std::string(settings::kMidiPort) && rows[2].choices.size() == 3);
     CHECK(rows[2].choices[0].first.empty() && rows[2].choices[2].first == "Synth B");
@@ -140,6 +166,7 @@ const test::Suite kSuite("common.unit.midi_port",
                              {"no clock", [](const std::filesystem::path &) { testNoClock(); }},
                              {"lengths", [](const std::filesystem::path &) { testLengths(); }},
                              {"choice", [](const std::filesystem::path &) { testChoice(); }},
+                             {"mt32 map", [](const std::filesystem::path &) { testMt32Map(); }},
                              {"rows", [](const std::filesystem::path &) { testRows(); }},
                          });
 

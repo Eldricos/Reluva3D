@@ -112,3 +112,5 @@ moves with the sound.
   OPL3 FM unless the player chooses otherwise).
 - **The DOS machine's MPU-401** ([mpu401.md](../pc/mpu401.md)), its
   UART's MIDI played in the machine's time.
+- **The MT-32 map** ([mt32-map.md](mt32-map.md)): MT-32 music's
+  timbres on these instruments.

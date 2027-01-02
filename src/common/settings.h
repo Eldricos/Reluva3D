@@ -356,6 +356,10 @@ constexpr const char *kMidiSynth = "midi_synth";
 // The output of the player's computer kMidiSynth's "port" sends to, by the
 // name its system gives it; unset, the first there is.
 constexpr const char *kMidiPort = "midi_port";
+// Which synthesizer a game's MIDI was written for (audio/midi_choice.h):
+// "mt32" maps a Roland MT-32's programs to General MIDI's; unset or
+// "general", played as sent.
+constexpr const char *kMidiMap = "midi_map";
 // The sound font (.sf2) or DLS file kMidiSynth's "file" plays on.
 constexpr const char *kMidiInstruments = "midi_instruments";
 // The renderer a game's own program draws with, or the 3D card it finds,

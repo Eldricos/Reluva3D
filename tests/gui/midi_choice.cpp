@@ -104,12 +104,12 @@ void testFmDevice() {
 // on Windows where it's there, and the file needed only by its choice.
 void testRows() {
     const std::vector<GameOption> fm = launcher_parts::midiSettings(choice::kFm, false);
-    CHECK(fm.size() == 2 && fm[0].key == std::string(settings::kMidiSynth) && fm[0].choices.size() == 3);
+    CHECK(fm.size() == 3 && fm[0].key == std::string(settings::kMidiSynth) && fm[0].choices.size() == 3);
     CHECK(!fm.empty() && fm[0].choices[0].first == choice::kFm);
     const std::vector<GameOption> general = launcher_parts::midiSettings(choice::kGeneral, true);
-    CHECK(general.size() == 2 && general[0].choices.size() == 4 && general[0].choices[0].first == choice::kGeneral);
-    CHECK(general.size() == 2 && general[0].choices.back().first == choice::kWindows);
-    if (general.size() == 2) {
+    CHECK(general.size() == 3 && general[0].choices.size() == 4 && general[0].choices[0].first == choice::kGeneral);
+    CHECK(general.size() == 3 && general[0].choices.back().first == choice::kWindows);
+    if (general.size() == 3) {
         const GameOption &file = general[1];
         CHECK(file.key == std::string(settings::kMidiInstruments) && file.text && file.fileTypes == "sf2;dls");
         CHECK(file.requirement && file.requirement->key == std::string(settings::kMidiSynth));

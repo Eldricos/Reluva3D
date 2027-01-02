@@ -137,6 +137,9 @@ void GeneralMidiSynth::add(Event event) {
 }
 
 void GeneralMidiSynth::send(uint32_t message, double ms) {
+    // The rhythm part (channel 10) has no programs to map.
+    if (const auto *map = _instruments->programMap(); map && (message & 0xf0) == 0xc0 && (message & 15) != 9)
+        message = (message & ~0xff00u) | uint32_t((*map)[message >> 8 & 0x7f]) << 8;
     // The instruments a note will need are made here, not as it's played.
     const int channel = int(message & 15);
     const uint32_t data = message >> 8 & 0x7f;
