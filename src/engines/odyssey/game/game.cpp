@@ -218,13 +218,13 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                     play.setPainter(&painter);
                     play.setTutorialPopups(kotor::GameOptions(s.ini).get("tutorial_popups") != 0);
                     play.setSubtitles(kotor::GameOptions(s.ini).get("subtitles") != 0);
-                    if (Error err =
-                            play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module, s.window.width,
-                                      s.window.height, kotor::controlKeys(s.ini),
-                                      {creation.character().portrait,
-                                       creation.character().classRow,
-                                       {creation.character().skills.begin(), creation.character().skills.end()}},
-                                      arriving)) {
+                    if (Error err = play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module,
+                                              s.window.width, s.window.height, kotor::controlKeys(s.ini),
+                                              {creation.character().portrait,
+                                               creation.character().classRow,
+                                               {creation.character().skills.begin(), creation.character().skills.end()},
+                                               creation.character().name},
+                                              arriving)) {
                         log::warning("%s can't be played: %s", module.c_str(), err.message.c_str());
                         s.resources.unloadModule();
                     } else {

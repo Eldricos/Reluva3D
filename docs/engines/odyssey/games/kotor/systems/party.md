@@ -85,10 +85,27 @@ time. You must accept the required party configuration." (42405), by
   `IsAvailableCreature`, `IsNPCPartyMember`, `AddPartyMember`,
   `RemovePartyMember`, `RemoveAvailableNPC`, `GetPartyMemberByIndex`,
   `IsObjectPartyMember` and `ShowPartySelectionGUI` are written; `GetPartyMemberByIndex(0)`
-  is the player, then the members as they joined *(guessed)*.
-  `SetPartyLeader` succeeds only for `NPC_PLAYER`, as only the player
-  can be played *(guessed)*. `DestroyObject` takes the object out at
-  once, the delay and fade not taken *(guessed)*.
+  is the leader, then the player and the members as they joined,
+  without the leader *(guessed)*. `SetPartyLeader` makes a member of
+  the party, or the player for `NPC_PLAYER`, the leader, and fails for
+  one not in it. A leader who leaves hands back to the player, and each
+  module starts with the player leading *(guessed)*. `GetFirstPC` stays
+  the player, as the Endar Spire's door starts Trask's line with it and
+  a recording of the game has him speak to the player.
+  `DestroyObject` takes the object out at once, the delay and fade not
+  taken *(guessed)*.
+- **Leading:** a click on a member's portrait, `BTN_CHAR2` or
+  `BTN_CHAR3`, makes them the leader, as the game's own tutorial line
+  says ("Left-click my portrait now to switch me to the party leader").
+  The one played and the camera go to them where they stand, and the
+  one played before follows from where they stood *(guessed: how the
+  program hands over isn't traced)*. What the one played opens, uses
+  or walks into is theirs: a door's and a placeable's scripts run with
+  them as the opener, and the triggers take them. On the Endar Spire
+  the bunk room's door opens only for Trask leading
+  ([doors.md](doors.md)), and his "Now that the door's open you better
+  take the lead again" ends with a reply whose script hands back
+  (`k_pend_traskdl32`, `SetPartyLeader(NPC_PLAYER)`).
 - The screen shows `tutorial.2da`'s row 41 over it as it opens, the
   first time ([tutorials.md](tutorials.md#who-asks-for-one)).
 - `ShowPartySelectionGUI` opens the screen over the area, which stands
@@ -129,7 +146,9 @@ time. You must accept the required party configuration." (42405), by
   tagged, for what a conversation would run before conversations are
   played.
 - Not yet: the member's model in `LBL_3D`, their hit points and the rest
-  of them kept from one module to the next, a member made leader, `ActionFollowLeader`, and
+  of them kept from one module to the next, a member leading into the
+  next module, a member leading wearing what they're given, the
+  message "<CUSTOM0> is now the Party Leader.", `ActionFollowLeader`, and
   `SetAreaUnescapable`.
 
 ## Sources and checks
@@ -159,7 +178,10 @@ time. You must accept the required party configuration." (42405), by
   its two windows, the lockdown's line, the door opened and the walk to
   `end_trig02`. Trask then joins, follows, and at Carth's call says his
   next two lines close up and upright, the bunk room behind him, as the
-  recording has it.
+  recording has it. Played on to the door instead: the door's line as
+  the player, a click on Trask's portrait, the door opening for him,
+  his line after, and the reply handing back, then the player played
+  again with Trask behind, as the recording shows.
 
 ## Open questions
 

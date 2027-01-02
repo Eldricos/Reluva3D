@@ -96,6 +96,7 @@ struct PlayerLook {
     int portrait = -1;       ///< portraits.2da's row; -1 for none drawn
     int classRow = 0;        ///< classes.2da's
     std::vector<int> skills; ///< The player's rank in each, by the scripts' SKILL_ number
+    std::string name;        ///< As given; a conversation's <FullName>
 };
 
 /** A module played: its area, the player, and the player's camera. */
@@ -182,7 +183,10 @@ public:
     const std::optional<Transition> &transition() const { return _transition; }
     /** The area's music, ambient loop and placed sounds. */
     const AreaSounds &sounds() const { return _sounds; }
-    /** Runs the player to the useable placeable tagged `tag` and uses it there, as a click on it does; false if none. */
+    /**
+     * Runs the one played to the useable placeable or the door tagged `tag`
+     * and uses or opens it there, as a click on it does; false if none.
+     */
     bool useTagged(const std::string &tag);
     /** The party's items, as the world keeps them. */
     const std::vector<std::string> &inventory() const;
@@ -235,6 +239,8 @@ private:
     void placePlayer();
     void startWorld(kotor::Resources &resources);
     void opened(int door);
+    /** Runs a locked door's OnFailToOpen, clicked on and run to. */
+    void failedToOpen(int door);
     bool stepOn(gfx::Vec3 &feet, float x, float y, float length) const;
     void takeParty();
     std::array<PartySlot, 9> partySlots(const std::array<int, 2> &forced) const;
@@ -254,6 +260,12 @@ private:
     void closeContainer(bool take);
     void showTutorials();
     void follow(float seconds);
+    /** The one played, whose model is _player[0]: the world's leader once takeLead() has caught up. */
+    ObjectId controlled() const;
+    /** Swaps the world's leader, if a member, into _player[0], and the one played before into their place. */
+    void takeLead();
+    /** Makes the member shown at a portrait, 2 or 3, the leader. */
+    void clickPortrait(int place);
     void removeDestroyed();
 
     std::unique_ptr<TextureCache> _textures;
@@ -364,6 +376,7 @@ private:
     std::string _partyExit; // the open screen's exit script
     std::unique_ptr<MainInterface> _interface;
     std::string _leaderPortrait;
+    ObjectId _controlled = kInvalidObject; // a member played, or none for the player
     std::optional<AreaMap> _map;
     std::optional<World::Kept> _carried;
     std::string _module;                                // in lower case

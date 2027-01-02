@@ -377,6 +377,11 @@ rest.
   `PLAYER` row's rate, turned at once, kept on the walkmesh by the face
   nearest their height, stopped by doors' and placeables' walkmeshes
   as a point ([moving.md](systems/moving.md#in-reluva)).
+- **Leading:** `GetPartyMemberByIndex`'s order with a member leading;
+  the one played before following from where they stood; the player
+  leading again in each module; a locked door's `OnFailToOpen` run
+  with the one played as its opener; `<FullName>` the player's
+  ([party.md](systems/party.md#in-reluva)).
 - **The party:** a member made a metre behind the player, or where the
   player stands if no one can stand there; members standing still in a
   conversation, one running stopping to stand; the leader

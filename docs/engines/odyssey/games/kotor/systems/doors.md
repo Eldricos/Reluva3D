@@ -110,8 +110,14 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
   `module: <module>, arriving at <tag>`. The module left is kept as
   `modulesave.2da` says ([modules.md](modules.md)), and the party and
   the globals go on ([party.md](party.md#in-reluva)).
+- A locked door run to runs its `OnFailToOpen` as the door, the one
+  played its opener *(guessed)*: what the program passes isn't traced.
+  On the Endar Spire, `k_pend_door01` unlocks and opens the bunk room's
+  door and starts Trask's line when he leads, and its own conversation,
+  `end_door01`, when not ([party.md](party.md#in-reluva)); so a
+  recording of the game has it.
 - Not yet: opening the second way, closing, locked doors' sound and
-  feedback, `OnClick` and `OnFailToOpen`, and `TransitionDestin`'s name
+  feedback, `OnClick`, and `TransitionDestin`'s name
   shown over a door to another module.
 
 ## Sources and checks

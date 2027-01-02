@@ -306,16 +306,18 @@ struct Routines {
     // GetExitingObject's too: a script is run for one crossing at a time,
     // in or out (World::moveTo).
     static void enteringObject(World &w, ScriptCall &c) { c.returnObject(w.context().entering); }
-    // The leader, the player, first, then the members as they joined
-    // (guessed: the program's order isn't traced).
+    // The leader first, then the player and the members as they joined,
+    // without the leader (guessed: the program's order isn't traced).
     static void partyMember(World &w, ScriptCall &c) {
         const int32_t i = c.intArgument(0);
-        if (i == 0)
-            c.returnObject(w._player);
-        else if (i > 0 && size_t(i) <= w._party.size())
-            c.returnObject(w._party[size_t(i) - 1].second);
-        else
-            c.returnObject(kInvalidObject);
+        const ObjectId leader = w.leader();
+        std::vector<ObjectId> order{leader};
+        if (leader != w._player)
+            order.push_back(w._player);
+        for (const auto &[npc, id] : w._party)
+            if (id != leader)
+                order.push_back(id);
+        c.returnObject(i >= 0 && size_t(i) < order.size() ? order[size_t(i)] : kInvalidObject);
     }
     static void addAvailableByTemplate(World &w, ScriptCall &c) {
         c.returnInt(w.makeAvailable(c.intArgument(0), c.stringArgument(1)));
@@ -344,8 +346,7 @@ struct Routines {
     }
     static void removePartyMember(World &w, ScriptCall &c) { c.returnInt(w.removePartyMember(c.intArgument(0))); }
     static void removeAvailable(World &w, ScriptCall &c) { c.returnInt(w.removeAvailable(c.intArgument(0))); }
-    // Only the player leads (guessed until a member can be played).
-    static void setPartyLeader(World &, ScriptCall &c) { c.returnInt(c.intArgument(0) == -1); }
+    static void setPartyLeader(World &w, ScriptCall &c) { c.returnInt(w.setLeader(c.intArgument(0))); }
     // Its number as a row of tutorial.2da (0x547020); one with none asks for nothing.
     static void showTutorialWindow(World &w, ScriptCall &c) {
         if (const int row = tutorialRowOf(c.intArgument(0)); row >= 0)

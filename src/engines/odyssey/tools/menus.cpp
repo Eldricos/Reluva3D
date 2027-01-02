@@ -451,7 +451,8 @@ int cmdMainMenu(int argc, char **argv) {
                                           odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)),
                                           {creation.character().portrait,
                                            creation.character().classRow,
-                                           {creation.character().skills.begin(), creation.character().skills.end()}},
+                                           {creation.character().skills.begin(), creation.character().skills.end()},
+                                           creation.character().name},
                                           arriving))
                     std::fprintf(stderr, "%s\n", err.message.c_str());
                 else

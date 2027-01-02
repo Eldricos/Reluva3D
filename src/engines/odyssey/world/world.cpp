@@ -75,7 +75,10 @@ void World::load(const ModuleObjects &objects) {
     _sent.clear();
     _player = kInvalidObject;
     // The members are objects of the module's; restore() makes them again.
+    // The player leads in the next (guessed: whether a member leading
+    // stays so isn't traced).
     _party.clear();
+    _leader = kInvalidObject;
     _partySelection.reset();
     _tutorials.clear();
     _doorChanges.clear();
@@ -321,6 +324,26 @@ void World::restoreModule(const ModuleState &state) {
 void World::setOpen(ObjectId door) {
     if (GameObject *o = find(door))
         o->open = true;
+}
+
+ObjectId World::leader() const {
+    for (const auto &[npc, id] : _party)
+        if (id == _leader && _leader != kInvalidObject)
+            return _leader;
+    return _player;
+}
+
+bool World::setLeader(int npc) {
+    if (npc == -1) {
+        _leader = kInvalidObject;
+        return true;
+    }
+    for (const auto &[n, id] : _party)
+        if (n == npc) {
+            _leader = id;
+            return true;
+        }
+    return false;
 }
 
 bool World::removePartyMember(int npc) {

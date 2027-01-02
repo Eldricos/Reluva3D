@@ -397,6 +397,13 @@ public:
     GameObject *find(ObjectId id);
     const std::vector<std::unique_ptr<GameObject>> &objects() const { return _objects; }
     ObjectId player() const { return _player; }
+    /** The one played: a member SetPartyLeader or a portrait's click made the leader, else the player. */
+    ObjectId leader() const;
+    /**
+     * Makes NPC `npc` the leader, or the player for -1 (NPC_PLAYER).
+     * @return False if `npc` isn't in the party.
+     */
+    bool setLeader(int npc);
     ObjectId module() const { return _module; }
     ObjectId area() const { return _area; }
     /** Seconds since start(). */
@@ -519,6 +526,7 @@ private:
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player
+    ObjectId _leader = kInvalidObject;                        // a member leading, or none for the player
     std::optional<PartySelection> _partySelection;
     std::vector<int> _tutorials;
     bool _tutorialsEnabled = true;

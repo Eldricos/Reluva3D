@@ -397,6 +397,9 @@ skills in the `_VAL` labels, isn't traced.
   show *(guessed)*. Then a click on a reply, its number's key, or Return
   on the highlighted one gives it; Up and Down move the highlight
   *(guessed)*.
+- A line's or a reply's `<FullName>` is the player's name as given, as
+  the Endar Spire's "[SWITCHING <FullName> BACK TO PARTY LEADER]" hands
+  back to them *(inferred)*; the other tokens aren't filled in.
 - A line ends of itself after its `Delay`. With none and no voice, it
   lasts 3 seconds and a twentieth of a second for each letter
   *(guessed)*. A line whose

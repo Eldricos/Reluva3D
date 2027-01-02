@@ -216,6 +216,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     // The player in nothing but the body's first variation, as the Endar
     // Spire starts them (guessed until equipment is worn: phase 10).
     _player[0] = {};
+    _controlled = kInvalidObject;
     _playerAppearance = -1;
     _facing = _yaw;
     // creaturespeed.2da's PLAYER row, the first (inferred: by its name; a
@@ -440,10 +441,18 @@ bool AreaPlay::memberTemplate(int npc, GFF &out) const {
            !out.read(bytes);
 }
 
+// <FullName> is the player's, as the Endar Spire's switch back to them
+// names them (inferred from the line).
 std::string AreaPlay::talkText(const GFFLocString &s) const {
+    std::string text;
     if (_talk && s.strRef < _talk->size())
-        return std::string(_talk->entry(s.strRef).text);
-    return s.substrings.empty() ? std::string() : s.substrings[0].text;
+        text = std::string(_talk->entry(s.strRef).text);
+    else if (!s.substrings.empty())
+        text = s.substrings[0].text;
+    for (size_t at = text.find("<FullName>"); at != std::string::npos;
+         at = text.find("<FullName>", at + _look.name.size()))
+        text.replace(at, 10, _look.name);
+    return text;
 }
 
 // Each NPC's portrait, name and level, from the template a script made
@@ -490,6 +499,7 @@ void AreaPlay::finishParty(bool chosen) {
             if (std::find(in.begin(), in.end(), npc) != in.end())
                 continue;
             _world->removePartyMember(npc);
+            takeLead();
             for (size_t i = 0; i < _followers.size(); ++i)
                 if (_followers[i].id == id) {
                     _followers.erase(_followers.begin() + std::ptrdiff_t(i));
@@ -509,7 +519,8 @@ void AreaPlay::finishParty(bool chosen) {
 
 void AreaPlay::spawnFollowers() {
     for (const auto &[npc, id] : _world->party()) {
-        if (std::any_of(_followers.begin(), _followers.end(), [&](const Follower &f) { return f.id == id; }))
+        if (id == controlled() ||
+            std::any_of(_followers.begin(), _followers.end(), [&](const Follower &f) { return f.id == id; }))
             continue;
         const GameObject *o = _world->find(id);
         GFF utc;
@@ -577,6 +588,52 @@ void AreaPlay::follow(float seconds) {
     }
 }
 
+ObjectId AreaPlay::controlled() const {
+    return _controlled != kInvalidObject ? _controlled : _world ? _world->player() : kInvalidObject;
+}
+
+// The one played before takes the member's place among the followers,
+// and follows from where they stood (guessed: how the program hands over
+// isn't traced).
+void AreaPlay::takeLead() {
+    if (!_world || _world->leader() == controlled())
+        return;
+    for (size_t i = 0; i < _followers.size(); ++i) {
+        Follower &f = _followers[i];
+        if (f.id != _world->leader())
+            continue;
+        const Follower was{controlled(), _feet, _facing, _rest, _run, _runDistance, _leaderPortrait};
+        _controlled = f.id == _world->player() ? kInvalidObject : f.id;
+        _feet = f.feet;
+        _facing = f.facing;
+        _rest = f.rest;
+        _run = f.run;
+        _runDistance = f.runDistance;
+        _leaderPortrait = f.portrait;
+        std::swap(_player[0], _player[1 + i]);
+        f = was;
+        _going = false;
+        _route.clear();
+        _door = -1;
+        _used = -1;
+        placePlayer();
+        return;
+    }
+}
+
+void AreaPlay::clickPortrait(int place) {
+    if (!_world || place < 2 || size_t(place - 1) > _followers.size())
+        return;
+    const ObjectId id = _followers[size_t(place - 2)].id;
+    if (id == _world->player()) {
+        _world->setLeader(-1);
+        return;
+    }
+    for (const auto &[npc, member] : _world->party())
+        if (member == id)
+            _world->setLeader(npc);
+}
+
 void AreaPlay::removeDestroyed() {
     if (!_world)
         return;
@@ -631,7 +688,18 @@ void AreaPlay::opened(int door) {
         return;
     const std::string script = o->info.script("OnOpen");
     if (!script.empty())
-        _world->runScript(script, o->info.id, _world->player());
+        _world->runScript(script, o->info.id, controlled());
+}
+
+// A locked door's OnFailToOpen, the one played its opener, as the Endar
+// Spire's bunk room opens only for Trask leading (k_pend_door01; inferred:
+// so a recording of the game has it).
+void AreaPlay::failedToOpen(int door) {
+    if (!_world || door < 0 || size_t(door) >= _doorIds.size())
+        return;
+    if (const GameObject *o = _world->find(_doorIds[size_t(door)]))
+        if (const std::string script = o->info.script("OnFailToOpen"); !script.empty())
+            _world->runScript(script, o->info.id, controlled());
 }
 
 int AreaPlay::openDoor(const std::string &tag) {
@@ -722,6 +790,8 @@ void AreaPlay::event(const Event &ev) {
             openMenu(MenuPage::kMessages);
         else if (clicked == "btn_jou")
             openMenu(MenuPage::kJournal);
+        else if (clicked == "btn_char2" || clicked == "btn_char3")
+            clickPortrait(clicked.back() - '0');
         return;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -750,14 +820,23 @@ void AreaPlay::update(float seconds) {
     // The player doesn't walk while spoken to, and one running stops to
     // stand (guessed: a recording of the game has the Endar Spire's Carth
     // call, which starts on the run, show them upright).
+    takeLead();
+    // Before a click, as the portraits it may fall on show only with
+    // someone in them.
+    if (_interface) {
+        std::vector<InterfaceMember> party{{_leaderPortrait}};
+        for (const Follower &f : _followers)
+            party.push_back({f.portrait});
+        _interface->setParty(std::move(party));
+    }
     if (!_dialog)
         walk(seconds);
     else if (_player[0].animation == _run && _run >= 0)
         rest(_player[0], _rest);
     if (_world) {
         // Facing as well, as a member joins behind the player (World::addPartyMember).
-        _world->moveTo(_world->player(), _feet);
-        _world->face(_world->player(), {maths::cos(_facing), maths::sin(_facing), 0});
+        _world->moveTo(controlled(), _feet);
+        _world->face(controlled(), {maths::cos(_facing), maths::sin(_facing), 0});
         _world->advance(seconds);
         takeParty();
         for (const int row : _world->takeTutorials())
@@ -920,6 +999,11 @@ bool AreaPlay::useTagged(const std::string &tag) {
             head(-1, int(i));
             return true;
         }
+    for (size_t i = 0; i < _area->doors().size(); ++i)
+        if (fs::toLower(_area->doors()[i].tag) == want) {
+            head(int(i), -1);
+            return true;
+        }
     return false;
 }
 
@@ -966,6 +1050,8 @@ void AreaPlay::walk(float seconds) {
             _facing = maths::atan2(at[1] - _feet[1], at[0] - _feet[0]);
         if (_door >= 0 && _area->openDoor(_door))
             opened(_door);
+        else if (_door >= 0)
+            failedToOpen(_door);
         if (_used >= 0)
             use(_used);
         _door = -1;
@@ -1031,10 +1117,6 @@ void AreaPlay::placePlayer() {
 void AreaPlay::drawOverlay(Surface &overlay) {
     // The interface goes while the party is chosen (guessed).
     if (_interface && !_partyScreen && !_container && !_menu && !_dialog) {
-        std::vector<InterfaceMember> party{{_leaderPortrait}};
-        for (const Follower &f : _followers)
-            party.push_back({f.portrait});
-        _interface->setParty(std::move(party));
         float facing = 0;
         const std::optional<std::array<float, 2>> at = leaderOnMap(facing);
         _interface->setMinimap("lbl_map" + _area->area(), at, facing);
@@ -1146,7 +1228,7 @@ void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
     const GameObject *other = _world->find(toward);
     if (!o || !other || who == toward || o->info.kind != ObjectKind::kCreature || _world->orientationLocked(who))
         return;
-    const bool player = who == _world->player();
+    const bool player = who == controlled();
     Area::Placed *p = cutPlaced(who);
     if (!p)
         return;
@@ -1427,7 +1509,7 @@ void AreaPlay::rest(Area::Placed &p, int animation) {
 // The participant's own model, the player's, a follower's or one of the
 // area's creatures'; nullptr for any other.
 Area::Placed *AreaPlay::cutPlaced(ObjectId id) {
-    if (_world && id == _world->player())
+    if (_world && id == controlled())
         return &_player[0];
     for (size_t i = 0; i < _followers.size(); ++i)
         if (_followers[i].id == id)
@@ -1939,17 +2021,29 @@ void AreaPlay::dress() {
         body = int(uti.root().getInt("BodyVariation", 1));
         texture = int(uti.root().getInt("TextureVar", 1));
     }
-    const bool running = _run >= 0 && _player[0].animation == _run;
-    const float time = _player[0].animationTime;
-    Area::Placed dressed = _area->creature(_playerAppearance, body, texture, _feet, _facing);
+    // The player's model, played or following.
+    Follower *f = nullptr;
+    for (size_t i = 0; _world && controlled() != _world->player() && i < _followers.size(); ++i)
+        if (_followers[i].id == _world->player())
+            f = &_followers[i];
+    if (_world && controlled() != _world->player() && !f)
+        return;
+    Area::Placed &p = f ? _player[1 + size_t(f - _followers.data())] : _player[0];
+    int &rest = f ? f->rest : _rest;
+    int &run = f ? f->run : _run;
+    const bool running = run >= 0 && p.animation == run;
+    const float time = p.animationTime;
+    Area::Placed dressed =
+        _area->creature(_playerAppearance, body, texture, f ? f->feet : _feet, f ? f->facing : _facing);
     if (!dressed.model)
         return;
-    _player[0] = std::move(dressed);
-    _rest = _player[0].model->findAnimation("pause1");
-    _run = _player[0].model->findAnimation("run");
-    _player[0].animation = running ? _run : _rest;
-    _player[0].animationTime = time;
-    placePlayer();
+    p = std::move(dressed);
+    rest = p.model->findAnimation("pause1");
+    run = p.model->findAnimation("run");
+    p.animation = running ? run : rest;
+    p.animationTime = time;
+    if (!f)
+        placePlayer();
 }
 
 std::optional<World::Kept> AreaPlay::kept() const {
@@ -1996,10 +2090,10 @@ void AreaPlay::use(int placeable) {
     if (!o)
         return;
     if (!o->info.hasInventory) {
-        _world->runScript(o->info.script("OnUsed"), o->info.id, _world->player());
+        _world->runScript(o->info.script("OnUsed"), o->info.id, controlled());
         return;
     }
-    _world->runScript(o->info.script("OnOpen"), o->info.id, _world->player());
+    _world->runScript(o->info.script("OnOpen"), o->info.id, controlled());
     // Opened before its screen shows (0x5871b0).
     _area->playPlaceable(placeable, "open");
     _containerPlaceable = placeable;
@@ -2059,7 +2153,7 @@ void AreaPlay::closeContainer(bool take) {
     if (take)
         _world->takeItems(_containerId);
     if (GameObject *o = _world->find(_containerId))
-        _world->runScript(o->info.script("OnClosed"), o->info.id, _world->player());
+        _world->runScript(o->info.script("OnClosed"), o->info.id, controlled());
     _containerId = kInvalidObject;
 }
 
