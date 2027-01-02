@@ -469,9 +469,23 @@ skills in the `_VAL` labels, isn't traced.
   runs its `ScriptDamaged`. One with none left, unless `SetMinOneHP`
   keeps it at one, dies: it drops what it was doing, lies in
   `ANIMATION_LOOPING_DEAD`'s pose, and runs its `ScriptDeath`
-  *(guessed)*. `GetCurrentHitPoints` and `GetMaxHitPoints` give the
-  template's. Played through, `end_room3`'s soldier falls, and Trask's
+  *(guessed)*. Played through, `end_room3`'s soldier falls, and Trask's
   lines follow, as the recording has them.
+- **Hit points.** A template's `HitPoints` and `CurrentHitPoints` leave
+  out Constitution: reading one, 0x5b0dc4 adds its modifier once a
+  level to the current, giving at least a point a level, and doesn't
+  read `MaxHitPoints` *(from the code)*. The most is taken as
+  `HitPoints` with the same added, and the modifier as the d20's,
+  (Con − 10) / 2 rounded down *(guessed)*. So Trask, 30 of 36 in his
+  template with Con 12 at level 3, is 33 of 33. The Sith's death script,
+  `k_pend_room3_01`, has him speak of medpacs once the fight is over
+  only if he or the player is hurt; unhurt, he says nothing, and the
+  fight's door, `end_door05`, is unlocked, as the recording has it.
+  `GetCurrentHitPoints` and `GetMaxHitPoints` give them. The player's
+  are 0 until combat's rules give them.
+- The render tool's `kill:<tag>` kills each living creature of that tag
+  as if hurt by all its hit points, to play on past a fight before
+  combat is played.
 - Not yet, for combat ([PLAN.md](../PLAN.md)): the attacker's animation,
   its shots and their sounds, the dying animation before the pose, and
   the fight after: the Sith walk up rather than fight.

@@ -1176,7 +1176,7 @@ void testCutsceneAttack() {
         out = GFF("UTC ");
         out.root().addString("Tag", resref);
         out.root().addShort("CurrentHitPoints", 1);
-        out.root().addShort("MaxHitPoints", 1);
+        out.root().addShort("HitPoints", 1);
         out.root().addResRef("ScriptDeath", "dies");
         return true;
     }));
@@ -1195,6 +1195,18 @@ void testCutsceneAttack() {
     CHECK(o->dead && o->info.hitPoints == -39 && o->numbers.count(0) && o->numbers.at(0) == -39);
     const std::vector<World::AnimationPlay> played = world.takeAnimations();
     CHECK(played.size() == 1 && played[0].object == o->info.id && played[0].number == 26 && played[0].seconds < 0);
+
+    // Trask's template: 30 of 36, with Con 12 at level 3, is 33 of 33.
+    GFF trask("UTC ");
+    trask.root().addShort("HitPoints", 30);
+    trask.root().addShort("CurrentHitPoints", 30);
+    trask.root().addShort("MaxHitPoints", 36);
+    trask.root().addByte("Con", 12);
+    GFFStruct &soldierClass = trask.root().addList("ClassList").emplace_back(2);
+    soldierClass.addInt("Class", 0);
+    soldierClass.addShort("ClassLevel", 3);
+    const WorldObject made = creatureOf(trask, "end_trask");
+    CHECK(made.hitPoints == 33 && made.maxHitPoints == 33);
 }
 
 // The program's names for the scripts' and cut-scenes' numbers, and a creature whose

@@ -398,6 +398,8 @@ public:
 
     GameObject *find(ObjectId id);
     const std::vector<std::unique_ptr<GameObject>> &objects() const { return _objects; }
+    /** Takes `damage` from a creature, which dies at none left; none or less does nothing. */
+    void damage(ObjectId creature, int damage);
     ObjectId player() const { return _player; }
     /** The one played: a member SetPartyLeader or a portrait's click made the leader, else the player. */
     ObjectId leader() const;
@@ -463,8 +465,6 @@ private:
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runAttack(const std::string &name, GameObject &o, const QueuedAction &a);
-    /** Takes `damage` from a creature, which dies at none left. */
-    void damage(ObjectId creature, int damage);
     bool runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a);
     bool condition(const std::string &resref, ObjectId self);
     void enterLine(size_t entry);

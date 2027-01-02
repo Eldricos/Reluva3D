@@ -383,7 +383,7 @@ int cmdMainMenu(int argc, char **argv) {
             stderr,
             "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
             "[move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | options | "
-            "run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
+            "run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | kill:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
         return 2;
     }
     const std::filesystem::path root = argv[2];
@@ -581,6 +581,8 @@ int cmdMainMenu(int argc, char **argv) {
             going = odyssey::AreaPlay::Transition{where.substr(0, at),
                                                   at == std::string::npos ? std::string() : where.substr(at + 1)};
             changeModule();
+        } else if (step.rfind("kill:", 0) == 0) {
+            std::printf("kill: %s, %d creatures\n", step.c_str() + 5, play.kill(step.substr(5)));
         } else if (step.rfind("open:", 0) == 0) {
             std::printf("open: %s, %d doors\n", step.c_str() + 5, play.openDoor(step.substr(5)));
         } else if (step.rfind("ms:", 0) == 0) {
@@ -752,7 +754,7 @@ const Commands kCommands(
     {
         {"mainmenu",
          "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | "
-         "options | run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...",
+         "options | run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | kill:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
          "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
          "New Game clicked opens character creation, and its character is printed once made; "

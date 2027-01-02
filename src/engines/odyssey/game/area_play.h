@@ -154,6 +154,12 @@ public:
      * @return How many it opened.
      */
     int openDoor(const std::string &tag);
+    /**
+     * Kills each living creature tagged `tag`, as if hurt by all its hit
+     * points: the render tool's, past fights before combat is played.
+     * @return How many it killed.
+     */
+    int kill(const std::string &tag);
     /** Runs the player to (x, y) on the floor, as a click there would; false if there's no floor there. */
     bool walkTo(float x, float y);
     /** The places the player's run still has to pass, its end last; empty when not running. */

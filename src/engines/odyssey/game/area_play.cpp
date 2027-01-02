@@ -713,6 +713,18 @@ int AreaPlay::openDoor(const std::string &tag) {
     return opened;
 }
 
+int AreaPlay::kill(const std::string &tag) {
+    std::vector<ObjectId> tagged;
+    for (const auto &o : _world->objects())
+        if (o->info.kind == ObjectKind::kCreature && !o->destroyed && !o->dead &&
+            fs::toLower(o->info.tag) == fs::toLower(tag))
+            tagged.push_back(o->info.id);
+    for (const ObjectId id : tagged)
+        if (const GameObject *o = _world->find(id))
+            _world->damage(id, std::max(1, o->info.hitPoints));
+    return int(tagged.size());
+}
+
 void AreaPlay::close() {
     _interface.reset();
     _partyScreen.reset();

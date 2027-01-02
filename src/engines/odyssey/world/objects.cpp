@@ -7,6 +7,8 @@
 
 #include "common/text.h"
 
+#include <algorithm>
+
 namespace reluva::odyssey {
 
 namespace {
@@ -38,6 +40,23 @@ void takeScripts(const GFFStruct &from, WorldObject &out) {
     }
 }
 
+// A template's HitPoints and CurrentHitPoints leave out Constitution:
+// 0x5b0dc4 adds its modifier for each level to the current, at least a
+// point a level, and its MaxHitPoints isn't read. The maximum is taken
+// as HitPoints with the same added (guessed), so Trask, 30 and 36 in his
+// template with Con 12 at level 3, is 33 of 33, unhurt, and the Endar
+// Spire's second fight ends without his word on medpacs, as a recording
+// of the game has it. The modifier is the d20's, (Con - 10) / 2 rounded
+// down (guessed: 0x5b0edf reads it ready made).
+void addConstitution(WorldObject &o) {
+    int levels = 0;
+    for (const auto &c : o.classes)
+        levels += c.second;
+    const int modifier = (o.constitution - 10 - (o.constitution < 10 ? 1 : 0)) / 2;
+    o.maxHitPoints += modifier * levels;
+    o.hitPoints = std::max(levels, o.hitPoints + modifier * levels);
+}
+
 // The fields a GIT's entry may hold over its blueprint's.
 void takeOver(const GFFStruct &from, WorldObject &out) {
     if (from.find("Tag"))
@@ -58,8 +77,10 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.appearance = int(from.getInt("Appearance_Type"));
     if (from.find("CurrentHitPoints"))
         out.hitPoints = int(from.getInt("CurrentHitPoints"));
-    if (from.find("MaxHitPoints"))
-        out.maxHitPoints = int(from.getInt("MaxHitPoints"));
+    if (from.find("HitPoints"))
+        out.maxHitPoints = int(from.getInt("HitPoints"));
+    if (from.find("Con"))
+        out.constitution = int(from.getInt("Con"));
     if (from.find("WalkRate"))
         out.walkRate = int(from.getInt("WalkRate"));
     if (from.find("Gender"))
@@ -224,6 +245,8 @@ void ModuleObjects::placeList(const GFFStruct &git, const char *list, ObjectKind
         }
         takeOver(blueprint.root(), o);
         takeOver(entry, o);
+        if (kind == ObjectKind::kCreature)
+            addConstitution(o);
         // Doors and placeables are placed by X, Y, Z and Bearing; the
         // rest by XPosition to ZPosition and X to ZOrientation, as the
         // program reads them (0x509f91, 0x5049fb).
@@ -247,6 +270,7 @@ WorldObject creatureOf(const GFF &blueprint, const std::string &resref) {
     o.kind = ObjectKind::kCreature;
     o.blueprint = resref;
     takeOver(blueprint.root(), o);
+    addConstitution(o);
     return o;
 }
 
