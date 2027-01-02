@@ -382,6 +382,63 @@ static void testOverlong() {
     CHECK(overlong("setup.txt", "line 1", std::string(300, 'E')) == "fits");
 }
 
+// Labels whose room is what's around them (T70), in the test font, 8 rows
+// a line: a title across the screen under a picture (5), and over one
+// (6); a label of no bottom over another's (7), and over an alternative
+// to it, both hidden at first (8).
+static Bytes placedResi() {
+    Bytes b = {'R', 'E', 'S', 'I', 4, 3};
+    for (uint32_t id = 0; id < 3; ++id) {
+        put32(b, id);
+        putResiText(b, "font:Afont");
+        put32(b, 1);
+        put32(b, 0);
+    }
+    const auto dialog = [&](int id) {
+        for (int i = 0; i < 9; ++i)
+            put32(b, i == 0 ? id : 0);
+        putResiText(b, "");
+        b.push_back(2);
+    };
+    dialog(5);
+    putControl(b, 0, 9999, 200, 0, 0, 0, 0, 0, 0, "font:Ibar", "");
+    putControl(b, 1, 9999, 0, 20, -1, 28, 1, 0, 0, "E", "");
+    dialog(6);
+    putControl(b, 1, 9999, 0, 20, -1, 28, 1, 0, 0, "E", "");
+    putControl(b, 0, 9999, 200, 40, 0, 0, 0, 0, 0, "font:Ibar", "");
+    dialog(7);
+    putControl(b, 1, 1, 0, 0, 20, 0, 1, 0, 0, "EE", "");
+    putControl(b, 1, 2, 0, 9, 20, 17, 1, 0, 1, "E", "");
+    dialog(8);
+    putControl(b, 1, 1, 0, 0, 20, 0, 1, 0, 1, "EE", "");
+    putControl(b, 1, 2, 0, 9, 20, 17, 1, 0, 1, "E", "");
+    return b;
+}
+
+static void testOverlongPlaced() {
+    const auto adapter = translationAdapter();
+    const Files files({{"font.a", pack(drive({{"Afont", fontAnimation()}}))},
+                       {"font.res", pack(drive({{"Ibar", image100()}, {"Icolours", image200()}}))},
+                       {"dialoginfo.res", placedResi()}});
+    const std::vector<TranslatableText> text = adapter->text(files);
+    const auto overlong = [&](const std::string &key, const std::string &written) {
+        std::map<TranslationKey, std::string> applied;
+        applied[{"dialoginfo.res", key, ""}] = written;
+        const std::vector<TranslationOverflow> found = adapter->overlong(files, text, applied);
+        return found.size() == 1 && found[0].key.key == key ? found[0].detail
+               : found.empty()                              ? std::string("fits")
+                                                            : std::string("other");
+    };
+    // The plate is the picture's 3 pixels, held as wide as the English's 6.
+    CHECK(overlong("dialog 5 / control 1", "E") == "fits");
+    CHECK(overlong("dialog 5 / control 1", "EE") == "12 pixels wide, the plate it's drawn on holds 6");
+    CHECK(overlong("dialog 6 / control 0", "EEEEEEEEEE") == "fits");
+    // A line over the label under it; none under an alternative.
+    CHECK(overlong("dialog 7 / control 0", "EEE") == "fits");
+    CHECK(overlong("dialog 7 / control 0", "EE EE") == "2 lines, the room above the label below holds 1");
+    CHECK(overlong("dialog 8 / control 0", "EE EE EE") == "fits");
+}
+
 // The dialogs Reluva's own lines are put in, their controls at their
 // places, each box in the test font: the picker's seats, two lines of
 // 200 pixels (17); Host Game's title, its label of a line 120 wide and
@@ -670,6 +727,7 @@ static const reluva::test::Suite
             {"font letters", [](const std::filesystem::path &) { testFontLetters(); }},
             {"too long", [](const std::filesystem::path &) { testOverlong(); }},
             {"too wide to scroll", [](const std::filesystem::path &) { testOverlongScrolling(); }},
+            {"too long for what's around", [](const std::filesystem::path &) { testOverlongPlaced(); }},
             {"own lines too long", [](const std::filesystem::path &) { testOverlongOwn(); }},
             {"translate files", [](const std::filesystem::path &tmp) { testTranslateFiles(tmp); }},
             {"butler's lines", [](const std::filesystem::path &) { testButlerLines(); }}});

@@ -619,16 +619,63 @@ private:
         int lines = 0;
         measure(english, englishWidth, englishLines);
         measure(written, width, lines);
-        const int room = box.w > 0 ? box.w : roomRightOf(view, *dialog, control, box, font->lineHeight() * lines);
+        const int plate = plateUnder(view, *dialog, control, box);
+        const int room = plate > 0   ? plate
+                         : box.w > 0 ? box.w
+                                     : roomRightOf(view, *dialog, control, box, font->lineHeight() * lines);
         const int roomWidth = std::max(room, englishWidth);
         if (room > 0 && width > roomWidth)
-            return std::to_string(width) + " pixels wide, the box holds " + std::to_string(roomWidth);
+            return std::to_string(width) + " pixels wide, the " + (plate > 0 ? "plate it's drawn on" : "box") +
+                   " holds " + std::to_string(roomWidth);
         const bool scrolls = std::any_of(dialog->controls.begin(), dialog->controls.end(),
                                          [](const ResiControl &k) { return k.type == ResiControl::kScrollKnob; });
-        const int roomLines = std::max(box.h / std::max(1, font->lineHeight()), englishLines);
-        if (control.type == ResiControl::kText && box.h > 0 && !scrolls && lines > roomLines)
-            return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
+        if (control.type != ResiControl::kText || scrolls)
+            return std::nullopt;
+        const int height = box.h > 0 ? box.h : roomBelow(view, *dialog, control, box);
+        const int roomLines = std::max(height / std::max(1, font->lineHeight()), englishLines);
+        if (height > 0 && lines > roomLines)
+            return std::to_string(lines) + " lines, the " + (box.h > 0 ? "box" : "room above the label below") +
+                   " holds " + std::to_string(roomLines);
         return std::nullopt;
+    }
+
+    // A title across the screen under a picture is drawn centred on the
+    // plate the background has under it, as wide as the picture: the
+    // menus' titles under the logo, 201 pixels from 219, where dialogs 9
+    // and 11 give their own titles boxes (seen in T70's shot of dialog
+    // 10). 0 for none.
+    static int plateUnder(const DialogView &view, const ResiDialog &dialog, const ResiControl &label,
+                          const UiRect &at) {
+        if (label.type != ResiControl::kText || label.left != 0 || label.right != -1 || label.centreX == 0)
+            return 0;
+        int bottom = -1;
+        int width = 0;
+        for (const ResiControl &other : dialog.controls) {
+            const UiRect r = other.type == ResiControl::kImage ? view.rectOf(other) : UiRect{};
+            if (r.w > 0 && r.h > 0 && r.y + r.h <= at.y && r.y + r.h > bottom) {
+                bottom = r.y + r.h;
+                width = r.w;
+            }
+        }
+        return width;
+    }
+
+    // A label with no bottom is drawn whole, row under row: the picker's
+    // names, two rows, run into the seats' labels under them (seen in
+    // T70's shots). Its room ends at the first label below it across its
+    // columns shown with it (two hidden at first are each other's
+    // alternatives), 0 for none. A row that reaches a button's picture
+    // is left: in the shots the rows' ink ends above the pictures' own.
+    static int roomBelow(const DialogView &view, const ResiDialog &dialog, const ResiControl &label, const UiRect &at) {
+        int bottom = 0;
+        for (const ResiControl &other : dialog.controls) {
+            if (&other == &label || other.type != ResiControl::kText || (other.group != 0 && label.group != 0))
+                continue;
+            const UiRect r = view.rectOf(other);
+            if (r.y > at.y && r.x < at.x + at.w && r.x + std::max(r.w, 1) > at.x && (bottom == 0 || r.y < bottom))
+                bottom = r.y;
+        }
+        return bottom > 0 ? bottom - at.y : 0;
     }
 
     // A line of Reluva's own too long for a box it's drawn in, with what
