@@ -94,9 +94,10 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
     _files = &files;
     _replayed.clear();
     _positions.clear();
-    _shot = {};
+    _director.reset();
+    _fade = {};
     _teamValues.clear();
-    _director = 0;
+    _directorRoom = 0;
     _process = 0;
     _cycles = 0;
     _time = 0;
@@ -131,6 +132,9 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
         if (g.name.rfind("moons_team_", 0) == 0 || g.name.rfind("strength_team_", 0) == 0 ||
             g.name.rfind("tried_warp_team_", 0) == 0 || g.name == "band_selected")
             _mission->set(_mission->variable(g.name), 0);
+    // So are the director's two ([0x7cf790], [0x7cf7b4]) until it sets them, at the end of a pass it's there.
+    _mission->set(_mission->variable("isCineractiveDone"), 0);
+    _mission->set(_mission->variable("isCineractiveCancel"), 0);
     return _mission->start();
 }
 
@@ -178,6 +182,18 @@ void Game::cycle(float dt) {
         for (const auto &[id, f] : flights)
             _trace(traceFlightLine(f));
     }
+    if (_trace) {
+        TracedCamera c;
+        const CameraFrame f = camera();
+        c.director = _director != nullptr;
+        c.progress = _director ? _director->track(0).progress : 0;
+        c.done = _director && _director->done();
+        c.at = f.at;
+        c.forward = f.forward;
+        c.up = f.up;
+        c.fov = _fovY;
+        _trace(traceCameraLine(c));
+    }
     // The interface takes what was given (the window's messages, the
     // mouse's state and buffer) and acts on it before the mission's pass,
     // which comes before the world's (0x474af5, 0x474b47); the game time
@@ -222,72 +238,44 @@ void Game::cycle(float dt) {
             if (t.result.killed)
                 _trace(traceDiedLine(h.target));
         }
-    // The cineractive director runs after the pass (0x474b69): its shot
-    // moves on by its speed a game second, a whole for each of its path's
-    // legs, and is done once all of them are behind it, in that cycle, as
-    // the hosted program's trace has it (isCineractiveDone set the cycle
-    // the sum of the shot's cycles' times its speed reaches the path's
-    // points less one: 1 for STL12's shots of two points, 4, 6 and 7 for
-    // those of 5, 7 and 8). Nothing skips a shot.
-    if (_shot.active) {
-        const float legs = shotLegs();
-        _shot.progress = std::min(legs, _shot.progress + _shot.speed * dt);
-        if (_shot.progress >= legs)
-            _shot.done = true;
+    // The cineractive director runs after the pass (0x474b69): its tracks
+    // moved on and the camera made (0x620460), isCineractiveDone set by
+    // whether all its tracks are done and isCineractiveCancel by a skip
+    // (Escape and 2 seconds of the director's clock), which nothing here
+    // asks; then, done, the script it holds is let on (0x6207df, 0x61f1b0).
+    if (_director) {
+        _director->step(dt, cameraObjects());
+        const bool done = _director->done();
+        if (_mission) {
+            _mission->set(_mission->variable("isCineractiveDone"), done ? 1 : 0);
+            _mission->set(_mission->variable("isCineractiveCancel"), 0);
+        }
+        if (const uint32_t script = done ? _director->release() : 0; script && _mission)
+            _mission->resume(script);
     }
-    // Done (or cancelled, which nothing asks yet), the camera's script is let go on (0x6207df, 0x61f1b0).
-    if (_shot.done && _cameraScript.taken) {
-        if (_mission && _cameraScript.script)
-            _mission->resume(_cameraScript.script);
-        _cameraScript.taken = false;
-    }
-    if (_mission) {
-        _mission->set(_mission->variable("isCineractiveCancel"), 0);
-        _mission->set(_mission->variable("isCineractiveDone"), _shot.done ? 1 : 0);
-    }
+    // The fade moves on as a frame is drawn; here, one a cycle.
+    if (const uint32_t script = _fade.step(dt); script && _mission)
+        _mission->resume(script);
     ++_cycles;
     _time += dt;
 }
 
-std::array<float, 3> pointAlong(const SolPath &path, float progress) {
-    if (path.points.empty())
-        return {0, 0, 0};
-    std::vector<float> lengths;
-    float total = 0;
-    for (size_t i = 1; i < path.points.size(); ++i) {
-        const std::array<float, 3> &a = path.points[i - 1];
-        const std::array<float, 3> &b = path.points[i];
-        const float dx = b[0] - a[0];
-        const float dy = b[1] - a[1];
-        const float dz = b[2] - a[2];
-        lengths.push_back(std::sqrt(dx * dx + dy * dy + dz * dz));
-        total += lengths.back();
-    }
-    float left = std::clamp(progress, 0.0f, 1.0f) * total;
-    for (size_t i = 0; i < lengths.size(); ++i) {
-        if (left <= lengths[i] && lengths[i] > 0) {
-            const float t = left / lengths[i];
-            const std::array<float, 3> &a = path.points[i];
-            const std::array<float, 3> &b = path.points[i + 1];
-            return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
-        }
-        left -= lengths[i];
-    }
-    return path.points.back();
+CameraObject Game::cameraObjects() const {
+    return [this](int32_t id, Vec3 &at, Vec3 &forward) {
+        const GameObject *o = _world.find(id);
+        if (!o || o->gone)
+            return false;
+        at = o->position();
+        forward = {o->transform[6], o->transform[7], o->transform[8]};
+        return true;
+    };
 }
 
-float Game::shotLegs() const {
-    const size_t points = _shot.path < _map.paths.size() ? _map.paths[_shot.path].points.size() : 0;
-    return points > 2 ? float(points - 1) : 1.0f;
-}
-
-bool Game::shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const {
-    const GameObject *o = _world.find(_shot.target);
-    if (!_shot.active || _shot.path >= _map.paths.size() || !o)
-        return false;
-    eye = pointAlong(_map.paths[_shot.path], _shot.progress / shotLegs());
-    target = o->position();
-    return true;
+CameraFrame Game::camera() const {
+    if (_director)
+        return _director->camera();
+    const CrosshairView v = crosshairView();
+    return lookAlong(v.eye, cameraForward(v.camera));
 }
 
 int Game::pathNamed(const std::string &name) const {
@@ -1141,45 +1129,86 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         // Whether a speech is not playing (0x409f20): none ever is, as there's no sound yet.
         call.result = 1;
         return true;
-    case 0x4f4: {
-        // (camera, path, speed, target): a shot along a path, looking at an
-        // object that is made (0x6218d0): 1; 0 when there's no such object,
-        // and no shot. A path not found with the object there gives the
-        // object's address in the program, which isn't reproduced: 0.
-        const int path = pathNamed(host.text(call.args[1]));
-        const GameObject *t = _world.find(id(3));
-        if (path < 0 || !t) {
-            call.result = 0;
-            return true;
+    case 0x4dc:
+        // (script, hold): a cinematic starts (0x40e820): the director made
+        // if there's none (0x620630), holding the script when asked; the
+        // teams' flags, the crafts' stop and the interface's hiding it
+        // does too aren't made here.
+        if (!_director) {
+            _director = std::make_unique<Cineractive>(call.args[1] ? call.args[0] : 0);
+            if (_director->script())
+                host.suspend(_director->script());
         }
-        // The camera is the script's (0x61f230): it waits until the shot
-        // is done (0x61f130 suspends it, 0x41ae00), unless the camera was
-        // its already; another script's taking it lets the last one's go
-        // without letting it on.
-        if (_cameraScript.script != call.args[0]) {
-            _cameraScript.taken = false;
-            _cameraScript.script = call.args[0];
+        call.result = 0;
+        return true;
+    case 0x4f4:
+    case 0x504: {
+        // (script, path, speed, target): a shot along a path, looking at
+        // an object (0x40a1c0, 0x6218d0); (script, eye, target): one from
+        // an object at another (0x40a0f0, 0x621510). The camera is the
+        // script's first (0x61f230): it waits until the shot is done
+        // (0x61f130 suspends it), unless it had the camera; another
+        // script's taking it lets the last one's go without letting it
+        // on. Either starts isCineractiveDone at 0; a path or object not
+        // there leaves the last shot as it was. 1 for a shot; 0 for none,
+        // where the program gives what it last looked up.
+        if (!_director)
+            return false;
+        if (_director->take(call.args[0]))
+            host.suspend(call.args[0]);
+        if (_mission)
+            _mission->set(_mission->variable("isCineractiveDone"), 0);
+        const CameraObject objects = cameraObjects();
+        Vec3 at;
+        Vec3 forward;
+        call.result = 0;
+        if (call.offset == 0x4f4) {
+            const int path = pathNamed(host.text(call.args[1]));
+            if (path < 0 || !objects(id(3), at, forward))
+                return true;
+            const SolPath &p = _map.paths[size_t(path)];
+            _director->shotAlong(p, p.field0, asFloat(call.args[2]), id(3), objects);
+        } else {
+            if (!objects(id(1), at, forward) || !objects(id(2), at, forward))
+                return true;
+            _director->shotBetween(id(1), id(2), objects);
         }
-        if (!_cameraScript.taken) {
-            if (_cameraScript.script)
-                host.suspend(_cameraScript.script);
-            _cameraScript.taken = true;
-        }
-        _shot = {};
-        _shot.active = true;
-        _shot.path = size_t(path);
-        _shot.speed = asFloat(call.args[2]);
-        _shot.target = t->id;
         call.result = 1;
         return true;
     }
-    case 0x524:
-        // (flag): whether the shot ends at its path's end (0x40a270,
-        // 0x621d00); the director's object given back, here a room standing for it.
-        _shot.ends = uint8_t(call.args[0]) != 0;
+    case 0x4e4:
+        // (x, y, z, turned): the eye's offset from its track, in its way's axes when turned (0x409f70, 0x620c80).
         if (!_director)
-            _director = host.allocate(4);
-        call.result = _director;
+            return false;
+        _director->eyeOffset({asFloat(call.args[0]), asFloat(call.args[1]), asFloat(call.args[2])},
+                             uint8_t(call.args[3]) != 0, cameraObjects());
+        call.result = 0;
+        return true;
+    case 0x524:
+        // (flag): the eye's path gone along at one pace, its legs
+        // measured (0x40a270, 0x621d00, 0x621ba0); the director's object
+        // given back, here a room standing for it.
+        if (!_director)
+            return false;
+        _director->setEvenPace(uint8_t(call.args[0]) != 0);
+        if (!_directorRoom)
+            _directorRoom = host.allocate(4);
+        call.result = _directorRoom;
+        return true;
+    case 0x484:
+    case 0x488:
+        // (script, seconds, delay, white, wait): the screen darkened
+        // (0x409ce0, 0x50cf30) or cleared from dark (0x409d20, 0x50cf60),
+        // to or from black or white, the script waiting for it when asked.
+        _fade.start(call.offset == 0x484, asFloat(call.args[1]), asFloat(call.args[2]), uint8_t(call.args[3]) != 0,
+                    uint8_t(call.args[4]) ? call.args[0] : 0);
+        if (_fade.script)
+            host.suspend(_fade.script);
+        return true;
+    case 0x48c:
+        // The fade taken off (0x409d60, 0x50cfa0).
+        _fade.clear();
+        call.result = 0;
         return true;
     case 0x4bc:
         // Ends the mission's start (0x409ea0): the cinematic and camera
@@ -1208,15 +1237,15 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         return true;
     }
     case 0x52c:
-        // Gives the player the flight interface back (0x40e8b0: the
-        // interface's command ToggleStratMapOff, +0x600); the teams' flags
-        // it sets (+0x12a) and the camera's settings aren't kept here.
+        // The cinematic's end (0x40e8b0): the director deleted (0x621ac0),
+        // not letting its script on, and the flight interface given back
+        // (the interface's command ToggleStratMapOff, +0x600); the teams'
+        // flags it sets (+0x12a) and the sound's aren't kept here.
+        _director.reset();
         _flight = true;
         return true;
     case 0x218:
         // The interface's markers' flags cleared (0x407bc0, 0x402800): none are kept here.
-    case 0x484:
-        // A fade of the screen (0x409ce0, 0x50cf30): nothing is drawn by it yet.
     case 0x464:
         // The objectives' file read for the screen (0x40a2c0, 0x527a70): its text isn't shown yet.
         return true;

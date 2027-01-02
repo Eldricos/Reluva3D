@@ -22,6 +22,7 @@ reluva_add_engine(stlegacy
         game/game_view.cpp
         game/mission_host.cpp
         game/ai.cpp
+        game/camera.cpp
         game/combat.cpp
         game/flight.cpp
         game/world.cpp

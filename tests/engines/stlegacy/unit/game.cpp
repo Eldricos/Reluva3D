@@ -200,8 +200,8 @@ void testPlay(const std::filesystem::path &tmp) {
     CHECK(myInt && host->value(myInt) == -1);
     // ALWAYS_EVALUATE, a dirty_int, from its making; and the game's 25
     // variables of the teams and the band, set to 0 as the program's are
-    // by the first pass (0x4031c0).
-    CHECK(host->changedCount() == 26);
+    // by the first pass (0x4031c0), and the director's two.
+    CHECK(host->changedCount() == 28);
 
     g.cycle();
     CHECK(c.conditions == 1 && c.actions == 1 && c.scripts == 1 && c.steps == 1 && c.stepsRun == 1);
@@ -462,7 +462,7 @@ void testTrace(const std::filesystem::path &tmp) {
     }
     CHECK(text.find("object 0x80000002 team 1 craft 1 dead 0 removed 0 at 3 4 0\n") != std::string::npos);
     CHECK(text.find("object 0x80000004 team 1 craft 0 ") != std::string::npos);
-    CHECK(text.find("variable +0x028 0xffffffff\n") != std::string::npos);
+    CHECK(text.find("variable +0x028 0x0\n") != std::string::npos);
     CHECK(text.find("+0x344(\"c\") = 0x80000003\n") != std::string::npos);
     CHECK(text.find("pass 3 0.25\n") != std::string::npos);
     const InterfaceTrace trace = readTrace(text);
@@ -743,12 +743,6 @@ void testMotion(const std::filesystem::path &) {
     idle.flight.omega = {0, 1, 0};
     w.stepCraft(idle, 0.1f, paths);
     CHECK(near(idle.flight.omega[2], -0.2f) && near(idle.flight.omega[1], 0.6f) && near(idle.flight.omega[0], 0));
-
-    // Points along a path, by its length: 5 then 5.
-    SolPath bent;
-    bent.points = {{0, 0, 0}, {3, 4, 0}, {3, 4, 5}};
-    CHECK(near3(pointAlong(bent, 0.25f), 1.5f, 2, 0) && near3(pointAlong(bent, 0.75f), 3, 4, 2.5f));
-    CHECK(near3(pointAlong(bent, 2), 3, 4, 5) && near3(pointAlong(SolPath(), 0.5f), 0, 0, 0));
 }
 
 // The engines' figures and the program's approach (0x4be7f0), against
@@ -1361,26 +1355,33 @@ void testOrders(const std::filesystem::path &tmp) {
     ask(h, 0x44c, {9, 1, 1});
     CHECK(h.counts().unanswered.count(0x44c) == 1);
 
-    // +0x4f4: a shot along a path at an object: done the cycle its speed's
-    // seconds reach its legs, the path's one, kept until the next; one
-    // after +0x524(0) too.
-    CHECK(ask(h, 0x4f4, {0, textIn(h, "nowhere"), bits(0.5f), kA}) == 0 && !g.shot().active);
-    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), 0x80000009u}) == 0 && !g.shot().active);
-    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && g.shot().active);
-    std::array<float, 3> eye;
-    std::array<float, 3> target;
-    CHECK(g.shotView(eye, target) && near3(eye, 0, 0, 4) && near3(target, 0, 0, 0));
+    // +0x4f4: a shot along a path at an object, not answered until
+    // +0x4dc has made the director; along "way"'s two points it's at the
+    // second the cycle its speed's seconds reach the one leg, done then
+    // and kept so; one after +0x524(0) too. Half way along, the curve's
+    // tangents are the leg's, so it's at the leg's middle, looking back at
+    // the object at the origin.
+    CHECK(!ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) && h.counts().unanswered.count(0x4f4) == 1);
+    CHECK(ask(h, 0x4dc, {0, 1}) == 0 && g.director());
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "nowhere"), bits(0.5f), kA}) == 0);
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), 0x80000009u}) == 0);
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1);
+    CHECK(near3(g.camera().at, 0, 0, 4) && near3(g.camera().forward, 0, 0, -1));
     g.cycle(1.0f);
-    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && g.shotView(eye, target) && near3(eye, 1.5f, 0, 6));
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && near3(g.camera().at, 1.5f, 0, 6));
+    CHECK(near3(g.camera().forward, -0.24254f, 0, -0.97014f) && near3(g.camera().up, 0, 1, 0));
     g.cycle(1.0f);
-    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && g.shot().done);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && near3(g.camera().at, 3, 0, 8));
     g.cycle(1.0f);
     CHECK(h.value(h.variable("isCineractiveDone")) == 1);
     CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && ask(h, 0x524, {0}) != 0);
     g.cycle(1.0f);
-    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && !g.shot().ends);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && !g.director()->even());
     g.cycle(1.0f);
-    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && near(g.shot().progress, 1));
+    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && near(g.director()->track(0).progress, 1));
+    // +0x52c: the cinematic over, the director gone.
+    ask(h, 0x52c, {});
+    CHECK(!g.director());
     // +0x4ac and +0x4d4: there's no sound, so music starts and no speech plays.
     CHECK(ask(h, 0x4ac, {textIn(h, "music.ogg")}) == 1 && ask(h, 0x4d4, {3}) == 1);
     CHECK(h.counts().faults == 0);
@@ -1610,6 +1611,111 @@ void testUnanswered(const std::filesystem::path &) {
     CHECK(host.counts().slots.size() == 2 && host.counts().faults == 0);
 }
 
+// The director's rules, against figures worked out by hand: its curve,
+// the one pace +0x524 asks, the frame it looks by, a shot from one
+// object at another with the eye's offset turned, and the fade.
+void testCamera(const std::filesystem::path &) {
+    // Four points, legs of 5, 5 and 10, and 15.81 from the last back to the first.
+    SolPath bent;
+    bent.points = {{0, 0, 0}, {3, 4, 0}, {3, 4, 5}, {3, 4, 15}};
+    const std::vector<float> pace = evenPace(bent);
+    CHECK(pace.size() == 4 && near(pace[0], 1) && near(pace[1], 1) && near(pace[2], 0.5f) && near(pace[3], 0.31623f));
+    CHECK(evenPace(SolPath()).empty() && pacedStep({}, false, 0.5f, 0.25f) == 0.25f);
+    // From 1.5 a step of 1: half a leg at 1, then the other half of the step at 0.5.
+    CHECK(near(pacedStep(pace, false, 1.5f, 1), 0.75f));
+    // Past the path's end its last leg's pace is kept; closed, the closing leg's.
+    CHECK(near(pacedStep(pace, false, 2.5f, 2), 1) && near(pacedStep(pace, true, 3.5f, 1), 0.31623f));
+
+    // A leg of two points: the ends' tangents made by reflecting, the
+    // curve at the middle the points' mean; past the last point, done there.
+    SolPath leg;
+    leg.points = {{0, 0, 4}, {3, 0, 8}};
+    PathSample s = samplePath(leg, 0, 0, 0.5f, false);
+    CHECK(!s.done && near3(s.at, 1.5f, 0, 6) && near3(s.tangent, 3, 0, 4));
+    s = samplePath(leg, 0, 0, 1, false);
+    CHECK(s.done && near3(s.at, 3, 0, 8));
+    // Closed, the last point is a leg's start, and never done; from a later
+    // start, less the point before it.
+    s = samplePath(leg, 2, 0, 1, false);
+    CHECK(!s.done && near3(s.at, 3, 0, 8));
+    s = samplePath(bent, 0, 2, 0, true);
+    CHECK(!s.done && near3(s.at, 0, 0, 5));
+
+    // Straight down, right is x, up z; otherwise across y.
+    CameraFrame f = lookAlong({1, 2, 3}, {0, -2, 0});
+    CHECK(near3(f.forward, 0, -1, 0) && near3(f.right, 1, 0, 0) && near3(f.up, 0, 0, 1) && near3(f.at, 1, 2, 3));
+    f = lookAlong({0, 0, 0}, {0, 0, 5});
+    CHECK(near3(f.right, 1, 0, 0) && near3(f.up, 0, 1, 0));
+
+    // A at the origin facing +z, B 10 along it; the eye's offset (1, 2,
+    // 0) in A's axes is the same in the world's.
+    const CameraObject objects = [](int32_t id, Vec3 &at, Vec3 &forward) {
+        if (id != 1 && id != 2)
+            return false;
+        at = {0, 0, id == 1 ? 0.0f : 10.0f};
+        forward = {0, 0, 1};
+        return true;
+    };
+    Cineractive d(7);
+    CHECK(d.holding() && d.script() == 7 && !d.take(7));
+    d.shotBetween(1, 2, objects);
+    d.eyeOffset({1, 2, 0}, true, objects);
+    d.step(0.1f, objects);
+    CHECK(d.done() && near3(d.camera().at, 1, 2, 0) && near3(d.camera().forward, -0.09759f, -0.19518f, 0.97590f));
+    // Another script's taking it lets the first go unlet; an object not there leaves the shot.
+    CHECK(d.take(9) && d.script() == 9);
+    d.shotBetween(1, 3, objects);
+    d.step(0.1f, objects);
+    CHECK(near3(d.camera().at, 1, 2, 0) && d.release() == 9 && d.release() == 0);
+
+    // Cleared from dark over 2 seconds after half a second, the script
+    // waiting for it let on once it's gone past clear.
+    ScreenFade fade;
+    fade.start(false, 2, 0.5f, false, 7);
+    CHECK(fade.step(0.25f) == 0 && fade.step(0.25f) == 0 && near(fade.alpha, 1) && fade.delay == 0);
+    CHECK(fade.step(1) == 0 && near(fade.alpha, 0.5f) && fade.step(1) == 0 && fade.state == 2);
+    CHECK(fade.step(1) == 7 && fade.state == 0);
+    // Darkened, it stays dark.
+    fade.start(true, 1, 0, true, 0);
+    CHECK(fade.step(0.5f) == 0 && fade.step(0.5f) == 0 && near(fade.alpha, 1) && fade.step(0.5f) == 0);
+    CHECK(fade.state == 1 && fade.alpha == 1);
+    fade.clear();
+    CHECK(fade.state == 0 && fade.alpha == 0);
+
+    // The camera's line, read back; then six passes compared: chasing,
+    // a cinematic of two shots, the second's start at a drop of the eye's
+    // progress, chasing again. The native's second shot is 0.6 off at its
+    // start and never done; its first pass's field of view another.
+    TracedCamera c;
+    c.director = true;
+    c.progress = 0.5f;
+    c.at = {1, 2, 3};
+    c.fov = 0.75f;
+    CHECK(traceCameraLine(c) == "camera director 1 progress 0.5 done 0 at 1 2 3 forward 0 0 1 up 0 1 0 fov 0.75");
+    const auto passes = [&](bool native) {
+        std::string out;
+        for (int pass = 1; pass <= 6; ++pass) {
+            TracedCamera k;
+            k.director = pass >= 2 && pass <= 5;
+            k.progress = pass == 3 ? 0.5f : pass == 4 ? 0.1f : pass == 5 ? 1.0f : 0.0f;
+            k.done = pass == 5 && !native;
+            k.at = {k.director ? float(pass - 1) : 0.0f, pass == 4 && native ? 0.6f : 0.0f, 0};
+            k.fov = pass == 1 && native ? 0.5f : 0.75f;
+            out += traceCameraLine(k) + "\npass " + std::to_string(pass) + " 0.1\n";
+        }
+        return readTrace(out);
+    };
+    const InterfaceTrace hosted = passes(false);
+    CHECK(hosted.cameras.size() == 6 && hosted.cameras.at(3).progress == 0.5f && hosted.cameras.at(5).done);
+    CHECK(hosted.cameras.at(4).at[0] == 3 && hosted.cameras.at(2).director && !hosted.cameras.at(6).director);
+    const TraceComparison::Camera m = compareTraces(hosted, passes(true)).camera;
+    CHECK(m.hostedEvents == (std::array<size_t, 4>{1, 1, 2, 1}) &&
+          m.nativeEvents == (std::array<size_t, 4>{1, 1, 2, 0}));
+    CHECK(m.sameEvents == (std::array<size_t, 4>{1, 1, 2, 0}) && m.firstApart == 5 && m.passes == 6);
+    CHECK(m.held == 4 && m.heldNear == 3 && std::fabs(m.heldFurthest - 0.6) < 1e-6 && m.heldFurthestPass == 4);
+    CHECK(m.chase == 2 && m.chaseNear == 2 && m.chaseFurthest == 0 && m.sameFov == 5);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stlegacy.unit.game", {
@@ -1621,6 +1727,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"the interface's trace", testTrace},
                                                                   {"what isn't answered", testUnanswered},
                                                                   {"the map's paths", testPaths},
+                                                                  {"the cinematics' camera", testCamera},
                                                                   {"a craft's motion", testMotion},
                                                                   {"the engines and the approach", testApproach},
                                                                   {"flight", testFlight},

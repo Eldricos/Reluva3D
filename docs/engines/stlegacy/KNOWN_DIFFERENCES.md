@@ -75,9 +75,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   without the program's small moves; six
   models' centres are up to a unit from the program's; every interface
   slot it doesn't answer yet gives 0, and with no sound the mission
-  waits at its first speech; the camera follows a cinematic's shot
-  straight along its path, else it is the viewer's Maps camera about the
-  first craft of team 1, and the editor's markers are drawn. An object
+  waits at its first speech; a cinematic's camera is the program's, but
+  what a cinematic does to the teams, the crafts and the interface isn't
+  made, nor a skip, and the fade isn't drawn and moves on by the cycles,
+  not the frames ([systems/camera.md](systems/camera.md#in-reluva));
+  between cinematics the camera is the viewer's Maps camera about the
+  first craft of team 1, not the chase camera, and the editor's markers
+  are drawn. An object
   the mission spawns isn't drawn, and one removed is drawn until the
   scene starts again; a craft moved to another team (`+0x388`) is left
   with no order, where the program gives it one of its own

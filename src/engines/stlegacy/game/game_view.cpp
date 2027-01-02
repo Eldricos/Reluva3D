@@ -20,19 +20,20 @@ constexpr float kNearest = 50;
 // How far the scene is drawn about the ship: the camera's depth.
 constexpr float kSceneRadius = 60000;
 
-// The cinematic camera's view, from its place on its path to its object,
-// in the viewer's axes (z up): its field of view isn't traced.
-GpuView shotView(const std::array<float, 3> &eye, const std::array<float, 3> &target) {
+// The cinematic camera's view, from its place along its forward, in the
+// viewer's axes (z up); what it looks at a thousand units on, for the
+// shadows' scale.
+GpuView shotView(const CameraFrame &camera) {
     GpuView v;
-    v.eye = viewerAxes(eye.data());
+    const std::array<float, 3> target = {camera.at[0] + camera.forward[0] * 1000,
+                                         camera.at[1] + camera.forward[1] * 1000,
+                                         camera.at[2] + camera.forward[2] * 1000};
+    v.eye = viewerAxes(camera.at.data());
     v.centre = viewerAxes(target.data());
     gfx::Vec3 forward{v.centre[0] - v.eye[0], v.centre[1] - v.eye[1], v.centre[2] - v.eye[2]};
     const float dist = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
-    if (dist > 0)
-        for (float &c : forward)
-            c /= dist;
-    else
-        forward = {0, 1, 0};
+    for (float &c : forward)
+        c /= dist;
     v.radius = kNearest;
     v.fovY = 0.8f;
     const float zFar = dist + 2 * kSceneRadius;
@@ -64,10 +65,8 @@ void GameView::draw(const Game &game, const Surface *overlay) {
         if (_drawn[i] >= 0)
             _scene.place(size_t(_drawn[i]), objects[i].transform.data(), objects[i].modelScale);
     GpuView view;
-    std::array<float, 3> eye;
-    std::array<float, 3> target;
-    if (game.shotView(eye, target)) {
-        view = shotView(eye, target);
+    if (game.director()) {
+        view = shotView(game.camera());
     } else {
         gfx::Vec3 centre{};
         float radius = kNearest;

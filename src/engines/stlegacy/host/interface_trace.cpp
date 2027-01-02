@@ -43,6 +43,8 @@ struct Addresses {
     uint32_t draw;
     uint32_t share;
     std::array<uint32_t, 6> drawn;
+    uint32_t camera;   // the render camera's pointer
+    uint32_t director; // the cineractive director's
 };
 constexpr Addresses kReleases[] = {
     {"1.0",
@@ -54,7 +56,9 @@ constexpr Addresses kReleases[] = {
      0x7d2704,
      0x62eaf0,
      0x62ec20,
-     {0x442d8c, 0x443415, 0x444866, 0x4a6aa6, 0x4a6c0e, 0x63a661}},
+     {0x442d8c, 0x443415, 0x444866, 0x4a6aa6, 0x4a6c0e, 0x63a661},
+     0x745fac,
+     0x7cf754},
     {"1.1",
      0x6a9304,
      0x4194c0,
@@ -64,7 +68,9 @@ constexpr Addresses kReleases[] = {
      0x7cfa74,
      0x62cc30,
      0x62cd60,
-     {0x442f1c, 0x4435a5, 0x4449f6, 0x4a6b16, 0x4a6c7e, 0x6386e1}},
+     {0x442f1c, 0x4435a5, 0x4449f6, 0x4a6b16, 0x4a6c7e, 0x6386e1},
+     0x743fac,
+     0x7ccac0},
     {"1.2",
      0x6a930c,
      0x419780,
@@ -74,7 +80,9 @@ constexpr Addresses kReleases[] = {
      0x7cfa7c,
      0x62cd80,
      0x62ceb0,
-     {0x4431ac, 0x443835, 0x444c86, 0x4a7126, 0x4a728e, 0x638861}},
+     {0x4431ac, 0x443835, 0x444c86, 0x4a7126, 0x4a728e, 0x638861},
+     0x743fac,
+     0x7ccac8},
 };
 // The id table's slots: an id's low 15 bits (0x485ebf).
 constexpr uint32_t kIdSlots = 0x8000;
@@ -104,6 +112,8 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _draw = at->draw;
     _share = at->share;
     _drawn = at->drawn;
+    _camera = at->camera;
+    _director = at->director;
     _hits.clear();
     _programLow = program->base;
     _programHigh = program->base + program->size;
@@ -227,6 +237,36 @@ void HostedInterfaceTrace::flights(const Cpu &cpu) const {
     }
     for (const auto &[id, f] : found)
         line(traceFlightLine(f));
+}
+
+// The render camera (its matrix at +0x28: right, up, forward, place; its
+// field of view at +0x238), and the director's tracks (+0x24 to +0x30:
+// the eye's progress at +4, each done at +0x59), as 0x620720 reads them.
+void HostedInterfaceTrace::camera(const Cpu &cpu) const {
+    TracedCamera c;
+    const uint32_t director = cpu.read32(_director);
+    if (director && cpu.valid(director, 0x34)) {
+        c.director = true;
+        c.done = true;
+        for (uint32_t i = 0; i < 4; ++i) {
+            const uint32_t track = cpu.read32(director + 0x24 + 4 * i);
+            if (!cpu.valid(track, 0x5c))
+                continue;
+            if (i == 0)
+                c.progress = asFloat(cpu.read32(track + 4));
+            c.done = c.done && cpu.read8(track + 0x59) != 0;
+        }
+    }
+    const uint32_t camera = cpu.read32(_camera);
+    if (camera && cpu.valid(camera, 0x23c)) {
+        for (uint32_t i = 0; i < 3; ++i) {
+            c.up[i] = asFloat(cpu.read32(camera + 0x34 + 4 * i));
+            c.forward[i] = asFloat(cpu.read32(camera + 0x40 + 4 * i));
+            c.at[i] = asFloat(cpu.read32(camera + 0x4c + 4 * i));
+        }
+        c.fov = asFloat(cpu.read32(camera + 0x238));
+    }
+    line(traceCameraLine(c));
 }
 
 // The planets' turning, from the list of them (a pointer to its begin
@@ -364,6 +404,8 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
             flights(cpu);
         if (_pass == 1 && line)
             spins(cpu);
+        if (line)
+            camera(cpu);
         if (line) {
             variables(cpu);
             line(tracePassLine(_pass, asFloat(cpu.read32(esp + 4))));

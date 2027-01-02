@@ -101,7 +101,10 @@
 #            weapons, the AI's and the weapons' draws given the hosted
 #            program's states (-hosted-draws), with each craft's flight
 #            from pass 3,000 against the program's (-flight), and then
-#            its own
+#            its own; and the camera each pass, the cinematics' and
+#            shots' starts and ends and the director's camera against the
+#            program's, alone and with the speech's answers and the hits
+#            given, so that the ambusher dies and the last cinematic comes
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -236,6 +239,8 @@ elseif(STEP STREQUAL "trace")
                -tutorial off)
     record_run(compare-spawns "compare spawns: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off)
+    # The cinematics' camera: their shots begun, held and ended at the program's passes.
+    record_run(camera "compare camera: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off)
     # The hosted run's input given at its passes, and the order it left the player's craft.
     record_run(compare-inputs "inputs: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off)
     record_run(speech-spawns "compare spawns: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
@@ -252,6 +257,9 @@ elseif(STEP STREQUAL "trace")
                -hosted-speech -hosted-hits)
     record_run(damage-calls "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
                -hosted-speech -hosted-hits)
+    # And the cinematic after it, the ambusher dead at the program's pass.
+    record_run(damage-camera "compare camera: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -tutorial off -hosted-speech -hosted-hits)
     # The same fought by the native AI and weapons: its and their draws
     # given the hosted program's states, then its own.
     record_run(ai-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet

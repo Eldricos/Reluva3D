@@ -142,6 +142,23 @@ void printComparison(const TraceComparison &c, bool quiet) {
         std::printf("compare flight: %zu crafts moved by the program, %zu places in both, %zu within %g; %s\n",
                     c.flights.size(), both, near, kTraceTolerance, crafts.c_str());
     }
+    {
+        const TraceComparison::Camera &m = c.camera;
+        std::string events;
+        const char *kNames[] = {"cinematics started", "ended", "shots started", "ended"};
+        for (size_t k = 0; k < 4; ++k) {
+            char buf[96];
+            std::snprintf(buf, sizeof buf, "%s%s %zu hosted, %zu native, %zu at the same pass", k ? "; " : "",
+                          kNames[k], m.hostedEvents[k], m.nativeEvents[k], m.sameEvents[k]);
+            events += buf;
+        }
+        std::printf("compare camera: %s; first apart %llu; %zu passes, %zu held by the director in both, %zu within "
+                    "%g and %g, the furthest %.3f apart (pass %llu), aim %.4f; %zu chasing in both, %zu within, the "
+                    "furthest %.3f apart, aim %.4f; %zu of the same field of view\n",
+                    events.c_str(), static_cast<unsigned long long>(m.firstApart), m.passes, m.held, m.heldNear,
+                    kTraceTolerance, kAimTolerance, m.heldFurthest, static_cast<unsigned long long>(m.heldFurthestPass),
+                    m.heldAim, m.chase, m.chaseNear, m.chaseFurthest, m.chaseAim, m.sameFov);
+    }
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
                 "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
                 c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.near, kTraceTolerance,

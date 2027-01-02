@@ -124,10 +124,14 @@ What Reluva does that hasn't been checked against the running original.
   reads on from the line after the bad one, or stops for an axis
   ([formats/key-map.md](formats/key-map.md#layout)); the game's files
   have none.
-- **The shot is a stand-in**: the shot's eye goes along its path by its
-  length; how the director moves its eye isn't traced. What the trace
-  holds it to is the shot's end at the program's pass
-  ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
+- **What a cinematic does besides the camera** (`+0x4dc`, `+0x52c`):
+  the teams' +0x12a, the crafts' 0x4ae040, [0x7a413c]+5 that the crafts'
+  code and the interface's read, the interface's chosen objects kept and
+  given back; read, not followed natively. Settled by tracing what reads
+  them ([systems/camera.md](systems/camera.md#a-cinematic)).
+- **The director's following track** (mode 4, 0x61ff4c) and its other
+  slots (`+0x4e0`, `+0x4e8` to `+0x4f0`, `+0x4f8` to `+0x500`, `+0x508`
+  and on): read in part, none called by STL12 ([systems/camera.md](systems/camera.md#the-director)).
 - **Placing puts the node at the point** (`+0x3a0`, `+0x3a4`), not the
   model's centre: the only placing seen in the hosted run is of a model
   whose centre is 0, so it doesn't tell the two apart.
@@ -183,13 +187,22 @@ What Reluva does that hasn't been checked against the running original.
   Settled by the dialog's buttons found in the program's draws, or the
   pause's own release traced.
 
-- **The camera shot's flag, and `yayapath`.** STL12's shots are done
-  when their seconds times their speed reach their paths' legs, whether
-  `+0x524` was given 0 or not (traced on 1.0 for five shots); the one
-  given `+0x524(1)`, `yayapath`'s four points, was done at a sum of
-  2.62, not 3, so the flag changes something not worked out. Settled by
-  tracing the director's sum (0x620720) for that shot
-  ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
+- **The chase camera** (January 2027): between the cinematics the
+  render camera is the game camera's mode's (0x52b9a0), set each frame:
+  on 1.0 after STL12's opening the eye is its pivot less the forward
+  times 106.9, the pivot some 25 above the player's ship, its smoothed
+  points the same as the others at each pass probed. How the pivot is
+  placed and the smoothing goes isn't worked out, and the native chase
+  camera is a stand-in. Settled by tracing 0x52b9a0 with 0x52a670 and
+  0x52a4c0 ([systems/camera.md](systems/camera.md#the-chase-camera)).
+- **No letterbox** (January 2027): the draws of two frames of STL12's
+  opening on 1.0 have no bars across the screen's top or bottom; other
+  missions' cinematics aren't looked at
+  ([systems/camera.md](systems/camera.md#no-letterbox)).
+- **The fade by frames** (January 2027): the fade's change each frame
+  is the frame's seconds over its own, as the host draws them, so where
+  it is at a pass depends on the host; STL12 waits on none
+  ([systems/camera.md](systems/camera.md#the-fade)).
 - **The crafts' flight in STL12's ambush** (January 2027): on 1.0 each
   craft flies within 0.5 of the program's from the ambush's start to
   the Enterprise's attack; at 4,151 the Enterprise's speed falls where
@@ -617,6 +630,14 @@ What Reluva does that hasn't been checked against the running original.
   (0x4859c0) isn't traced.
 
 ## Settled
+
+- **The camera shot's flag, and `yayapath`** (January 2027): `+0x524(1)`
+  has the director go along the eye's path at its first leg's pace
+  (0x621ba0, 0x620460), so `yayapath`'s four unequal legs are done at a
+  sum of 2.62, not 3, on 1.0: the probe's eye reached the path's end at
+  progress 3.0012 as `isCineractiveDone` was set at pass 2373. The eye
+  goes along a Hermite curve (0x61f480), within 0.014 of the probe's
+  through the opening ([systems/camera.md](systems/camera.md#along-a-path)).
 
 - **The world's order** (January 2027): every AI process steps, the
   oldest first, before any craft flies (0x404de0), then each craft, the

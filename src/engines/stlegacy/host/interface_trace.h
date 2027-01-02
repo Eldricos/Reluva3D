@@ -97,6 +97,8 @@ private:
     uint32_t _share = 0;                 // and its draw of a share
     std::array<uint32_t, 6> _drawn = {}; // where the AI's and weapons' draws return to, by TracedDraw::Kind
     uint32_t _random = 0;                // the random numbers' generator
+    uint32_t _camera = 0;                // the render camera's pointer
+    uint32_t _director = 0;              // the cineractive director's
     std::vector<PendingHit> _hits;
     uint32_t _low = 0; // the methods' addresses, to tell one quickly
     uint32_t _high = 0;
@@ -116,6 +118,7 @@ private:
     void taken(uint64_t input);
     void objects(const x86::Cpu &cpu) const;
     void flights(const x86::Cpu &cpu) const;
+    void camera(const x86::Cpu &cpu) const;
     void spins(const x86::Cpu &cpu) const;
     bool object(const x86::Cpu &cpu, uint32_t slot, TracedObject &out) const;
     void variables(const x86::Cpu &cpu);

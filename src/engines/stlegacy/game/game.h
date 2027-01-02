@@ -10,6 +10,7 @@
 #include "common/types.h"
 #include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/camera.h"
 #include "engines/stlegacy/game/commands.h"
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
@@ -35,37 +36,6 @@ namespace reluva::stlegacy {
  * there or names none.
  */
 std::optional<std::string> firstCampaignMission(const GameFiles &files);
-
-/**
- * A cinematic's camera shot (+0x4f4, 0x6218d0): the camera along a path,
- * looking at an object, as far as Reluva follows one.
- */
-struct CameraShot {
-    bool active = false;
-    size_t path = 0; // in SolMap::paths
-    /** How much of the path a game second, as the mission gives it. */
-    float speed = 0;
-    int32_t target = 0;
-    /** How much of the path is behind it: from 0 to its legs, its points less one (at least 1). */
-    float progress = 0;
-    /**
-     * +0x524's flag (0x621d00 keeps it at the director's +8). What it does
-     * isn't known: STL12's shots after +0x524(0) are done as the others
-     * are, and its one after +0x524(1), along four points, sooner than
-     * its three legs (UNCONFIRMED.md).
-     */
-    bool ends = true;
-    /** Done: isCineractiveDone, until the next shot begins. */
-    bool done = false;
-};
-
-/**
- * Where a camera is along a path, `progress` (0 to 1) of its length, the
- * points joined by straight lines; the first point for a path of one,
- * zeros for none. A stand-in: the program's (0x621ba0 measures the path)
- * isn't traced past its length.
- */
-std::array<float, 3> pointAlong(const SolPath &path, float progress);
 
 class Game;
 
@@ -137,10 +107,12 @@ public:
      * (how the program picks the player's isn't traced); null when there's none.
      */
     const GameObject *player() const;
-    /** The camera shot, active or not. */
-    const CameraShot &shot() const { return _shot; }
-    /** Where the shot's camera is, and what it looks at; false when there's no shot. */
-    bool shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const;
+    /** The cineractive director, while a cinematic has it (+0x4dc to +0x52c); null between. */
+    const Cineractive *director() const { return _director.get(); }
+    /** The screen's fade (+0x484, +0x488, +0x48c). */
+    const ScreenFade &fade() const { return _fade; }
+    /** The camera as the game has it: the director's, else the chase camera's. */
+    CameraFrame camera() const;
 
     /**
      * A key of Reluva's pressed or let go. The key map the mission opened
@@ -230,11 +202,12 @@ private:
     float _time = 0;
     // The room in the missions' process each object's position is given in (+0x350), by id; 0 for the zeros.
     std::map<int32_t, uint32_t> _positions;
-    CameraShot _shot;
     // A team's values the missions set (+0x44c: [0x766ca4 + 4 team] + 0x3c + 4 n), by team and n.
     std::map<std::pair<int32_t, int32_t>, uint32_t> _teamValues;
+    std::unique_ptr<Cineractive> _director;
     // What +0x524 gives: a room standing for the director's object.
-    uint32_t _director = 0;
+    uint32_t _directorRoom = 0;
+    ScreenFade _fade;
     uint32_t _process = 0; // the room +0x288 gives back for a craft's AI
     const GameFiles *_files = nullptr;
     TraceAnswers _replay;
@@ -282,15 +255,8 @@ private:
     int32_t _menuTarget = 0;
     float _fovY = 0.9f;
     float _reticule = 16;
-    // The cineractive camera's script ([0x7cf754]'s +4) and whether it
-    // has it waiting (its +0).
-    struct CameraScript {
-        uint32_t script = 0;
-        bool taken = false;
-    };
-    CameraScript _cameraScript;
-    // The shot's path's legs, its points less one, at least 1.
-    float shotLegs() const;
+    // The director's answer for an object: its place (+0xe8) and its node's forward.
+    CameraObject cameraObjects() const;
     // +0x3dc's flag ([0x72fea8]).
     bool _craftsFlag = true;
     // +0x328's count of the titles shown ([0x7988f8]).

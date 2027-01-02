@@ -77,6 +77,11 @@ bool traceObjectsAt(uint64_t pass);
  * The interface's trace).
  */
 constexpr double kTraceTolerance = 0.5;
+/**
+ * How far apart two cameras' forwards, unit vectors, may be and still be
+ * counted the same: about a twentieth of a degree.
+ */
+constexpr double kAimTolerance = 0.001;
 
 /** An object's state as a pass finds it, which a trace begins that pass with (traceObjectsAt). */
 struct TracedObject {
@@ -177,6 +182,25 @@ struct TracedFlight {
 };
 std::string traceFlightLine(const TracedFlight &f);
 
+/**
+ * The camera as a pass begins, which every pass of a trace has: whether
+ * the cineractive director is there (a cinematic's, [0x7cf754] in 1.0),
+ * its eye's track's progress (+4) and whether all its tracks are done
+ * (+0x59); the render camera's place, forward and up (the matrix at
+ * [0x745fac]+0x28) and field of view (+0x238): `camera director 1
+ * progress 0.5 done 0 at 1 2 3 forward 0 0 1 up 0 1 0 fov 0.9`.
+ */
+struct TracedCamera {
+    bool director = false;
+    float progress = 0;
+    bool done = false;
+    std::array<float, 3> at = {0, 0, 0};
+    std::array<float, 3> forward = {0, 0, 1};
+    std::array<float, 3> up = {0, 1, 0};
+    float fov = 0;
+};
+std::string traceCameraLine(const TracedCamera &c);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -226,6 +250,8 @@ struct InterfaceTrace {
     std::vector<std::pair<uint64_t, TracedDraw>> draws;
     /** The crafts' flight (traceFlightLine), by pass and id. */
     std::map<std::pair<uint64_t, int32_t>, TracedFlight> flights;
+    /** The camera (traceCameraLine), by pass. */
+    std::map<uint64_t, TracedCamera> cameras;
 };
 
 /** Reads a trace's lines; those of no kind written here are left out. */
@@ -328,6 +354,36 @@ struct TraceComparison {
         double furthest = 0;
     };
     std::map<int32_t, Flight> flights;
+    /**
+     * The camera, over the passes compared that both have it. Its events
+     * in each, and in both at the same pass: the cinematics' starts and
+     * ends (the director made and deleted), the shots' starts (the
+     * director made, or its eye's progress going back) and ends (its
+     * tracks all done). The passes the director's camera is held in
+     * both, and the chase camera's in both: how many, within
+     * kTraceTolerance of the same place and kAimTolerance of the same
+     * forward, and the furthest apart in each; and the passes of the
+     * same field of view, within a thousandth.
+     */
+    struct Camera {
+        enum class Event { kCinematicStart, kCinematicEnd, kShotStart, kShotEnd };
+        std::array<size_t, 4> hostedEvents = {};
+        std::array<size_t, 4> nativeEvents = {};
+        std::array<size_t, 4> sameEvents = {};
+        /** The first event one has and the other doesn't at that pass, and which (0 for none). */
+        uint64_t firstApart = 0;
+        size_t passes = 0;
+        size_t held = 0;
+        size_t heldNear = 0;
+        double heldFurthest = 0;
+        double heldAim = 0;
+        uint64_t heldFurthestPass = 0;
+        size_t chase = 0;
+        size_t chaseNear = 0;
+        double chaseFurthest = 0;
+        double chaseAim = 0;
+        size_t sameFov = 0;
+    } camera;
 };
 
 /** Compares the native game's trace with the hosted program's, over the passes both have. */

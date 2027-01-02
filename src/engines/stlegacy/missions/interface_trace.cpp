@@ -245,6 +245,19 @@ std::string traceFlightLine(const TracedFlight &f) {
     return s;
 }
 
+std::string traceCameraLine(const TracedCamera &c) {
+    std::string s = std::string("camera director ") + (c.director ? "1" : "0") + " progress " +
+                    number(double(c.progress)) + " done " + (c.done ? "1" : "0");
+    const auto add = [&](const char *name, const std::array<float, 3> &v) {
+        s += std::string(" ") + name + " " + number(double(v[0])) + " " + number(double(v[1])) + " " +
+             number(double(v[2]));
+    };
+    add("at", c.at);
+    add("forward", c.forward);
+    add("up", c.up);
+    return s + " fov " + number(double(c.fov));
+}
+
 namespace {
 
 constexpr const char *kDrawNames[] = {"manoeuvre", "side", "height", "weapons", "choice", "shot"};
@@ -365,6 +378,34 @@ InterfaceTrace readTrace(std::string_view text) {
             read(" up ", f.up);
             read(" velocity ", f.velocity);
             trace.flights[{trace.passes.size() + 1, f.id}] = f;
+        } else if (line.rfind("camera ", 0) == 0) {
+            // Told as the pass begins, as the objects are.
+            const std::string rest(line.substr(6));
+            TracedCamera c;
+            const auto field = [&](const char *name) -> const char * {
+                const size_t at = rest.find(name);
+                return at == std::string::npos ? nullptr : rest.c_str() + at + std::strlen(name);
+            };
+            const auto read = [&](const char *name, std::array<float, 3> &v) {
+                const char *p = field(name);
+                for (float &x : v) {
+                    char *end = nullptr;
+                    x = p ? std::strtof(p, &end) : 0;
+                    p = end;
+                }
+            };
+            const char *director = field(" director ");
+            const char *progress = field(" progress ");
+            const char *done = field(" done ");
+            const char *fov = field(" fov ");
+            c.director = director && *director == '1';
+            c.progress = progress ? std::strtof(progress, nullptr) : 0;
+            c.done = done && *done == '1';
+            read(" at ", c.at);
+            read(" forward ", c.forward);
+            read(" up ", c.up);
+            c.fov = fov ? std::strtof(fov, nullptr) : 0;
+            trace.cameras[trace.passes.size() + 1] = c;
         } else if (line.rfind("died ", 0) == 0) {
             const auto id = int32_t(std::strtoul(std::string(line.substr(5)).c_str(), nullptr, 16));
             trace.deaths.emplace_back(trace.passes.size(), id);
@@ -447,6 +488,90 @@ std::vector<size_t> passStarts(const InterfaceTrace &t, size_t passes) {
         starts[p] = i;
     }
     return starts;
+}
+
+} // namespace
+
+namespace {
+
+// A trace's camera events, by pass: a set of each, as TraceComparison::Camera::Event numbers them.
+std::map<uint64_t, std::array<bool, 4>> cameraEvents(const std::map<uint64_t, TracedCamera> &cameras, uint64_t passes) {
+    std::map<uint64_t, std::array<bool, 4>> out;
+    const TracedCamera *last = nullptr;
+    for (const auto &[pass, c] : cameras) {
+        if (pass > passes)
+            break;
+        std::array<bool, 4> e = {};
+        const bool was = last && last->director;
+        e[0] = c.director && !was;
+        e[1] = !c.director && was;
+        e[2] = c.director && (!was || c.progress < last->progress);
+        e[3] = c.director && c.done && (!was || !last->done || e[2]);
+        if (e[0] || e[1] || e[2] || e[3])
+            out[pass] = e;
+        last = &c;
+    }
+    return out;
+}
+
+double apart(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    const double dx = double(a[0]) - b[0];
+    const double dy = double(a[1]) - b[1];
+    const double dz = double(a[2]) - b[2];
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+void compareCameras(const std::map<uint64_t, TracedCamera> &hosted, const std::map<uint64_t, TracedCamera> &native,
+                    uint64_t passes, TraceComparison::Camera &out) {
+    const auto h = cameraEvents(hosted, passes);
+    const auto n = cameraEvents(native, passes);
+    for (const auto &[pass, e] : h)
+        for (size_t k = 0; k < 4; ++k) {
+            if (!e[k])
+                continue;
+            ++out.hostedEvents[k];
+            const auto it = n.find(pass);
+            if (it != n.end() && it->second[k])
+                ++out.sameEvents[k];
+            else if (!out.firstApart || pass < out.firstApart)
+                out.firstApart = pass;
+        }
+    for (const auto &[pass, e] : n)
+        for (size_t k = 0; k < 4; ++k) {
+            if (!e[k])
+                continue;
+            ++out.nativeEvents[k];
+            const auto it = h.find(pass);
+            if ((it == h.end() || !it->second[k]) && (!out.firstApart || pass < out.firstApart))
+                out.firstApart = pass;
+        }
+    for (const auto &[pass, a] : hosted) {
+        const auto it = native.find(pass);
+        if (pass > passes || it == native.end())
+            continue;
+        const TracedCamera &b = it->second;
+        ++out.passes;
+        out.sameFov += std::fabs(double(a.fov) - double(b.fov)) <= 0.001 ? 1 : 0;
+        if (a.director != b.director)
+            continue;
+        const double d = apart(a.at, b.at);
+        const double aim = apart(a.forward, b.forward);
+        const bool near = d <= kTraceTolerance && aim <= kAimTolerance;
+        if (a.director) {
+            ++out.held;
+            out.heldNear += near ? 1 : 0;
+            if (d > out.heldFurthest) {
+                out.heldFurthest = d;
+                out.heldFurthestPass = pass;
+            }
+            out.heldAim = std::max(out.heldAim, aim);
+        } else {
+            ++out.chase;
+            out.chaseNear += near ? 1 : 0;
+            out.chaseFurthest = std::max(out.chaseFurthest, d);
+            out.chaseAim = std::max(out.chaseAim, aim);
+        }
+    }
 }
 
 } // namespace
@@ -648,6 +773,7 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
             c.apart = key.first;
         c.furthest = std::max(c.furthest, d);
     }
+    compareCameras(hosted.cameras, native.cameras, passes, out.camera);
     return out;
 }
 

@@ -35,7 +35,9 @@ from the map, crafts flown along a path or to an object by the
 program's flight (slice 3b: its steering, turn rates, speeds and
 braking, from their definitions), objects placed at a path's point and
 turned to face one, and the cinematic's camera along a path until its
-shot is done ([Movement](#movement), [The camera's shot](#the-cameras-shot)).
+shot is done ([Movement](#movement), [The camera's shot](#the-cameras-shot));
+the seventh, the cinematics' camera as the program moves it
+([camera.md](camera.md)).
 STL12's opening plays as the program's: its shuttle reaches its marker
 and the mission goes on to its next shot.
 
@@ -277,9 +279,9 @@ interface acts on it then (**traced**, [The player's
 commands](#the-players-commands)). After the missions' pass the native
 cycle deletes the objects removed
 ([Destroyed and gone](#destroyed-and-gone)), moves the crafts under
-orders ([Movement](#movement)), then runs the director's shot
-([The camera's shot](#the-cameras-shot)): the rest of the world's part
-is the later slices'.
+orders ([Movement](#movement)), then steps the cineractive director
+and the fade ([The camera's shot](#the-cameras-shot)): the rest of the
+world's part is the later slices'.
 
 The crafts' part of the world's step goes in the program's order
 (probed on 1.0 at STL12's passes 3,781, 3,782, 4,209 and 4,210, the
@@ -884,42 +886,26 @@ node, here *(guessed)*.
 
 ### The camera's shot
 
-`+0x4f4` (0x40a1c0) takes the camera (0x61f230) and starts a shot
-through the director (0x6218d0): along a path by name (0x4060c0) at a
-speed, looking at an object made (0x485eb0, +0x18 bit 4). It sets the
-director's state ([esi+0x24]+0x38) to 3 and its path (+0x4c), and
-answers 1; with no such object, 0 and no shot. `+0x524` (0x40a270,
-0x621d00) sets the director's +8, whether the shot ends at the path's
-end, and measures the path (0x621ba0); it answers a pointer, so the
-trace reads it as one.
+The missions' cinematics take the camera with `+0x4dc` and give it back
+with `+0x52c`; in between, the cineractive director (0x620170) moves it
+by the shots `+0x4f4` (along a path, looking at an object) and `+0x504`
+(from one object at another) start, with `+0x4e4`'s offset and
+`+0x524`'s pace, after the world's part of each pass (0x620720, from
+0x474b69), holding the script that started the shot until the shot is
+done, and `+0x484`, `+0x488` and `+0x48c` fade the screen. How it's done
+is on its own page, [camera.md](camera.md): the director's tracks, the
+Hermite curve along a path, `+0x524`'s one pace, which makes `yayapath`
+done at 2.62 on 1.0 rather than 3, the frame the camera looks by, the
+fade, the chase camera's settings, and why there's no letterbox.
 
-After the world's part, the director (0x620720) moves the shot on by
-its speed times the cycle's seconds, the start's cycle included, a
-whole for each of the path's legs (its points less one), and sets
-`isCineractiveDone` the cycle the sum reaches them all, and from then
-on; `isCineractiveCancel` stays 0 (no skip is asked). That is when the
-program's is set on each release: STL12's shot along `cin_camera1`
-(two points, speed 0.08) is started at pass 454 on 1.0 and done at
-pass 645, 413 and 579 on 1.1, 434 and 610 on 1.2, its cycles' seconds
-summing to 1 there; `shot4_path`'s seven points, `shot6_path`'s eight
-and `iceteroid_shot1`'s five are done at sums of 6, 7 and 4 (traced on
-1.0), whether `+0x524` was given 0 or not. `newshot1`, at the start,
-isn't done before the next shot. The one shot given `+0x524(1)`,
-`yayapath`'s four points, is done at 2.62 on 1.0: what the flag does
-isn't known ([UNCONFIRMED.md](../UNCONFIRMED.md)).
-
-The shot's first argument is the script that starts it: the camera
-takes it (0x61f230) and makes it wait (0x61f130, the script's +0x80
-counted up by 0x41ae00) unless it had it already; the director lets it
-go on (0x6207df, 0x61f1b0, through 0x41ae10) the cycle the shot is
-done or cancelled, so its next step comes the pass after. A shot of
-another script's takes the camera without letting the first script go
-on. STL12's ambush waits so: its cinematic's script turns damage back
-on (`+0x5fc`) and gives the flight back (`+0x52c`) the pass after
-`iceteroid_shot1` is done. The eye is the point at that share of the
-path's length (`pointAlong`), the target the object's position: how the
-program moves the eye along it, or turns it, isn't traced, so the
-native view is a stand-in.
+The director's camera is the program's as STL12 plays
+([camera.md](camera.md#sources-and-checks)): each cinematic and shot
+started and ended at the program's pass on each release (the last
+only with the hits given, so that the ambusher dies when the program's
+does), the eye within hundredths of the program's where what it follows
+is where the program's is. STL12's ambush waits on it: its
+cinematic's script turns damage back on (`+0x5fc`) and gives the flight
+back (`+0x52c`) the pass after `iceteroid_shot1` is done.
 
 ### The missions
 
@@ -1056,7 +1042,7 @@ also seen to give the same as the program in the comparison.
 | `+0x44c` | 0x4099c0 | (team, n, value): the team's nth value ([0x766ca4+team*4]+0x3c+4n, 0x4802f0), given back; a team past nine isn't answered | traced: 7 of 7; what reads the values isn't |
 | `+0x4ac` | 0x409e60 | music by its file (0x458400 on [0x764488]): 1, as the hosted run gives; there's no sound | traced |
 | `+0x4d4` | 0x409f20 | whether a speech isn't playing (!0x45a2e0): 1, as none is | traced through STL12's opening, until the program plays one |
-| `+0x4f4`, `+0x524` | 0x40a1c0, 0x40a270 | the camera's shot ([The camera's shot](#the-cameras-shot)) | traced; `isCineractiveDone` at the program's pass on each release |
+| `+0x4dc`, `+0x4f4`, `+0x504`, `+0x4e4`, `+0x524` | 0x40e820, 0x40a1c0, 0x40a0f0, 0x409f70, 0x40a270 | a cinematic started, its shots and their offset and pace ([camera.md](camera.md)); not answered before `+0x4dc` has made the director | traced: every shot's start and end at the program's pass on each release, `compare camera` |
 | `+0x0cc`, `+0x38c` | 0x40c840, 0x40c870 | a live object's second team (+0x130), given and set ([Teams](#teams)) | read: STL12's opening calls neither |
 | `+0x358` | 0x40c020 | an object spawned at a path's point ([Spawning](#spawning)): its id, or 0 | read; STL12's opening spawns none (below) |
 | `+0x388` | 0x40c8a0 | a live craft moved to another team ([Teams](#teams)) | read |
@@ -1064,10 +1050,10 @@ also seen to give the same as the program in the comparison.
 | `+0x658` | 0x40d320 | a bit of a live object's +0x10 set or cleared | read |
 | `+0x218` | 0x407bc0 | the interface's markers' flags cleared (0x402800 on [0x762510], its entries' +9); no answer, EAX left with the table's count | read: none are kept natively |
 | `+0x328` | 0x408c30 | a title shown (0x50cab0): the count of those shown before it, [0x7988f8], from 0, which only that function reads and sets | traced: STL12's two titles 0 and 1 |
-| `+0x52c` | 0x40e8b0 | the flight interface given back: the interface's command `ToggleStratMapOff` (+0x600), the teams' +0x12a set and the camera's settings (0x44fd20's +0x30 and +0x20); no answer. Natively only the interface given back, which then chooses the player's ship ([The player's commands](#the-players-commands)) | traced (no answer); what it starts inferred |
+| `+0x52c` | 0x40e8b0 | the cinematic's end ([camera.md](camera.md#a-cinematic)): the director deleted, and the flight interface given back: the interface's command `ToggleStratMapOff` (+0x600), the teams' +0x12a set and the sound's (0x44fd20's +0x30 and +0x20); no answer. Natively the director deleted and the interface given back, which then chooses the player's ship ([The player's commands](#the-players-commands)) | traced (no answer); what it starts inferred |
 | `+0x458` | 0x40a290 | the objectives' screen up, `ObjectivesMode` (0x525450), with 1; no answer | traced (no answer); natively it holds the pointer until a click let go on its Close (ui/objectives.xml's `ExitButton`, read at run time: (1050, 1060) to (1400, 1130)) |
 | `+0x464` | 0x40a2c0 | the objectives' file read for the screen (0x527a70); no answer | traced (no answer); its text isn't shown natively |
-| `+0x484` | 0x409ce0 | a fade of the screen (0x50cf30, the fader at 0x798b80); no answer, EAX left with the fader, as `+0x488` | traced (no answer); nothing is drawn by it natively |
+| `+0x484`, `+0x488`, `+0x48c` | 0x409ce0, 0x409d20, 0x409d60 | the screen darkened, cleared from dark, the fade taken off ([camera.md](camera.md#the-fade)); no answer for the first two, EAX left with the fader; 0 | traced (no answer); the fade isn't drawn natively, and moves on by the cycles, not the frames |
 | `+0x5f4`, `+0x5f8` | 0x40aea0, 0x40aec0 | (tracker, id): an objective's tracker put on an object, or taken off (0x4ed7c0, 0x4ed060): AL 1 when `ScriptInterfaceMode` (0x6abab8, found by 0x4db3f0) has an element of the name (+0x78) that is an `ObjectTracker` (0x67e636), else 0 | traced: ui/scriptinterface.xml's, read at run time; the tracker isn't drawn |
 | `+0x174`, `+0x178`, `+0x180`, `+0x1b0`, `+0x5e4`, `+0x5e8`, `+0x5fc`, `+0x618` | 0x4092e0 and others | the crafts' shields and hulls, their target and radius, whether a team takes damage ([combat.md](combat.md#the-slots)) | traced: `+0x180` and `+0x5fc` through STL12's ambush; the rest read |
 | `+0x3dc` | 0x409ab0 | (flag): [0x72fea8] set, its last value given; 1 as the program starts (its data's); the crafts' code reads it (0x4a3930, 0x4a7820), for what isn't traced | traced: 1 at STL12's ambush |
@@ -1087,12 +1073,12 @@ As well:
   strengths then counted every 200th pass ([combat.md](combat.md#the-teams-strengths)); the tried
   warps and the band selected are 0 by then in the hosted trace. The
   native game sets all 25 to 0 as the mission starts.
-- `isCineractiveDone` and `isCineractiveCancel` are set after each pass
-  by the cineractive director (0x620720, from 0x474b69): done when its
-  tracks are (their +0x59), cancelled when a skip was asked and its
-  clock has run (+0x80). The native director has the one shot of
-  `+0x4f4` ([The camera's shot](#the-cameras-shot)): done as the
-  program's is, never cancelled.
+- `isCineractiveDone` and `isCineractiveCancel` are 0 until the
+  cineractive director first sets them after a pass (0x620720, from
+  0x474b69): done when its tracks are (their +0x59), cancelled when a
+  skip was asked and its clock has run (+0x80). The native director's
+  are done as the program's are, never cancelled
+  ([camera.md](camera.md#each-pass)).
 
 ### STL12
 
@@ -1173,21 +1159,21 @@ in the table above. The last column is the slice of the plan
 | `+0x464` | 0x40a2c0 | 1 | yes | the objectives' file | 9 |
 | `+0x46c` | 0x40a2e0 | 3 |  | an objective's state | 9 |
 | `+0x470` | 0x40a300 | 3 |  | an objective's state | 9 |
-| `+0x488` | 0x409d20 | 7 | yes | a cinematic started by a script | 7 |
-| `+0x48c` | 0x409d60 | 1 | yes | cinematic | 7 |
+| `+0x488` | 0x409d20 | 7 | yes | the screen cleared from dark: answered | 7 |
+| `+0x48c` | 0x409d60 | 1 | yes | the fade taken off: answered | 7 |
 | `+0x490` | 0x409d70 | 2 | yes | an object's +0x28: answered | 2 |
 | `+0x4a8` | 0x409dd0 | 18 |  | a voice played by a script | 8 |
 | `+0x4ac` | 0x409e60 | 6 | yes | music: answered 1, none played | 3, 8 |
 | `+0x4bc` | 0x409ea0 | 1 | yes | the start's end (0x409ea0): answered | 1 |
 | `+0x4c4` | 0x409ee0 | 1 |  | music | 8 |
 | `+0x4d4` | 0x409f20 | 1 |  | whether a speech isn't playing: answered 1 | 3, 8 |
-| `+0x4d8` | 0x409f40 | 6 | yes | camera | 7 |
-| `+0x4dc` | 0x40e820 | 5 | yes | a script's camera | 7 |
-| `+0x4e4` | 0x409f70 | 5 |  | the camera placed | 7 |
+| `+0x4d8` | 0x409f40 | 6 | yes | an audio overlay stopped (the sound's, not the camera's) | 8 |
+| `+0x4dc` | 0x40e820 | 5 | yes | a cinematic started: answered | 7 |
+| `+0x4e4` | 0x409f70 | 5 |  | the eye's offset: answered | 7 |
 | `+0x4f4` | 0x40a1c0 | 3 | yes | the camera's shot along a path: answered | 3 |
-| `+0x504` | 0x40a0f0 | 5 |  | a script's camera | 7 |
-| `+0x524` | 0x40a270 | 2 | yes | whether the shot ends: answered | 3 |
-| `+0x52c` | 0x40e8b0 | 6 | yes | no arguments | 10 |
+| `+0x504` | 0x40a0f0 | 5 |  | a shot from one object at another: answered | 7 |
+| `+0x524` | 0x40a270 | 2 | yes | the eye's path at one pace: answered | 3, 7 |
+| `+0x52c` | 0x40e8b0 | 6 | yes | the cinematic's end: answered | 7, 10 |
 | `+0x5b0` | 0x40a960 | 1 |  | an object's shown name | 9 |
 | `+0x5e8` | 0x40d0f0 | 2 |  | an object's sphere's radius: answered | 5 |
 | `+0x5f4` | 0x40aea0 | 4 | yes | a tracker | 9 |
@@ -1250,6 +1236,14 @@ compared call by call (`missions/interface_trace.h`):
   its share (0x62eaf0, 0x62ec20) is entered from their sites
   ([ai.md](ai.md#the-draws), [combat.md](combat.md#firing)) on the
   synchronised generator, with the numbers' state before it;
+- `camera director 1 progress 0.5 done 0 at x y z forward x y z up x y
+  z fov 0.9`: the camera as each pass begins, with the objects: the
+  hosted program's render camera ([0x745fac] in 1.0, [0x743fac] in 1.1
+  and 1.2, its matrix at +0x28 and field of view at +0x238) and its
+  cineractive director when there is one ([0x7cf754], [0x7ccac0],
+  [0x7ccac8]: its eye's progress, and whether all its tracks are done);
+  the native game's `Game::camera` and `Cineractive`
+  ([camera.md](camera.md));
 - `pass 12 0.0299999993`: a pass of the missions' inference engine
   (0x419380), with its game seconds;
 - `+0x144(0x80018038) = 0x1`: a call into the interface by its slot,
@@ -1288,7 +1282,14 @@ by the same attacker, the deaths at the same pass, and the crafts'
 hulls and shields within the tolerance; and for each craft the program
 moved (its `flight` place not the same at every pass), at how many
 passes it is within the tolerance of the program's, from which it is
-first not, and the furthest apart (`compare flight`). `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
+first not, and the furthest apart (`compare flight`); and the camera
+(`compare camera`): the cinematics' starts and ends and the shots' (a
+shot starts as the director's made or its eye's progress goes back, and
+ends as its tracks are all done) in each and at the same pass in both,
+the first pass one has that the other doesn't, and over the passes the
+director holds the camera in both, and those it doesn't, how many are
+within the tolerance of the same place and 0.001 of the same forward
+(`kAimTolerance`), and the furthest apart. `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
 handle) and `+0x4d4` (whether it has ended), the answers the hosted
 trace has for them, by the pass and the call's place among that slot's
 calls in it, before the native game's own: a trace option, so that the
@@ -1442,13 +1443,14 @@ draws one frame on SDL's offscreen driver.
   program's, which aren't reproduced; a comparison gives them the
   program's ([Flight](#flight)). Which way one turns decides which way
   a craft orbits it.
-- **The cineractive director** has only `+0x4f4`'s shot and its end;
-  the eye goes straight along the path by its length, which may not be
-  how the program's goes, and a skip isn't asked.
+- **The cineractive director** makes the program's camera
+  ([camera.md](camera.md)), but not what a cinematic does to the teams,
+  the crafts, the interface and the sound, nor a skip; the fade moves on
+  by the cycles and isn't drawn.
 - **Six models' centres** differ from the program's by up to a unit
   ([Where an object is](#where-an-object-is)).
-- **The camera** is the viewer's Maps camera about the first craft of
-  team 1, not the game's chase camera, and the editor's markers
+- **The camera** between the cinematics is the viewer's Maps camera
+  about the first craft of team 1, not the game's chase camera, and the editor's markers
   (lights, spawn points, paths' points) are drawn as the Maps page
   draws them, which the game doesn't.
 - **No shell, HUD, sound or saves**: the mission starts as the map is
@@ -1503,8 +1505,10 @@ draws one frame on SDL's offscreen driver.
   loader's other spellings, config.cfg's settings under myconfig.cfg's,
   a planet's sphere and a goal moved out of it, and the slots `+0x2b8`, `+0x2b4`,
   `+0x3e0`, `+0x3a4`, `+0x3a0`, `+0x3bc`, `+0x3b8`, `+0x44c`, `+0x4ac`,
-  `+0x4d4`, `+0x4f4` and `+0x524`, the shot done the cycle its seconds
-  reach 1 and never with `+0x524(0)`. Slice 3c's: following no point,
+  `+0x4d4`, `+0x4dc`, `+0x4f4`, `+0x524` and `+0x52c`, the shot done
+  the cycle its seconds reach its leg, half way along at the leg's
+  middle looking back at its object ([camera.md](camera.md) has the
+  director's own tests). Slice 3c's: following no point,
   the speed reached by 0x4bea00's pieces; the warp's speed, limit and
   stop distance, being let warp, starting and stopping it, facing the
   point within 0.999, and its stages flown from charging to dropping
