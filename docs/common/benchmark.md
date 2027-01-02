@@ -51,17 +51,29 @@ made to render its sound in pieces of 1024 frames.
 ## Sources and checks
 
 - **Confidence:** Reluva's own measure.
-- Measured in a Linux x86-64 container with GCC 13, a Release build
-  (millions of instructions a second, or times as fast as it plays):
+- Measured by CI's run of one push, each on GitHub's runner for that
+  platform, in millions of instructions a second (the OPL3's in times as
+  fast as it plays). The runners' processors differ, so a column shows
+  that platform's build on its machine, not the platforms against each
+  other:
 
-  | Measure | Loop | JIT |
-  |---|---|---|
-  | Integer | 297 | 1842 |
-  | Calls | 156 | 600 |
-  | x87 | 298 | 493 |
-  | SIMD | 65 | 78 |
-  | Real mode (16-bit) | 49 | - |
-  | OPL3 | 48 times | - |
+  | Measure | Linux x86-64, GCC 13 | Linux ARM64, GCC 13 | Windows x86-64, MSVC |
+  |---|---|---|---|
+  | Integer, loop | 232 | 214 | 384 |
+  | Integer, JIT | 1413 | 874 | 2191 |
+  | Calls, loop | 139 | 133 | 200 |
+  | Calls, JIT | 580 | 384 | 854 |
+  | x87, loop | 253 | 222 | 377 |
+  | x87, JIT | 437 | 469 | 511 |
+  | SIMD, loop | 55 | 53 | 76 |
+  | SIMD, JIT | 289 | 81 | 229 |
+  | Real mode (16-bit) | 46 | 42 | 49 |
+  | OPL3 | 47 | 47 | 55 |
+
+- On another Linux x86-64 machine with the same build, the SIMD loop's
+  JIT ran 78 million a second against the runner's 289, where the other
+  loops were within a third of the runner's: the made SIMD code is the
+  measure that varies most from machine to machine *(seen, not traced)*.
 
 ## Used by
 
