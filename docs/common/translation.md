@@ -6211,11 +6211,11 @@ Their corrections are taken in below. No code changed in this round.
     Ctrl+Shift+X steps the walkthrough, and no tool sends it. A
     `--walk` option on `game-run` would.
 
-**For the owner to choose.** Whether Orient Express's ten exit labels
-behind the developers' code count as drawn, and whether Birth of the
-Federation's Save Game is enabled once an empire is chosen. That would
-let a game be saved that the engine can't yet play, rather than only
-drawing the page with the screens tool.
+**The owner's choices**, made after the audit: Orient Express's ten
+exit labels behind the developers' code are left out with the other
+eight, so its count is to be 62. Birth of the Federation's save page
+is drawn by its screens tool, and Save Game stays dimmed, as the
+engine can't play a game yet.
 
 ### Decisions
 
@@ -6321,6 +6321,8 @@ drawing the page with the screens tool.
 | 2027-01-01 | T69 takes the other rooms T67 found | The owner's choice: the rooms the code or data gives in eight games, in no item of the plan, held in T69 with Reluva's own lines, as they're measured the same way |
 | 2027-01-02 | The eleventh phase (T67 to T71) accepted | The rooms the games' code and data give held, the Need for Speeds' among them, and Reluva's own lines measured; each measured place of the shots' games seen on screen, and each shot matched to what the check reports; T71 reran every game's steps and recorded what each mismatch came from |
 | 2027-01-02 | The twelfth phase: the gaps the shots left (T72 to T77) | The owner's choice, from what needs nothing of the owner's: lines told but never drawn, what the shots showed that the check doesn't say, the places no shot reached, and Reluva's own English |
+| 2027-01-02 | Orient Express's exit labels behind the developers' code are left out, as not drawn | The owner's choice (T72): no player sees them without F12 and the code; they're listed apart with the other lines never shown |
+| 2027-01-02 | Birth of the Federation's save page drawn by its screens tool, Save Game still dimmed | The owner's choice (T72): the engine can't play a game yet, so the menu doesn't offer to save one |
 
 ## Sources and checks
 
