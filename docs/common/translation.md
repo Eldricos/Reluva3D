@@ -6080,6 +6080,7 @@ the Address of the Host* and Yahtzee's *Version 1.05*.
 | 2027-01-01 | The tenth phase (T59 to T66) accepted | Lines held against the room they're drawn in, in Birth of the Federation, New Worlds and the places T59 found unmeasured, with the made-up padding wrapping as a translation would; identical files shared on disks that clone; a real mod's installer (EA's NFS III car) brought in end to end; T66 reran every game's steps and recorded what each mismatch came from |
 | 2027-01-01 | The eleventh phase: the places still unmeasured and unseen (T67 to T71) | The owner's choice, from what needs nothing of the owner's: the rooms the games' data gives but the checks don't hold, Reluva's own lines, and every measured place seen on screen, as T66's shot of Clue found a label the check missed |
 | 2027-01-01 | T69 takes the other rooms T67 found | The owner's choice: the rooms the code or data gives in eight games, in no item of the plan, held in T69 with Reluva's own lines, as they're measured the same way |
+| 2027-01-02 | The eleventh phase (T67 to T71) accepted | The rooms the games' code and data give held, the Need for Speeds' among them, and Reluva's own lines measured; each measured place of the shots' games seen on screen, and each shot matched to what the check reports; T71 reran every game's steps and recorded what each mismatch came from |
 
 ## Sources and checks
 
