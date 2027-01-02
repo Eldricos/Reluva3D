@@ -49,7 +49,8 @@ unloads 15 a second into the player's dilithium, up to `RTS_CFG.h`'s
 ([movement.md](movement.md)), in the original's Federation station and
 moon alone, with nothing to steer round, its rounds come each 40.6
 seconds, the first 29.6 after it comes out, against the original's
-44.3 and 33; in Assimilation each 52.0 to 53.0, against 54.8 to 57.1.
+44.3 and 33; in Assimilation each 53.8, against the program's 54.2
+to 54.4, its position watched each frame *(confirmed)*.
 Its way in is two moves, to its line-up point, `dockingBuffer` (70,
 every station's) back from the dock, then on to the dock (0x45778b,
 0x4578bb) *(from the code)*: watched each 0.5 seconds in Assimilation,
@@ -121,7 +122,24 @@ avoidance from positions and the program's bank
 program's −2.67, and slows to 36 by (8872, 9027), where the program's
 slows to 29 by (8867, 9027) *(confirmed)*. Passing the
 station, Reluva's also dives, to 1, where the program's dips to 29
-(open). From its
+(open). Watched each frame in Assimilation, a round's
+other parts match within 0.1 seconds: out from its dock's 40 to 120
+of the moon across the plane, 9.7; from leaving the moon's 110 to the
+dock's 40, and docked to out of it, 28.8 together *(confirmed)*.
+The 0.4 seconds a round is at the moon, by the freighter's height.
+Out from its dock the program's holds 40.4 for 2 seconds, then dives
+about 6 a second at 50, then about 1.8 a second as it slows near the
+moon. It is at 15.9 within 120 of the moon across the plane, and
+within 132 of its middle 0.43 seconds on, at 114.8 across. Reluva's
+dives 10 a second, the way straight at its spot at the moon's height,
+and is at 10 by 4.2 seconds. So it is within 132 as it comes within
+120, at 118 across. From there to out of the 110 Reluva's takes 16.3
+seconds, the program's 16.7: the same 16.2 to 16.3 from when each is
+within 132, the program's shots not watched here *(inferred)*. The first round, from the start by the moon, the program's is
+still at 31 within 120 and shoots 1.35 seconds on; Reluva's is at 16
+and shoots 0.4 on. How the program holds its dive to about 7 degrees
+isn't known (open). The program's laps spiral from 115 to 85 out in
+6 seconds; Reluva's hold 94 to 98. From its
 line-up point both take about 4.7 seconds to unloading, the program's
 all but stopping, 5 to 10 a second, in its curve in *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
