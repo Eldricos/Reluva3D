@@ -424,6 +424,20 @@ all (0x4142e0).
   tied. So the battleship and the
   destroyer were sent and made the new squad at 546.5, and the
   destroyer was lost at the Borg fleet by 580.
+  The battleship's squad is the same in both to 510: one ship, paired
+  with the attack on the Klingon freighter's cell each time it's bare.
+  Read in the program's memory at 520.0 and 527.0 *(confirmed)*: at 520
+  it's paired with (9000, 9400) and the wave is still in the
+  wormhole's queue. The freighter comes into (9000, 9000)'s cell at
+  about 525, after `rcruise129` is out, so the bare attack is paired
+  with both. The walk sends both, and by 527 they are one squad paired
+  with 25 goals, `rcruise129` going for the Borg fleet. The wave's
+  next two out are paired with (9000, 9000) alone. Reluva's freighter
+  is in that cell from about 516 to 525, 10 seconds earlier, by its
+  shorter rounds ([mining](mining.md#in-reluva)). At 516.3 the wave is
+  still held (its destroyer out at 517), so only the battleship is
+  paired. When the freighter is back at 544, all five of the wave
+  are, against the program's four at about 552.
 - **A walk** (0x413a90), on each of the five updates after: down the
   bids while ships are free, a goal not yet met takes every free ship
   of the squad, not stopping at enough; one met is ordered, and one
