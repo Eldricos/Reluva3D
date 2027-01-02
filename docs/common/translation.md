@@ -6000,7 +6000,8 @@ what the game does, with the cause recorded.
     - Yahtzee's *Version 1.05* drawn as *105*.
 
     For each place no shot has reached, it records how a script could
-    reach it. A second reader checks every finding.
+    reach it. A second reader checks every finding. Done:
+    [T72](#t72-the-audit-2027-01-02).
 73. **T73, never drawn**: the lines the game never shows are left out
     of the count and listed apart: Harbinger's reply labels after an
     EXIT or where no choice is offered, Orient Express's
@@ -6040,6 +6041,181 @@ expansion folders, Windows' ReFS), and what the owner left for later
 (LEGO Island, words in pictures and films, new recordings,
 right-to-left and two-byte scripts, the parts of games the engines
 don't play yet).
+
+#### T72: the audit (2027-01-02)
+
+Four readers audited one part each, reading the games' programs and
+data and Reluva's code, and running the tools. Two second readers
+then recounted and re-disassembled each finding. None was overturned.
+Their corrections are taken in below. No code changed in this round.
+
+**Told, never drawn.**
+
+- *Harbinger*: confirmed in `DEEP.EXE`. With no choice left the
+  conversation ends (0x16D00). With one choice the game says and runs
+  it without building the menu (0x16D44); the menu is built only from
+  0x16DB2. Reluva does the same (`game_dialogue.cpp`).
+  - Of the 1,717 reply labels, 63 are never drawn: 12 no choice item
+    uses, and 51 whose group never holds two items, hooks counted.
+  - Of the labels the check tells, 3 are among them, not the 2 T70
+    named: `com070`'s, `quarkx1`'s, and `syr010`'s choice 87, alone in
+    its group.
+  - The menu's side is worked from the widest label of the whole
+    conversation (0x178F1), so the labels never drawn still count for
+    it.
+- *Orient Express*: every scene, `Text/` table, event file and the 15
+  saves the developers shipped were read.
+  - Two items are given by none of them, `hardmanscard` and
+    `passratchett`. Only the first is told.
+  - Of the 80 lines told, 17 more are exit labels never shown in
+    ordinary play. Seven have no hotspot at all.
+  - Ten belong only to the main menu's hotspots whose condition is
+    `!master`. That switch (0x48b084) is 1 from the start and is
+    cleared only by F12 and the code `semagewa` (0x4166ef, 0x432d05).
+  - Leaving out all 18 makes the count 62. Counting the ten the code
+    reaches as drawn makes it 72.
+- *Mysteries of the Sith*: the 23 cut scenes on its first disc name
+  148 strings in their `TRES` chunks. Of the 161 keys of the shape the
+  check holds to the cut scene's area, 13 are named by none, not 11:
+  *COG_75301*, *COG_75401* to *75404*, *COG_82401* and *COG_95401* to
+  *95407*.
+  - They aren't unshown: level scripts in `JKM.GOO` print them with
+    `jkPrintUNIString` (`s5l2_endlevel.cog`, `s5l4_voice.cog`,
+    `s2l4_csrancor2.cog`). Holding them to the cut scene's area is
+    wrong.
+  - None is told with the made-up pack. A game folder may hold no
+    films, so the films' list needs a fallback or a table of the 148.
+- *New Worlds*: 16 of the 91 messages and senders told in the Latin
+  pack are said only in missions C9 to C11. `level.dat` leaves those
+  missions out (lines 44 to 46). The check counts every script's
+  messages.
+
+**What the shots showed.**
+
+- *Elite Force*: no `.menu` file is in its archives. The screens'
+  items are set by code, in `ui.qvm` for Holomatch and in
+  `efuix86.dll` for single player.
+  - Both measure a string alike. The width is the sum of each byte's
+    `length` in `fonts.dat`, plus a gap between letters (tiny 1,
+    medium 2, big 3), at a scale of 1. `style & 7` centres (1) or
+    sets right (2). Nothing wraps or is cut.
+  - This model gives the shots' widths to the pixel: 583 and 559 for
+    the English copyright lines, 976 and 946 for the pack's.
+  - The rooms, by field:
+    - the copyright lines, centred on 320: 640;
+    - *INPUT KEY LATER*: 145;
+    - single player's buttons: 125;
+    - the crew's squad buttons: 110;
+    - the crew's data lines, from x 382: 258.
+  - The caption at the bottom right, set right at 611, reaches the
+    version's letters past 193 pixels in single player and 189 in
+    Holomatch. Its bar is drawn |w − 238| wide and is mirrored below
+    238.
+  - The crew biographies (0x4000eb10) are split into 12 rows, y 287
+    and 12 apart. A row breaks where a running sum of each letter's
+    width plus 1 reaches 360 (0x4000eb76), back at the last space.
+    - The English fits: Chell's takes exactly 12 rows. In the pack
+      Tuvok's and Kim's take 13, and most take 14 or 15.
+    - A 13th row is written past the rows' buffer (`cmp ebx,0x1800`),
+      over another menu item's memory. That is likely; its effect on
+      screen wasn't looked for.
+- *Jedi Knight*: both faults are `JK.EXE`'s own.
+  - On each new subtitle it clears only (10, 360, 620, 120) (0x421275
+    to 0x4212a0). It then draws with 0x4349d0, which doesn't cut left
+    or right, so ink past either edge is never cleared.
+  - Its letter copy skips a letter left of the screen only when its
+    right edge is exactly 0 (0x424ede, 0x42478a). A letter wholly off
+    the left is clamped and copied the screen's width from the font's
+    picture, whose letters are in order.
+  - The check already tells such lines (*CUT_4* 1,208 pixels, *CUT_10*
+    1,216).
+  - That the flash lasts 0.1 to 0.2 seconds is likely Reluva's: it
+    shows the screen at each blit to it, and its letter loop is slow.
+- *The Mummy*: the question box (`window1.tga`, 263 by 139) is drawn
+  centred, at (189, 171). Rows are 14 apart, from box y 28, and 7
+  fit.
+  - OK and Cancel (34 by 27, 0x42b680) cover box x 80 to 113 and 148
+    to 181, y 83 to 109. So they hide rows 5 and 6 only beneath them;
+    row 7 is below them.
+  - A fifth row fits if its ink ends left of x 80. T70's *qřśť* ends
+    at 79.
+- *Scooby-Doo*: Reluva's band (`subtitle_overlay.cpp`) wraps at spaces
+  to 568 (640 × 9 / 10 less its margins of 4). It grows with the row,
+  so a word only spills past 632, where the band meets both edges.
+  - The check should tell rows past 632, not 568. As rows wrap at
+    568, only a single word can be longer. The rule is shared with
+    every game with subtitles.
+- *Ultimate Yahtzee*: *105* is Reluva's fault. The resource reads
+  *Yahtzee Version 1.05* (`YAHTZEE.EXE`, 0x2fb86).
+  - `rasterAdvance` rounds a letter's step of 4 down to 3, while
+    `RasterFont::draw` rounds its ink of 3 up to 3. So the dot touches
+    the 1. Every letter 3 pixels wide loses its gap: `1 ( ) [ ] { } "`.
+  - The box's © is drawn as `?`, as the font has none.
+- *Clue*: *%1 Game* is held to 483 pixels, the dialog's. The frame
+  drawn is about 202, from x 218 to 420. A name between the two runs
+  past it and isn't told.
+
+**Reluva's own English.**
+
+- *The Need for Speeds*: the network notice (`content_exchange.cpp`)
+  and the status page (`play_page.cpp`) have no table. The page's
+  title says *Need for Speed III* for II SE too.
+- *Jedi Knight and Mysteries of the Sith*: the notice band shows
+  English built in the shared DirectPlay code (`dplay.cpp`). It would
+  need to pass the engine a kind and an address, not words.
+- *Clue*: *… has left the game.* (`play.cpp`) and *The Saved Game|Is
+  Damaged* (`frontend.cpp`) can join `ownText()`. The second fits,
+  123 and 83 pixels in 201.
+  - *Please Enter the Address of the Host* is 252 pixels in a box 200
+    wide over the address field. It takes 2 rows, the second on the
+    field. *Enter the Host Address* is 159.
+  - *No such address. Please Enter the Address of the Host* is 366
+    pixels, 3 rows. *No Such Address. Try Again* is 175.
+- *Midtown Madness 2*: its lines are in its table, but the chat cuts
+  each at 58 letters (`net_menus.cpp`).
+  - Five lines are past it before their fill-ins, one more than T67
+    found: *The host plays only with players who have its files…*,
+    85. Two more are past it with theirs at their longest.
+  - Shorter English for each, at most 57 with its fill-ins, was
+    measured. The UDP port line needs two rows, as its fill-in alone
+    can be 40 letters.
+  - That fill-in, *The router didn't answer UPnP or NAT-PMP*
+    (`portmap.cpp`), is English no pack can change.
+
+**Places not reached, and how.**
+
+- *Reached with the tools as they are*:
+  - Clue's *%1 Game*, with a 32-letter name (Host, the name, OK, then
+    Host again), and its Save dialog's filled slot, which fits.
+  - Harbinger's load and delete questions and its saves' names
+    (`stharbinger shots -saves`); the two told lines run past as the
+    check says.
+  - Generations' other ending (`--story EnterpriseWonPicardDead`) and
+    a scan (`--story Amargosa1`, the scan button at `bridge.cpp`).
+    Both fit.
+- *Reached in English only*: Orient Express's placard and And Then
+  There Were None's quit question, with `awe page-shot` (`f2`, `esc`).
+  - `game-run` can't reach them. Its `key` sends a byte, it settles
+    for 3 seconds after each step, and its settling closes a yes/no
+    box.
+  - A `-translation` option on the shot command would take a pack.
+- *Not reached without a tool*:
+  - Midtown Madness 2's unlock messages: no tool holds a key down, and
+    a race needs every checkpoint. The unlock drawing could be called
+    from `age menus`. It also has no row limit, so past the check's 6
+    rows run off the screen.
+  - Birth of the Federation's save description: the engine never
+    starts a game, so Save Game stays dimmed. The screens tool could
+    draw that page.
+  - New Worlds' two drawable senders, Randall and the High Council:
+    Ctrl+Shift+X steps the walkthrough, and no tool sends it. A
+    `--walk` option on `game-run` would.
+
+**For the owner to choose.** Whether Orient Express's ten exit labels
+behind the developers' code count as drawn, and whether Birth of the
+Federation's Save Game is enabled once an empire is chosen. That would
+let a game be saved that the engine can't yet play, rather than only
+drawing the page with the screens tool.
 
 ### Decisions
 
