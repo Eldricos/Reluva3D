@@ -361,9 +361,16 @@ has it.
   damage as an attack of the attacker's combat round (0x4d3230), then
   queues its combat action, number 63 *(from the code)*. The blow's time
   in the round is (0x829534 + 3000) / 2 milliseconds, the global not
-  traced. The animation's number, 239 in all of the Endar Spire's, isn't
-  one of the scripts' `ANIMATION_` numbers, and where the program turns
-  it into a model's animation isn't traced.
+  traced. The animation's numbers, 239 and 163 on the Endar Spire,
+  aren't the scripts' `ANIMATION_` numbers, and where the program turns
+  them into a model's animation isn't traced.
+- **The second.** Past the fourth room, `end_door10_cut2`'s `OnOpen`,
+  `k_pend_room5_02`, plays the fight of `end_room5` only when
+  `GetLastOpenedBy` is of the party. Its entries kill a soldier and a
+  Sith by `CutsceneAttack` as the first fight's do. Its sixth has a
+  Sith throw a grenade, `TalentSpell` 87 used where `end_grenade`
+  stands, and waits for what the blast does: that is combat's, and
+  the conversation stops there until it's played.
 
 ### Subtitles
 
@@ -483,6 +490,10 @@ skills in the `_VAL` labels, isn't traced.
   fight's door, `end_door05`, is unlocked, as the recording has it.
   `GetCurrentHitPoints` and `GetMaxHitPoints` give them. The player's
   are 0 until combat's rules give them.
+- `GetLastOpenedBy` gives the one played for a door opened by a click
+  or a container opened, and whoever's `ActionOpenDoor` opened a door.
+  So `end_room5` plays on from the door as the recording has it, to the
+  grenade, where it waits.
 - The render tool's `kill:<tag>` kills each living creature of that tag
   as if hurt by all its hit points, to play on past a fight before
   combat is played.

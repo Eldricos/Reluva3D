@@ -306,6 +306,10 @@ struct Routines {
     // GetExitingObject's too: a script is run for one crossing at a time,
     // in or out (World::moveTo).
     static void enteringObject(World &w, ScriptCall &c) { c.returnObject(w.context().entering); }
+    static void lastOpenedBy(World &w, ScriptCall &c) {
+        const GameObject *o = w.find(c.self);
+        c.returnObject(o ? o->openedBy : kInvalidObject);
+    }
     // The leader first, then the player and the members as they joined,
     // without the leader (guessed: the program's order isn't traced).
     static void partyMember(World &w, ScriptCall &c) {
@@ -792,6 +796,7 @@ struct Routines {
         {"ClearAllActions", clearAllActions},
         {"GetArea", getArea},
         {"GetEnteringObject", enteringObject},
+        {"GetLastOpenedBy", lastOpenedBy},
         {"GetPosition", getPosition},
         {"GetFacing", getFacing},
         {"GetDistanceToObject", distanceToObject},

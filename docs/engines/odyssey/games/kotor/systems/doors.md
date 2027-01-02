@@ -87,7 +87,9 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
 - As it opens, the door's `opened` sound plays, full within 3 metres of
   the camera and silent past 30, panned by how far it lies across the
   view *(guessed)*; then the door's `OnOpen` runs as the door, the
-  player the one entering ([routines.md](routines.md#in-reluva)). The
+  one played the one entering ([routines.md](routines.md#in-reluva))
+  and `GetLastOpenedBy`'s. A door `ActionOpenDoor` opens is last
+  opened by whoever did it *(guessed)*. The
   bunk room door's `k_pend_door1xp` gives plot experience
   (`GivePlotXP`, not written yet).
 - `AreaPlay::openDoor` opens every door of a tag, locked or not, with

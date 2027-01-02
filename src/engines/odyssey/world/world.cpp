@@ -321,9 +321,11 @@ void World::restoreModule(const ModuleState &state) {
     }
 }
 
-void World::setOpen(ObjectId door) {
-    if (GameObject *o = find(door))
+void World::setOpen(ObjectId door, ObjectId by) {
+    if (GameObject *o = find(door)) {
         o->open = true;
+        o->openedBy = by;
+    }
 }
 
 ObjectId World::leader() const {
@@ -575,20 +577,22 @@ void World::runFirstAction(GameObject &o) {
         return;
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
-    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
+    if (r && (runDoorAction(r->name, o, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
               runMove(r->name, o, a) || runAttack(r->name, o, a) || runConversationAction(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
 }
 
-bool World::runDoorAction(const std::string &name, const QueuedAction &a) {
+bool World::runDoorAction(const std::string &name, const GameObject &doer, const QueuedAction &a) {
     const bool opens = name == "ActionOpenDoor";
     if (!opens && name != "ActionCloseDoor")
         return false;
     const ObjectId id = a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer);
     if (GameObject *door = find(id); door && door->info.kind == ObjectKind::kDoor && door->open != opens) {
         door->open = opens;
+        if (opens)
+            door->openedBy = doer.info.id;
         _doorChanges.push_back({id, opens ? DoorChange::Kind::kOpen : DoorChange::Kind::kClose});
         _log.push_back(std::string("door: ") + door->info.tag + (opens ? " opened" : " closed"));
     }

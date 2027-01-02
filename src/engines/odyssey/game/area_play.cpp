@@ -668,11 +668,10 @@ void AreaPlay::playAt(const std::string &sound, const std::array<float, 3> &at) 
                  int(across * float(audio::kMaxPan)));
 }
 
-// The door's opening sound, then its OnOpen, the player its opener
-// (guessed: GetLastOpenedBy isn't written yet).
+// The door's opening sound, then its OnOpen, the one played its opener.
 void AreaPlay::opened(int door) {
     if (_world && door >= 0 && size_t(door) < _doorIds.size())
-        _world->setOpen(_doorIds[size_t(door)]);
+        _world->setOpen(_doorIds[size_t(door)], controlled());
     if (door >= 0 && size_t(door) < _area->doors().size()) {
         const Area::Door &d = _area->doors()[size_t(door)];
         playAt(d.openSound, d.position);
@@ -2105,6 +2104,7 @@ void AreaPlay::use(int placeable) {
         _world->runScript(o->info.script("OnUsed"), o->info.id, controlled());
         return;
     }
+    o->openedBy = controlled();
     _world->runScript(o->info.script("OnOpen"), o->info.id, controlled());
     // Opened before its screen shows (0x5871b0).
     _area->playPlaceable(placeable, "open");

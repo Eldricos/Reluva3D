@@ -113,8 +113,9 @@ struct GameObject {
     std::vector<ObjectId> inside;
     /** Taken out by DestroyObject: find() no longer gives it. */
     bool destroyed = false;
-    /** A door's: opened. */
+    /** A door's: opened, and GetLastOpenedBy's, who last opened it. */
     bool open = false;
+    ObjectId openedBy = kInvalidObject;
     /** SetListening's and SetListenPattern's: each pattern by its number. */
     bool listening = false;
     std::map<int32_t, std::string> listenPatterns;
@@ -224,7 +225,7 @@ public:
      */
     void restoreModule(const ModuleState &state);
     /** Marks a door opened, as the area opens it. */
-    void setOpen(ObjectId door);
+    void setOpen(ObjectId door, ObjectId by);
     /** A change scripts made to a door, for the area to show. */
     struct DoorChange {
         enum class Kind { kOpen, kClose, kLock, kUnlock };
@@ -460,7 +461,7 @@ private:
     void resume(const ScriptSituation &code);
     void settle();
     void runFirstAction(GameObject &o);
-    bool runDoorAction(const std::string &name, const QueuedAction &a);
+    bool runDoorAction(const std::string &name, const GameObject &doer, const QueuedAction &a);
     bool runItemAction(const std::string &name, const QueuedAction &a);
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);

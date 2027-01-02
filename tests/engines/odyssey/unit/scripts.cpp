@@ -806,7 +806,7 @@ void testModuleKept() {
     CHECK(world.takeTutorials().size() == 1);
     world.find(world.module())->numbers[3] = 7;
     world.find(world.module())->booleans[5] = true;
-    world.setOpen(world.area());
+    world.setOpen(world.area(), world.player());
     const World::ModuleState left = world.moduleState();
     // The module's and the area's; the player isn't the module's own.
     CHECK(left.objects.size() == 2);
@@ -1315,6 +1315,9 @@ void testDoorRoutines() {
     CHECK(world.runScript("unlock", id));
     world.advance(0.5f);
     CHECK(world.takeDoorChanges().empty());
+    // Opened by a click, the one played is GetLastOpenedBy's.
+    world.setOpen(id, world.player());
+    CHECK(world.find(id)->open && world.find(id)->openedBy == world.player());
 }
 
 } // namespace
