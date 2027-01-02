@@ -37,7 +37,8 @@ std::vector<uint8_t> discFile() {
 }
 
 stdfs::path writeDisc(const stdfs::path &root) {
-    stdfs::remove_all(root);
+    std::error_code e;
+    stdfs::remove_all(root, e);
     stdfs::create_directories(root);
     const std::vector<uint8_t> iso =
         test::makeIsoImage({{"MOVIES/INTRO.AVI", discFile()}, {"SETUP.INF", {'[', ']'}}}, "GAMEDISC");
@@ -56,26 +57,30 @@ std::vector<uint8_t> readHost(const stdfs::path &p) {
 void testDiscLayout() {
     const stdfs::path root = stdfs::temp_directory_path() / "reluva_disc_layout";
     const stdfs::path image = writeDisc(root);
-    DiscDrive disc;
-    CHECK(!disc.open(image, root / "cache"));
-    CHECK(disc.image().volume() == "GAMEDISC");
-    const stdfs::path movie = disc.folder() / "MOVIES" / "INTRO.AVI";
-    CHECK(stdfs::file_size(movie) == 150000 && stdfs::file_size(disc.folder() / "SETUP.INF") == 2);
-    CHECK(disc.fetched() == 0);
-    CHECK(disc.fetch(movie) && disc.fetched() == 1 && readHost(movie) == discFile());
-    CHECK(disc.fetch(movie) && disc.fetched() == 1);
-    CHECK(disc.fetch(root / "disc.iso") && disc.fetch(disc.folder() / "NONE.TXT") && disc.fetched() == 1);
-    // Opened again: laid out afresh, nothing read yet.
-    DiscDrive again;
-    CHECK(!again.open(image, root / "cache") && again.fetched() == 0);
-    // Not a folder of its own.
-    stdfs::create_directories(root / "other");
-    std::ofstream(root / "other" / "mine.txt") << "keep";
-    DiscDrive refused;
-    CHECK(refused.open(image, root / "other"));
-    CHECK(stdfs::exists(root / "other" / "mine.txt"));
-    CHECK(refused.open(root / "none.iso", root / "cache2"));
-    stdfs::remove_all(root);
+    {
+        DiscDrive disc;
+        CHECK(!disc.open(image, root / "cache"));
+        CHECK(disc.image().volume() == "GAMEDISC");
+        const stdfs::path movie = disc.folder() / "MOVIES" / "INTRO.AVI";
+        CHECK(stdfs::file_size(movie) == 150000 && stdfs::file_size(disc.folder() / "SETUP.INF") == 2);
+        CHECK(disc.fetched() == 0);
+        CHECK(disc.fetch(movie) && disc.fetched() == 1 && readHost(movie) == discFile());
+        CHECK(disc.fetch(movie) && disc.fetched() == 1);
+        CHECK(disc.fetch(root / "disc.iso") && disc.fetch(disc.folder() / "NONE.TXT") && disc.fetched() == 1);
+        // Opened again: laid out afresh, nothing read yet.
+        DiscDrive again;
+        CHECK(!again.open(image, root / "cache") && again.fetched() == 0);
+        // Not a folder of its own.
+        stdfs::create_directories(root / "other");
+        std::ofstream(root / "other" / "mine.txt") << "keep";
+        DiscDrive refused;
+        CHECK(refused.open(image, root / "other"));
+        CHECK(stdfs::exists(root / "other" / "mine.txt"));
+        CHECK(refused.open(root / "none.iso", root / "cache2"));
+    }
+    // Once the drives have let go of the image: Windows keeps an open file.
+    std::error_code e;
+    stdfs::remove_all(root, e);
 }
 
 // A Windows program's drive D: from the image: found, listed at its sizes
@@ -84,48 +89,51 @@ void testDiscDrive() {
     const stdfs::path root = stdfs::temp_directory_path() / "reluva_disc_drive";
     const stdfs::path image = writeDisc(root);
     stdfs::create_directories(root / "game");
-    x86::Cpu cpu(16u << 20);
-    x86::Win32Process process(cpu);
-    x86::Win32Process::Drive c;
-    c.root = root / "game";
-    c.writable = root / "save";
-    process.addDrive(c);
-    auto disc = std::make_shared<DiscDrive>();
-    CHECK(!disc->open(image, root / "save" / "discs" / "D", IsoImage::Names::kLong));
-    x86::Win32Process::Drive d{'D', disc->folder(), {}, 5, disc->image().volume()};
-    d.disc = disc;
-    process.addDrive(std::move(d));
-    auto call = [&](const char *name, const std::vector<uint32_t> &args) {
-        uint32_t r = 0;
-        CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
-        return r;
-    };
-    const uint32_t mem = process.memory().alloc(1024);
-    cpu.writeString(mem, "D:\\", 8);
-    CHECK(call("GetDriveTypeA", {mem}) == 5);
-    // Listed at its size before it's read.
-    cpu.writeString(mem, "D:\\movies\\*.avi", 64);
-    const uint32_t found = mem + 512;
-    const uint32_t search = call("FindFirstFileA", {mem, found});
-    CHECK(search != 0xffffffffu && cpu.read32(found + 32) == 150000 && cpu.string(found + 44) == "INTRO.AVI");
-    call("FindClose", {search});
-    CHECK(disc->fetched() == 0);
-    cpu.writeString(mem, "D:\\MOVIES\\intro.avi", 64);
-    const uint32_t h = call("CreateFileA", {mem, 0x80000000u, 1, 0, 3, 0x80, 0}); // GENERIC_READ, OPEN_EXISTING
-    CHECK(h != 0xffffffffu && call("GetFileSize", {h, 0}) == 150000);
-    const uint32_t buffer = process.memory().alloc(150000);
-    const uint32_t done = mem + 256;
-    CHECK(call("ReadFile", {h, buffer, 150000, done, 0}) == 1 && cpu.read32(done) == 150000);
-    const std::vector<uint8_t> want = discFile();
-    bool same = true;
-    for (uint32_t i = 0; i < 150000; ++i)
-        same = same && cpu.read8(buffer + i) == want[i];
-    CHECK(same && disc->fetched() == 1);
-    call("CloseHandle", {h});
-    // A CD: not written to.
-    cpu.writeString(mem, "D:\\SETUP.INF", 64);
-    CHECK(call("CreateFileA", {mem, 0x40000000u, 0, 0, 2, 0x80, 0}) == 0xffffffffu); // GENERIC_WRITE, CREATE_ALWAYS
-    stdfs::remove_all(root);
+    {
+        x86::Cpu cpu(16u << 20);
+        x86::Win32Process process(cpu);
+        x86::Win32Process::Drive c;
+        c.root = root / "game";
+        c.writable = root / "save";
+        process.addDrive(c);
+        auto disc = std::make_shared<DiscDrive>();
+        CHECK(!disc->open(image, root / "save" / "discs" / "D", IsoImage::Names::kLong));
+        x86::Win32Process::Drive d{'D', disc->folder(), {}, 5, disc->image().volume()};
+        d.disc = disc;
+        process.addDrive(std::move(d));
+        auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+            uint32_t r = 0;
+            CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
+            return r;
+        };
+        const uint32_t mem = process.memory().alloc(1024);
+        cpu.writeString(mem, "D:\\", 8);
+        CHECK(call("GetDriveTypeA", {mem}) == 5);
+        // Listed at its size before it's read.
+        cpu.writeString(mem, "D:\\movies\\*.avi", 64);
+        const uint32_t found = mem + 512;
+        const uint32_t search = call("FindFirstFileA", {mem, found});
+        CHECK(search != 0xffffffffu && cpu.read32(found + 32) == 150000 && cpu.string(found + 44) == "INTRO.AVI");
+        call("FindClose", {search});
+        CHECK(disc->fetched() == 0);
+        cpu.writeString(mem, "D:\\MOVIES\\intro.avi", 64);
+        const uint32_t h = call("CreateFileA", {mem, 0x80000000u, 1, 0, 3, 0x80, 0}); // GENERIC_READ, OPEN_EXISTING
+        CHECK(h != 0xffffffffu && call("GetFileSize", {h, 0}) == 150000);
+        const uint32_t buffer = process.memory().alloc(150000);
+        const uint32_t done = mem + 256;
+        CHECK(call("ReadFile", {h, buffer, 150000, done, 0}) == 1 && cpu.read32(done) == 150000);
+        const std::vector<uint8_t> want = discFile();
+        bool same = true;
+        for (uint32_t i = 0; i < 150000; ++i)
+            same = same && cpu.read8(buffer + i) == want[i];
+        CHECK(same && disc->fetched() == 1);
+        call("CloseHandle", {h});
+        // A CD: not written to.
+        cpu.writeString(mem, "D:\\SETUP.INF", 64);
+        CHECK(call("CreateFileA", {mem, 0x40000000u, 0, 0, 2, 0x80, 0}) == 0xffffffffu); // GENERIC_WRITE, CREATE_ALWAYS
+    }
+    std::error_code e;
+    stdfs::remove_all(root, e);
 }
 
 void testWin32Files() {
