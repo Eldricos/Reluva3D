@@ -50,7 +50,15 @@ unloads 15 a second into the player's dilithium, up to `RTS_CFG.h`'s
 moon alone, with nothing to steer round, its rounds come each 40.6
 seconds, the first 29.6 after it comes out, against the original's
 44.3 and 33; in Assimilation each 53.8, against the program's 54.2
-to 54.4, its position watched each frame *(confirmed)*.
+to 54.4, its position watched each frame *(confirmed)*. There, on its
+second and third rounds, both unload for 10.0 seconds and both dock
+21.2 seconds after they leave the moon full; Reluva's fills 22.8
+seconds after it leaves its dock, the program's 23.3 to 23.5. From
+(8831, 9016), on the far side of its station, both take 8.1 seconds to
+dock: the program's stops by its line-up point and turns at 5 a
+second for 1.5 seconds, then flies in at 50 and stops on its dock;
+Reluva's turns there at 17 and slows from 31 over its last 2 seconds
+*(confirmed)*.
 Its way in is two moves, to its line-up point, `dockingBuffer` (70,
 every station's) back from the dock, then on to the dock (0x45778b,
 0x4578bb) *(from the code)*: watched each 0.5 seconds in Assimilation,
