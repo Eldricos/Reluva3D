@@ -171,6 +171,35 @@ void testOverlong(const stdfs::path &tmp) {
     CHECK(two.size() == 1 && two[0].detail.rfind("2 lines", 0) == 0);
 }
 
+// A prompt of 60 pixels with a name box drawn over it from 20 down, as the
+// restore and save dialogs have: the rows under the box aren't seen, unless
+// the box is transparent.
+void testOverlongCovered(const stdfs::path &tmp) {
+    const auto measured = [&](const char *transparent, const std::string &translation) {
+        const std::string main = "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; "
+                                 "Elements is [oPrompt, oName];\nend;\n"
+                                 "object oPrompt is cField\nwith\nFontName is \"Helvetica\"; FontSize is 12; "
+                                 "X is 0; Y is 0; Width is 100; Height is 60; Text is \"Hello\";\nend;\n"
+                                 "object oName is cField\nwith\nX is 0; Y is 20; Width is 100; Height is 18; "
+                                 "Transparent is " +
+                                 std::string(transparent) + ";\nend;\n";
+        const stdfs::path game = tmp / transparent;
+        ishell::test::writeArchive(game / "Content", {{"MAIN.K", main}});
+        std::unique_ptr<Archive> files;
+        CHECK(!textFiles(game, {}, files));
+        if (!files)
+            return std::vector<TranslationOverflow>{};
+        const auto adapter = translationAdapter();
+        return adapter->overlong(*files, adapter->text(*files), {{{kFieldsFile, "Hello", ""}, translation}});
+    };
+    CHECK(measured("false", "Salut").empty());
+    const auto over = measured("false", "Salut, toi, comment vas-tu");
+    CHECK(over.size() == 1);
+    if (over.size() == 1)
+        CHECK(over[0].detail == "2 lines, oPrompt holds 1 above oName");
+    CHECK(measured("true", "Salut, toi, comment vas-tu").empty());
+}
+
 // A word wider than the field is a line of its own, cut at the field's 100 pixels.
 void testOverlongWord(const stdfs::path &tmp) {
     writeGame(tmp / "game");
@@ -247,6 +276,7 @@ static const reluva::test::Suite kSuite("ishell.unit.translation", {
                                                                        {"translate files", testTranslateFiles},
                                                                        {"overlong", testOverlong},
                                                                        {"overlong word", testOverlongWord},
+                                                                       {"overlong covered", testOverlongCovered},
                                                                        {"drawn in the code page", testDrawn},
                                                                        {"typed in the code page", testTyped},
                                                                        {"saved games' names", testSavedNames},

@@ -39,6 +39,8 @@ struct Shown {
     size_t size = 0;                     // its quotes included
     std::string text;                    // as the document has it, in Windows-1252
     std::shared_ptr<const Object> field; // where it's shown, to measure it; null if not known
+    int height = 0;                      // of the field, down to where a field drawn after it covers it
+    std::string under;                   // that field's name; empty if none covers it
 };
 
 bool hasLetter(std::string_view text) {
@@ -69,6 +71,44 @@ void shownIn(const Object &object, const Document &document, const std::shared_p
     }
 }
 
+// How much of each field's height is seen: a later element of the same
+// parent is drawn over it, and an opaque field (Transparent is false)
+// paints its box white, as the restore and save dialogs' name box does over
+// the prompt above it (draw.cpp). Other elements drawn over aren't held,
+// as whether a picture covers a field depends on its pixels.
+std::map<const Object *, std::pair<int, std::string>> seenHeights(const Document &document) {
+    std::map<const Object *, std::pair<int, std::string>> out;
+    for (const std::shared_ptr<Object> &parent : document.objects) {
+        std::vector<std::shared_ptr<const Object>> children;
+        for (const Value &child : parent->get("Elements").list)
+            if (auto its = child.object ? std::shared_ptr<const Object>(child.object) : document.find(child.text))
+                children.push_back(std::move(its));
+        for (size_t i = 0; i < children.size(); i++) {
+            const Object &field = *children[i];
+            if (field.type != "cField")
+                continue;
+            const int x = field.number("X");
+            const int y = field.number("Y");
+            int height = field.number("Height");
+            std::string under;
+            for (size_t j = i + 1; j < children.size(); j++) {
+                const Object &over = *children[j];
+                if (over.type != "cField" || over.flag("Transparent", true) || !over.flag("Shown", true))
+                    continue;
+                const int overX = over.number("X");
+                const int overY = over.number("Y");
+                if (overY > y && overY < y + height && overX < x + field.number("Width") &&
+                    overX + over.number("Width") > x) {
+                    height = overY - y;
+                    under = over.name;
+                }
+            }
+            out[&field] = {height, under};
+        }
+    }
+    return out;
+}
+
 // What `text`'s fields show, in the order the text has them; none if it can't be read.
 std::vector<Shown> shownText(std::string_view text) {
     Document document;
@@ -77,6 +117,14 @@ std::vector<Shown> shownText(std::string_view text) {
         return out;
     for (const std::shared_ptr<Object> &object : document.objects)
         shownIn(*object, document, object, out);
+    const std::map<const Object *, std::pair<int, std::string>> heights = seenHeights(document);
+    for (Shown &s : out)
+        if (s.field) {
+            const auto found = heights.find(s.field.get());
+            s.height = found == heights.end() ? s.field->number("Height") : found->second.first;
+            if (found != heights.end())
+                s.under = found->second.second;
+        }
     std::stable_sort(out.begin(), out.end(), [](const Shown &a, const Shown &b) { return a.at < b.at; });
     return out;
 }
@@ -220,9 +268,9 @@ public:
             return out;
         // The font of the first field to show each.
         std::map<std::string, std::string> fonts;
-        for (const auto &[english, field] : places(files))
-            if (field && !fonts.count(english))
-                fonts.emplace(english, faceName(fieldTypeface(*field)));
+        for (const Place &place : places(files))
+            if (place.field && !fonts.count(place.english))
+                fonts.emplace(place.english, faceName(fieldTypeface(*place.field)));
         for (const std::string &line :
              fileLines(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()))) {
             const std::string english = unescaped(line);
@@ -290,7 +338,9 @@ public:
         for (const ttf::StandardFont face : kFaces)
             faces.emplace(face, loadFace(face, made));
         std::set<TranslationKey> told;
-        for (const auto &[english, field] : places(files)) {
+        for (const Place &place : places(files)) {
+            const std::string &english = place.english;
+            const std::shared_ptr<const Object> &field = place.field;
             const TranslationKey key{kFieldsFile, english, ""};
             const auto found = applied.find(key);
             if (!field || found == applied.end() || told.count(key))
@@ -302,7 +352,7 @@ public:
             const int width = field->number("Width");
             const std::vector<std::string> rows = ishell::fieldLines(font, size.size, width, shown);
             const int lines = int(rows.size());
-            const int room = size.lineHeight > 0 ? field->number("Height") / size.lineHeight : 0;
+            const int room = size.lineHeight > 0 ? place.height / size.lineHeight : 0;
             // A word wider than the field is a line of its own, cut at the field's edge (drawText's clip).
             const auto widest = [&](const std::vector<std::string> &of) {
                 int most = 0;
@@ -313,7 +363,8 @@ public:
             const int rowRoom = std::max(width, widest(ishell::fieldLines(font, size.size, width, english)));
             if (lines > std::max(room, 1)) {
                 out.push_back({key, std::to_string(lines) + " lines, " + field->name + " holds " +
-                                        std::to_string(std::max(room, 1))});
+                                        std::to_string(std::max(room, 1)) +
+                                        (place.under.empty() ? "" : " above " + place.under)});
                 told.insert(key);
             } else if (const int most = widest(rows); width > 0 && most > rowRoom) {
                 out.push_back({key, "a word " + std::to_string(most) + " pixels wide, cut at " + field->name + "'s " +
@@ -328,15 +379,23 @@ protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 
 private:
-    // Each text a document's field shows (its English) and the field, in the documents' order.
-    static std::vector<std::pair<std::string, std::shared_ptr<const Object>>> places(const Archive &files) {
-        std::vector<std::pair<std::string, std::shared_ptr<const Object>>> out;
+    // A text a document's field shows (its English), the field, and how much of its height is seen.
+    struct Place {
+        std::string english;
+        std::shared_ptr<const Object> field;
+        int height = 0;
+        std::string under;
+    };
+
+    // Each text's place, in the documents' order.
+    static std::vector<Place> places(const Archive &files) {
+        std::vector<Place> out;
         for (const std::string &name : files.list()) {
             std::vector<uint8_t> bytes;
             if (!normalizeArchiveName(name).starts_with(kContent) || files.read(name, bytes))
                 continue;
             for (Shown &s : shownText(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())))
-                out.emplace_back(text::windows1252ToUtf8(s.text), std::move(s.field));
+                out.push_back({text::windows1252ToUtf8(s.text), std::move(s.field), s.height, std::move(s.under)});
         }
         return out;
     }
