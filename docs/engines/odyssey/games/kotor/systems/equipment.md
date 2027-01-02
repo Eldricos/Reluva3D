@@ -54,6 +54,14 @@ and its base item's `bodyvar` column is `B` *(confirmed)*, so the
 player's appearance's `modelb` and `texb` dress it, as a creature's
 `BodyVariation` does *(inferred)*.
 
+A creature's template dresses it the same way. Its `Equip_ItemList` has
+a struct for each worn item, typed by its slot's bit, with the item's
+resref in `EquippedRes`. Carth's, `p_carth001`, has `BodyVariation` 1
+and wears `g_a_clothes01` in the body's slot, struct type 2, whose
+`BodyVariation` is 2 *(confirmed)*. In a recording of the game he wears
+his appearance's `modelb`, `P_CarthBB`, his jacket, not `modela`'s bare
+arms *(confirmed)*: the armour's variation wins *(inferred)*.
+
 ### The screen
 
 `equip.gui` is a 640 by 480 panel *(confirmed)*: each slot a
@@ -79,7 +87,9 @@ player's appearance's `modelb` and `texb` dress it, as a creature's
 - The world keeps the player's items by slot, carried to the next
   module with the inventory.
 - Body armour dresses the player by its `BodyVariation` and
-  `TextureVar`; with none, they're A and 01 *(inferred)*.
+  `TextureVar`; with none, they're A and 01 *(inferred)*. The area's
+  creatures are dressed by the body armour their templates put on them,
+  or else by their templates' own.
 - What a script puts on the player or takes off, by `ActionEquipItem`
   or `ActionUnequipItem`, dresses them at once
   ([items.md](items.md#in-reluva)).
@@ -97,7 +107,9 @@ player's appearance's `modelb` and `texb` dress it, as a creature's
   table at 0x74e0f4, 0x55cb12, 0x6b4fd3 to 0x6b55f8); the 1.0 release's
   `equip.gui`, `baseitems.2da`, `appearance.2da`, `nwscript.nss`,
   `dialog.tlk`, `swpc_tex_gui.erf`, `g_a_clothes01.uti`,
-  `g_w_shortswrd01.uti` and `g_i_medeqpmnt01.uti`.
+  `g_w_shortswrd01.uti`, `g_i_medeqpmnt01.uti` and `p_carth001.utc`; a
+  recording of the Endar Spire played in the game, supplied by the
+  person this work is for and not kept.
 - **How it was checked:** `odyssey.unit.menus`' "equipment slots" case
   checks the table and the slots' bits; its "map menu" case opens the
   equipment, chooses the body, and asks for the clothing to be put on.

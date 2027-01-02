@@ -463,7 +463,8 @@ void Area::growGrass(const Walkmesh &w, size_t room) {
 // The doors, placeables and creatures, each by its template: a door's
 // GenericType row of genericdoors.2da, a placeable's Appearance row of
 // placeables.2da, a creature's Appearance_Type row of appearance.2da with
-// its BodyVariation and TextureVar.
+// its BodyVariation and TextureVar, or its body armour's, as the player's
+// (AreaPlay::dress).
 void Area::loadObjects() {
     GFF git;
     if (!readGFF(_area, kGITType, git))
@@ -555,10 +556,22 @@ void Area::loadObjects() {
         if (!readGFF(c.getString("TemplateResRef"), resourceTypeOf("utc"), utc))
             continue;
         const GFFStruct &u = utc.root();
-        Placed placed =
-            creature(u.getInt("Appearance_Type", -1), int(u.getInt("BodyVariation", 1)), int(u.getInt("TextureVar", 1)),
-                     {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
-                     maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
+        int body = int(u.getInt("BodyVariation", 1));
+        int texture = int(u.getInt("TextureVar", 1));
+        // The body's slot is 1, its bit in Equip_ItemList's struct types 2
+        // (inferred: so Carth's call shows him in his jacket, as a recording
+        // of the game shows).
+        for (const GFFStruct &item : u.getList("Equip_ItemList")) {
+            GFF uti;
+            if (item.type() == 2 && readGFF(item.getString("EquippedRes"), resourceTypeOf("uti"), uti) &&
+                cell("baseitems", uti.root().getInt("BaseItem", -1), "modeltype") == "1") {
+                body = int(uti.root().getInt("BodyVariation", 1));
+                texture = int(uti.root().getInt("TextureVar", 1));
+            }
+        }
+        Placed placed = creature(u.getInt("Appearance_Type", -1), body, texture,
+                                 {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
+                                 maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
         if (placed.model) {
             _creatures.push_back(
                 {_placed.size(), {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")}});
