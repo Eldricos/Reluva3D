@@ -698,6 +698,24 @@ void World::arrived(ObjectId creature) {
 
 // On its holder, whoever's queue it was in, and in any slot asked
 // (guessed: the program's checks of who and where aren't traced).
+ObjectId World::createCreature(const std::string &resref, const Location &at) {
+    GFF utc;
+    if (!_blueprints || !_blueprints(resref, resourceTypeOf("utc"), utc))
+        return kInvalidObject;
+    auto o = std::make_unique<GameObject>();
+    o->info = creatureOf(utc, resref);
+    o->info.id = ObjectId(ModuleObjects::kFirstId + _objects.size());
+    o->info.position = at.position;
+    const float radians = at.facing * 3.14159265f / 180;
+    o->info.orientation = {maths::cos(radians), maths::sin(radians), 0};
+    const ObjectId id = o->info.id;
+    _log.push_back("created: " + describe(o.get()));
+    _objects.push_back(std::move(o));
+    _created.push_back(id);
+    runScript(find(id)->info.script("ScriptSpawn"), id);
+    return id;
+}
+
 // The place's facing is in degrees, as Location() takes it. The triggers
 // take the one jumped as they do one walked (guessed).
 void World::jump(ObjectId creature, const Location &to) {

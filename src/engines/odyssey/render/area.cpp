@@ -574,31 +574,32 @@ void Area::loadObjects() {
     }
     for (const GFFStruct &c : root.getList("Creature List")) {
         GFF utc;
-        if (!readGFF(c.getString("TemplateResRef"), resourceTypeOf("utc"), utc))
-            continue;
-        const GFFStruct &u = utc.root();
-        int body = int(u.getInt("BodyVariation", 1));
-        int texture = int(u.getInt("TextureVar", 1));
-        // The body's slot is 1, its bit in Equip_ItemList's struct types 2
-        // (inferred: so Carth's call shows him in his jacket, as a recording
-        // of the game shows).
-        for (const GFFStruct &item : u.getList("Equip_ItemList")) {
-            GFF uti;
-            if (item.type() == 2 && readGFF(item.getString("EquippedRes"), resourceTypeOf("uti"), uti) &&
-                cell("baseitems", uti.root().getInt("BaseItem", -1), "modeltype") == "1") {
-                body = int(uti.root().getInt("BodyVariation", 1));
-                texture = int(uti.root().getInt("TextureVar", 1));
-            }
-        }
-        Placed placed = creature(u.getInt("Appearance_Type", -1), body, texture,
-                                 {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
-                                 maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
-        if (placed.model) {
-            _creatures.push_back(
-                {_placed.size(), {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")}});
-            _placed.push_back(std::move(placed));
+        if (readGFF(c.getString("TemplateResRef"), resourceTypeOf("utc"), utc))
+            addCreature(utc.root(), {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
+                        maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
+    }
+}
+
+std::optional<size_t> Area::addCreature(const GFFStruct &utc, const std::array<float, 3> &position, float facing) {
+    int body = int(utc.getInt("BodyVariation", 1));
+    int texture = int(utc.getInt("TextureVar", 1));
+    // The body's slot is 1, its bit in Equip_ItemList's struct types 2
+    // (inferred: so Carth's call shows him in his jacket, as a recording
+    // of the game shows).
+    for (const GFFStruct &item : utc.getList("Equip_ItemList")) {
+        GFF uti;
+        if (item.type() == 2 && readGFF(item.getString("EquippedRes"), resourceTypeOf("uti"), uti) &&
+            cell("baseitems", uti.root().getInt("BaseItem", -1), "modeltype") == "1") {
+            body = int(uti.root().getInt("BodyVariation", 1));
+            texture = int(uti.root().getInt("TextureVar", 1));
         }
     }
+    Placed placed = creature(utc.getInt("Appearance_Type", -1), body, texture, position, facing);
+    if (!placed.model)
+        return std::nullopt;
+    _creatures.push_back({_placed.size(), position});
+    _placed.push_back(std::move(placed));
+    return _placed.size() - 1;
 }
 
 void Area::remove(size_t placed) {

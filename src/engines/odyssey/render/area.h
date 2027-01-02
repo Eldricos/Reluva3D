@@ -158,6 +158,12 @@ public:
      */
     Placed creature(int64_t appearance, int bodyVariation, int textureVariation, const std::array<float, 3> &position,
                     float facing);
+    /**
+     * Adds to the area a creature its UTC describes, the body its armour
+     * gives it, as the GIT's are placed; its index in placed(), or none if
+     * it has no model.
+     */
+    std::optional<size_t> addCreature(const GFFStruct &utc, const std::array<float, 3> &position, float facing);
 
     /**
      * The height of the ground at (x, y): the face of a room's walkmesh

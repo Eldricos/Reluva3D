@@ -381,7 +381,7 @@ rest.
   its blow at one and a half; `ScriptDamaged` run only for damage done;
   the dead lying in `ANIMATION_LOOPING_DEAD`'s pose; an instant death
   effect held off by `SetMinOneHP`; the camera's lines meeting the rooms'
-  faces and shut doors, and the area's test before them left out; a jump dropping what the creature
+  faces and shut doors; a made creature not shown appearing; and the area's test before them left out; a jump dropping what the creature
   was doing, and one to an object facing its way; a creature's most
   hit points its template's `HitPoints` with Constitution's, and the
   modifier the d20's

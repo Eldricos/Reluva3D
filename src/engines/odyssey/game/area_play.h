@@ -325,6 +325,7 @@ private:
     std::optional<gfx::Vec3> cameraHook(ObjectId id);
     void showAnimations();
     void showJumps();
+    void showCreated();
     void startWalks();
     void walkCreatures(float seconds);
     void playAnimations(float seconds);

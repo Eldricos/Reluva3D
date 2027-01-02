@@ -376,6 +376,26 @@ has it.
   door by `JumpToLocation`, at `end_jump_pc` and `end_jump_trask`, so
   the fight left behind is played from there.
 
+The Jedi's duel, `end_cut04`, is a conversation with a fight the
+program's combat plays, as the game's scripts show *(inferred)*:
+
+- `end_door16`, beyond the second fight, is locked. The Sith of that
+  fight left to the player, `end_cut2_sith1`, `_sith2` and `_sith4`,
+  count their deaths in the global `END_ROOM5_DEAD` by `k_pend_sith2_d`,
+  their user event 1007; the third unlocks the door.
+- Opening it runs its OnOpen, `k_pend_door16`, which starts `end_cut04`
+  on `end_jedicut`. Its first entry, Trask's "It's a dark Jedi!", jumps
+  the party back (`k_pend_cut31`); the next two set off blasts at
+  `wp_cutblast01` and `02`.
+- Its third, `k_pend_cut19`, lets the Dark Jedi, `end_darkjedi01`, die
+  and pauses. Nothing in it resumes: the Jedi, `end_jedi01`, kills the
+  Dark Jedi in the fight, and the Dark Jedi's death script,
+  `k_pend_cut21`, resumes the conversation. So the duel waits on combat.
+- The fourth, `k_pend_cut20`, kills the Jedi by `EffectDeath` after a
+  blast at `wp_cutblast03`. The last, Trask's "That was one of the Jedi
+  accompanying Bastila", makes two Sith, `end_reinforce1` and `2`, at
+  `wp_end_reinforce1_1` and `2_1` by `CreateObject` (`k_pend_reinfrc03`).
+
 ### Subtitles
 
 The Subtitles option is bit 4 of the options' flags, read from
@@ -510,9 +530,18 @@ skills in the `_VAL` labels, isn't traced.
   player and Trask beyond the door, and the camera kept out of the door
   at their backs ([camera.md](camera.md#kept-out-of-walls)), as the
   recording has them.
+- `CreateObject` makes a creature of its template (`OBJECT_TYPE_CREATURE`,
+  1) at the place, facing its way, and runs its OnSpawn script; the
+  area draws it as it does the GIT's, standing on the ground there.
+  Other kinds aren't made, and whether it comes in by its appearing
+  animation isn't shown *(guessed)*. So `end_cut04`'s last line has the
+  two Sith where the recording has them.
 - The render tool's `kill:<tag>` kills each living creature of that tag
   as if hurt by all its hit points, to play on past a fight before
-  combat is played.
+  combat is played: the Sith of the second fight, and the Dark Jedi of
+  the duel, whose first shot, the Jedi left of the Dark Jedi and the
+  party seen through the door, is as the recording's. The fight itself,
+  its lightsabers and the blasts' effects aren't played.
 - Not yet, for combat ([PLAN.md](../PLAN.md)): the attacker's animation,
   its shots and their sounds, the dying animation before the pose, and
   the fight after: the Sith walk up rather than fight.

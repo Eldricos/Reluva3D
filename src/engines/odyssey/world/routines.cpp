@@ -464,6 +464,13 @@ struct Routines {
     }
     static void userDefinedEventNumber(World &w, ScriptCall &c) { c.returnInt(w.context().userEvent); }
 
+    // Only OBJECT_TYPE_CREATURE, 1, is made; whether it comes in by its
+    // appearing animation isn't shown (guessed).
+    static void createObject(World &w, ScriptCall &c) {
+        const auto *l = dynamic_cast<const Location *>(c.engineArgument(2).get());
+        const std::string resref = text::toLower(c.stringArgument(1));
+        c.returnObject(l && c.intArgument(0) == 1 ? w.createCreature(resref, *l) : kInvalidObject);
+    }
     static void jumpToLocation(World &w, ScriptCall &c) {
         if (const auto *l = dynamic_cast<const Location *>(c.engineArgument(0).get()))
             w.jump(c.self, *l);
@@ -879,6 +886,7 @@ struct Routines {
         {"GetModule", getModule},
         {"GetUserDefinedEventNumber", userDefinedEventNumber},
         {"JumpToLocation", jumpToLocation},
+        {"CreateObject", createObject},
         {"EffectDeath", effectDeath},
         {"EffectDamage", effectDamage},
         {"ApplyEffectToObject", applyEffectToObject},

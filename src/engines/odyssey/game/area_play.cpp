@@ -657,6 +657,23 @@ void AreaPlay::showJumps() {
     }
 }
 
+// A creature a script makes stands on the ground where it's put.
+void AreaPlay::showCreated() {
+    for (const ObjectId id : _world->takeCreated()) {
+        const GameObject *o = _world->find(id);
+        std::vector<uint8_t> bytes;
+        GFF utc;
+        if (!o || !_resources || _resources->read(o->info.blueprint, resourceTypeOf("utc"), bytes) || utc.read(bytes))
+            continue;
+        const std::array<float, 3> &at = o->info.position;
+        const std::optional<float> z = _area->groundAt(at[0], at[1], at[2]);
+        const std::optional<size_t> placed = _area->addCreature(
+            utc.root(), {at[0], at[1], z ? *z : at[2]}, maths::atan2(o->info.orientation[1], o->info.orientation[0]));
+        if (placed)
+            _creatureIds.emplace_back(id, *placed);
+    }
+}
+
 ObjectId AreaPlay::controlled() const {
     return _controlled != kInvalidObject ? _controlled : _world ? _world->player() : kInvalidObject;
 }
@@ -929,6 +946,7 @@ void AreaPlay::update(float seconds) {
         showConversation(seconds);
         showAnimations();
         showJumps();
+        showCreated();
         startWalks();
         if (_world->takeWornChanged())
             dress();

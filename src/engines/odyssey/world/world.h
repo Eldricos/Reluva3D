@@ -300,6 +300,13 @@ public:
     std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
     /** Puts a creature at once at a place, facing as it says, dropping what it was doing. */
     void jump(ObjectId creature, const Location &to);
+    /**
+     * Makes a creature of the UTC `resref` at a place, facing as it says,
+     * and runs its OnSpawn script; invalid if its template can't be read.
+     */
+    ObjectId createCreature(const std::string &resref, const Location &at);
+    /** The creatures createCreature() has made since last asked, in order; cleared. */
+    std::vector<ObjectId> takeCreated() { return std::exchange(_created, {}); }
     /** The creatures jumped since last asked, in order; cleared. Each is among the turned too. */
     std::vector<ObjectId> takeJumped() { return std::exchange(_jumped, {}); }
     /** Turns an object to a direction on the ground, with nothing shown: the area turns it too. */
@@ -529,6 +536,7 @@ private:
     std::vector<AnimationPlay> _animations;
     std::vector<ObjectId> _turned;
     std::vector<ObjectId> _jumped;
+    std::vector<ObjectId> _created;
     std::set<ObjectId> _lockedTurns;
     std::set<ObjectId> _lockedHeads;
     // The fade SetGlobalFadeIn or Out last asked for: what it covered when

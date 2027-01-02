@@ -930,6 +930,42 @@ void testItemRoutines() {
     CHECK(world.takeWornChanged() && !world.takeWornChanged());
 }
 
+// As the Endar Spire's reinforcements come in: a Sith made at a place,
+// facing north, its spawn script run as it.
+void testCreateCreature() {
+    NWScript routines;
+    CHECK(!routines.parse("void PrintString(string sString);\n"));
+    Code c;
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    world.setBlueprints([](const std::string &resref, uint16_t, GFF &out) {
+        if (resref != "end_reinforce1")
+            return false;
+        out = GFF("UTC ");
+        out.root().addString("Tag", "end_reinforce1");
+        out.root().addResRef("ScriptSpawn", "spawned");
+        return true;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    Location at;
+    at.position = {5, 6, 0};
+    at.facing = 90;
+    CHECK(world.createCreature("missing", at) == kInvalidObject);
+    const ObjectId id = world.createCreature("end_reinforce1", at);
+    const GameObject *o = world.find(id);
+    CHECK(o && o->info.kind == ObjectKind::kCreature && o->info.tag == "end_reinforce1");
+    CHECK(o && o->info.position[0] == 5 && o->info.position[1] == 6 && o->info.orientation[1] == 1);
+    CHECK(world.takeCreated() == std::vector<ObjectId>({id}) && world.takeCreated().empty());
+    CHECK(std::find(world.log().begin(), world.log().end(),
+                    "spawned as creature end_reinforce1 (" + std::to_string(id) + ")") != world.log().end());
+}
+
 // As the Endar Spire's entry starts: cut to black, film 01A asked for, the
 // return offered, and the fade in, from dark red, after 3 seconds over 1.5.
 void testFadeRoutines() {
@@ -1370,6 +1406,7 @@ static const reluva::test::Suite kSuite(
         {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
         {"world moves", [](const std::filesystem::path &) { testMoveRoutines(); }},
         {"world cut-scene attacks", [](const std::filesystem::path &) { testCutsceneAttack(); }},
+        {"world creatures made", [](const std::filesystem::path &) { testCreateCreature(); }},
         {"world fades and films", [](const std::filesystem::path &) { testFadeRoutines(); }},
         {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
         {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
