@@ -499,7 +499,7 @@ rest.
   origin, the hook looking down its −z, a line lasting its animations
   ([conversations.md](systems/conversations.md#animated-cut-scenes)).
 - **Conversations' shots:** the second of the two sides always taken,
-  nothing tested for what the camera can see, angle 4 standing where the
+  the sight lines tried only against the rooms' drawn faces, angle 4 standing where the
   last line's camera stood, the replies shot at the first's angle, the turns to
   whom they speak with by a guessed sign, a head turning to its look at
   once

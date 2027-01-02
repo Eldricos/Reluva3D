@@ -339,8 +339,29 @@ void Area::loadRooms() {
                 r.box[0][k] = b[0][k] + p.position[k];
                 r.box[1][k] = b[1][k] + p.position[k];
             }
-            for (const MDLNode &n : r.model->model().nodes())
-                r.lightmapped = r.lightmapped || (n.mesh && !n.mesh->lightmap.empty());
+            const std::vector<MDLNode> &nodes = r.model->model().nodes();
+            for (size_t i = 0; i < nodes.size(); ++i) {
+                const MDLMesh *mesh = nodes[i].mesh.get();
+                r.lightmapped = r.lightmapped || (mesh && !mesh->lightmap.empty());
+                if (!mesh || !mesh->render)
+                    continue;
+                const gfx::Mat4 m = r.model->nodeMatrix(int(i));
+                for (const MDLFace &f : mesh->faces) {
+                    std::array<std::array<float, 3>, 3> corners{};
+                    bool inside = true;
+                    for (size_t k = 0; k < 3; ++k) {
+                        if (f.vertices[k] >= mesh->positions.size()) {
+                            inside = false;
+                            break;
+                        }
+                        const auto &v = mesh->positions[f.vertices[k]];
+                        for (size_t j = 0; j < 3; ++j)
+                            corners[k][j] = m[j] * v[0] + m[4 + j] * v[1] + m[8 + j] * v[2] + m[12 + j] + p.position[j];
+                    }
+                    if (inside)
+                        _sight.push_back(corners);
+                }
+            }
         }
         r.walkable = addWalkmesh(p.model);
         _rooms.push_back(r);
@@ -956,6 +977,42 @@ bool Area::blocked(const std::array<float, 3> &from, const std::array<float, 3> 
     for (size_t i = 0; i < _doors.size(); ++i)
         if (meets(_doors[i].open ? _doorStates[i].opened : _doorStates[i].shut))
             return true;
+    return false;
+}
+
+// The program's test meets the scene's models, skipping the two in the
+// conversation (0x456840, 0x46b990); only the rooms' drawn faces are
+// tried here (guessed: which of a model's meshes it meets isn't traced).
+bool Area::sightBlocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
+    const std::array<float, 3> d{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+    const auto sub = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return std::array<float, 3>{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    };
+    const auto cross = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return std::array<float, 3>{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    };
+    const auto dot = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    };
+    for (const auto &face : _sight) {
+        const std::array<float, 3> e1 = sub(face[1], face[0]);
+        const std::array<float, 3> e2 = sub(face[2], face[0]);
+        const std::array<float, 3> p = cross(d, e2);
+        const float det = dot(e1, p);
+        if (std::abs(det) < 1e-9f)
+            continue;
+        const std::array<float, 3> t = sub(from, face[0]);
+        const float u = dot(t, p) / det;
+        if (u < 0 || u > 1)
+            continue;
+        const std::array<float, 3> q = cross(t, e1);
+        const float v = dot(d, q) / det;
+        if (v < 0 || u + v > 1)
+            continue;
+        const float along = dot(e2, q) / det;
+        if (along > 0 && along < 1)
+            return true;
+    }
     return false;
 }
 

@@ -385,6 +385,7 @@ private:
         float camHeight = 0;
         float targetHeight = 0;
         float pullBack = 0;
+        bool blocked = false; // placed as a 1, a sight line of its own being blocked
     };
     std::optional<Shot> _shot;
     audio::SoundHandle _voice = 0; // the line's voice playing, or 0

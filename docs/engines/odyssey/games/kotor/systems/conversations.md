@@ -208,12 +208,19 @@ or 3 for it as it sends the line (0x5a1471) *(from the code)*:
   1, but then the first conversation's "We've been ambushed" wouldn't
   be over the shoulder. No count of entries, lists and replies tried fits both
   *(inferred)*.
-- **A blocked shot of 2 or 3** is placed another way: the camera's
-  update, finding the flag at +0x34 that the sight test set (0x6b63f8),
-  places the eye from the two hooks' difference and the shot's heights
-  (0x6b6401 to 0x6b6689) rather than by the turn below *(from the
-  code; the maths not yet worked through)*. The recording's call, in
-  the bunk room's doorway, may be such a shot.
+- **A blocked shot of 2 or 3** is placed as a 1. Once 0x6b75c0 has
+  placed a line's shot, it tries sight lines from its eye: a 3's to
+  where it looks and to both hooks, only the first when the
+  conversation has `OldHitCheck`, and the others' to the speaker's
+  (0x6b7b16 to 0x6b7c25). The scene's test meets its models' boxes,
+  then the models, skipping those the camera is given, the speaker
+  and the listener (0x456840, 0x46b990). Any met sets the flag at
+  +0x34 (0x6b7c88), which every placement after reads: a 2 or 3 goes
+  to the face's path (0x6b63f8) and takes no pull back (0x6b67ff)
+  *(from the code)*. The flag is cleared as the next line is placed
+  (0x6b7642). At Carth's call, though, entry 35's shot of 3 has its
+  eye inside the corridor, over no floor, and nothing of the rooms'
+  models between it and the two, so it isn't that.
 
 The Endar Spire's lines: `end_trask01` has 53 entries at angle 0, 19 at
 1 and 2 at 6; `end_room3`'s entry 4, "These Sith must be the advance
@@ -406,7 +413,11 @@ skills in the `_VAL` labels, isn't traced.
   them, between the speaker's and listener's camera hooks, each frame,
   or without one a creature's head or appearance's height, or 1.6 m
   above a door or a placeable. Angle 0 takes 1, 2 or 3 from the
-  conversation's walk, each entry and its replies moving it. The
+  conversation's walk, each entry and its replies moving it. A 2 or 3
+  whose sight lines meet a face the rooms' models draw is shot as a 1
+  without its pull back; the program's test also meets the area's
+  other models, which aren't tried *(guessed)*. The side is always
+  the second, as with nothing in the way. The
   replies, while listed, are shot with the player speaking to the
   line's speaker, at the first's angle *(inferred)*. Each line, and
   the replies, turn their two sides to each other as above, the turn
@@ -543,9 +554,9 @@ skills in the `_VAL` labels, isn't traced.
 - Which side of a line is at +0x170 and which at +0x174; what +0x20c
   is; what the look's 0.25 is, and when a look ends; whether the
   replies' list turns anyone.
-- What the scene's sight test at +0x38 counts, and the camera's path
-  for `OldHitCheck`; where a blocked shot of 2 or 3 puts the eye
-  (0x6b6401), and whether that is entry 35's close shot at Carth's call.
+- The camera's path for `OldHitCheck`; which of a model's meshes the
+  scene's sight test meets (0x46b140); why Carth's call has entry 35 at
+  Trask's face.
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.

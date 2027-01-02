@@ -179,6 +179,8 @@ public:
      * crosses one of their edges, at a height the faces reach.
      */
     bool blocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const;
+    /** Whether the straight line from `from` to `to` meets a face a room's model draws. */
+    bool sightBlocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const;
 
     /** A door of the GIT, as placed. */
     struct Door {
@@ -316,6 +318,7 @@ private:
     std::vector<WalkmeshMesh> _walkmeshes;
     // Each room's walkmesh, in the area, and which of its faces can be walked on.
     std::vector<Walkmesh> _ground;
+    std::vector<std::array<std::array<float, 3>, 3>> _sight; // the rooms' drawn faces, in the area
     std::vector<std::vector<bool>> _walkable;
     std::vector<size_t> _groundRoom; // each of _ground's rooms, by its index in _rooms
     std::optional<float> ground(float x, float y, float z, float climb, size_t &mesh) const;

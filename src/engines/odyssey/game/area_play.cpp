@@ -114,7 +114,7 @@ gfx::Vec3 turned(const gfx::Vec3 &v, float degrees) {
 // The shot's own numbers, by angle (0x6b5bc1), as 0x6b5b10 places them
 // on its path for conversations that don't set OldHitCheck. Its turns
 // are clockwise: the side 0x6b6960 chooses for a pair unless that side's
-// sight lines are the more blocked, which isn't tested here.
+// sight lines are the more blocked, which isn't tried here.
 CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3 &listener, const gfx::Vec3 &eye,
                        float camHeight, float targetHeight, float pullBack) {
     gfx::Vec3 a = speaker;
@@ -1306,6 +1306,24 @@ void AreaPlay::startShot(uint32_t angle, ObjectId speaker, ObjectId listener, co
         const float value = range.empty() ? 0 : std::strtof(range.c_str(), nullptr);
         shot.pullBack = std::abs(value) < 0.001f ? 0 : value;
     }
+    // Placed once, then its sight lines tried from the eye: a 3's to where
+    // it looks and to both hooks, or only the first when the conversation
+    // has OldHitCheck, and the others' to the speaker's. One blocked, and
+    // the shot is placed as a 1 without its pull back (0x6b7b16 to
+    // 0x6b7c88, read at 0x6b63f8 and 0x6b67ff).
+    const std::optional<gfx::Vec3> s = cameraHook(speaker);
+    const std::optional<gfx::Vec3> l = cameraHook(listener);
+    if ((angle == 2 || angle == 3) && s && l) {
+        const gfx::Vec3 eye = dialogShot(angle, *s, *l, shot.eye, shot.camHeight, shot.targetHeight, shot.pullBack).eye;
+        const auto blocked = [&](const gfx::Vec3 &to) { return _area->sightBlocked(eye, to); };
+        if (angle == 3) {
+            const gfx::Vec3 middle{((*s)[0] + (*l)[0]) / 2, ((*s)[1] + (*l)[1]) / 2, ((*s)[2] + (*l)[2]) / 2};
+            const Conversation *c = _world->conversation();
+            shot.blocked = blocked(middle) || (!(c && c->dialog->oldHitCheck()) && (blocked(*s) || blocked(*l)));
+        } else {
+            shot.blocked = blocked(*s);
+        }
+    }
     _shot = shot;
 }
 
@@ -1333,8 +1351,8 @@ void AreaPlay::lineCamera() {
         const std::optional<gfx::Vec3> speaker = cameraHook(_shot->speaker);
         const std::optional<gfx::Vec3> listener = cameraHook(_shot->listener);
         if (speaker && listener)
-            _camera = dialogShot(_shot->angle, *speaker, *listener, _shot->eye, _shot->camHeight, _shot->targetHeight,
-                                 _shot->pullBack);
+            _camera = dialogShot(_shot->blocked ? 1 : _shot->angle, *speaker, *listener, _shot->eye, _shot->camHeight,
+                                 _shot->targetHeight, _shot->blocked ? 0 : _shot->pullBack);
         return;
     }
     for (const PlacedCamera &p : _placedCameras)
