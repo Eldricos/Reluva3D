@@ -261,7 +261,7 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
         w.ins(0, {0xff}, 0, field(l.truncations), true);
         w.ins(0, {0x33}, kR10, kR10);
         w.jumpTo(_dispatch);
-        _leave = w.at;
+        _back = w.at;
         for (int i = 0; i < n; ++i)
             Emitter::patch(exits[i], w.at);
         w.bytes(kEpilogue); // back to runCached

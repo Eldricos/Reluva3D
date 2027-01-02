@@ -1573,7 +1573,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     _dataUsed += data;
     BlockCompiler block{_layout,
                         _dispatch,
-                        _leave,
+                        _back,
                         _bytes,
                         header,
                         links,
