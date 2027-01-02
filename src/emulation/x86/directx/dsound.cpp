@@ -103,6 +103,9 @@ constexpr uint16_t kFormatExtensible = 0xfffe;
 // How far the write cursor runs ahead of the play cursor, as a card's
 // does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
+// How far the mixer's place in a buffer may be from the play position by
+// the clock before it's moved to it.
+constexpr uint32_t kMostDriftMs = 100;
 // The blocks DirectSound::silenceStale goes by, in bytes, and the loudest
 // sample that counts as silence.
 constexpr uint32_t kFreshBlock = 256;
@@ -364,9 +367,11 @@ public:
     int32_t pan = 0;    // -10000 left to 10000 right
     Ds3dSource place;
     Ds3dSource deferredPlace;
-    // The mixer's own place in it (frames), kept to the play position.
+    // The mixer's own place in it (frames), kept to the play position, and
+    // the clock when it last mixed it.
     double outCursor = 0;
     bool outSynced = false;
+    uint64_t mixedMs = 0;
     EaxProperties eax{EaxProperties::Set::kSource};
     // Whether each block was written since it was last played, and how much
     // was written in all (DirectSound::silenceStale).
@@ -407,20 +412,53 @@ public:
     uint32_t block() const { return std::max<uint32_t>(format.blockAlign(), 1); }
 
     // The play position (bytes, a whole block) by the clock; a buffer
-    // played once stops at its end. Under the mutex.
+    // played once stops at its end. Under the mutex, as are the others.
     uint32_t position(uint64_t nowMs) {
+        uint64_t at = 0;
+        return clockPosition(nowMs, at);
+    }
+    // The play position the program is told: the clock's, but no further
+    // than the mixer has got while it keeps up, and its notifications are
+    // passed as that goes. A mixer late to mix (its thread kept waiting)
+    // would otherwise have the program write over what it has yet to play,
+    // heard as a stale block the next time round, where a card's play
+    // position is where it reads.
+    uint32_t toldPosition(uint64_t nowMs) {
+        uint64_t at = 0;
+        const uint32_t clock = clockPosition(nowMs, at);
+        const uint64_t behind = std::min(at, lag(nowMs, clock));
+        return behind ? uint32_t((at - behind) % size()) / block() * block() : clock;
+    }
+    // Frames from `cursor` on to `target`, round a loop of `count`: less
+    // than 0 where the cursor is past it.
+    static double drift(double target, double cursor, uint32_t count) {
+        return std::fmod(target - cursor + 1.5 * count, double(count)) - 0.5 * count;
+    }
+    // `at` is where play is by the clock, in bytes from the start and on
+    // past the end as it loops.
+    uint32_t clockPosition(uint64_t nowMs, uint64_t &at) {
+        at = startPosition;
         if (!playing || !size())
             return startPosition;
-        const uint64_t played = (nowMs - startMs) * frequency / 1000 * block();
-        const uint64_t at = startPosition + played;
+        at += (nowMs - startMs) * frequency / 1000 * block();
         if (!looping && at >= size()) {
             notifyTo(size());
             stopped();
             startPosition = 0;
+            at = 0;
             return 0;
         }
-        notifyTo(at);
+        notifyTo(at - std::min(at, lag(nowMs, uint32_t(at % size()) / block() * block())));
         return uint32_t(at % size()) / block() * block();
+    }
+    // How many bytes the mixer is behind `clock`, the play position by the
+    // clock, while it keeps up: 0 if it's there or past it.
+    uint64_t lag(uint64_t nowMs, uint32_t clock) const {
+        const uint32_t count = size() / block();
+        if (!playing || !outSynced || !count || nowMs - mixedMs > kMostDriftMs)
+            return 0;
+        const double behind = drift(double(clock / block()), std::floor(outCursor), count);
+        return behind > 0 && behind <= double(frequency) * kMostDriftMs / 1000 ? uint64_t(behind) * block() : 0;
     }
     void stopped() {
         if (playing)
@@ -441,6 +479,8 @@ public:
     // Queues the events of the offsets after `notified` up to `to`. An
     // offset is reached by play arriving at it, not by starting on it.
     void notifyTo(uint64_t to) {
+        if (to <= notified)
+            return;
         for (const Notification &n : notifications) {
             if (n.offset == kOffsetStop)
                 continue;
@@ -621,7 +661,7 @@ public:
             return kOk;
         }
         if (m == "GetCurrentPosition") { // (play out, write out)
-            const uint32_t at = position(s->now());
+            const uint32_t at = toldPosition(s->now());
             const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
             out(1, at);
             out(2, size() ? (at + ahead) % size() : 0);
@@ -741,7 +781,7 @@ public:
             uint32_t offset = c.arg(1);
             uint32_t bytes = c.arg(2);
             if (c.arg(7) & 1) {
-                const uint32_t at = position(s->now());
+                const uint32_t at = toldPosition(s->now());
                 const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
                 offset = (at + ahead) % std::max(size(), 1u);
             }
@@ -1316,14 +1356,15 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         const uint32_t count = b->size() / block;
         if (!count || !cpu.valid(b->memory->address, b->size()))
             continue;
-        // Follow the play position the program sees; within a tenth of a
-        // second, keep to the mixer's own steady pace instead.
+        // Follow the play position by the clock; within kMostDriftMs, keep
+        // to the mixer's own steady pace instead.
         const double target = double(position / block);
-        const double drift = std::fmod(target - b->outCursor + 1.5 * count, double(count)) - 0.5 * count;
-        if (!b->outSynced || std::fabs(drift) > b->frequency / 10.0) {
+        if (!b->outSynced ||
+            std::fabs(Buffer::drift(target, b->outCursor, count)) > double(b->frequency) * kMostDriftMs / 1000) {
             b->outCursor = target;
             b->outSynced = true;
         }
+        b->mixedMs = at;
         const double gain = b->primary ? master : master * decibels(b->volume);
         double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
         double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);

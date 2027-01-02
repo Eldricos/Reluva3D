@@ -476,6 +476,47 @@ void testStale() {
     }
 }
 
+// A mixer late to mix: the program is told it has played only as far as
+// the mixer has got, by its position and its notifications, so it doesn't
+// write over what's yet to be heard; while the mixer keeps up, and not
+// once it has stopped.
+void testLateMixer() {
+    Sounds p;
+    p.sound.silenceStale();
+    const uint32_t stream = p.buffer(kPositionNotify, 400); // a fifth of a second
+    const uint32_t passed = p.event();
+    CHECK(p.notifyAt(stream, {{50, passed}}) == 0);
+    CHECK(p.fill(stream, 400, 8000) == 0 && p.call(stream, "Play", {0, 0, 1}) == 0);
+    const uint32_t cursors = p.memory(8);
+    auto played = [&] {
+        CHECK(p.call(stream, "GetCurrentPosition", {cursors, cursors + 4}) == 0);
+        return std::make_pair(p.cpu.read32(cursors), p.cpu.read32(cursors + 4));
+    };
+    CHECK(played() == std::make_pair(0u, 30u)); // the write cursor 15 ms on
+    p.heard();                                  // to 10 ms in
+    p.clock += 50;
+    CHECK(played() == std::make_pair(20u, 50u) && !p.isSet(passed));
+    const uint32_t pieces = p.memory(16);
+    auto lockedAt = [&](uint32_t flags) {
+        CHECK(p.call(stream, "Lock", {0, 40, pieces, pieces + 4, pieces + 8, pieces + 12, flags}) == 0);
+        const uint32_t at = p.cpu.read32(pieces);
+        CHECK(p.call(stream, "Unlock", {at, 40, 0, 0}) == 0);
+        return at;
+    };
+    CHECK(lockedAt(1) == lockedAt(0) + 50); // DSBLOCK_FROMWRITECURSOR
+    p.heard();
+    CHECK(!p.isSet(passed));
+    p.heard();
+    CHECK(p.isSet(passed)); // the mixer past 25 ms
+    p.heard();
+    p.heard();
+    CHECK(played().first == 100); // caught up
+    p.heard();
+    CHECK(played().first == 100); // the mixer ahead: the clock's
+    p.clock += 105;               // the mixer 95 ms behind, but stopped
+    CHECK(played().first == 310);
+}
+
 // A3D 1's class makes a DirectSound object with A3D's interfaces, whose 3D
 // buffers fall off with distance as A3D 3's sources do (common.unit.a3d).
 void testA3d1() {
@@ -514,6 +555,7 @@ const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
                           plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1)});
+                          plain("stale", testStale), plain("late mixer", testLateMixer), plain("classes", testClasses),
+                          plain("a3d 1", testA3d1)});
 
 } // namespace

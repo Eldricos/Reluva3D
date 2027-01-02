@@ -27,8 +27,17 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   `DuplicateSoundBuffer` shares the sound, which is freed with the last.
 - **The play position** follows the process's clock at the buffer's
   frequency, so a program streaming into a buffer, or waiting for one to
-  end, sees it move whether or not anything is heard. The write cursor is
-  15 ms ahead of it while it plays. A buffer played once stops at its end.
+  end, sees it move whether or not anything is heard. But while the mixer
+  is behind it, by up to a tenth of a second, the program is told the
+  mixer's place instead, and its notifications wait for it too: a card's
+  play position is where it reads, and a program told the clock's would
+  write over what the mixer has still to play, which it would then find
+  stale the next time round: most likely why Nightfire's music underran
+  on a machine whose draw threads kept the mixer's thread waiting
+  *(inferred)*; a mixer held back so in a container underran it the
+  same way, with either decoder. The write cursor is
+  15 ms ahead of the position while it plays. A buffer played once stops
+  at its end.
 - **Notifications** (`IDirectSoundNotify`, from a buffer made with
   `DSBCAPS_CTRLPOSITIONNOTIFY`): events set as play reaches their offsets,
   each time round a looping buffer, and when it stops, by `Stop` or at its
@@ -137,8 +146,11 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 The card's output (`DirectSound::output`) is an `audio::OutputStream` the
 engine plays with `Mixer::playOutput`. On the mixer's thread it reads each
 playing buffer from the program's memory at its own steady pace, kept to
-the play position: within a tenth of a second it keeps its pace, beyond
-that it jumps to the position. The buffers' state is shared with the
+the play position by the clock: within a tenth of a second it keeps its
+pace, beyond that it jumps to the position. What the program is told of
+play (`GetCurrentPosition`, `DSBLOCK_FROMWRITECURSOR`, notifications)
+goes no further than the mixer's place while it's behind within that
+tenth, and has mixed in the last tenth. The buffers' state is shared with the
 program's thread under a lock. Once the `DirectSound` object is gone the
 output is silent.
 
@@ -171,6 +183,9 @@ threads, as one of them waits (`Win32Process::addEventSource`).
   round the loop, stopped, ended, replaced) and the mute past the maximum
   distance; `testDirectSoundNotifyWait` that they wake a waiting thread at
   the right moment. No game has run on it yet.
+- `common.unit.directsound` ("late mixer") checks the position and a
+  notification waiting for a mixer behind the clock, and the clock's
+  again once it's ahead or has stopped mixing.
 - `common.unit.directsound` checks notifications as the clock moves, and a
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
