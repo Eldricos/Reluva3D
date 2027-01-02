@@ -14,6 +14,7 @@
 #include "graphics/font.h"
 #include "engines/age/formats/race.h"
 #include "engines/age/game/car.h"
+#include "engines/age/translation.h"
 #include "engines/age/ui/screen.h"
 
 #include <algorithm>
@@ -1101,11 +1102,13 @@ void NetMenus::drawLobby(Surface &o) const {
             char row[160];
             if (s.teams())
                 std::snprintf(row, sizeof row, "%s %s %s %s %d", font::column(name, 15).c_str(),
-                              font::column(car, 19).c_str(), font::column(teamName(p.team), 9).c_str(),
+                              font::column(car, kLobbyCarLetters).c_str(),
+                              font::column(teamName(p.team), kLobbyTeamLetters).c_str(),
                               font::column(ready, 6, false).c_str(), int(p.ping));
             else
                 std::snprintf(row, sizeof row, "%s %s %s %d", font::column(name, 15).c_str(),
-                              font::column(car, 29).c_str(), font::column(ready, 6, false).c_str(), int(p.ping));
+                              font::column(car, kLobbyCarLettersNoTeams).c_str(), font::column(ready, 6, false).c_str(),
+                              int(p.ping));
             font::drawText(o, w->x + 6, y, row, p.id == _session->myId() ? Color{255, 255, 120} : Color{230, 230, 230});
             y += kRow;
         }

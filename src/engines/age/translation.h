@@ -39,6 +39,13 @@ inline constexpr size_t kUnlockLetters = 44;
 inline constexpr size_t kUnlockRows = 6;
 /** How many letters of a race's name the records' and stats' table shows; the rest is cut. */
 inline constexpr size_t kRaceNameLetters = 24;
+/** How many letters of a car's name the lobby's players list shows with teams, and without; the rest is cut. */
+///@{
+inline constexpr size_t kLobbyCarLetters = 19;
+inline constexpr size_t kLobbyCarLettersNoTeams = 29;
+///@}
+/** How many letters of a team's name (mmlang.dll's 122 to 125) the lobby's players list shows; the rest is cut. */
+inline constexpr size_t kLobbyTeamLetters = 9;
 
 /**
  * Whether one of mmlang.dll's strings names a font rather than saying

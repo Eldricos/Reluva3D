@@ -195,6 +195,54 @@ void testCuts(const std::filesystem::path &) {
                    }));
 }
 
+// The lobby's players list (T70): a car's name cut at 19 letters (with
+// teams), a team's at 9; where the English is longer, its length.
+void testLobbyColumns(const std::filesystem::path &) {
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> text = {
+        {{"tune/vpbug.info", "Description", ""}, "Beetle", std::string(kTranslationFont)},
+        {{"tune/vpfire.info", "Description", ""}, "American LaFrance Fire Truck", std::string(kTranslationFont)},
+        {{"tune/vpcab.info", "Description", ""}, "London Cab", std::string(kTranslationFont)},
+        {{"mmlang.dll", "123", ""}, "ROBBERS", std::string(kTranslationFont)},
+        {{"mmlang.dll", "122", ""}, "COPS", std::string(kTranslationFont)},
+        {{"mmlang.dll", "126", ""}, "Other", std::string(kTranslationFont)},
+    };
+    const std::string cyrillic19 = [] {
+        std::string out;
+        for (int i = 0; i < 19; ++i)
+            out += "\xd0\x96";
+        return out;
+    }();
+    auto told = [&](const std::map<TranslationKey, std::string> &applied) {
+        std::vector<std::string> out;
+        for (const TranslationOverflow &o : adapter->overlong(DirectoryArchive(), text, applied))
+            out.push_back(o.key.file + " " + o.key.key + ": " + o.detail);
+        return out;
+    };
+    // Just fitting: 19 letters (by letter, not byte), the English's 28, 9.
+    CHECK(told({
+                   {{"tune/vpbug.info", "Description", ""}, cyrillic19},
+                   {{"tune/vpfire.info", "Description", ""}, std::string(28, 'x')},
+                   {{"tune/vpcab.info", "Description", ""}, "London Cab"},
+                   {{"mmlang.dll", "123", ""}, std::string(9, 'x')},
+                   {{"mmlang.dll", "122", ""}, "COPS"},
+                   {{"mmlang.dll", "126", ""}, std::string(40, 'x')},
+               })
+              .empty());
+    // One more.
+    CHECK((told({
+               {{"tune/vpbug.info", "Description", ""}, cyrillic19 + "x"},
+               {{"tune/vpfire.info", "Description", ""}, std::string(29, 'x')},
+               {{"mmlang.dll", "123", ""}, std::string(10, 'x')},
+           }) == std::vector<std::string>{
+                     "tune/vpbug.info Description: 20 letters, the lobby's car column, with teams, shows 19: the "
+                     "rest is cut",
+                     "tune/vpfire.info Description: 29 letters, the lobby's car column, with teams, shows 19: the "
+                     "rest is cut (the English's 28)",
+                     "mmlang.dll 123: 10 letters, the lobby's team column shows 9: the rest is cut",
+                 }));
+}
+
 // Reluva's own lines held where they're drawn (T69): each just fitting,
 // and one letter, pixel or row more.
 void testOwnRooms(const std::filesystem::path &tmp) {
@@ -599,6 +647,7 @@ static const reluva::test::Suite kSuite("age.unit.translation", {
                                                                     {"fill help", testFillHelp},
                                                                     {"fill rewards", testFillRewards},
                                                                     {"cuts", testCuts},
+                                                                    {"lobby columns", testLobbyColumns},
                                                                     {"own rooms", testOwnRooms},
                                                                     {"say", testSay},
                                                                 });

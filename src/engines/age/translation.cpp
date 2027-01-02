@@ -265,6 +265,28 @@ bool isRaceName(std::string_view key) {
     return key.starts_with("BlitzNames ") || key.starts_with("CircuitNames ") || key.starts_with("CheckpointNames ");
 }
 
+// A team's name in the lobby's players list (NetMenus::teamName): COPS,
+// ROBBERS, BLUE, RED.
+bool isTeamName(std::string_view key) {
+    return key == "122" || key == "123" || key == "124" || key == "125";
+}
+
+// A name in a column that cuts it at `letters` (the lobby's players list,
+// NetMenus::draw); where the English is already longer, the English's
+// length, so that only what a translation adds is told.
+std::optional<std::string> pastColumn(std::string_view english, std::string_view words, size_t letters,
+                                      std::string_view where) {
+    const size_t room = std::max(letters, font::length(english));
+    const size_t n = font::length(words);
+    if (n <= room)
+        return std::nullopt;
+    std::string detail = std::to_string(n) + " letters, " + std::string(where) + " shows " + std::to_string(letters) +
+                         ": the rest is cut";
+    if (room > letters)
+        detail += " (the English's " + std::to_string(room) + ")";
+    return detail;
+}
+
 // What a race opened, as the results screen wraps it (RaceMenus): a word
 // longer than a row runs past it, and rows past the screen's foot aren't
 // seen. Several opened at once are joined into one, so a message alone is
@@ -1011,6 +1033,13 @@ public:
                     out.push_back({line.key, std::move(*detail)});
                 continue;
             }
+            if (line.key.file == kStrings) {
+                if (!isTeamName(line.key.key))
+                    continue;
+                if (auto detail = pastColumn(line.english, it->second, kLobbyTeamLetters, "the lobby's team column"))
+                    out.push_back({line.key, std::move(*detail)});
+                continue;
+            }
             if (shownKeys(line.key.file).empty())
                 continue;
             const bool list = line.key.key.find(' ') != std::string::npos;
@@ -1022,6 +1051,12 @@ public:
                 out.push_back({line.key, std::to_string(font::length(it->second)) +
                                              " letters, the records' table shows " + std::to_string(kRaceNameLetters) +
                                              ": the rest is cut"});
+            else if (line.key.key == "Description") {
+                // Held to the lobby's column with teams, the narrower of its two.
+                if (auto detail =
+                        pastColumn(line.english, it->second, kLobbyCarLetters, "the lobby's car column, with teams,"))
+                    out.push_back({line.key, std::move(*detail)});
+            }
         }
         return out;
     }
