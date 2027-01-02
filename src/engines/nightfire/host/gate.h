@@ -53,6 +53,7 @@ struct GateRun {
     bool nativeBlocks = true;
     bool nativeBlockFits = true; // RenderD3D.dll's, natively (-texture-blocks native)
     bool nativeVorbis = false;   // the music decoded natively (-vorbis native)
+    bool closesBehind = false;   // files written closed on a thread of their own (-closes behind)
     bool sound = false;
     bool presentLate = false; // each Present showing the frame before
 };

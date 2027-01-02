@@ -106,6 +106,9 @@ public:
         // decoded by Reluva: not the DLL's samples bit for bit, so off for
         // the instruction clock's records.
         bool nativeVorbis = false;
+        // Files written closed on a thread of their own
+        // (Win32Process::closeFilesBehind), for the saves' closes on Windows.
+        bool closesBehind = false;
         // The sound card's output mixed as it plays and taken at real time,
         // as a device would take it, nothing heard, and its underruns
         // counted: for the wall clock (instructionsPerMs 0). Off, the

@@ -166,6 +166,20 @@ input (`m1_austria01` from its 41st frame, `m4_infiltrate05` from its
 
 Each of the scenes lists its 5 slowest frames (`-slowest 5`).
 
+**Optional: whether the autosave's closes are Windows Defender's.** The
+`m4_infiltrate05` runs autosave; on the reference machine its closes took
+7 to 53 ms, perhaps Defender looking at what was written, unconfirmed
+*(inferred)*. To tell, once: add the save folder (`%TEMP%\nightfire-gate`)
+to Defender's exclusions (Windows Security, *Virus & threat protection*,
+*Manage settings*, *Exclusions*), run the `m4_infiltrate05` scene alone
+with `-closes inline` and then without it, and remove the exclusion
+straight after. If the closes take a millisecond or less excluded, they
+were the scanner's:
+
+```bat
+out\build\x64-clang-release\reluva-tool.exe nightfire host "<the install>" -save "%TEMP%\nightfire-gate" -cdkey AAAAAAAAAAAAAAAAAAAA -map m4_infiltrate05 -frames 500 -from 200 -sound -slowest 5 -closes inline > closes.txt
+```
+
 The options, for a run of one's own (`-map`, `-frames`, `-from` and
 `-cdkey` as before):
 
@@ -177,6 +191,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | `-draw one\|auto\|gpu` | Where the triangles are drawn: on the game's thread, on the draw threads (Reluva's default), or on the GPU, falling back to the draw threads where there's none (the report says so) |
 | `-present-now` | Each `Present` shows its own frame, waiting for its drawing. Without it, on the wall clock, each shows the frame before, as a player would have them, and the report's first line says so; on the instruction clock (`-clock`) each shows its own, as the checksums need |
 | `-interpret` | Native code for the x86 blocks off |
+| `-closes behind\|inline` | Files written closed on a thread of their own, the game's thread waiting only where it moves, removes or writes one still being closed (the default on Windows, on the wall clock), or on the game's thread (the default elsewhere, and on the instruction clock; [windows.md](../../common/x86/windows.md)); `-slowest` says, in a frame, how many were closed so and how long the game waited for them |
 | `-vorbis native\|emulated` | The music decoded by Reluva (the default on the wall clock) or by the game's `vorbisfile.dll` (the default on the instruction clock; [systems/hosting.md](systems/hosting.md#in-reluva)) |
 | `-texture-blocks native\|emulated\|compare` | `RenderD3D.dll`'s block fits as it compresses its textures: natively (the default), its own routines run, or both, each call checked ([research/texture-blocks.md](research/texture-blocks.md)) |
 | `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |

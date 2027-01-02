@@ -156,6 +156,8 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     x86::addMsvcrt(p);
     if (_options.nativeVorbis)
         _vorbisFile.provide(p);
+    if (_options.closesBehind)
+        p.closeFilesBehind();
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     x86::DirectX &directX = _media->directX();
     directX.provideDirect3D8();

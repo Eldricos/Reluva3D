@@ -260,6 +260,7 @@ GateRun described(const Settings &settings) {
             o.nativeBlocks,
             o.textureBlocks != reluva::nightfire::TextureBlocks::Mode::kEmulated,
             o.nativeVorbis,
+            o.closesBehind,
             o.sound,
             o.presentLate};
 }
@@ -366,7 +367,8 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool nightfire host <install> [-cdkey key] [-map name] [-frames N] [-from N] "
             "[-shots dir] [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
             "[-limit instructions] [-count] [-log] [-measure] [-mode WxH] [-caps all|no-pixel-shaders|one-texture] "
-            "[-draw one|auto|gpu] [-present-now] [-interpret] [-texture-blocks native|emulated|compare] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
+            "[-draw one|auto|gpu] [-present-now] [-interpret] [-texture-blocks native|emulated|compare] "
+            "[-vorbis native|emulated] [-closes behind|inline] [-sound] [-techniques] [-slowest N] [-load] [-gate]\n");
         return 2;
     }
     Settings settings;
@@ -376,6 +378,7 @@ int cmdHost(int argc, char **argv) {
     bool gate = false;
     bool presentNow = false;
     std::optional<bool> nativeVorbis;
+    std::optional<bool> closesBehind;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool more = a + 1 < argc;
@@ -426,6 +429,13 @@ int cmdHost(int argc, char **argv) {
                 return 2;
             }
             nativeVorbis = mode == "native";
+        } else if (arg == "-closes" && more) {
+            const std::string mode = argv[++a];
+            if (mode != "behind" && mode != "inline") {
+                std::fprintf(stderr, "-closes takes behind or inline\n");
+                return 2;
+            }
+            closesBehind = mode == "behind";
         } else if (arg == "-texture-blocks" && more) {
             const std::string mode = argv[++a];
             using Mode = reluva::nightfire::TextureBlocks::Mode;
@@ -483,6 +493,13 @@ int cmdHost(int argc, char **argv) {
     // that counts; the game's own decoding on the instruction clock,
     // whose checksums and records are of its samples.
     options.nativeVorbis = nativeVorbis.value_or(!options.instructionsPerMs);
+    // Closes behind where they're slow, on Windows, and where only the
+    // time counts: the wall clock.
+#if defined(_WIN32)
+    options.closesBehind = closesBehind.value_or(!options.instructionsPerMs);
+#else
+    options.closesBehind = closesBehind.value_or(false);
+#endif
     if (gate) {
         options.measure = true;
         return runGate(settings);
@@ -500,7 +517,7 @@ const Commands kCommands(
         {"host",
          "<install> [-cdkey key] [-map name] [-frames N] [-from N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
          "[-membank MB] [-clock N] [-limit N] [-count] [-log] [-measure] [-mode WxH] [-caps profile] [-draw threads] "
-         "[-present-now] [-interpret] [-texture-blocks mode] [-vorbis mode] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
+         "[-present-now] [-interpret] [-texture-blocks mode] [-vorbis mode] [-closes mode] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
          "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
          "printed; tests use an obviously made-up one), with -map a map, "
          "running -frames frames (saved to -shots as TGA; -from: what those from the Nth on took): the modules and "
@@ -511,7 +528,9 @@ const Commands kCommands(
          "frame before, the drawing going on while the game works out the next, unless -present-now; -interpret turns native code for the x86 "
          "blocks off; -texture-blocks native, emulated or compare: RenderD3D.dll's block fits natively (the default), "
          "run, or run and checked against the native fits; -vorbis native or emulated: the music decoded by Reluva (the "
-         "default on the wall clock) or by the game's vorbisfile.dll (on the instruction clock); -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
+         "default on the wall clock) or by the game's vorbisfile.dll (on the instruction clock); -closes behind or "
+         "inline: files written closed on a thread of their own (the default on Windows' wall clock) or on the "
+         "game's; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
          "made; -slowest lists the N slowest frames and where they went; -load ends at the first frame drawn; -gate runs the gate's whole set "
          "(docs/engines/nightfire/TESTING.md). The install's folder isn't printed",
          cmdHost},

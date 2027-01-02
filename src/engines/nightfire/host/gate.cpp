@@ -59,7 +59,12 @@ std::string filesReport(const x86::Win32Process::FileWork &a, const x86::Win32Pr
                   static_cast<unsigned long long>(b.queries - a.queries),
                   static_cast<unsigned long long>(b.foldersRead - a.foldersRead),
                   static_cast<unsigned long long>(b.foldersSearched - a.foldersSearched),
-                  static_cast<unsigned long long>(b.foldersMade - a.foldersMade));
+                  static_cast<unsigned long long>(b.foldersMade - a.foldersMade)) +
+           (b.closedBehind != a.closedBehind || b.waits != a.waits
+                ? format(", closed behind %llu, waited for them %llu times, %.1f ms",
+                         static_cast<unsigned long long>(b.closedBehind - a.closedBehind),
+                         static_cast<unsigned long long>(b.waits - a.waits), double(b.waitedNs - a.waitedNs) / 1e6)
+                : std::string());
 }
 
 // Where the load's wall clock went, from the map command `a` to the first
@@ -161,12 +166,13 @@ const char *drawThreadsName(Threads threads) {
 }
 
 std::string gateReport(const GateRun &run, const GateResult &result) {
-    std::string out = format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, the "
-                             "renderer's block fits %s, the music decoded %s, sound %s%s\n",
-                             run.map.c_str(), run.width, run.height, capsName(run.caps),
-                             drawThreadsName(run.drawThreads), run.nativeBlocks ? "on" : "off",
-                             run.nativeBlockFits ? "native" : "emulated", run.nativeVorbis ? "native" : "emulated",
-                             run.sound ? "on" : "off", run.presentLate ? ", frames shown a Present late" : "");
+    std::string out =
+        format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, the "
+               "renderer's block fits %s, the music decoded %s, files closed %s, sound %s%s\n",
+               run.map.c_str(), run.width, run.height, capsName(run.caps), drawThreadsName(run.drawThreads),
+               run.nativeBlocks ? "on" : "off", run.nativeBlockFits ? "native" : "emulated",
+               run.nativeVorbis ? "native" : "emulated", run.closesBehind ? "behind" : "inline",
+               run.sound ? "on" : "off", run.presentLate ? ", frames shown a Present late" : "");
     if (run.drawThreads == Threads::kGpu && result.drewOn != Threads::kGpu)
         out += "  no GPU: drawn on the draw threads (auto)\n";
     if (result.mapCommand && result.firstDrawn) {
@@ -264,7 +270,8 @@ std::string slowestReport(const GateResult &result, size_t count) {
         const x86::Win32Process::FileWork &fa = a.files;
         const x86::Win32Process::FileWork &fb = b.files;
         if (fb.queries != fa.queries || fb.opened != fa.opened || fb.foldersRead != fa.foldersRead ||
-            fb.foldersSearched != fa.foldersSearched || fb.foldersMade != fa.foldersMade)
+            fb.foldersSearched != fa.foldersSearched || fb.foldersMade != fa.foldersMade ||
+            fb.closedBehind != fa.closedBehind || fb.waits != fa.waits)
             out += " " + filesReport(fa, fb) + ";";
         const uint64_t instructions = b.instructions - a.instructions;
         out += format(" the draw threads %.1f; %llu draws; %.2f million instructions",

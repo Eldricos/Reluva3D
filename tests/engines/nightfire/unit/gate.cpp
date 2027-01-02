@@ -60,7 +60,7 @@ void testReport() {
     // Only the settings, before anything has run.
     CHECK(nightfire::gateReport(run, result) ==
           "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, the "
-          "renderer's block fits native, the music decoded emulated, sound on\n");
+          "renderer's block fits native, the music decoded emulated, files closed inline, sound on\n");
     nightfire::GateSnapshot map;
     map.nanoseconds = 1'000'000'000;
     map.instructions = 1000;
@@ -102,7 +102,7 @@ void testReport() {
     result.frameHeight = 480;
     const std::string want =
         "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, the "
-        "renderer's block fits native, the music decoded emulated, sound on\n"
+        "renderer's block fits native, the music decoded emulated, files closed inline, sound on\n"
         "  load, from the map command to the first frame drawn (frame 7): 2.50 seconds, 2.50 billion instructions\n"
         "  the load's wall clock, seconds:\n"
         "  the load's files opened 0, paths asked about 0, folders read for names 0, folders searched 0, folders made "
@@ -139,7 +139,7 @@ void testReport() {
     CHECK(
         nightfire::gateReport(run, result)
             .find(
-                "draw threads gpu, native code for the blocks off, the renderer's block fits native, the music decoded emulated, sound on\n"
+                "draw threads gpu, native code for the blocks off, the renderer's block fits native, the music decoded emulated, files closed inline, sound on\n"
                 "  no GPU: drawn on the draw threads (auto)\n") != std::string::npos);
     result.drewOn = Threads::kGpu;
     CHECK(nightfire::gateReport(run, result).find("no GPU") == std::string::npos);
@@ -148,10 +148,13 @@ void testReport() {
     CHECK(nightfire::gateReport(run, result).find("sound on, frames shown a Present late\n") != std::string::npos);
     // The renderer's own block fits run.
     run.nativeBlockFits = false;
-    CHECK(nightfire::gateReport(run, result)
-              .find(", the renderer's block fits emulated, the music decoded emulated, sound on") != std::string::npos);
+    CHECK(
+        nightfire::gateReport(run, result)
+            .find(", the renderer's block fits emulated, the music decoded emulated, files closed inline, sound on") !=
+        std::string::npos);
     run.nativeVorbis = true;
-    CHECK(nightfire::gateReport(run, result).find(", the music decoded native, sound on") != std::string::npos);
+    CHECK(nightfire::gateReport(run, result).find(", the music decoded native, files closed inline, sound on") !=
+          std::string::npos);
 }
 
 void testLists() {
