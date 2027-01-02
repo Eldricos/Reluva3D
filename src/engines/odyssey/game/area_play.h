@@ -28,6 +28,7 @@
 
 #include <map>
 #include <memory>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -56,6 +57,18 @@ struct CameraPlace {
  * `height` above what it follows, tilted `pitch` from straight down.
  */
 CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, float yaw);
+
+/**
+ * The follow camera's eye kept out of walls: lines from above the
+ * player's `feet` to four points 0.35 m about `eye` are tried with
+ * `hit`, and the eye comes in by the most any falls short, and up a
+ * little (systems/camera.md#kept-out-of-walls).
+ *
+ * @param hit how far along a line, from 0 to 1, it meets something; none
+ *            if it meets nothing.
+ */
+gfx::Vec3 keptOut(const gfx::Vec3 &feet, const gfx::Vec3 &eye,
+                  const std::function<std::optional<float>(const gfx::Vec3 &, const gfx::Vec3 &)> &hit);
 
 /** A camera the GIT places, for conversations' lines to look through (systems/conversations.md#cameras). */
 struct PlacedCamera {

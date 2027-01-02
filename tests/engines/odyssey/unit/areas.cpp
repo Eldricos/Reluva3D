@@ -199,6 +199,23 @@ void testFollowCamera() {
     CHECK(near(c.forward[2], -1) && near(c.eye[0], 0) && near(c.eye[2], 1.45f + 3.2f));
 }
 
+void testKeptOut() {
+    // Nothing met: the eye stays where it is.
+    const gfx::Vec3 eye{-3, 0, 1};
+    const auto none = [](const gfx::Vec3 &, const gfx::Vec3 &) { return std::optional<float>(); };
+    gfx::Vec3 kept = keptOut({0, 0, 0}, eye, none);
+    CHECK(kept[0] == eye[0] && kept[1] == eye[1] && kept[2] == eye[2]);
+    // A wall at x = -2 meets each line a third short of its end, each as
+    // long as the way to the eye and 0.35 across it: the eye comes in that
+    // third, and up by it over 3 times 0.5.
+    const auto wall = [](const gfx::Vec3 &from, const gfx::Vec3 &to) {
+        return to[0] < -2 ? std::optional<float>((-2 - from[0]) / (to[0] - from[0])) : std::nullopt;
+    };
+    kept = keptOut({0, 0, 0}, eye, wall);
+    const float in = std::sqrt(9 + 0.35f * 0.35f) / 3;
+    CHECK(near(kept[0], -3 + in) && near(kept[1], 0) && near(kept[2], 1 + in / 3 * 0.5f));
+}
+
 // An ARE's Map struct as end_m01aa's m01aa.are has it, its north axis given.
 GFFStruct makeMapArea(int northAxis, bool pixels) {
     GFFStruct are;
@@ -352,6 +369,7 @@ static const reluva::test::Suite
                {"layout", [](const std::filesystem::path &) { testLayout(); }},
                {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
                {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
+               {"camera kept out", [](const std::filesystem::path &) { testKeptOut(); }},
                {"area map", [](const std::filesystem::path &) { testAreaMap(); }},
                {"path points", [](const std::filesystem::path &) { testPathPoints(); }},
                {"placeable animations", [](const std::filesystem::path &) { testPlaceableAnimations(); }},

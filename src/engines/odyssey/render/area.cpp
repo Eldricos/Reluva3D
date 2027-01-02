@@ -984,6 +984,10 @@ bool Area::blocked(const std::array<float, 3> &from, const std::array<float, 3> 
 // conversation (0x456840, 0x46b990); only the rooms' drawn faces are
 // tried here (guessed: which of a model's meshes it meets isn't traced).
 bool Area::sightBlocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
+    return faceHit(from, to).has_value();
+}
+
+std::optional<float> Area::faceHit(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
     const std::array<float, 3> d{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
     const auto sub = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
         return std::array<float, 3>{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
@@ -994,6 +998,7 @@ bool Area::sightBlocked(const std::array<float, 3> &from, const std::array<float
     const auto dot = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     };
+    std::optional<float> nearest;
     for (const auto &face : _sight) {
         const std::array<float, 3> e1 = sub(face[1], face[0]);
         const std::array<float, 3> e2 = sub(face[2], face[0]);
@@ -1010,10 +1015,42 @@ bool Area::sightBlocked(const std::array<float, 3> &from, const std::array<float
         if (v < 0 || u + v > 1)
             continue;
         const float along = dot(e2, q) / det;
-        if (along > 0 && along < 1)
-            return true;
+        if (along > 0 && along < 1 && (!nearest || along < *nearest))
+            nearest = along;
     }
-    return false;
+    return nearest;
+}
+
+// A shut door is met where the line crosses one of its walkmesh's edges,
+// seen from above, at a height the door's walking test takes (blocked):
+// a door's model isn't among the rooms' faces (guessed).
+std::optional<float> Area::lineHit(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
+    std::optional<float> nearest = faceHit(from, to);
+    const float dx = to[0] - from[0];
+    const float dy = to[1] - from[1];
+    for (size_t i = 0; i < _doors.size(); ++i) {
+        if (_doors[i].open)
+            continue;
+        for (const Obstacle &o : _doorStates[i].shut)
+            for (size_t k = 0; k < 3; ++k) {
+                const std::array<float, 3> &a = o.corners[k];
+                const std::array<float, 3> &b = o.corners[(k + 1) % 3];
+                if (!crosses(from, to, a, b))
+                    continue;
+                const float ex = b[0] - a[0];
+                const float ey = b[1] - a[1];
+                const float denominator = dx * ey - dy * ex;
+                if (denominator == 0)
+                    continue;
+                const float along = ((a[0] - from[0]) * ey - (a[1] - from[1]) * ex) / denominator;
+                const float z = from[2] + along * (to[2] - from[2]);
+                if (z + 0.5f < o.bottom || z > o.top + 2.0f)
+                    continue;
+                if (!nearest || along < *nearest)
+                    nearest = along;
+            }
+    }
+    return nearest;
 }
 
 // Every face is tried, the point taken in each by its corners' weights

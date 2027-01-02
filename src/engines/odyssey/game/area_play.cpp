@@ -66,6 +66,46 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
     return c;
 }
 
+// By 0x633850, from the follow camera's update (0x6346c0): the lines go
+// from the point the camera turns about, left and right of the eye across
+// the way it looks and above and below it by 0.35 (0x7991cc, a constant),
+// and it comes up along the player's up by what it came in over its
+// distance times 0.35 + 0.15 (0x63416e). The scene's test it asks
+// (0x456840) meets its models; the area's one before it (0x4ae430, at
+// 0x633a06) isn't tried here.
+gfx::Vec3 keptOut(const gfx::Vec3 &feet, const gfx::Vec3 &eye,
+                  const std::function<std::optional<float>(const gfx::Vec3 &, const gfx::Vec3 &)> &hit) {
+    constexpr float kReach = 0.35f;
+    const gfx::Vec3 from{feet[0], feet[1], feet[2] + kPivotHeight};
+    const gfx::Vec3 back{eye[0] - from[0], eye[1] - from[1], eye[2] - from[2]};
+    const float length = std::sqrt(back[0] * back[0] + back[1] * back[1] + back[2] * back[2]);
+    const float level = std::sqrt(back[0] * back[0] + back[1] * back[1]);
+    if (length <= 0)
+        return eye;
+    gfx::Vec3 side{0, 0, 0};
+    if (level > 0)
+        side = {-back[1] / level * kReach, back[0] / level * kReach, 0};
+    const std::array<gfx::Vec3, 4> ends{{{eye[0] + side[0], eye[1] + side[1], eye[2]},
+                                         {eye[0] - side[0], eye[1] - side[1], eye[2]},
+                                         {eye[0], eye[1], eye[2] + kReach},
+                                         {eye[0], eye[1], eye[2] - kReach}}};
+    float shortfall = 0;
+    for (const gfx::Vec3 &end : ends) {
+        const std::optional<float> along = hit(from, end);
+        if (!along)
+            continue;
+        const float dx = end[0] - from[0];
+        const float dy = end[1] - from[1];
+        const float dz = end[2] - from[2];
+        shortfall = std::max(shortfall, (1 - *along) * std::sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    if (shortfall <= 0)
+        return eye;
+    const float rise = shortfall / length * (kReach + 0.15f);
+    return {eye[0] - back[0] / length * shortfall, eye[1] - back[1] / length * shortfall,
+            eye[2] - back[2] / length * shortfall + rise};
+}
+
 // Orientation turns about z only, its first and last parts set: taken as
 // w and z, turning anticlockwise a camera that looks north at rest
 // (inferred: so the Endar Spire's cameras 17 and 1 frame the player at
@@ -904,6 +944,8 @@ void AreaPlay::update(float seconds) {
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
     _yaw += turn * _area->cameraStyle().rotation * kRadiansPerDegree * seconds;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
+    _camera.eye = keptOut(_feet, _camera.eye,
+                          [&](const gfx::Vec3 &from, const gfx::Vec3 &to) { return _area->lineHit(from, to); });
     lineCamera();
     _sounds.update(seconds, _camera.eye, _camera.forward);
 }

@@ -507,8 +507,9 @@ skills in the `_VAL` labels, isn't traced.
   place, facing its way, and drop what it was doing; to an object, where
   it stands and facing as it does *(guessed)*. The one played and the
   members following go there too. Played on, `end_room5` ends with the
-  player and Trask beyond the door, as the recording has them, but for
-  the camera ([camera.md](camera.md#open-questions)).
+  player and Trask beyond the door, and the camera kept out of the door
+  at their backs ([camera.md](camera.md#kept-out-of-walls)), as the
+  recording has them.
 - The render tool's `kill:<tag>` kills each living creature of that tag
   as if hurt by all its hit points, to play on past a fight before
   combat is played.
