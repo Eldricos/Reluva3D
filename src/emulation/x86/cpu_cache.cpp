@@ -659,7 +659,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             l.eflags = at(&eflags);
             l.fpuRegs = at(fpu.regs.data()), l.fpuTop = at(&fpu.top), l.fpuTags = at(&fpu.tags);
             l.fpuControl = at(&fpu.control), l.fpuStatus = at(&fpu.status);
-            l.near = at(&_executed);
+            l.closest = at(&_executed);
             l.fsBase = at(&fsBase), l.memory = _memory.data(), l.pages = _codePages.data(), l.span = _span;
             l.runFromBytes = &Cpu::jitRunFromBytes;
             l.executed = at(&_executed), l.counting = at(&_counting.made);

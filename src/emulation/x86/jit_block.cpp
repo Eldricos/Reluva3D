@@ -462,7 +462,7 @@ struct Jit::BlockCompiler {
                         markFixed(o.disp, size);
                     return {kR12, int32_t(o.disp)};
                 }
-            } else if (near(o, o.base))
+            } else if (isJustBy(o, o.base))
                 return through(o.base, int32_t(o.disp), size, access.write, i);
         }
         addressTo(kRax, o);
@@ -474,7 +474,7 @@ struct Jit::BlockCompiler {
         return {kR12, 0, kRax};
     }
     /** Whether an operand is at r's value and a little. */
-    static bool near(const Op &o, int r) {
+    static bool isJustBy(const Op &o, int r) {
         return o.base == r && o.index < 0 && !o.fs && int32_t(o.disp) <= kFarthestUp &&
                int32_t(o.disp) >= kFarthestDown;
     }
@@ -524,7 +524,7 @@ struct Jit::BlockCompiler {
         int32_t by = r == kEsp ? espBy : 0;
         for (int j = i; j < count; ++j) {
             const Op &o = ops[j];
-            if (const Access a = accessOf(o); a.size && near(o, r))
+            if (const Access a = accessOf(o); a.size && isJustBy(o, r))
                 add(int32_t(o.disp) + by, a.size, a.write);
             switch (o.kind) {
             case Kind::kPushReg:
@@ -562,7 +562,7 @@ struct Jit::BlockCompiler {
         Emitter::patch(w.jump(kAbove), cold.at);
         writeBack(cold);
         storeImm(cold, field(layout.start), ops[i].start);
-        cold.near({0x8d}, kRax, header, true); // lea rax, [header]
+        cold.relative({0x8d}, kRax, header, true); // lea rax, [header]
         cold.jumpTo(fromBytes);
     }
     /** Cpu::notePageWrite: the code epoch on if a page written to holds cached code. */
@@ -1424,10 +1424,10 @@ struct Jit::BlockCompiler {
             flush();
             storeImm(w, field(layout.eip), o.start);
             storeImm(w, field(layout.start), o.start);
-            w.near({0x8d}, kRax, header, true); // lea rax, [header]
+            w.relative({0x8d}, kRax, header, true); // lea rax, [header]
             w.ins(0, {0x89}, kRax, field(layout.counting), true);
             w.ins(0, {0x8d}, kFirstArg, Mem{kCpu, -layout.base()}, true);
-            w.near({0x8d}, kSecondArg, copies + size_t(i) * entrySize, true);
+            w.relative({0x8d}, kSecondArg, copies + size_t(i) * entrySize, true);
             w.call(o.handler);
             eipSet = true;
             if (!o.keepsControl)
@@ -1450,7 +1450,7 @@ struct Jit::BlockCompiler {
         *l = {jump, cold.at, 0, 0};
         storeImm(cold, field(layout.eip), target);
         storeImm(cold, field(layout.start), ops[count - 1].start);
-        cold.near({0x8d}, kR10, l, true); // lea r10, [link]
+        cold.relative({0x8d}, kR10, l, true); // lea r10, [link]
         cold.jumpTo(dispatch);
     }
     void link(Link *l, uint32_t target) {
@@ -1518,7 +1518,7 @@ struct Jit::BlockCompiler {
         // what it was when they were checked; the count of instructions
         // has room for it, and is moved on. Otherwise runCached sees to it.
         w.ins(0, {0x8b}, kRax, field(layout.epoch));
-        w.near({0x3b}, kRax, &header->epoch); // cmp eax, [header's]
+        w.relative({0x3b}, kRax, &header->epoch); // cmp eax, [header's]
         Emitter::patch(w.jump(kNotEqual), cold.at);
         w.ins(0, {0x8b}, kRax, field(layout.executed), true);
         w.ins(0, {0x83}, 0, kRax, true), w.u8(uint8_t(count));

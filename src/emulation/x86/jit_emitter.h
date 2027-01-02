@@ -125,7 +125,7 @@ struct Emitter {
         u8(uint8_t(0xb8 | (to & 7))), u32(v);
     }
     /** An instruction on a general register and what's at `address`, near the code: `after` bytes of immediate follow. */
-    void near(std::initializer_list<uint8_t> op, int reg, const void *address, bool wide = false, int after = 0) {
+    void relative(std::initializer_list<uint8_t> op, int reg, const void *address, bool wide = false, int after = 0) {
         begin(0, op, reg, 0, -1, wide, false);
         u8(uint8_t((reg & 7) << 3 | 5));
         const intptr_t rel = static_cast<const uint8_t *>(address) - (at + 4 + after);

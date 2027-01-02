@@ -74,7 +74,7 @@ public:
     struct Layout {
         // offsets into the Cpu: the first of those close together (the
         // registers, the x87 unit and what follows of the count), then each
-        size_t near;
+        size_t closest;
         size_t reg;
         size_t eip;
         size_t start;
@@ -115,7 +115,7 @@ public:
         // one cleared: a block is in either of the pair).
         uint32_t blockMask;
         /** How far into the Cpu the code's rbx points: what's near is within a byte's reach either way. */
-        int32_t base() const { return int32_t(near) + 128; }
+        int32_t base() const { return int32_t(closest) + 128; }
     };
     /** Makes the buffer and the code every block shares; see ready(). */
     explicit Jit(const Layout &layout);

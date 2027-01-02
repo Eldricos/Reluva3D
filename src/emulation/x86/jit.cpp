@@ -212,7 +212,7 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
         // found:
         w.ins(0, {0x8b}, kRax, Emitter::Mem{kRcx, 4});
         w.ins(0, {0x85}, kRax, kRax), exitIf(0x4);
-        w.near({0x8d}, kRcx, _base, true); // lea rcx, [buffer]
+        w.relative({0x8d}, kRcx, _base, true); // lea rcx, [buffer]
         w.ins(0, {0x03}, kRax, kRcx, true);
         w.ins(0, {0x85}, kR10, kR10, true); // test r10, r10
         uint8_t *const toLink = w.jump(0x5);
