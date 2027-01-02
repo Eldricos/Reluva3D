@@ -396,6 +396,30 @@ static void testVorbisAndFlac() {
     CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
 }
 
+// The tone decoded as a stream, a little at a time: the same samples as
+// decoded whole, its length by its last page, and again from the start.
+static void testVorbisStream() {
+    using namespace reluva::audio;
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    Sound whole;
+    CHECK(!decodeVorbis(ogg, whole));
+    VorbisStream stream;
+    CHECK(stream.frames() == 0 && stream.read(nullptr, 10) == 0 && !stream.rewind()); // not open
+    CHECK(bool(stream.open(std::vector<uint8_t>(100, 7))));
+    CHECK(!stream.open(ogg));
+    CHECK(stream.channels() == 1 && stream.rate() == 22050 && stream.frames() == whole.frames());
+    std::vector<int16_t> read;
+    int16_t piece[333];
+    while (const size_t got = stream.read(piece, 333))
+        read.insert(read.end(), piece, piece + got);
+    CHECK(read == whole.samples);
+    CHECK(stream.rewind());
+    std::vector<int16_t> again(whole.samples.size() + 10);
+    CHECK(stream.read(again.data(), again.size()) == whole.samples.size());
+    again.resize(whole.samples.size());
+    CHECK(again == whole.samples);
+}
+
 static void testMixer() {
     using namespace reluva::audio;
     auto make = [](int rate, int channels, std::vector<int16_t> samples) {
@@ -2080,6 +2104,7 @@ static const reluva::test::Suite
                     {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
+                    {"vorbis stream", [](const std::filesystem::path &) { testVorbisStream(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
                     {"streams", [](const std::filesystem::path &) { testAudioStreams(); }},
                     {"mixer streams", [](const std::filesystem::path &) { testMixerStreams(); }},
