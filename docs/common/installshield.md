@@ -133,3 +133,5 @@ file sharing the data); flag 2 (never set here).
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

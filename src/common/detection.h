@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/cue.h"
+#include "common/install_archive.h"
 #include "common/installshield.h"
 #include "common/installshield_z.h"
 #include "common/iso9660.h"
@@ -16,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -106,8 +108,14 @@ struct ImportPlan {
         uint32_t discSector = 0;
         // When it was unpacked already, from a small installer: its bytes.
         std::shared_ptr<const std::vector<uint8_t>> contents;
+        // When it's taken out of an archive, an installer or an image
+        // opened by openInstallArchive: which, and the name it has there.
+        std::shared_ptr<const InstallArchive> archive;
+        std::string inArchive;
     };
     std::vector<File> files;
+    /** Adds the file `name` of `archive`, to go to `to`; false if it hasn't one. */
+    bool add(const std::shared_ptr<const InstallArchive> &archive, std::string_view name, std::string to);
     // The cabinet files are taken out of (a game's CDs'), when there is
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;

@@ -123,6 +123,8 @@ Laid out as `src/common/` is, a page per component:
   `.Z` archives with PKWARE DCL compression.
 - **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
   installers, taken apart without running them.
+- **[install-archives.md](common/install-archives.md):** every installer,
+  archive and disc image an import reads, opened the one way.
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[le.md](common/le.md):** 32-bit LE and LX programs, as DOS extenders
   run them: read, and loaded with their fixups.

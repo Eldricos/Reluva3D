@@ -22,6 +22,7 @@ add_library(reluva_common STATIC
     version_resource.cpp
     fs.cpp
     inflate.cpp
+    install_archive.cpp
     installshield.cpp
     installshield_z.cpp
     coff.cpp

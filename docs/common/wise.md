@@ -45,3 +45,5 @@ signatures (size and MD5 of the first 5000 bytes, as detection's).
 
 - **`idtech3`**: Elite Force's 1.2 patch
   ([patch.md](../engines/idtech3/games/stvef/formats/patch.md)).
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

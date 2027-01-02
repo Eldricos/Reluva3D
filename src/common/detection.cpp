@@ -153,7 +153,8 @@ bool insideFolder(const std::string &relative) {
 // Where a file of the plan goes, under the folder. An installer
 // archive's names are UTF-8.
 std::filesystem::path relativePath(const ImportPlan::File &f) {
-    return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
+    return f.archiveFile || f.archive ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end()))
+                                      : std::filesystem::path(f.to);
 }
 
 // Writes one file of the plan to `part`; false from `progress` cancels.
@@ -161,6 +162,7 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
                 std::vector<char> &buffer, uint64_t &done, uint64_t total,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress) {
     const auto cancelled = [&] { return progress && !progress(done, total); };
+    const auto cancelledAt = [&](uint64_t at) { return progress && !progress(at, total); };
     if (f.audioTrack) {
         bool stopped = false;
         const auto result = writeCueTrackWav(*f.audioTrack, part, [&](uint64_t written) {
@@ -172,6 +174,23 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         if (result)
             return result;
         done += f.size;
+        return Error::success();
+    }
+    if (f.archive) {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out)
+            return Error::fail("Couldn't write " + part.string());
+        bool stopped = false;
+        const uint64_t before = done;
+        if (Error err = f.archive->copyTo(f.inArchive, out, [&](uint64_t written) {
+                stopped = cancelledAt(before + written);
+                return !stopped;
+            }))
+            return stopped ? Error::fail("Import cancelled") : err;
+        out.close();
+        if (!out)
+            return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+        done = before + f.size;
         return Error::success();
     }
     if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
@@ -239,6 +258,20 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
 }
 
 } // namespace
+
+bool ImportPlan::add(const std::shared_ptr<const InstallArchive> &archive, std::string_view name, std::string to) {
+    const auto size = archive->size(name);
+    if (!size)
+        return false;
+    File f;
+    f.from = archive->describe();
+    f.to = std::move(to);
+    f.size = *size;
+    f.archive = archive;
+    f.inArchive = std::string(name);
+    files.push_back(std::move(f));
+    return true;
+}
 
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress) {

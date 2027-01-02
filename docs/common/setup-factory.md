@@ -63,3 +63,5 @@ after those in the installer.
 
 - **`ishell`**: [The Crystal Key's import](../engines/ishell/games/crystalkey/README.md#using-it),
   for the cursors, which its CDs have nowhere else.
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

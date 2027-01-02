@@ -75,3 +75,5 @@ unidentified or unused.
 
 - **`yahtzee`** imports shared and language-specific data, the Windows 95
   runtime and the RenderWare drivers. [Ultimate Yahtzee](../engines/yahtzee/README.md)
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

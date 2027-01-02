@@ -86,3 +86,5 @@ what's left of the last byte could be taken for another item *(guessed)*.
 ## Used by
 
 - No game yet: `reluva-tool expand` only.
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

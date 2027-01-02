@@ -56,3 +56,5 @@ big-endian UCS-2, up to 64 characters.
 - [The DOS machine's MSCDEX](dos/cd-audio.md) reads a disc's sectors and plays its audio tracks.
 - [Drives from disc images](disc-drive.md) serve a disc's files to Windows and DOS programs.
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.
+- `src/common/install_archive.cpp`: every import, as one of the kinds
+  of [install-archives.md](install-archives.md).

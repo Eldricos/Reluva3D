@@ -5,6 +5,7 @@
 
 #include "common/cue.h"
 #include "common/fs.h"
+#include "common/install_archive.h"
 #include "common/iso9660.h"
 #include "common/md5.h"
 #include "engines/sith/folders.h"
@@ -86,12 +87,12 @@ public:
     bool open(const stdfs::path &source) {
         _folder = folderOf(source);
         if (fs::findFile(_folder, "GAMEDATA/RESOURCE/JK_.CD"))
-            return true;
+            return openFiles(_folder);
         for (const stdfs::path &file : discImagesIn(_folder)) {
             auto image = std::make_shared<IsoImage>();
             if (!image->openFile(file) && image->find("GAMEDATA/RESOURCE/JK_.CD")) {
                 _image = std::move(image);
-                return true;
+                return openFiles(file);
             }
         }
         return false;
@@ -138,42 +139,36 @@ public:
 
     // The file at `onCd` copied to `to`; none if it isn't there.
     std::optional<ImportPlan::File> file(const std::string &onCd, const std::string &to) const {
-        if (_image) {
-            const IsoFile *f = _image->find(onCd);
-            if (!f)
-                return std::nullopt;
-            return fromImage(*f, to);
-        }
-        const auto path = fs::findFile(_folder, onCd);
-        if (!path)
+        ImportPlan plan;
+        if (!plan.add(_files, onCd, to))
             return std::nullopt;
-        return ImportPlan::File{*path, to, sizeOf(*path), std::nullopt, std::nullopt};
+        return std::move(plan.files.front());
     }
 
     // The files directly in `onCd`, each copied into `to` under its name.
     std::vector<ImportPlan::File> filesIn(const std::string &onCd, const std::string &to) const {
-        std::vector<ImportPlan::File> out;
-        if (_image) {
-            for (const IsoFile *f : _image->filesIn(onCd))
-                out.push_back(fromImage(*f, to + f->path.substr(f->path.find_last_of('/') + 1)));
-            return out;
+        const std::string folder = normalizeArchiveName(onCd) + "/";
+        ImportPlan plan;
+        for (const std::string &name : _files->list()) {
+            const std::string key = normalizeArchiveName(name);
+            if (key.starts_with(folder) && key.find('/', folder.size()) == std::string::npos)
+                plan.add(_files, name, to + name.substr(name.find_last_of('/') + 1));
         }
-        if (const auto folder = fs::findDirectory(_folder, onCd))
-            for (const stdfs::path &p : sith::filesIn(*folder))
-                out.push_back({p, to + p.filename().string(), sizeOf(p), std::nullopt, std::nullopt});
-        return out;
+        return std::move(plan.files);
     }
 
 private:
-    ImportPlan::File fromImage(const IsoFile &f, const std::string &to) const {
-        ImportPlan::File out{_image->track().file, to, f.size, std::nullopt, std::nullopt};
-        out.disc = _image->track();
-        out.discSector = f.sector;
-        return out;
+    bool openFiles(const stdfs::path &from) {
+        std::unique_ptr<InstallArchive> files;
+        if (openInstallArchive(from, files, {IsoImage::Names::kPrimary}))
+            return false;
+        _files = std::move(files);
+        return true;
     }
 
     stdfs::path _folder;
     std::shared_ptr<const IsoImage> _image;
+    std::shared_ptr<const InstallArchive> _files;
 };
 
 // A CD's music beside its files or image, as the game's CD audio plays it:
