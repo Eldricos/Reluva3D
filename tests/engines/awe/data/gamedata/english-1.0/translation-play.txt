@@ -1,11 +1,11 @@
-export: 2fbcc81d92537d1a | made up: 4610 lines, in Latin letters
-check: translated: 4610 of the game's 4610 lines
+export: 30e9adb409dd4293 | made up: 4595 lines, in Latin letters
+check: translated: 4595 of the game's 4595 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 0
-check: letters drawn in Arial, as their font lacks them (not a problem): 3149
+check: letters drawn in Arial, as their font lacks them (not a problem): 3145
 check: too long for where it's drawn: 80
 check: translation check: 80 problem(s)
-play: 4bccb776fe3a45b9 | lines said: 2221, 2221 of them the translation's
+play: d4b82a2b9a92022f | lines said: 2221, 2221 of them the translation's
 played: 1075 of 1075 actions; act 01a, scene menu.main_01.ac2; the credits were reached

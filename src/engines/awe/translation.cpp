@@ -450,12 +450,17 @@ std::vector<TranslatableText> translatableText(const Archive &files) {
         // takes the Translation (0x420c6e). A name as a description
         // ("Gun" for gun) is shown.
         std::set<std::string> items;
+        // A clipping's fourth row is its photograph's file, which the
+        // scrapbook loads by that name: translated, the picture is gone.
+        const bool clippings = file == "text/scrapbook/clippings.txt";
         if (file == "text/itemlist.txt")
             for (size_t r = 1; r < rows.size(); r++)
                 items.insert(fs::toLower(valueAt(rows[r], 0)));
         for (size_t r = 1; r < rows.size(); r++)
             for (size_t c : columns) {
                 const std::string &value = valueAt(rows[r], c);
+                if (clippings && fs::toLower(value).ends_with(".jpg"))
+                    continue;
                 if (isText(value) && !(rows[0][c].value == "Flipped Description" && items.count(fs::toLower(value))))
                     out.push_back({{file, keys[r - 1], rows[0][c].value}, value, fontOf(file)});
             }

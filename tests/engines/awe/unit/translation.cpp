@@ -116,6 +116,21 @@ void testPrints(const stdfs::path &tmp) {
     CHECK(lines.size() == 5);
 }
 
+// A clipping's photograph is named by its file: not a line.
+void testClippingPhotographs(const stdfs::path &tmp) {
+    writeFile(tmp / "clip" / "Text" / "Scrapbook" / "clippings.txt",
+              table({"Name\tEntry\tTranslation", "Taylor\t1 February 1922\t0", "\tMurder!\t0", "\tA director shot\t0",
+                     "\ttaylor.JPG\t0", "\tWilliam Taylor\t0"}));
+    DirectoryArchive files;
+    CHECK(!files.open(tmp / "clip"));
+    const auto lines = translatableText(files);
+    bool photograph = false;
+    for (const auto &line : lines)
+        photograph = photograph || line.english == "taylor.JPG";
+    CHECK(!photograph);
+    CHECK(lines.size() == 4);
+}
+
 std::map<TranslationKey, std::string> applied() {
     return {
         {{"text/itemlist.txt", "knife", "In-game Item Description"}, "Un couteau."},
@@ -684,6 +699,7 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"length", testLength},
                                                                     {"fonts", testFonts},
                                                                     {"prints", testPrints},
+                                                                    {"clipping photographs", testClippingPhotographs},
                                                                     {"attwn", testAttwn},
                                                                     {"orient express places", testExpressPlaces},
                                                                     {"attwn places", testAttwnPlaces},
