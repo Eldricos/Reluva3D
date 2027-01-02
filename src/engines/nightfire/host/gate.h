@@ -52,6 +52,7 @@ struct GateRun {
     x86::DirectX::DrawThreads drawThreads = x86::DirectX::DrawThreads::kAuto;
     bool nativeBlocks = true;
     bool nativeBlockFits = true; // RenderD3D.dll's, natively (-texture-blocks native)
+    bool nativeVorbis = false;   // the music decoded natively (-vorbis native)
     bool sound = false;
     bool presentLate = false; // each Present showing the frame before
 };

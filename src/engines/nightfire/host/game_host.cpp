@@ -154,6 +154,8 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     p.addDrive({'C', _options.install, _options.saveFolder, kFixedDisk, "", 0x12345678});
     p.useHostThreads();
     x86::addMsvcrt(p);
+    if (_options.nativeVorbis)
+        _vorbisFile.provide(p);
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     x86::DirectX &directX = _media->directX();
     directX.provideDirect3D8();

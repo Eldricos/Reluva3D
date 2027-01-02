@@ -40,6 +40,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   region, and the display the engine's video settings keep. What the
   engine writes there isn't kept between runs
   ([systems/hosting.md](systems/hosting.md#in-reluva)).
+- **The music is decoded by Reluva** on the wall clock, with the stb_vorbis
+  decoder Reluva has, in place of the game's `vorbisfile.dll`,
+  `vorbis.dll` and `ogg.dll`, which took about a million instructions a
+  frame and 24 million more in the frame the music starts
+  ([systems/hosting.md](systems/hosting.md#in-reluva)). Over the 49
+  music files of a retail 1.0 install, decoded both ways by
+  `reluva-tool nightfire vorbis-compare`, every one has the same
+  channels, rate and length, to the sample, and of 284 million samples
+  0.08% differ, each by 1 in 32768 (RMS 0.03) *(confirmed)*: too little
+  to be heard. On the instruction clock the game's own DLLs decode it,
+  so the checksums and records are of their samples; `-vorbis emulated`
+  has them on the wall clock too.
 
 ## Bugs fixed
 

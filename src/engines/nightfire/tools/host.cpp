@@ -214,6 +214,11 @@ Ran run(Settings settings, bool printAll) {
         for (const auto &[what, calls] : blocks.differences)
             std::printf("  %s differed in %llu\n", what.c_str(), static_cast<unsigned long long>(calls));
     }
+    const reluva::nightfire::VorbisFile::Counts &music = host.vorbisFile();
+    if (options.nativeVorbis)
+        std::printf("vorbisfile.dll natively: %llu streams opened, %llu refused, %llu frames decoded\n",
+                    static_cast<unsigned long long>(music.opened), static_cast<unsigned long long>(music.refused),
+                    static_cast<unsigned long long>(music.frames));
     if (settings.count) {
         std::printf("instructions by module:\n");
         for (const auto &[module, instructions] : host.instructionsByModule())
@@ -254,6 +259,7 @@ GateRun described(const Settings &settings) {
             o.drawThreads,
             o.nativeBlocks,
             o.textureBlocks != reluva::nightfire::TextureBlocks::Mode::kEmulated,
+            o.nativeVorbis,
             o.sound,
             o.presentLate};
 }
@@ -369,6 +375,7 @@ int cmdHost(int argc, char **argv) {
     options.saveFolder = std::filesystem::temp_directory_path() / "reluva_nightfire_save";
     bool gate = false;
     bool presentNow = false;
+    std::optional<bool> nativeVorbis;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool more = a + 1 < argc;
@@ -412,7 +419,14 @@ int cmdHost(int argc, char **argv) {
             options.sound = true;
         else if (arg == "-interpret")
             options.nativeBlocks = false;
-        else if (arg == "-texture-blocks" && more) {
+        else if (arg == "-vorbis" && more) {
+            const std::string mode = argv[++a];
+            if (mode != "native" && mode != "emulated") {
+                std::fprintf(stderr, "-vorbis takes native or emulated\n");
+                return 2;
+            }
+            nativeVorbis = mode == "native";
+        } else if (arg == "-texture-blocks" && more) {
             const std::string mode = argv[++a];
             using Mode = reluva::nightfire::TextureBlocks::Mode;
             if (mode == "native")
@@ -465,6 +479,10 @@ int cmdHost(int argc, char **argv) {
     // threads draw; on the instruction clock each Present shows its own,
     // the checksums' frames.
     options.presentLate = !options.instructionsPerMs && !presentNow;
+    // The music decoded natively on the wall clock, where it's the time
+    // that counts; the game's own decoding on the instruction clock,
+    // whose checksums and records are of its samples.
+    options.nativeVorbis = nativeVorbis.value_or(!options.instructionsPerMs);
     if (gate) {
         options.measure = true;
         return runGate(settings);
@@ -482,7 +500,7 @@ const Commands kCommands(
         {"host",
          "<install> [-cdkey key] [-map name] [-frames N] [-from N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
          "[-membank MB] [-clock N] [-limit N] [-count] [-log] [-measure] [-mode WxH] [-caps profile] [-draw threads] "
-         "[-present-now] [-interpret] [-texture-blocks mode] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
+         "[-present-now] [-interpret] [-texture-blocks mode] [-vorbis mode] [-sound] [-techniques] [-slowest N] [-load] [-gate]",
          "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
          "printed; tests use an obviously made-up one), with -map a map, "
          "running -frames frames (saved to -shots as TGA; -from: what those from the Nth on took): the modules and "
@@ -492,7 +510,8 @@ const Commands kCommands(
          "set the display, Direct3D 8's capabilities and its draw threads; on the wall clock each Present shows the "
          "frame before, the drawing going on while the game works out the next, unless -present-now; -interpret turns native code for the x86 "
          "blocks off; -texture-blocks native, emulated or compare: RenderD3D.dll's block fits natively (the default), "
-         "run, or run and checked against the native fits; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
+         "run, or run and checked against the native fits; -vorbis native or emulated: the music decoded by Reluva (the "
+         "default on the wall clock) or by the game's vorbisfile.dll (on the instruction clock); -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "
          "made; -slowest lists the N slowest frames and where they went; -load ends at the first frame drawn; -gate runs the gate's whole set "
          "(docs/engines/nightfire/TESTING.md). The install's folder isn't printed",
          cmdHost},

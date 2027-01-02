@@ -245,6 +245,33 @@ The reasons:
   display's size goes to the engine through the registry, as Reluva's
   settings would. `reluva-tool nightfire host` gives them its options
   ([TESTING.md](../TESTING.md#how-to-run-the-gate)).
+- **The music** (`VorbisFile`, `src/engines/nightfire/host/vorbis_file.cpp`)
+  is decoded by Reluva's stb_vorbis on the wall clock, in place of
+  `vorbisfile.dll` and the `vorbis.dll` and `ogg.dll` it imports, which
+  then aren't loaded (`GameHost::Options::nativeVorbis`; the tool's
+  `-vorbis native|emulated`, native unless on the instruction clock;
+  [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice) for how the
+  samples differ). Only `AudioFilterogg.dll` imports `vorbisfile.dll`,
+  and only three of its calls, which are what's stood in for:
+  - `ov_open_callbacks`, at 0x1000124b, with the filter's own callbacks
+    and its file object's +0x18 as the stream's state: the whole stream
+    is read through the read callback (0x10001000) and opened; the
+    filter then reads the stream's `vorbis_info` through the state's
+    +0x48, its channels at +4, rate at +8 and nominal bitrate at +0x10,
+    which it sizes a buffer by (0x10001266–0x10001277), so that's
+    written there as the stream's header says, the state's +0 being the
+    datasource, as libvorbisfile's documentation has it *(from the
+    code)*. Not Ogg Vorbis, it's -132 (`OV_ENOTVORBIS`);
+  - `ov_read`, at 0x10001388, always 16-bit, signed, little-endian,
+    into the filter's buffer, until it gives 0 or less; then, if the
+    sound is to loop (0x10001394–0x100013a7), the filter goes round by
+  - `ov_raw_seek` to 0, at 0x10001346, the only place it's called:
+    back to the start. Any other place is refused, -131 (`OV_EINVAL`).
+
+  The filter never calls `ov_clear`, which it doesn't import, so the
+  last 8 streams opened are kept and an older one's state is forgotten
+  *(inferred)*. The numbers the calls return are libvorbisfile's
+  documented ones.
 - **The GPU** (`DirectX::DrawThreads::kGpu`,
   [directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)):
   `reluva-tool nightfire host -draw gpu` sets up the SDL backend's GPU
@@ -310,8 +337,10 @@ The reasons:
   to save each presented frame to as a TGA, `-save` the save folder (a
   temporary one if not), `-args` the engine's command line, `-heap` and
   `-membank` their sizes in MiB, `-clock` the instructions to the
-  millisecond, `-limit` a limit on instructions, and `-log` logs the
-  files opened and the program's output.
+  millisecond, `-limit` a limit on instructions, `-vorbis` how the music
+  is decoded, and `-log` logs the files opened and the program's output.
+  `reluva-tool nightfire vorbis-compare <install>` decodes the music
+  both ways and says how they differ.
 
 **How far it gets.** On a retail 1.0 install every DllMain runs, the
 renderer makes its device in a 640 by 480 window, the GUI and the engine

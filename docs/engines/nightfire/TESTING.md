@@ -177,6 +177,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | `-draw one\|auto\|gpu` | Where the triangles are drawn: on the game's thread, on the draw threads (Reluva's default), or on the GPU, falling back to the draw threads where there's none (the report says so) |
 | `-present-now` | Each `Present` shows its own frame, waiting for its drawing. Without it, on the wall clock, each shows the frame before, as a player would have them, and the report's first line says so; on the instruction clock (`-clock`) each shows its own, as the checksums need |
 | `-interpret` | Native code for the x86 blocks off |
+| `-vorbis native\|emulated` | The music decoded by Reluva (the default on the wall clock) or by the game's `vorbisfile.dll` (the default on the instruction clock; [systems/hosting.md](systems/hosting.md#in-reluva)) |
 | `-texture-blocks native\|emulated\|compare` | `RenderD3D.dll`'s block fits as it compresses its textures: natively (the default), its own routines run, or both, each call checked ([research/texture-blocks.md](research/texture-blocks.md)) |
 | `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |
 | `-techniques` | With `-measure`, every draw of the run, the loading screen's too, by how it was made, by Direct3D 8's states |

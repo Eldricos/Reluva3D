@@ -161,12 +161,12 @@ const char *drawThreadsName(Threads threads) {
 }
 
 std::string gateReport(const GateRun &run, const GateResult &result) {
-    std::string out =
-        format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, the "
-               "renderer's block fits %s, sound %s%s\n",
-               run.map.c_str(), run.width, run.height, capsName(run.caps), drawThreadsName(run.drawThreads),
-               run.nativeBlocks ? "on" : "off", run.nativeBlockFits ? "native" : "emulated", run.sound ? "on" : "off",
-               run.presentLate ? ", frames shown a Present late" : "");
+    std::string out = format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, the "
+                             "renderer's block fits %s, the music decoded %s, sound %s%s\n",
+                             run.map.c_str(), run.width, run.height, capsName(run.caps),
+                             drawThreadsName(run.drawThreads), run.nativeBlocks ? "on" : "off",
+                             run.nativeBlockFits ? "native" : "emulated", run.nativeVorbis ? "native" : "emulated",
+                             run.sound ? "on" : "off", run.presentLate ? ", frames shown a Present late" : "");
     if (run.drawThreads == Threads::kGpu && result.drewOn != Threads::kGpu)
         out += "  no GPU: drawn on the draw threads (auto)\n";
     if (result.mapCommand && result.firstDrawn) {

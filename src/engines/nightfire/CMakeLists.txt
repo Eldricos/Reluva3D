@@ -13,6 +13,7 @@ reluva_add_engine(nightfire
         host/layout.cpp
         host/offline_network.cpp
         host/texture_blocks.cpp
+        host/vorbis_file.cpp
         import.cpp
         nightfire.cpp)
 
@@ -22,7 +23,8 @@ reluva_add_engine_tools(nightfire WITH_SDL
     SOURCES
         tools/archive.cpp
         tools/files.cpp
-        tools/host.cpp)
+        tools/host.cpp
+        tools/vorbis.cpp)
 
 # Its tests (tests/engines/nightfire/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -36,9 +38,10 @@ reluva_add_engine_tests(nightfire
         ${tests}/unit/gate.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/music.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archive unit.blocks unit.detection unit.gate unit.host unit.import engine)
+        unit.archive unit.blocks unit.detection unit.gate unit.host unit.import unit.music engine)
 
 # Its engine test with the game's own files (tests/engines/nightfire/gamedata.cmake):
 # RELUVA_NIGHTFIRE=<the game's install> ctest -L gamedata. See
