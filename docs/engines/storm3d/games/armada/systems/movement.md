@@ -427,24 +427,50 @@ From the code *(from the code)*:
   dimensional, but its upward part is dropped while a ship is above the
   ceiling and its downward part while it's below the floor (0x42b53d,
   0x42c457 and five more places).
-- **Holding a height** (0x462200): out of a fight a ship isn't moved
-  up or down along the way it wants. Two sticks fly it to a height:
-  - its lift, the height wanted less its own, held to ±1 (0x462140);
-  - its pitch, held to ±1 (0x455e10): its height less the one wanted
-    times `shp_verticalPosCoeff`, plus its pitch angle times
-    `shp_pitchAngleCoeff`, its pitch rate times `shp_pitchVelocCoeff`
-    and its vertical speed times `shp_verticalVelocCoeff`, the two
-    rates' coefficients a twentieth of the physics file's (the unit's
-    +0x724 to +0x730).
-  Its engine drives it along its nose (0x456b2f), so a pitched ship
-  climbs or dives as it goes. Assimilation's Klingon freighter, watched
-  each frame out from its dock, held its height 2 seconds, then dived
-  about 7 degrees at 50 a second and about 5 at 20 *(confirmed)*. How
-  the sticks turn and lift the ship (`pitchRotationSpeed`, `maxPitch`,
-  `upDownInertia`, `maxVerticalSpeed` and the control stiffnesses), and
-  which height is passed in, aren't yet read (open). Reluva moves a
-  ship's height along the way it wants, so its freighter dives 11
-  degrees there (see [mining](mining.md#in-reluva)).
+- **Flying the way** (0x42dd10): out of a fight a ship isn't moved up
+  or down along the way it wants. The way sets four sticks, each held
+  to ±1: its throttle, its length; its heading, by the yaw servo
+  (0x455e90); its lift, 0; and its pitch, by a servo towards the way's
+  climb, the arcsine of its upward part (0x42df28, 0x455fe0). The
+  command is `sp_pitchAngleCoeff` times its nose off that climb, plus
+  `sp_pitchVelocCoeff` times its pitch rate, plus the climb over
+  `maxPitch`, the command that holds its nose there, plus
+  `sp_velocAngleCoeff` times its path's angle off the climb.
+  - **Its nose** (0x456a56): its pitch rate is damped by
+    `pitchRotationSpeed` times `impulseSpeed` a second, or one over the
+    frame if that's less, and sprung to the command's angle, critically
+    damped at impulse; the spring and push weaken as its bank does when
+    slower, by `velocCoeffStill` and `velocWhenCoeffHalf` (0x452cde).
+    A full command holds its nose at `maxPitch`, and the program holds
+    its pitch within 1.5 radians (0x457197).
+  - **Its push** (0x456b2f, 0x456c6a): its engine drives it along its
+    nose, and drag along its other two axes (`leftRightInertia`,
+    `upDownInertia`) takes off their speed within a quarter second, so it
+    climbs or dives as its nose is pitched. Forces are accelerations,
+    integrated in two half steps (0x456ff3).
+  - **Its settings:** once it's moved, a ship flies by `fastphys.odf`'s,
+    as it turns (0x455ac0): `maxPitch` 45 there, where the freighters'
+    own `cnstphys.odf` has 40; the program's Klingon freighter flew by
+    the 45's gain.
+  - **Holding a height** (0x462200): a second pair sets the lift to the
+    height wanted less its own and the pitch by `shp_verticalPosCoeff`,
+    `shp_pitchAngleCoeff` and the two `shp_` rate coefficients, a
+    twentieth of the file's (0x462140, 0x455e10); what calls it isn't
+    found.
+  Assimilation's Klingon freighter, its sticks watched each frame,
+  steered out from its dock for a point 85 from its moon's middle at 10
+  high, not the moon's −50: a climb of 5 to 7 degrees down; its nose
+  followed 2 seconds behind, and it dived about 7 degrees at 50 a second
+  *(confirmed)*. The servo, fed its track, gave its height within a unit
+  until it slowed by the moon *(confirmed)*. On its way home it dived
+  under its station to 9 and climbed back to 40 *(confirmed)*. Reluva
+  moves a ship's height along the way it wants, so its freighter dives
+  11 degrees there (see [mining](mining.md#in-reluva)). Flown by the
+  servo in Reluva, the freighter's first shot came 115 across at 16, as
+  the program's, but its rounds fell from 53.8 to 53.6 seconds, the
+  program's 54.2 to 54.4: under its station it dived to −6, and it
+  docked without the program's wait of about 1.5 seconds by its line-up
+  point (open).
 - **A fight, by default** (0x42b240): a ship closes on its target at
   impulse, never warp, to its weapons' reach, stops, and keeps turning
   to face it; a ship that only turns its turrets only turns. Centres of
