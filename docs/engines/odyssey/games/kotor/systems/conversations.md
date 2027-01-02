@@ -396,6 +396,24 @@ program's combat plays, as the game's scripts show *(inferred)*:
   accompanying Bastila", makes two Sith, `end_reinforce1` and `2`, at
   `wp_end_reinforce1_1` and `2_1` by `CreateObject` (`k_pend_reinfrc03`).
 
+Trask's talk after the bridge, `end_trask01`, comes of the fights
+after the duel, as the game's scripts show *(inferred)*:
+
+- The two reinforcements count their deaths in `END_ROOM8_DEAD`, their
+  user event 1007 (`k_pend_reinfrc08`, `09`).
+- The bridge door, `end_door08`, is locked, and only its
+  `OnFailToOpen`, `k_pend_door20`, lets them in: with both dead, it
+  fades and jumps the party to `wp_end_room7_1` if the player stands
+  more than 10 m away, makes the bridge's Sith (`end_bridgesith1`, `2`)
+  and opens it; their scripted fire kills them and the Republic soldiers
+  there (`k_pend_bridge02`, `03`).
+- The bridge's two `SithSoldier`s count theirs in `END_ROOM7_DEAD`
+  (`k_pend_room7_01`). With both dead, and the player and Trask on the
+  bridge (`END_PC_ON_BRIDGE`, `END_TRASK_ON_BRIDGE`, which its triggers
+  set), the door is shut and locked and the bridge sealed
+  (`END_BRIDGE_SEALED`), and Trask begins `end_trask01`: "Bastila's not
+  here on the bridge".
+
 ### Subtitles
 
 The Subtitles option is bit 4 of the options' flags, read from
@@ -541,7 +559,11 @@ skills in the `_VAL` labels, isn't traced.
   combat is played: the Sith of the second fight, and the Dark Jedi of
   the duel, whose first shot, the Jedi left of the Dark Jedi and the
   party seen through the door, is as the recording's. The fight itself,
-  its lightsabers and the blasts' effects aren't played.
+  its lightsabers and the blasts' effects aren't played. Killing the
+  reinforcements, trying the bridge door (`try:end_door08`) and killing
+  the bridge's `SithSoldier`s plays on to `end_trask01`, its shot
+  Trask's face over the player's shoulder as the recording's, though
+  there the two stand in the corridor the recorder fought from.
 - Not yet, for combat ([PLAN.md](../PLAN.md)): the attacker's animation,
   its shots and their sounds, the dying animation before the pose, and
   the fight after: the Sith walk up rather than fight.

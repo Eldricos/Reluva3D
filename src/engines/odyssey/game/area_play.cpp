@@ -798,6 +798,21 @@ int AreaPlay::openDoor(const std::string &tag) {
     return opened;
 }
 
+int AreaPlay::tryDoor(const std::string &tag) {
+    int opened = 0;
+    for (size_t i = 0; _area && i < _area->doors().size(); ++i) {
+        if (fs::toLower(_area->doors()[i].tag) != fs::toLower(tag) || _area->doors()[i].open)
+            continue;
+        if (_area->openDoor(int(i), false)) {
+            this->opened(int(i));
+            ++opened;
+        } else {
+            failedToOpen(int(i));
+        }
+    }
+    return opened;
+}
+
 int AreaPlay::kill(const std::string &tag) {
     std::vector<ObjectId> tagged;
     for (const auto &o : _world->objects())

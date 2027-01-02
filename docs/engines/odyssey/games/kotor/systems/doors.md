@@ -95,7 +95,11 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
 - `AreaPlay::openDoor` opens every door of a tag, locked or not, with
   its sound and `OnOpen`, as a plot's conversation or fight would; the
   render tool's `open:<tag>` step calls it, and the world's door is
-  marked open.
+  marked open. `AreaPlay::tryDoor`, the `try:<tag>` step, tries one as
+  a click would: an unlocked door opens, and a locked one runs its
+  `OnFailToOpen` with the one played its opener, as the Endar Spire's
+  bridge door lets the party in only so
+  ([conversations.md](conversations.md#fights-in-a-conversation)).
 - The world keeps each door's `Locked`, and starts it open by its
   `OpenState`, as the area does. `SetLocked` locks or unlocks it, and
   `GetLocked` gives it; `ActionOpenDoor` and `ActionCloseDoor`, queued

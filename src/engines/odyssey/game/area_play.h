@@ -168,6 +168,12 @@ public:
      */
     int openDoor(const std::string &tag);
     /**
+     * Tries every closed door tagged `tag` as a click on it would: opens an
+     * unlocked one, and runs a locked one's OnFailToOpen.
+     * @return How many it opened.
+     */
+    int tryDoor(const std::string &tag);
+    /**
      * Kills each living creature tagged `tag`, as if hurt by all its hit
      * points: the render tool's, past fights before combat is played.
      * @return How many it killed.
