@@ -78,8 +78,11 @@ traced.
 
 ## Open questions
 
-- Whether the camera is kept out of walls: arriving in `end_m01ab` from
-  `end_m01aa`, Reluva's is in the closed door behind the player.
+- How the camera is kept out of walls. A recording of the game has it
+  pulled in close behind the player with a closed door at their back,
+  as `end_room5` leaves them; Reluva's stays `DISTANCE` back, behind the
+  door, and so it is arriving in `end_m01ab` from `end_m01aa`. What
+  0x632430 tests for it isn't traced.
 
 - What +0x6c holds: how high above the player's feet the camera's
   point is.

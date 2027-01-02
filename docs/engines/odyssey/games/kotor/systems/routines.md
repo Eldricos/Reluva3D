@@ -122,6 +122,10 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `SetListening`, `SetListenPattern`, `SetMinOneHP` and
   `SetIsDestroyable` kept on the object, for when something is said
   aloud and creatures are hurt;
+- `EffectDeath`, `EffectDamage` and `ApplyEffectToObject`'s instant
+  ones, and `JumpToLocation`, `ActionJumpToLocation` and
+  `ActionJumpToObject`
+  ([conversations.md](conversations.md#in-reluva));
 - `GetLastOpenedBy`, a door's or container's last opener
   ([doors.md](doors.md#in-reluva));
 - `CutsceneAttack`, with `GetCurrentHitPoints` and `GetMaxHitPoints`,

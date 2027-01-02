@@ -6,6 +6,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/world/animations.h"
 
+#include "common/maths.h"
 #include "common/text.h"
 
 #include <algorithm>
@@ -48,6 +49,11 @@ std::string describe(const GameObject *o) {
 bool Location::equals(const EngineValue &other) const {
     const auto *l = dynamic_cast<const Location *>(&other);
     return l && l->position == position && l->facing == facing && l->area == area;
+}
+
+bool ScriptEffect::equals(const EngineValue &other) const {
+    const auto *e = dynamic_cast<const ScriptEffect *>(&other);
+    return e && e->kind == kind && e->amount == amount;
 }
 
 bool ScriptEvent::equals(const EngineValue &other) const {
@@ -578,7 +584,8 @@ void World::runFirstAction(GameObject &o) {
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
     if (r && (runDoorAction(r->name, o, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
-              runMove(r->name, o, a) || runAttack(r->name, o, a) || runConversationAction(r->name, o, a)))
+              runMove(r->name, o, a) || runAttack(r->name, o, a) || runJump(r->name, o, a) ||
+              runConversationAction(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
@@ -691,6 +698,48 @@ void World::arrived(ObjectId creature) {
 
 // On its holder, whoever's queue it was in, and in any slot asked
 // (guessed: the program's checks of who and where aren't traced).
+// The place's facing is in degrees, as Location() takes it. The triggers
+// take the one jumped as they do one walked (guessed).
+void World::jump(ObjectId creature, const Location &to) {
+    GameObject *o = find(creature);
+    if (!o || o->info.kind != ObjectKind::kCreature)
+        return;
+    o->actions.clear();
+    o->moving = false;
+    const float radians = to.facing * 3.14159265f / 180;
+    o->info.orientation = {maths::cos(radians), maths::sin(radians), 0};
+    moveTo(creature, to.position);
+    if (std::find(_turned.begin(), _turned.end(), creature) == _turned.end())
+        _turned.push_back(creature);
+    _jumped.push_back(creature);
+    _log.push_back("jump: " + describe(o));
+}
+
+// ActionJumpToLocation's and ActionJumpToObject's, as their turn comes;
+// to an object, where it stands and facing as it does (guessed).
+bool World::runJump(const std::string &name, GameObject &o, const QueuedAction &a) {
+    if (name != "ActionJumpToLocation" && name != "ActionJumpToObject")
+        return false;
+    o.busyUntil = _time + kTick;
+    if (a.arguments.empty())
+        return true;
+    if (name == "ActionJumpToLocation") {
+        if (const auto *l = dynamic_cast<const Location *>(a.arguments[0].value.engine.get()))
+            jump(o.info.id, *l);
+        return true;
+    }
+    if (const GameObject *target = find(ObjectId(a.arguments[0].value.integer))) {
+        Location there;
+        there.position = target->info.position;
+        const float bearing = target->info.kind == ObjectKind::kCreature
+                                  ? maths::atan2(target->info.orientation[1], target->info.orientation[0])
+                                  : target->info.bearing;
+        there.facing = bearing * 180 / 3.14159265f;
+        jump(o.info.id, there);
+    }
+    return true;
+}
+
 // CutsceneAttack's, queued by 0x4f9d80 as the attacker's combat action:
 // 0x4d3230 keeps the target, the animation, the result and the damage as
 // an attack of the round, its blow at (0x829534 + 3000) / 2 ms. That

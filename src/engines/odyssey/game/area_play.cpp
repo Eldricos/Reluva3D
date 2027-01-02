@@ -588,6 +588,35 @@ void AreaPlay::follow(float seconds) {
     }
 }
 
+// The one played, jumped, stands on the ground there and stops going
+// anywhere; a member following is put there to follow from. The rest are
+// placed as a script's turn places them (showAnimations).
+void AreaPlay::showJumps() {
+    for (const ObjectId id : _world->takeJumped()) {
+        const GameObject *o = _world->find(id);
+        if (!o)
+            continue;
+        const std::optional<float> z = _area->groundAt(o->info.position[0], o->info.position[1], o->info.position[2]);
+        const gfx::Vec3 feet{o->info.position[0], o->info.position[1], z ? *z : o->info.position[2]};
+        const float facing = maths::atan2(o->info.orientation[1], o->info.orientation[0]);
+        if (id == controlled()) {
+            _feet = feet;
+            _facing = facing;
+            _going = false;
+            _route.clear();
+            _door = -1;
+            _used = -1;
+            placePlayer();
+            continue;
+        }
+        for (Follower &f : _followers)
+            if (f.id == id) {
+                f.feet = feet;
+                f.facing = facing;
+            }
+    }
+}
+
 ObjectId AreaPlay::controlled() const {
     return _controlled != kInvalidObject ? _controlled : _world ? _world->player() : kInvalidObject;
 }
@@ -859,6 +888,7 @@ void AreaPlay::update(float seconds) {
         showFeedback();
         showConversation(seconds);
         showAnimations();
+        showJumps();
         startWalks();
         if (_world->takeWornChanged())
             dress();

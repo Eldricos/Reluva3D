@@ -379,7 +379,9 @@ rest.
   as a point ([moving.md](systems/moving.md#in-reluva)).
 - **Fights in a conversation:** `CutsceneAttack`'s three-second turn and
   its blow at one and a half; `ScriptDamaged` run only for damage done;
-  the dead lying in `ANIMATION_LOOPING_DEAD`'s pose; a creature's most
+  the dead lying in `ANIMATION_LOOPING_DEAD`'s pose; an instant death
+  effect held off by `SetMinOneHP`; a jump dropping what the creature
+  was doing, and one to an object facing its way; a creature's most
   hit points its template's `HitPoints` with Constitution's, and the
   modifier the d20's
   ([conversations.md](systems/conversations.md#in-reluva)).

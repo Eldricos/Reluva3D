@@ -39,6 +39,15 @@ struct Location : EngineValue {
     bool equals(const EngineValue &other) const override;
 };
 
+/** An effect (engine structure 0): only `EffectDeath`'s and `EffectDamage`'s are made. */
+struct ScriptEffect : EngineValue {
+    enum class Kind { kDeath, kDamage };
+    Kind kind = Kind::kDeath;
+    int amount = 0; ///< A damage's hit points.
+
+    bool equals(const EngineValue &other) const override;
+};
+
 /** An event sent to an object (engine structure 1): only `EventUserDefined`'s are made. */
 struct ScriptEvent : EngineValue {
     int number = 0; ///< What `GetUserDefinedEventNumber()` gives.
@@ -289,6 +298,10 @@ public:
     const ReturnOffer &returnOffer() const { return _returnOffer; }
     /** The objects a script has turned since last asked, in order, each once; cleared. */
     std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
+    /** Puts a creature at once at a place, facing as it says, dropping what it was doing. */
+    void jump(ObjectId creature, const Location &to);
+    /** The creatures jumped since last asked, in order; cleared. Each is among the turned too. */
+    std::vector<ObjectId> takeJumped() { return std::exchange(_jumped, {}); }
     /** Turns an object to a direction on the ground, with nothing shown: the area turns it too. */
     void face(ObjectId id, const std::array<float, 3> &direction);
     /** Whether SetLockOrientationInDialog keeps it from turning to whom it speaks with. */
@@ -466,6 +479,7 @@ private:
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runAttack(const std::string &name, GameObject &o, const QueuedAction &a);
+    bool runJump(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a);
     bool condition(const std::string &resref, ObjectId self);
     void enterLine(size_t entry);
@@ -514,6 +528,7 @@ private:
     bool _wornChanged = false;
     std::vector<AnimationPlay> _animations;
     std::vector<ObjectId> _turned;
+    std::vector<ObjectId> _jumped;
     std::set<ObjectId> _lockedTurns;
     std::set<ObjectId> _lockedHeads;
     // The fade SetGlobalFadeIn or Out last asked for: what it covered when

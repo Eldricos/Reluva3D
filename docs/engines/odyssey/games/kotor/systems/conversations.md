@@ -369,8 +369,12 @@ has it.
   `GetLastOpenedBy` is of the party. Its entries kill a soldier and a
   Sith by `CutsceneAttack` as the first fight's do. Its sixth has a
   Sith throw a grenade, `TalentSpell` 87 used where `end_grenade`
-  stands, and waits for what the blast does: that is combat's, and
-  the conversation stops there until it's played.
+  stands. The blast's deaths aren't the grenade's own: the same script
+  lets three of them die by `SetMinOneHP` and kills them by
+  `EffectDeath`, applied at once, between 2.8 and 2.95 seconds on. Its
+  first entry, `k_pend_jump`, has put the player and Trask beyond the
+  door by `JumpToLocation`, at `end_jump_pc` and `end_jump_trask`, so
+  the fight left behind is played from there.
 
 ### Subtitles
 
@@ -492,8 +496,19 @@ skills in the `_VAL` labels, isn't traced.
   are 0 until combat's rules give them.
 - `GetLastOpenedBy` gives the one played for a door opened by a click
   or a container opened, and whoever's `ActionOpenDoor` opened a door.
-  So `end_room5` plays on from the door as the recording has it, to the
-  grenade, where it waits.
+  So `end_room5` plays from the door as the recording has it.
+- `EffectDeath` and `EffectDamage` make effects, and
+  `ApplyEffectToObject` applies an instant one, `DURATION_TYPE_INSTANT`:
+  a death as damage of all the hit points left, so `SetMinOneHP` holds
+  it off *(guessed)*. Other effects' makers aren't written, and
+  `ApplyEffectToObject` is given nothing for them.
+- `JumpToLocation`, at once, and `ActionJumpToLocation` and
+  `ActionJumpToObject`, as their turn comes, put a creature at the
+  place, facing its way, and drop what it was doing; to an object, where
+  it stands and facing as it does *(guessed)*. The one played and the
+  members following go there too. Played on, `end_room5` ends with the
+  player and Trask beyond the door, as the recording has them, but for
+  the camera ([camera.md](camera.md#open-questions)).
 - The render tool's `kill:<tag>` kills each living creature of that tag
   as if hurt by all its hit points, to play on past a fight before
   combat is played.

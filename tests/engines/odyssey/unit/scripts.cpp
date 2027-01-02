@@ -1138,7 +1138,10 @@ void testCutsceneAttack() {
     CHECK(!routines.parse("void CutsceneAttack(object oTarget, int nAnimation, int nAttackResult, int nDamage);\n"
                           "object GetObjectByTag(string sTag, int nNth);\n"
                           "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"
-                          "int GetCurrentHitPoints(object oObject);\n"));
+                          "int GetCurrentHitPoints(object oObject);\n"
+                          "effect EffectDeath(int nSpectacularDeath, int nDisplayFeedback);\n"
+                          "void ApplyEffectToObject(int nDurationType, effect eEffect, object oTarget, "
+                          "float fDuration);\n"));
     Code shoot;
     for (const int result : {4, 1}) {
         constInt(shoot, 40);
@@ -1157,11 +1160,24 @@ void testCutsceneAttack() {
     dies.op(NCSOp::kConst, ncs_type::kObject).u32(0);
     action(dies, 2, 3);
     dies.op(NCSOp::kReturn, 0);
+    // The Sith struck down by an instant death.
+    Code strike;
+    constFloat(strike, 0);
+    constInt(strike, 0);
+    constString(strike, "sith");
+    action(strike, 1, 2);
+    constInt(strike, 1);
+    constInt(strike, 0);
+    action(strike, 4, 2);
+    constInt(strike, 0);
+    action(strike, 5, 4);
+    strike.op(NCSOp::kReturn, 0);
     auto shooting = std::make_shared<NCSScript>();
     auto dying = std::make_shared<NCSScript>();
-    CHECK(!shooting->parse(shoot.script()) && !dying->parse(dies.script()));
+    auto striking = std::make_shared<NCSScript>();
+    CHECK(!shooting->parse(shoot.script()) && !dying->parse(dies.script()) && !striking->parse(strike.script()));
     World world(routines, [&](const std::string &name) -> std::shared_ptr<const NCSScript> {
-        return name == "dies" ? dying : shooting;
+        return name == "dies" ? dying : name == "strike" ? striking : shooting;
     });
     GFF ifo("IFO ");
     ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
@@ -1195,6 +1211,17 @@ void testCutsceneAttack() {
     CHECK(o->dead && o->info.hitPoints == -39 && o->numbers.count(0) && o->numbers.at(0) == -39);
     const std::vector<World::AnimationPlay> played = world.takeAnimations();
     CHECK(played.size() == 1 && played[0].object == o->info.id && played[0].number == 26 && played[0].seconds < 0);
+
+    // Jumped, the Sith stands there at once, facing north, and is struck down.
+    Location there;
+    there.position = {3, 4, 0};
+    there.facing = 90;
+    world.jump(attacker->info.id, there);
+    CHECK(attacker->info.position[0] == 3 && attacker->info.position[1] == 4);
+    CHECK(std::abs(attacker->info.orientation[0]) < 1e-6f && attacker->info.orientation[1] == 1);
+    CHECK(world.takeJumped() == std::vector<ObjectId>({attacker->info.id}));
+    CHECK(world.runScript("strike", kInvalidObject));
+    CHECK(attacker->dead && attacker->numbers.count(0));
 
     // Trask's template: 30 of 36, with Con 12 at level 3, is 33 of 33.
     GFF trask("UTC ");

@@ -464,6 +464,30 @@ struct Routines {
     }
     static void userDefinedEventNumber(World &w, ScriptCall &c) { c.returnInt(w.context().userEvent); }
 
+    static void jumpToLocation(World &w, ScriptCall &c) {
+        if (const auto *l = dynamic_cast<const Location *>(c.engineArgument(0).get()))
+            w.jump(c.self, *l);
+    }
+    static void effectDeath(World &, ScriptCall &c) { c.returnEngine(std::make_shared<ScriptEffect>()); }
+    static void effectDamage(World &, ScriptCall &c) {
+        auto e = std::make_shared<ScriptEffect>();
+        e->kind = ScriptEffect::Kind::kDamage;
+        e->amount = c.intArgument(0);
+        c.returnEngine(std::move(e));
+    }
+    // Only an instant one is taken, DURATION_TYPE_INSTANT being 0; a death
+    // is damage of all the hit points left, so SetMinOneHP holds it off
+    // (guessed: the program's effects aren't traced). Any other effect's
+    // maker isn't written, so it comes here as nothing.
+    static void applyEffectToObject(World &w, ScriptCall &c) {
+        const auto *e = dynamic_cast<const ScriptEffect *>(c.engineArgument(1).get());
+        const GameObject *o = w.find(c.objectArgument(2));
+        if (!e || !o || c.intArgument(0) != 0)
+            return;
+        const int damage = e->kind == ScriptEffect::Kind::kDeath ? std::max(1, o->info.hitPoints) : e->amount;
+        w.damage(o->info.id, damage);
+    }
+
     // Code held for later: AssignCommand's runs after the script giving it
     // (guessed), as the object given.
     static void assignCommand(World &w, ScriptCall &c) {
@@ -854,6 +878,10 @@ struct Routines {
         {"GetPCSpeaker", noObject},
         {"GetModule", getModule},
         {"GetUserDefinedEventNumber", userDefinedEventNumber},
+        {"JumpToLocation", jumpToLocation},
+        {"EffectDeath", effectDeath},
+        {"EffectDamage", effectDamage},
+        {"ApplyEffectToObject", applyEffectToObject},
         {"ActionDoCommand", actionDoCommand},
         {"GetDistanceBetweenLocations", locationsApart},
         {"GetDistanceBetween2D", distanceBetween2D},
@@ -946,7 +974,8 @@ std::vector<std::string> World::written() {
     for (const char *name :
          {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem", "ActionPlayAnimation",
           "ActionMoveToObject", "ActionMoveToLocation", "ActionForceMoveToObject", "ActionForceMoveToLocation",
-          "ActionStartConversation", "ActionPauseConversation", "ActionResumeConversation"})
+          "ActionJumpToLocation", "ActionJumpToObject", "ActionStartConversation", "ActionPauseConversation",
+          "ActionResumeConversation"})
         out.emplace_back(name);
     return out;
 }
