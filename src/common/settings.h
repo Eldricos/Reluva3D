@@ -322,6 +322,8 @@ constexpr const char *kGraphicsCard = "graphics_card";
 constexpr const char *kCardVideoFilter = "card_video_filter";
 // "none" (default); "voodoo1" or "voodoo2": that board as DirectDraw's second device (DirectX::offerVoodoo)
 constexpr const char *kVoodooDevice = "voodoo_device";
+// "generic" (default): DirectSound's generic card; a card's id (x86::soundCards)
+constexpr const char *kSoundCard = "sound_card";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (audio::GameAudio applies them to the game's Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
@@ -331,6 +333,8 @@ constexpr const char *kSpeechVolume = "speech_volume";
 constexpr const char *kEffectsVolume = "effects_volume";
 // "off" (default), "prologic", "passive", "headphones" (audio::surroundFromSetting)
 constexpr const char *kSurround = "surround";
+// "off" (default); an old card's output stage on the mix: "sb20", "sbpro", "sb16" (audio::vintageFromSetting)
+constexpr const char *kSoundCharacter = "sound_character";
 // "default": each sound as it plays between samples; "nearest", "linear",
 // "cubic" (audio::resamplingFromSetting)
 constexpr const char *kResampling = "resampling";

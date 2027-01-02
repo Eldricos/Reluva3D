@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "audio/resample.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/sound_card.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
@@ -234,18 +235,19 @@ void testMaximumDistance() {
     }
 }
 
-// A card that mixes two buffers itself: which get them, what it says is
-// left, and its property sets' interfaces, which only its own 3D buffers
-// have.
+// A card that mixes two buffers itself, 3D or not: which get them, what
+// it says is left, and its property sets' interfaces, which only its own
+// 3D buffers have.
 void testHardware() {
     Sounds p;
     const char *const kProperties[] = {"{48d09e80-7b0c-11d0-9294-444553540000}",
                                        "{31efac30-515c-11d0-a9aa-00aa0061be93}"};
     const uint32_t caps = p.memory(96);
     p.cpu.write32(caps, 96);
+    // Mixing's, and 3D's 24 bytes on, the same while each is 3D.
     auto freeOf = [&](uint32_t offset) {
         CHECK(p.call(p.device, "GetCaps", {caps}) == 0);
-        CHECK(p.cpu.read32(caps + offset) == p.cpu.read32(caps + offset + 24)); // mixing's and 3D's
+        CHECK(p.cpu.read32(caps + offset) == p.cpu.read32(caps + offset + 24));
         return p.cpu.read32(caps + offset);
     };
     const uint32_t before = p.buffer(kCtrl3d, 400);
@@ -267,12 +269,75 @@ void testHardware() {
     p.cpu.write32(desc + 16, p.format);
     CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0x8878000au); // DSERR_ALLOCATED
     CHECK(p.call(second, "Release", {}) == 0 && freeOf(32) == 1);
-    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0 && freeOf(32) == 0);
+    // A buffer without 3D takes a mixing one and leaves the 3D one.
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0);
+    CHECK(p.call(p.device, "GetCaps", {caps}) == 0 && p.cpu.read32(caps + 32) == 0 && p.cpu.read32(caps + 56) == 1);
 
     CHECK(p.call(first, "GetCaps", {caps}) == 0 && (p.cpu.read32(caps + 4) & 0xc) == 0x4);
     const uint32_t set = p.guid("{00000000-0000-0000-0000-000000000001}");
     for (const char *iid : kProperties)
         CHECK(p.call(p.query(first, iid), "QuerySupport", {set, 0, p.out}) == 0x80004001u); // E_NOTIMPL
+}
+
+// The cards a player can choose: what GetCaps gives of each, its 3D
+// buffers fewer than those it mixes, and EAX only where it has it.
+void testCards() {
+    const char *const kEaxSource = "{0306a6a7-b224-11d2-99e5-0000e8d8c722}";
+    const char *const kProperties = "{31efac30-515c-11d0-a9aa-00aa0061be93}";
+    CHECK(x86::findSoundCard("generic") == nullptr && x86::findSoundCard("Live") == nullptr);
+    for (const x86::SoundCard &card : x86::soundCards()) {
+        Sounds p;
+        p.sound.useCard(&card);
+        const uint32_t caps = p.memory(96);
+        p.cpu.write32(caps, 96);
+        CHECK(p.call(p.device, "GetCaps", {caps}) == 0);
+        CHECK(p.cpu.read32(caps + 8) == card.lowestRate && p.cpu.read32(caps + 12) == card.highestRate);
+        CHECK(p.cpu.read32(caps + 20) == card.mixingBuffers && p.cpu.read32(caps + 44) == card.buffers3d);
+        CHECK(card.buffers3d <= card.mixingBuffers);
+        const uint32_t placed = p.buffer(kCtrl3d, 400);
+        if (!card.mixingBuffers) {
+            // All in software: no property sets to ask.
+            CHECK(p.call(placed, "QueryInterface", {p.guid(kProperties), p.out}) == 0x80004002u);
+            continue;
+        }
+        CHECK(p.call(p.device, "GetCaps", {caps}) == 0 && p.cpu.read32(caps + 56) == card.buffers3d - 1);
+        const uint32_t set = p.query(placed, kProperties);
+        const uint32_t answer = p.call(set, "QuerySupport", {p.guid(kEaxSource), 1, p.out});
+        CHECK(card.eax ? answer == 0 : answer == 0x80004001u);
+    }
+    // The most 3D ones, then a plain one still mixed by the card.
+    Sounds p;
+    x86::SoundCard small = x86::soundCards()[1];
+    small.mixingBuffers = 2;
+    small.buffers3d = 1;
+    p.sound.useCard(&small);
+    const uint32_t caps = p.memory(96);
+    p.cpu.write32(caps, 96);
+    const uint32_t placed = p.buffer(kCtrl3d, 400);
+    const uint32_t desc = p.memory(20);
+    p.cpu.write32(desc, 20);
+    p.cpu.write32(desc + 4, kCtrl3d | 0x4); // DSBCAPS_LOCHARDWARE
+    p.cpu.write32(desc + 8, 400);
+    p.cpu.write32(desc + 16, p.format);
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0x8878000au); // DSERR_ALLOCATED
+    p.cpu.write32(desc + 4, 0x4);
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0);
+    CHECK(p.call(p.device, "GetCaps", {caps}) == 0 && p.cpu.read32(caps + 32) == 0 && p.cpu.read32(caps + 56) == 0);
+    CHECK(p.call(placed, "Release", {}) == 0);
+    CHECK(p.call(p.device, "GetCaps", {caps}) == 0 && p.cpu.read32(caps + 32) == 1 && p.cpu.read32(caps + 56) == 1);
+    // None: the generic card, as without the call.
+    Sounds generic;
+    generic.sound.useCard(nullptr);
+    const uint32_t genericCaps = generic.memory(96);
+    generic.cpu.write32(genericCaps, 96);
+    CHECK(generic.call(generic.device, "GetCaps", {genericCaps}) == 0 &&
+          generic.cpu.read32(genericCaps + 12) == 100000 && generic.cpu.read32(genericCaps + 20) == 0);
+    // Aureal's card makes A3D's class, as a card offered A3D does.
+    Sounds aureal;
+    aureal.sound.useCard(x86::findSoundCard("vortex2"));
+    CHECK(aureal.function("ole32.dll", "CoCreateInstance",
+                          {aureal.guid("{d8f1eee0-f634-11cf-8700-00a0245d918b}"), 0, 1,
+                           aureal.guid("{279afa83-4981-11ce-a521-0020af0be560}"), aureal.out}) == 0);
 }
 
 // A 3D buffer in a hangar: heard on after it stops, dying away, until the
@@ -812,10 +877,10 @@ void testResampling() {
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
-                          plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1),
-                          plain("device ids", testDeviceIds), plain("speakers", testSpeakers),
-                          plain("formats 8", testFormats8), plain("stale 24 bits", testStale24),
-                          plain("resampling", testResampling)});
+                          plain("hardware", testHardware), plain("cards", testCards),
+                          plain("environment", testEnvironment), plain("eax", testEax), plain("stale", testStale),
+                          plain("classes", testClasses), plain("a3d 1", testA3d1), plain("device ids", testDeviceIds),
+                          plain("speakers", testSpeakers), plain("formats 8", testFormats8),
+                          plain("stale 24 bits", testStale24), plain("resampling", testResampling)});
 
 } // namespace

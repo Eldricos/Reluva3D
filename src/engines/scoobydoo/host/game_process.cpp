@@ -65,6 +65,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // Checked with these alone; what it would choose among them all isn't known.
     _media->directX().formats = x86::DirectX::Formats::kPlain;
     useHostedCards(_media->directX(), machine);
+    useHostedSound(_media->directSound(), machine);
 }
 
 Error GameProcess::load() {

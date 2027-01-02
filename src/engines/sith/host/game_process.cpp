@@ -93,6 +93,7 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
     useHostedCards(directX(), machine);
+    useHostedSound(_media->directSound(), machine);
     // The menus and the software renderer draw in 8-bit colour.
     std::vector<x86::DirectX::Mode> &modes = directX().modes;
     modes.insert(modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});

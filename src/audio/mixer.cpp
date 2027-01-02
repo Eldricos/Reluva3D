@@ -333,6 +333,12 @@ void Mixer::setBalance(int balance) {
     _balance = std::clamp(balance, -kMaxPan, kMaxPan);
 }
 
+void Mixer::setVintage(const std::optional<Vintage> &character) {
+    std::unique_ptr<VintageStage> stage = character ? std::make_unique<VintageStage>(*character, _outputRate) : nullptr;
+    std::lock_guard<std::mutex> lock(_mutex);
+    _vintage = std::move(stage);
+}
+
 int Mixer::masterVolume() const {
     std::lock_guard<std::mutex> lock(_mutex);
     return _masterVolume;
@@ -604,6 +610,8 @@ void Mixer::mix(int16_t *out, int frames) {
             int32_t &side = _accumulator[_balance > 0 ? i : i + 1];
             side = int32_t(int64_t(side) * (kMaxPan - std::abs(_balance)) / kMaxPan);
         }
+    if (_vintage)
+        _vintage->process(_accumulator.data(), frames);
     for (size_t i = 0; i < _accumulator.size(); ++i)
         out[i] = int16_t(std::clamp<int32_t>(_accumulator[i], -32768, 32767));
     _channels.erase(std::remove_if(_channels.begin(), _channels.end(), [](const Channel &c) { return c.done; }),

@@ -12,8 +12,10 @@
 #include "common/settings.h"
 #include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/graphics_card.h"
 #include "emulation/x86/memory_profile.h"
+#include "emulation/x86/sound_card.h"
 #include "emulation/x86/windows_version.h"
 #include "engines/engine.h"
 #include "graphics/glide/pipeline.h"
@@ -53,7 +55,8 @@ struct HostedMachine {
     const x86::MemoryProfile *memory = nullptr;   // null: no profile, so 256 MB and the host's own memory size
     const x86::GraphicsCard *card = nullptr;      // null: DirectX's generic card
     bool videoFilter = false;                     // DirectX::videoFilter: the card's, where it has one
-    int voodooDevice = 0; // DirectX::offerVoodoo's board: 0 none, 1 a Voodoo Graphics, 2 a Voodoo2
+    int voodooDevice = 0;                      // DirectX::offerVoodoo's board: 0 none, 1 a Voodoo Graphics, 2 a Voodoo2
+    const x86::SoundCard *soundCard = nullptr; // null: DirectSound's generic card
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -96,6 +99,7 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
     machine.voodooDevice = value(settings::kVoodooDevice) == "voodoo1"   ? 1
                            : value(settings::kVoodooDevice) == "voodoo2" ? 2
                                                                          : 0;
+    machine.soundCard = x86::findSoundCard(value(settings::kSoundCard));
     return machine;
 }
 
@@ -111,6 +115,12 @@ inline void useHostedCards(x86::DirectX &directX, const HostedMachine &machine) 
         board.tmuMemory = 4u << 20;
         directX.offerVoodoo(board);
     }
+}
+
+/** Tells `directSound`, where the program has one, of the machine's sound card. */
+inline void useHostedSound(x86::DirectSound *directSound, const HostedMachine &machine) {
+    if (directSound)
+        directSound->useCard(machine.soundCard);
 }
 
 /**
@@ -235,15 +245,26 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
         "Voodoo's pixel pipeline draws, where the pipeline can draw it. Reluva's reading of 3dfx's documents, "
         "not a copy of a card's picture. How each game plays with it hasn't been tried.";
     voodoo.choices = {{"none", "None"}, {"voodoo1", "Voodoo Graphics"}, {"voodoo2", "Voodoo2"}};
+    GameOption sound;
+    sound.key = settings::kSoundCard;
+    sound.label = "Sound Card";
+    sound.tooltip =
+        "The sound card the game is told it has, for its DirectSound: the rates it gives, how many sounds it "
+        "mixes and places in 3D itself, and whether it has Creative's EAX or Aureal's A3D. A game may choose "
+        "its 3D sound, or its effects, by them. Every sound is still mixed by Reluva, and heard as before. "
+        "Reluva's Usual has EAX, and mixes in software. How the game plays with any other hasn't been tried.";
+    sound.choices = {{std::string(x86::kGenericSoundCard), "Reluva's Usual"}};
+    for (const x86::SoundCard &profile : x86::soundCards())
+        sound.choices.emplace_back(profile.id, profile.name);
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
     cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = filter.advanced =
-        voodoo.advanced = true;
-    return {cpu, mhz, windows, memory, card, filter, voodoo};
+        voodoo.advanced = sound.advanced = true;
+    return {cpu, mhz, windows, memory, card, filter, voodoo, sound};
 }
 
 /**
  * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory), -card ID,
- * -video-filter on|off or -voodoo none|voodoo1|voodoo2, at
+ * -video-filter on|off, -voodoo none|voodoo1|voodoo2 or -sound-card ID, at
  * `argv[a]`, into `machine`, as the settings would give it, moving `a`
  * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
@@ -252,7 +273,7 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
     if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card" &&
-        arg != "-video-filter" && arg != "-voodoo")
+        arg != "-video-filter" && arg != "-voodoo" && arg != "-sound-card")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -280,6 +301,13 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
             return true;
         known = std::string(x86::kLegacyCard);
         for (const x86::GraphicsCard &card : x86::graphicsCards())
+            known += ", " + std::string(card.id);
+    } else if (arg == "-sound-card") {
+        machine.soundCard = x86::findSoundCard(value);
+        if (machine.soundCard || value == x86::kGenericSoundCard)
+            return true;
+        known = std::string(x86::kGenericSoundCard);
+        for (const x86::SoundCard &card : x86::soundCards())
             known += ", " + std::string(card.id);
     } else if (arg == "-video-filter") {
         machine.videoFilter = value == "on";

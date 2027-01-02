@@ -29,14 +29,15 @@ void testDefaults() {
     Settings defaults;
     for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
         defaults[row.key] = row.text ? std::string() : row.choices.front().first;
-    CHECK(defaults.size() == 7 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(defaults.size() == 8 && hostedMachine(defaults) == HostedMachine{});
     CHECK(hostedMachine({{"cpu", "legacy"},
                          {"cpu_mhz", ""},
                          {"windows_version", "legacy"},
                          {"memory", "legacy"},
                          {"graphics_card", "legacy"},
                          {"card_video_filter", "off"},
-                         {"voodoo_device", "none"}}) == HostedMachine{});
+                         {"voodoo_device", "none"},
+                         {"sound_card", "generic"}}) == HostedMachine{});
     // The filter only as "on" says.
     for (const char *other : {"", "On", "game", "1"})
         CHECK(!hostedMachine({{"card_video_filter", other}}).videoFilter);
@@ -50,6 +51,8 @@ void testDefaults() {
         CHECK(!hostedMachine({{"memory", unknown}}).memory);
     for (const char *unknown : {"", "Voodoo3", "voodoo3 ", "voodoo2", "voodoo5", "geforce"})
         CHECK(!hostedMachine({{"graphics_card", unknown}}).card);
+    for (const char *unknown : {"", "Live", "live ", "sb", "awe64", "legacy"})
+        CHECK(!hostedMachine({{"sound_card", unknown}}).soundCard);
 }
 
 void testClock() {
@@ -87,9 +90,16 @@ void testClockOverEngine() {
 // keep to theirs.
 void testRows() {
     const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
-    CHECK(rows.size() == 7);
-    if (rows.size() != 7)
+    CHECK(rows.size() == 8);
+    if (rows.size() != 8)
         return;
+    const GameOption &sound = rows[7];
+    CHECK(sound.key == settings::kSoundCard && sound.label == "Sound Card" && !sound.text);
+    CHECK(sound.choices.size() == x86::soundCards().size() + 1);
+    CHECK(sound.choices.front() == (std::pair<std::string, std::string>{"generic", "Reluva's Usual"}));
+    for (const auto &[id, name] : sound.choices)
+        CHECK(id == "generic" ? !hostedMachine({{"sound_card", id}}).soundCard
+                              : hostedMachine({{"sound_card", id}}).soundCard->name == name);
     const GameOption &cpu = rows[0];
     const GameOption &mhz = rows[1];
     const GameOption &windows = rows[2];
@@ -186,8 +196,8 @@ void testCounts() {
 void testLauncherFields() {
     for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
         const std::vector<GameOption> rows = hostedMachineOptions(count);
-        CHECK(rows.size() == 7);
-        if (rows.size() != 7)
+        CHECK(rows.size() == 8);
+        if (rows.size() != 8)
             return;
         for (const GameOption &row : rows)
             CHECK(row.advanced && !row.slider);
@@ -222,7 +232,7 @@ void testLauncherFields() {
     CHECK(tips.at("pentium-ii").find("CMOV, MMX") != std::string::npos);
 }
 
-// A tool's -cpu, -mhz, -windows, -ram, -card and -video-filter, from the argument before the value.
+// A tool's -cpu, -mhz, -windows, -ram, -card, -video-filter and -sound-card, from the argument before the value.
 void testArguments() {
     auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
         std::vector<char *> argv;
@@ -253,6 +263,10 @@ void testArguments() {
     CHECK(take({"-video-filter", "on"}, machine, error, at) && error.empty() && at == 1 && machine.videoFilter);
     CHECK(take({"-video-filter", "off"}, machine, error, at) && error.empty() && !machine.videoFilter);
     CHECK(take({"-video-filter", "yes"}, machine, error, at) && error.find("on, off") != std::string::npos);
+    CHECK(take({"-sound-card", "live"}, machine, error, at) && error.empty() && at == 1);
+    CHECK(machine.soundCard == x86::findSoundCard("live"));
+    CHECK(take({"-sound-card", "generic"}, machine, error, at) && error.empty() && !machine.soundCard);
+    CHECK(take({"-sound-card", "awe64"}, machine, error, at) && error.find("vortex2") != std::string::npos);
     // A value it doesn't take says what it takes.
     CHECK(take({"-cpu", "486"}, machine, error, at) && error.find("pentium-mmx") != std::string::npos &&
           error.find("486") != std::string::npos);

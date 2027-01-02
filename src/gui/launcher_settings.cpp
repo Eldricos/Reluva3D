@@ -6,6 +6,7 @@
 #include "backends/platform/sdl3/sdl_system.h"
 #include "audio/midi_choice.h"
 #include "audio/midi_port.h"
+#include "audio/vintage.h"
 #include "common/developer.h"
 #include "common/frame_pacer.h"
 #include "common/settings.h"
@@ -321,6 +322,17 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
             {{"default", "Default"}, {"nearest", "Nearest Sample"}, {"linear", "Linear"}, {"cubic", "Cubic"}}};
         resampling.advanced = true;
         v.push_back(std::move(resampling));
+        GameOption vintage{settings::kSoundCharacter,
+                           "Vintage Sound",
+                           "The whole mix as an old sound card's output made it sound: its DAC's 8-bit steps, "
+                           "its filter taking the highs away, and a little hiss; the Sound Blaster 2.0's in mono. "
+                           "Reluva's guess at what was heard, not a recording of a card. Off, the mix as it is.",
+                           true,
+                           {{"off", "Off"}}};
+        for (const audio::Vintage &character : audio::vintageCharacters())
+            vintage.choices.emplace_back(character.id, "Like a " + std::string(character.name));
+        vintage.advanced = true;
+        v.push_back(std::move(vintage));
         return v;
     }();
     return kList;

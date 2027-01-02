@@ -8,7 +8,7 @@ detect.install.game: legoisland LEGO Island (unknown release)  windows
 import.game: legoisland LEGO Island (unknown release)
 import.files: 5 68 6db3f0bf725e7dbc
 import.note: From the CD's LEGO\SCRIPTS folder, not found: ACT2/ACT2MAIN.SI, ACT3/ACT3.SI, BUILD/COPTER.SI, BUILD/DUNECAR.SI, .... The CD's copy may be incomplete, or another release's.
-options: 16
+options: 17
 options.turning: Turning | time By Time | frame By Frame, as the Original (20 Frames a Second to Match)
 options.framerate: Frame Rate | 60 60 a Second | 20 20 a Second | 30 30 a Second | 15 15 a Second | 0 As Many as It Draws
 options.drawing: 3D Drawn By | gpu The GPU | processor The Processor
@@ -25,6 +25,7 @@ options.memory: Memory | legacy Reluva's Usual | 16mb 16 MB | 32mb 32 MB | 64mb 
 options.graphics_card: Graphics Card | legacy Reluva's Usual | banshee 3dfx Voodoo Banshee (16 MB) | voodoo3 3dfx Voodoo3 (16 MB)
 options.card_video_filter: Card's Video Filter | off Off | on On
 options.voodoo_device: Voodoo as Second Device | none None | voodoo1 Voodoo Graphics | voodoo2 Voodoo2
+options.sound_card: Sound Card | generic Reluva's Usual | sb16 Creative Sound Blaster 16 | live Creative Sound Blaster Live! | vortex2 Aureal Vortex 2
 graphics.renderer: device | hardware Hardware | software Software (RGB Emulation) | voodoo Voodoo (Second Device)
 settings.unset: 60 time - gpu
 settings.defaults: 60 time - gpu, 3D Device ID=0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, Island Quality=2, Island Texture=1, Music=YES, 3DSound=YES, Draw Cursor=NO

@@ -14,7 +14,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   an engine offers some (`offerHardware`), for programs that use 3D sound
   only on a card that has them: the first buffers made take them, but those
   that ask for software, and one that insists on hardware fails
-  (`DSERR_ALLOCATED`) when none is left. They sound the same.
+  (`DSERR_ALLOCATED`) when none is left. They sound the same. A player
+  can choose another card ([below](#the-card)).
   `DirectSoundCreate` makes it (also bound by its ordinal, 1), and so does
   `CoCreateInstance`; `DirectSoundEnumerateA` and `W` list it.
 - **A3D 1:** on a card an engine says has it (`offerA3d`), Aureal's class
@@ -176,6 +177,50 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     `DSERR_NODRIVER`.
   - A card's speakers beyond two: what's set is kept, and the card mixes
     to stereo all the same.
+
+### The card
+
+*Sound Card* (`sound_card`; `-sound-card` to the hosts' run tools), under
+Advanced for the games a `HostedMachine` is given to, is what
+`DirectSound::useCard` tells the program of: the rates `GetCaps` gives
+for secondary buffers, how many buffers the card mixes itself and how
+many of those may be 3D, and whether it has EAX's property sets and
+Aureal's A3D. A game may choose its 3D sound or its effects by them;
+each is mixed by Reluva all the same, and heard as before. Reluva's
+Usual (`generic`) is the card above. How a game plays with another
+hasn't been tried.
+
+| Card (`sound_card`) | Rates (Hz) | Mixed by the card | Of them 3D | EAX | A3D |
+|---|---|---|---|---|---|
+| Creative Sound Blaster 16 (`sb16`) | 5,000 to 44,100 | 0 | 0 | no | no |
+| Creative Sound Blaster Live! (`live`) | 4,000 to 48,000 | 64 | 32 | 1.0 and 2.0 | no |
+| Aureal Vortex 2 (`vortex2`) | 4,000 to 48,000 | 92 | 76 | no | 1 |
+
+- **The Sound Blaster 16:** an ISA card whose DSP plays one stream, so
+  DirectSound mixes every buffer in software *(inferred)*. Its rates,
+  up to CD audio's 44,100 Hz, are *(inferred)*: not checked against
+  Creative's documents here.
+- **The Live!:** its 32 3D streams are a 1998 review's
+  ([combatsim.com][live-review]) *(published)*, from one source only;
+  its 64 mixed are its chip's 64 voices, taken as buffers
+  *(guessed)*. Its chip took EAX 1.0 and 2.0 in hardware
+  ([Wikipedia][live]) *(published)*. Its rates are *(guessed)*: the chip
+  ran at 48,000 Hz.
+- **The Vortex 2:** 92 DirectSound streams, 76 of them 3D, are
+  AnandTech's review of a Vortex 2 card ([AnandTech][vortex-review])
+  *(published)*. That its drivers offered no EAX is *(guessed)*; A3D
+  is Aureal's own, through DirectSound's class (`offerA3d`). Its rates
+  are *(guessed)*.
+- **Free buffers:** `GetCaps` gives those left, of each kind; a 3D buffer
+  in hardware takes one of each, any other only a mixing one, and none
+  is left for a 3D one once the 3D ones are taken, though mixing ones
+  are.
+- **EAX without it:** the 3D buffers' property sets answer
+  `E_NOTIMPL` for EAX's sets, as for any set the card hasn't.
+
+[live-review]: https://combatsim.com/memb123/archive/htm/htm_arc4/sblive.htm
+[live]: https://en.wikipedia.org/wiki/Sound_Blaster_Live!
+[vortex-review]: https://www.anandtech.com/show/321
 
 ## How it works
 

@@ -19,6 +19,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/eax.h"
+#include "emulation/x86/sound_card.h"
 #include "emulation/x86/directx/sound3d.h"
 
 #include <algorithm>
@@ -400,9 +401,16 @@ struct DirectSound::State {
     std::vector<uint32_t> dueEvents;
     size_t made = 0;
     std::vector<int32_t> mix;
-    // How many buffers the card mixes itself, and how many of them are used.
+    // How many buffers the card mixes itself, and how many of them are used;
+    // then the same of those of them that are 3D.
     uint32_t hardwareBuffers = 0;
     uint32_t hardwareUsed = 0;
+    uint32_t hardware3d = 0;
+    uint32_t hardware3dUsed = 0;
+    // The secondary buffers' rates GetCaps gives, in Hz.
+    uint32_t lowestRate = 100;
+    uint32_t highestRate = 100000;
+    bool offersEax = true;
     // The listener's surroundings, and the 3D buffers' sound in them.
     std::optional<audio::Environment> environment;
     EaxProperties eaxListener{EaxProperties::Set::kListener};
@@ -452,7 +460,8 @@ public:
     WaveFormat format;
     uint32_t flags = 0;
     bool primary = false;
-    bool hardware = false; // one of those the card mixes
+    bool hardware = false;   // one of those the card mixes
+    bool hardware3d = false; // and one of its 3D ones
     // Its playing, by the process's clock: from where, since when, at what
     // frequency (frames a second).
     bool playing = false;
@@ -497,14 +506,17 @@ public:
         std::lock_guard<std::mutex> lock(s->mutex);
         if (!s->hardwareBuffers || (flags & kLocSoftware))
             return true;
-        hardware = s->hardwareUsed < s->hardwareBuffers;
+        hardware = s->hardwareUsed < s->hardwareBuffers && (!(flags & kCtrl3d) || s->hardware3dUsed < s->hardware3d);
+        hardware3d = hardware && (flags & kCtrl3d);
         s->hardwareUsed += hardware;
+        s->hardware3dUsed += hardware3d;
         return hardware || !(flags & kLocHardware);
     }
     ~Buffer() override {
         std::lock_guard<std::mutex> lock(s->mutex);
         s->buffers.erase(this);
         s->hardwareUsed -= hardware;
+        s->hardware3dUsed -= hardware3d;
     }
 
     uint32_t size() const { return memory ? memory->size : 0; }
@@ -623,7 +635,8 @@ public:
     // only. EAX has no use for instances.
     uint32_t invokeProperties(std::string_view m, Cpu &c, bool sized) {
         const std::string name = ComHost::guid(c, c.arg(1));
-        const std::optional<EaxProperties::Set> set = EaxProperties::named(name);
+        const std::optional<EaxProperties::Set> set =
+            s->offersEax ? EaxProperties::named(name) : std::optional<EaxProperties::Set>();
         if (!set) {
             if (s->unknownSets.insert(name).second)
                 log::warning("DirectSound: the program asks for property set %s, which the card hasn't", name.c_str());
@@ -1316,14 +1329,18 @@ public:
                 return kErrInvalidParam;
             std::memset(c.memory().data() + p + 4, 0, 92);
             c.write32(p + 4, 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x100 | 0x200 | 0x400 | 0x800);
-            c.write32(p + 8, 100);
-            c.write32(p + 12, 100000);
+            std::lock_guard<std::mutex> lock(s->mutex);
+            c.write32(p + 8, s->lowestRate);
+            c.write32(p + 12, s->highestRate);
             c.write32(p + 16, 1); // primary buffers
             // The most it can mix and those free, then the same of 3D ones:
             // each in all, static and streaming.
-            std::lock_guard<std::mutex> lock(s->mutex);
-            for (uint32_t i = 0; i < 12; ++i)
-                c.write32(p + 20 + 4 * i, s->hardwareBuffers - (i / 3 % 2 ? s->hardwareUsed : 0));
+            for (uint32_t i = 0; i < 12; ++i) {
+                const bool is3d = i >= 6;
+                const bool free = i / 3 % 2;
+                c.write32(p + 20 + 4 * i, is3d ? s->hardware3d - (free ? s->hardware3dUsed : 0)
+                                               : s->hardwareBuffers - (free ? s->hardwareUsed : 0));
+            }
             return kOk;
         }
         // CreateSoundBuffer(DSBUFFERDESC*, out, outer): size, flags, bytes,
@@ -1832,6 +1849,22 @@ void DirectSound::setRolloff(Rolloff rolloff) {
 void DirectSound::offerHardware(uint32_t buffers) {
     std::lock_guard<std::mutex> lock(_s->mutex);
     _s->hardwareBuffers = buffers;
+    _s->hardware3d = buffers;
+}
+
+void DirectSound::useCard(const SoundCard *card) {
+    if (!card)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(_s->mutex);
+        _s->hardwareBuffers = card->mixingBuffers;
+        _s->hardware3d = card->buffers3d;
+        _s->lowestRate = card->lowestRate;
+        _s->highestRate = card->highestRate;
+        _s->offersEax = card->eax;
+    }
+    if (card->a3d)
+        offerA3d();
 }
 
 void DirectSound::offerA3d() {

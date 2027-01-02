@@ -1504,7 +1504,9 @@ same games offer a *Graphics Card* (`graphics_card`, `-card`) and its
 hosts give to `DirectX::useCard`
 ([directx.md](directx.md#the-card)), and a *Voodoo as Second Device*
 (`voodoo_device`), given to `DirectX::offerVoodoo`
-([directx.md](directx.md#a-voodoo-as-the-second-device)).
+([directx.md](directx.md#a-voodoo-as-the-second-device)), and a *Sound
+Card* (`sound_card`, `-sound-card`), given to `DirectSound::useCard`
+([dsound.md](dsound.md#the-card)).
 
 [gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
 [ms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus

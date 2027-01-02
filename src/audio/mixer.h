@@ -6,6 +6,7 @@
 #include "audio/resample.h"
 #include "audio/sound.h"
 #include "audio/stream.h"
+#include "audio/vintage.h"
 #include "common/system.h"
 #include "common/types.h"
 
@@ -308,6 +309,12 @@ public:
      * far side quieter, linearly (a game's balance setting).
      */
     void setBalance(int balance);
+    /**
+     * An old card's output stage on the whole mix, last, after the
+     * volumes and balance (vintage.h); none, the default, leaves it as
+     * mixed. Setting it again starts its filters afresh.
+     */
+    void setVintage(const std::optional<Vintage> &character);
 
     /** The output's frames a second. */
     int outputRate() const { return _outputRate; }
@@ -402,6 +409,7 @@ private:
     int _balance = 0;
     bool _allPaused = false;
     std::vector<int32_t> _accumulator; // mix()'s working buffer, stereo
+    std::unique_ptr<VintageStage> _vintage;
 };
 
 /**

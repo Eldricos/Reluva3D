@@ -103,8 +103,8 @@ What the launcher offers for the game, item by item
 - **Options:** Screen Resolutions (`display_modes`): the resolutions
   of the game's time, or more, to the desktop's
   ([systems/options.md](systems/options.md#in-reluva)). Processor,
-  Processor Clock (MHz), Windows Version, Memory, Graphics Card and Card's Video Filter (`cpu`,
-  `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter`, `voodoo_device`), for all the
+  Processor Clock (MHz), Windows Version, Memory, Graphics Card, Card's Video Filter, Voodoo as Second Device and Sound Card (`cpu`,
+  `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter`, `voodoo_device`, `sound_card`), for all the
   engine's games: the machine the
   program is told of, Reluva's usual unless set, untried in the game
   ([the same page](systems/options.md#in-reluva)). The game's other

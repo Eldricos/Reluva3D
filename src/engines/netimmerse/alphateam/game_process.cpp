@@ -100,6 +100,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, x86::
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
     useHostedCards(directX(), hosted);
+    useHostedSound(_media->directSound(), hosted);
 }
 
 // The game sets the mode Game.txt keeps (Width, Height and BPP) at its

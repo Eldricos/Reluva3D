@@ -17,6 +17,8 @@ class OutputStream;
 
 namespace reluva::x86 {
 
+struct SoundCard;
+
 class SoundLines;
 
 /**
@@ -75,6 +77,12 @@ public:
      * which has A3D's interfaces too and is heard as any other.
      */
     void offerA3d();
+    /**
+     * Tells the program its machine has `card` (none: the generic card, as
+     * without the call): what GetCaps gives, the buffers it mixes and
+     * places itself, and its EAX and A3D.
+     */
+    void useCard(const SoundCard *card);
     /**
      * What a program streaming into its buffers has kept up with, by blocks
      * of 256 bytes: those played, those played again without having been

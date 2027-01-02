@@ -52,6 +52,8 @@ sound on its way: filters, reverb and muffling.
 - **Muffling** (`setMuffle`): 0 (as recorded) to 1, a one-pole low-pass
   whose cutoff falls from 20,000 Hz to about a kilohertz, for a sound
   heard through a wall.
+- **Vintage sound** (`setVintage`): an old card's output stage on the
+  whole mix, last ([vintage.md](vintage.md)).
 
 ## How it works
 

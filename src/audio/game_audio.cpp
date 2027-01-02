@@ -16,6 +16,9 @@ GameAudio::GameAudio(System &sys, const std::map<std::string, std::string> &sett
     const auto resampling = settings.find(settings::kResampling);
     if (resampling != settings.end())
         _mixer.setResampling(resamplingFromSetting(resampling->second));
+    const auto vintage = settings.find(settings::kSoundCharacter);
+    if (vintage != settings.end())
+        _mixer.setVintage(vintageFromSetting(vintage->second));
     const auto surround = settings.find(settings::kSurround);
     _error = startMixerOutput(sys, _mixer,
                               surroundFromSetting(surround == settings.end() ? std::string() : surround->second));
