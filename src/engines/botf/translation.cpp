@@ -4,6 +4,7 @@
 #include "engines/botf/translation.h"
 
 #include "common/fs.h"
+#include "common/text.h"
 #include "common/zip.h"
 #include "engines/botf/formats/font.h"
 #include "engines/botf/formats/lexicon.h"
@@ -336,6 +337,10 @@ public:
         // Measured with the letters the game will be given, as played.
         TranslatedLetters letters{codePage(), true, nullptr};
         (void)lettersFont(*this, letters.made); // unreadable: measured without its letters
+        // As fill gives it to the game: a letter its code page hasn't got is a '?'.
+        auto given = [this](const std::string &utf8) {
+            return text::codePageToUtf8(text::toCodePage(utf8, codePage()), codePage());
+        };
 
         // A layout's box and its first font, with the pack's letters; none
         // where the game's files lack either.
@@ -371,7 +376,7 @@ public:
                 const auto found = applied.find(key);
                 if (found == applied.end() || told.contains(key))
                     continue;
-                std::string shown = place.before + found->second;
+                std::string shown = place.before + given(found->second);
                 if (place.capitals)
                     for (char &c : shown)
                         if (c >= 'a' && c <= 'z')
@@ -415,7 +420,7 @@ public:
         auto word = [&](int entry) -> std::pair<std::string, bool> {
             const auto found = applied.find({kLexiconFile, std::to_string(entry), ""});
             if (found != applied.end())
-                return {found->second, true};
+                return {given(found->second), true};
             return {english[entry], false};
         };
         static constexpr std::array kEmpires = {lex::kCardassians, lex::kFederation, lex::kFerengi, lex::kKlingons,

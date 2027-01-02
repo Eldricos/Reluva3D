@@ -135,6 +135,23 @@ void testOverlong() {
     const auto wide = adapter->overlong(files, {}, {{title, fits + "A"}});
     CHECK(wide.size() == 1 && wide[0].key == title &&
           wide[0].detail.find(" pixels wide in options.wdf's box 8122, which has ") != std::string::npos);
+    // A letter Windows-1252 hasn't got is measured as the '?' fill gives
+    // the game, not as a letter the font lacks (its space): here a font
+    // whose space, its third byte, is narrower than its '?'.
+    Bytes narrow = files.files["human16.fnt"];
+    narrow[2] = 2;
+    Font narrowFont;
+    CHECK(!narrowFont.load(narrow));
+    const int question = narrowFont.measure("AA?");
+    CHECK(narrowFont.measure("AA ") < question);
+    files.files["human16.fnt"] = narrow;
+    files.files["options.wdf"] = textBoxLayout(8122, uint32_t(question - 1), 20);
+    CHECK(adapter->overlong(files, {}, {{title, "AA "}}).empty());
+    const auto lost = adapter->overlong(files, {}, {{title, "AA\xC5\x82"}});
+    CHECK(lost.size() == 1 && lost[0].detail.starts_with(std::to_string(question) + " pixels wide"));
+    files.files["options.wdf"] = textBoxLayout(8122, uint32_t(question), 20);
+    CHECK(adapter->overlong(files, {}, {{title, "AA\xC5\x82"}}).empty());
+    files.files["human16.fnt"] = makeFont(16);
     // The empire's description wraps, cut at its box's height: two rows of 16
     // with the 2 between them, so a third line is too many.
     const uint32_t rows2 = uint32_t(1 + font.glyphHeight() + font.lineHeight() + 2);
@@ -173,6 +190,13 @@ void testOverlong() {
     const auto letters = adapter->overlong(files, english, {{ferengi, std::string(30, 'A')}});
     CHECK(letters.size() == 1 &&
           letters[0].detail.starts_with("51 letters in a saved game's description, which keeps 50"));
+    // Its words measured as given too: a letter Windows-1252 hasn't got as '?'.
+    files.files["human16.fnt"] = narrow;
+    const std::string asked = "AAAAAA? 0 AAAAAA AAAA AAAAAA";
+    files.files["loadsave.wdf"] = textBoxLayout(9530, uint32_t(narrowFont.measure(asked) - 1), 20);
+    const auto lostSaved = adapter->overlong(files, english, {{ferengi, "AAAAAA\xC5\x82"}});
+    CHECK(lostSaved.size() == 1 && lostSaved[0].detail.starts_with(std::to_string(narrowFont.measure(asked)) +
+                                                                   " pixels wide in a saved game's description"));
 }
 
 void testTranslateFiles(const stdfs::path &dir) {
