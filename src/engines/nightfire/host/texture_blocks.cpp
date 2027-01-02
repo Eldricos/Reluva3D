@@ -15,7 +15,6 @@
 #include "emulation/x86/disasm.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -73,14 +72,17 @@ public:
     double mul(double x, double y) const { return round(x86::x87Sum(x * y, x, y)); }
     double div(double x, double y) const { return round(x86::x87Sum(x / y, x, y)); }
     double divr(double x, double y) const { return round(x86::x87Sum(y / x, x, y)); }
+    // Unordered by the compares themselves, as Cpu::fpuCompare: a call of
+    // std::isnan is one into the C library with some (Visual Studio's
+    // before 2022's 17.12, for Clang too), and the fits make hundreds.
     void compare(double a, double b) {
         uint16_t c = 0;
-        if (std::isnan(a) || std::isnan(b))
-            c = kC3 | kC2 | kC0;
-        else if (a < b)
+        if (a < b)
             c = kC0;
         else if (a == b)
             c = kC3;
+        else if (!(a > b))
+            c = kC3 | kC2 | kC0;
         _f.status = uint16_t((_f.status & ~(kC3 | kC2 | kC1 | kC0)) | c);
     }
 

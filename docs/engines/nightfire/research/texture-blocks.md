@@ -141,6 +141,19 @@ therefore run by default (`reluva-tool nightfire host` without
 `-texture-blocks`), and the stand-ins only when asked for; elsewhere
 the stand-ins are the default.
 
+What the stand-ins do on Windows that the native code doesn't: the one
+call out of their own code was `std::isnan`, twice in each of their
+hundreds of compares a fit. With Visual Studio's headers before 2022's
+17.12, Clang's build included, that's a call into the C runtime (`<cmath>`
+takes it from the runtime's `corecrt_math.h`, where it's `fpclassify`,
+its `_dtest`), where the native code's compare is one `UCOMISD`
+([jit.md](../../../common/x86/jit.md)). The compares now find a NaN by
+themselves, as the emulator's interpreter now does too; `-texture-blocks
+compare` still found no difference on `m1_austria01`'s load, and the
+checksums on the instruction clock are as they were. Whether that was
+the cost, and whether the reference machine's build has those headers,
+is for its next `-gate` to show: its loads run with both *(inferred)*.
+
 ## How sure
 
 - The routines' arguments and what they do are *from the code*: their

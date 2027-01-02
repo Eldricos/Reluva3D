@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 using namespace reluva;
 using nightfire::AlphaFitInput;
@@ -84,7 +85,17 @@ void testAlpha() {
     // The stack as it was, the last compare's codes (0.5 below 1) left.
     CHECK(fpu.top == 0 && fpu.tags == 0xff && (fpu.status & 0x4700) == 0x0100);
 
+    // A compare with a NaN is unordered, C3, C2 and C0 set: here the last,
+    // of the high end against the 1 it's held to.
+    in = alphaInput(6);
+    in.alphas.fill(0.5f);
+    in.one = std::numeric_limits<float>::quiet_NaN();
+    fpu = {};
+    CHECK(nightfire::fitAlpha(in, fpu, out));
+    CHECK((fpu.status & 0x4700) == 0x4500);
+
     // Half 0, half 1: the ends fit at once.
+    in = alphaInput(8);
     for (uint32_t i = 0; i < 16; ++i)
         in.alphas[i] = float(i & 1);
     fpu = {};
