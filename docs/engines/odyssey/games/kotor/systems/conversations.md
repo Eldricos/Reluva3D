@@ -342,6 +342,29 @@ camera `m01aa_c01_cam` and the stunt `m01aa_c01_char01` for PLAYER.
   body sizes the starts choose *(inferred)*. The second stunt model,
   `m01aa_c01_char02`, is named by no conversation.
 
+### Fights in a conversation
+
+The Endar Spire's second door, `end_door02`, opens on a fight played as
+a conversation, `end_room3`: its four first entries have no words, each
+a placed camera, and each entry's script has the Republic's soldiers
+and the Sith shoot at each other by `CutsceneAttack`. `k_pend_cut1_1`
+pauses the conversation and has a Sith hit `end_soldier2` for 40; he
+has one hit point. His template's `ScriptUserDefine`, `k_pend_ud_cut1`
+and its like, resumes it on event 1007, which the default death script
+`k_def_death01` sends through `k_ai_master`. So the conversation goes
+on only once he's dead, to Trask's "These Sith must be the advance
+boarding party!" and "For the Republic!", as a recording of the game
+has it.
+
+- **The attack.** Routine 503 (0x52e570) calls the attacker's 0x4f9d80,
+  which keeps the target, the animation, the `ATTACK_RESULT_` and the
+  damage as an attack of the attacker's combat round (0x4d3230), then
+  queues its combat action, number 63 *(from the code)*. The blow's time
+  in the round is (0x829534 + 3000) / 2 milliseconds, the global not
+  traced. The animation's number, 239 in all of the Endar Spire's, isn't
+  one of the scripts' `ANIMATION_` numbers, and where the program turns
+  it into a model's animation isn't traced.
+
 ### Subtitles
 
 The Subtitles option is bit 4 of the options' flags, read from
@@ -438,6 +461,20 @@ skills in the `_VAL` labels, isn't traced.
 - `ActionPauseConversation` and `ActionResumeConversation` are run as
   their turns in the queue come. While paused, a line doesn't end of
   itself, and a click or key doesn't end it *(guessed)*.
+- `CutsceneAttack` queues the attack as the attacker's own. Its turn
+  takes three seconds, and its blow comes at one and a half; the
+  attacker turns to the target first *(guessed)*. A blow of result 1 to
+  3, a hit, takes its damage from the target's `CurrentHitPoints`; a
+  miss, or a hit of no damage, does nothing. A creature hurt but alive
+  runs its `ScriptDamaged`. One with none left, unless `SetMinOneHP`
+  keeps it at one, dies: it drops what it was doing, lies in
+  `ANIMATION_LOOPING_DEAD`'s pose, and runs its `ScriptDeath`
+  *(guessed)*. `GetCurrentHitPoints` and `GetMaxHitPoints` give the
+  template's. Played through, `end_room3`'s soldier falls, and Trask's
+  lines follow, as the recording has them.
+- Not yet, for combat ([PLAN.md](../PLAN.md)): the attacker's animation,
+  its shots and their sounds, the dying animation before the pose, and
+  the fight after: the Sith walk up rather than fight.
 - Each animation of a line's `AnimList` plays as the entry is said or
   the reply given ([dlg.md](../formats/dlg.md#animations)).
 - The speaker's mouth moves with its voice, by the LIP of the voice's

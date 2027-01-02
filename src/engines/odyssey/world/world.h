@@ -123,6 +123,8 @@ struct GameObject {
     bool destroyable = true;
     bool raiseable = true;
     bool selectableWhenDead = false;
+    /** A creature's: its hit points came to nothing. */
+    bool dead = false;
     /** Going where a move action sends it: busy until it's there. */
     bool moving = false;
     /** An item's: who holds it, and the INVENTORY_SLOT_ it's worn in; -1 for carried. */
@@ -460,6 +462,9 @@ private:
     bool runItemAction(const std::string &name, const QueuedAction &a);
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);
+    bool runAttack(const std::string &name, GameObject &o, const QueuedAction &a);
+    /** Takes `damage` from a creature, which dies at none left. */
+    void damage(ObjectId creature, int damage);
     bool runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a);
     bool condition(const std::string &resref, ObjectId self);
     void enterLine(size_t entry);
@@ -484,6 +489,14 @@ private:
     std::map<std::string, uint32_t> _journal; // by quest tag in lower case
     std::vector<std::string> _journalOrder;
     std::vector<Held> _held;
+    // A cut-scene attack's blow, due at `at`.
+    struct Hit {
+        double at = 0;
+        ObjectId target = kInvalidObject;
+        int result = 0;
+        int damage = 0;
+    };
+    std::vector<Hit> _hits;
     uint64_t _heldCount = 0;
     std::vector<Sent> _sent;
     std::vector<Context> _contexts;

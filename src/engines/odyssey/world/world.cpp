@@ -524,6 +524,20 @@ void World::settle() {
                 did = true;
                 runScript(o->info.script(userDefinedField(o->info.kind)), s.to, kInvalidObject, s.number);
             }
+        std::vector<Hit> hits;
+        for (auto h = _hits.begin(); h != _hits.end();)
+            if (h->at <= _time) {
+                hits.push_back(*h);
+                h = _hits.erase(h);
+            } else {
+                ++h;
+            }
+        for (const Hit &h : hits) {
+            did = true;
+            // ATTACK_RESULT_ 1 to 3 hit; the rest miss, are resisted or turned aside.
+            if (h.result >= 1 && h.result <= 3)
+                damage(h.target, h.damage);
+        }
         std::stable_sort(_held.begin(), _held.end(), [](const Held &a, const Held &b) {
             return a.at < b.at || (a.at == b.at && a.order < b.order);
         });
@@ -562,7 +576,7 @@ void World::runFirstAction(GameObject &o) {
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
     if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
-              runMove(r->name, o, a) || runConversationAction(r->name, o, a)))
+              runMove(r->name, o, a) || runAttack(r->name, o, a) || runConversationAction(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
@@ -673,6 +687,54 @@ void World::arrived(ObjectId creature) {
 
 // On its holder, whoever's queue it was in, and in any slot asked
 // (guessed: the program's checks of who and where aren't traced).
+// CutsceneAttack's, queued by 0x4f9d80 as the attacker's combat action:
+// 0x4d3230 keeps the target, the animation, the result and the damage as
+// an attack of the round, its blow at (0x829534 + 3000) / 2 ms. That
+// global isn't traced; the blow is taken at 1.5 seconds and the round at
+// 3 (guessed). The attacker turns to the target first (guessed).
+bool World::runAttack(const std::string &name, GameObject &o, const QueuedAction &a) {
+    if (name != "CutsceneAttack")
+        return false;
+    const auto argument = [&a](size_t i) { return i < a.arguments.size() ? a.arguments[i].value.integer : 0; };
+    o.busyUntil = _time + 3;
+    const GameObject *target = find(ObjectId(argument(0)));
+    if (!target || target == &o || o.info.kind != ObjectKind::kCreature)
+        return true;
+    if (!_lockedTurns.contains(o.info.id)) {
+        face(o.info.id,
+             {target->info.position[0] - o.info.position[0], target->info.position[1] - o.info.position[1], 0});
+        if (std::find(_turned.begin(), _turned.end(), o.info.id) == _turned.end())
+            _turned.push_back(o.info.id);
+    }
+    _hits.push_back({_time + 1.5, target->info.id, argument(2), argument(3)});
+    return true;
+}
+
+// The dead lie where they fell, in ANIMATION_LOOPING_DEAD's pose, and
+// their OnDeath runs; one kept at one hit point by SetMinOneHP stays at
+// it; the living hurt run OnDamaged, and a blow of no damage does
+// nothing (guessed: the program's order and what else it does isn't
+// traced).
+void World::damage(ObjectId creature, int damage) {
+    GameObject *o = find(creature);
+    if (!o || o->info.kind != ObjectKind::kCreature || o->dead || damage <= 0)
+        return;
+    o->info.hitPoints -= damage;
+    if (o->info.hitPoints <= 0 && o->minOneHP)
+        o->info.hitPoints = 1;
+    _log.push_back("damage: " + describe(o) + " takes " + std::to_string(damage) + ", " +
+                   std::to_string(o->info.hitPoints) + " left");
+    if (o->info.hitPoints > 0) {
+        runScript(o->info.script("ScriptDamaged"), creature);
+        return;
+    }
+    o->dead = true;
+    o->actions.clear();
+    constexpr int kLoopingDead = 26; // ANIMATION_LOOPING_DEAD
+    _animations.push_back({creature, kLoopingDead, 1, -1});
+    runScript(o->info.script("ScriptDeath"), creature);
+}
+
 bool World::runItemAction(const std::string &name, const QueuedAction &a) {
     const bool equips = name == "ActionEquipItem";
     if (!equips && name != "ActionUnequipItem")

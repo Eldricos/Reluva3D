@@ -1130,6 +1130,73 @@ void testCreatureRoutines() {
     CHECK(o->listening && o->minOneHP && o->listenPatterns.at(3) == "GEN_*");
 }
 
+// A Sith shoots a soldier of one hit point twice, as a cut-scene does:
+// the miss leaves him standing, and the hit, a round later, kills him,
+// lays him down and runs his OnDeath.
+void testCutsceneAttack() {
+    NWScript routines;
+    CHECK(!routines.parse("void CutsceneAttack(object oTarget, int nAnimation, int nAttackResult, int nDamage);\n"
+                          "object GetObjectByTag(string sTag, int nNth);\n"
+                          "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"
+                          "int GetCurrentHitPoints(object oObject);\n"));
+    Code shoot;
+    for (const int result : {4, 1}) {
+        constInt(shoot, 40);
+        constInt(shoot, result);
+        constInt(shoot, 239);
+        constInt(shoot, 0);
+        constString(shoot, "soldier");
+        action(shoot, 1, 2);
+        action(shoot, 0, 4);
+    }
+    shoot.op(NCSOp::kReturn, 0);
+    Code dies;
+    dies.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(dies, 3, 1);
+    constInt(dies, 0);
+    dies.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(dies, 2, 3);
+    dies.op(NCSOp::kReturn, 0);
+    auto shooting = std::make_shared<NCSScript>();
+    auto dying = std::make_shared<NCSScript>();
+    CHECK(!shooting->parse(shoot.script()) && !dying->parse(dies.script()));
+    World world(routines, [&](const std::string &name) -> std::shared_ptr<const NCSScript> {
+        return name == "dies" ? dying : shooting;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF git("GIT ");
+    std::vector<GFFStruct> &placed = git.root().addList("Creature List");
+    placed.emplace_back(4).addResRef("TemplateResRef", "sith");
+    GFFStruct &soldier = placed.emplace_back(4);
+    soldier.addResRef("TemplateResRef", "soldier");
+    soldier.addFloat("YPosition", 5);
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), git, [&](const std::string &resref, uint16_t, GFF &out) {
+        out = GFF("UTC ");
+        out.root().addString("Tag", resref);
+        out.root().addShort("CurrentHitPoints", 1);
+        out.root().addShort("MaxHitPoints", 1);
+        out.root().addResRef("ScriptDeath", "dies");
+        return true;
+    }));
+    world.load(objects);
+    const WorldObject *sith = objects.findTag("sith");
+    const WorldObject *target = objects.findTag("soldier");
+    CHECK(sith && target && target->hitPoints == 1 && target->maxHitPoints == 1);
+    CHECK(world.runScript("shoot", sith ? sith->id : kInvalidObject));
+    world.advance(2);
+    const GameObject *o = world.find(target ? target->id : kInvalidObject);
+    const GameObject *attacker = world.find(sith ? sith->id : kInvalidObject);
+    CHECK(o && !o->dead && o->info.hitPoints == 1 && !o->numbers.count(0));
+    CHECK(attacker && attacker->info.orientation[0] == 0 && attacker->info.orientation[1] == 1);
+    world.takeAnimations();
+    world.advance(3);
+    CHECK(o->dead && o->info.hitPoints == -39 && o->numbers.count(0) && o->numbers.at(0) == -39);
+    const std::vector<World::AnimationPlay> played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].object == o->info.id && played[0].number == 26 && played[0].seconds < 0);
+}
+
 // The program's names for the scripts' and cut-scenes' numbers, and a creature whose
 // animations last 2 seconds: a fire-and-forget one at twice its speed
 // keeps it busy a second, a loop for 3 seconds three, and a loop for -1
@@ -1260,6 +1327,7 @@ static const reluva::test::Suite kSuite(
         {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
         {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
         {"world moves", [](const std::filesystem::path &) { testMoveRoutines(); }},
+        {"world cut-scene attacks", [](const std::filesystem::path &) { testCutsceneAttack(); }},
         {"world fades and films", [](const std::filesystem::path &) { testFadeRoutines(); }},
         {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
         {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},

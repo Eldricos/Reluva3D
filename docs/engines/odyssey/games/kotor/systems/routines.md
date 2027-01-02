@@ -122,6 +122,9 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `SetListening`, `SetListenPattern`, `SetMinOneHP` and
   `SetIsDestroyable` kept on the object, for when something is said
   aloud and creatures are hurt;
+- `CutsceneAttack`, with `GetCurrentHitPoints` and `GetMaxHitPoints`,
+  as a conversation's fight
+  ([conversations.md](conversations.md#fights-in-a-conversation));
 - `GetGender` a creature's template's `Gender`, the player's their
   portrait's `sex`, and `GENDER_NONE` for anything else *(guessed)*;
 - `ActionStartConversation`, as its turn comes, and `BeginConversation`,

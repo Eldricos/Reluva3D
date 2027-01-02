@@ -56,6 +56,10 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.race = int(from.getInt("Race"));
     if (from.find("Appearance_Type"))
         out.appearance = int(from.getInt("Appearance_Type"));
+    if (from.find("CurrentHitPoints"))
+        out.hitPoints = int(from.getInt("CurrentHitPoints"));
+    if (from.find("MaxHitPoints"))
+        out.maxHitPoints = int(from.getInt("MaxHitPoints"));
     if (from.find("WalkRate"))
         out.walkRate = int(from.getInt("WalkRate"));
     if (from.find("Gender"))

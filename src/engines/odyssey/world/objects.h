@@ -80,6 +80,9 @@ struct WorldObject {
     int faction = -1;
     /** A creature's Appearance_Type: appearance.2da's row; -1 for none. */
     int appearance = -1;
+    /** A creature's CurrentHitPoints and MaxHitPoints. */
+    int hitPoints = 0;
+    int maxHitPoints = 0;
     /** A creature's WalkRate: creaturespeed.2da's row; 7, the Default, for none. */
     int walkRate = 7;
     /** A creature's Force powers and abilities: each Spell of its classes' KnownList0 and its SpecAbilityList. */

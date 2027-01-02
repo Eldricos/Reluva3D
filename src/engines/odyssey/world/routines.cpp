@@ -632,6 +632,19 @@ struct Routines {
         if (GameObject *o = object(w, c, 0))
             o->minOneHP = c.intArgument(1) != 0;
     }
+    // Queued as the caller's own, by 0x4f9d80; run by World::runAttack.
+    static void cutsceneAttack(World &w, ScriptCall &c) {
+        if (GameObject *o = w.find(c.self))
+            o->actions.push_back({c.routine, c.arguments, std::nullopt});
+    }
+    static void currentHitPoints(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o ? o->info.hitPoints : 0);
+    }
+    static void maxHitPoints(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o ? o->info.maxHitPoints : 0);
+    }
     static void getMinOneHP(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 0);
         c.returnInt(o && o->minOneHP);
@@ -891,6 +904,9 @@ struct Routines {
         {"SetListenPattern", setListenPattern},
         {"SetMinOneHP", setMinOneHP},
         {"GetMinOneHP", getMinOneHP},
+        {"CutsceneAttack", cutsceneAttack},
+        {"GetCurrentHitPoints", currentHitPoints},
+        {"GetMaxHitPoints", maxHitPoints},
         {"SetIsDestroyable", setIsDestroyable},
         {"GetLevelByClass", getLevelByClass},
         {"GetHitDice", getHitDice},
