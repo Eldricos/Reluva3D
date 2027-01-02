@@ -222,6 +222,11 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
         return false;
     self->turn.wait(lock, [&] { return _running == self; });
     _cpu.loadContext(self->context);
+    // Its time its own again: a thread that slept would otherwise have
+    // this one's code charged to its wait until this one next moves
+    // between parts, which in long stretches of code is seconds.
+    if (_cpu.split)
+        _cpu.split->resumed();
     return true;
 }
 

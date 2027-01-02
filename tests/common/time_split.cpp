@@ -3,8 +3,9 @@
 
 // The x86 emulator's split of the wall clock by what it went on
 // (x86::TimeSplit), on a clock of the test's own: parts inside parts,
-// another thread moving between parts, and the processor's own, the
-// program's code and native functions, each stand-in by its label.
+// another thread moving between parts, a thread given its turn back, and
+// the processor's own, the program's code and native functions, each
+// stand-in by its label.
 //
 //   reluva-tests common.unit.time_split
 
@@ -61,6 +62,28 @@ void testThreads() {
     split.leave();
     const auto spent = split.spent();
     CHECK(spent[Split::kGuest] == 4 && spent[Split::kSound] == 6 && spent[Split::kHost] == 1);
+}
+
+// A thread given its turn back while another is in a part (Sleep's, as
+// it waits) has its own part from then on.
+void testResumed() {
+    uint64_t now = 0;
+    Split split([&] { return now; });
+    split.enter(Split::kGuest);
+    now += 2;
+    std::thread([&] {
+        split.enter(Split::kNative, 3); // a Sleep, which gives the turn to the first
+        now += 1;
+    }).join();
+    split.resumed();
+    now += 20; // the program's code, with no native called
+    split.leave();
+    const auto spent = split.spent();
+    CHECK(spent[Split::kGuest] == 22 && spent[Split::kNative] == 1 && split.labelled()[3] == 1);
+    // Resumed outside every part: the host's.
+    split.resumed();
+    now += 5;
+    CHECK(split.spent()[Split::kHost] == 5);
 }
 
 // The processor's call() is the program's code, and a native function its
@@ -148,6 +171,7 @@ const test::Suite kSuite("common.unit.time_split",
                          {
                              {"nested", [](const std::filesystem::path &) { testNested(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},
+                             {"resumed", [](const std::filesystem::path &) { testResumed(); }},
                              {"processor", [](const std::filesystem::path &) { testProcessor(); }},
                              {"labels", [](const std::filesystem::path &) { testLabels(); }},
                              {"native labels", [](const std::filesystem::path &) { testNativeLabels(); }},

@@ -51,6 +51,12 @@ public:
     void enter(Part part, uint32_t label = 0);
     /** Back to the part the matching enter() was inside. */
     void leave();
+    /**
+     * The calling thread has its turn again (Win32Process's scheduler):
+     * from now on time goes to the part it's in, not the one the thread
+     * before it left the split in.
+     */
+    void resumed();
 
     /** Nanoseconds spent on each part, by Part, the one now up to now. */
     std::array<uint64_t, kParts> spent() const;

@@ -66,6 +66,13 @@ void TimeSplit::leave() {
     _label = parts.empty() ? 0 : parts.back().label;
 }
 
+void TimeSplit::resumed() {
+    charge(_clock());
+    const std::vector<Entered> &parts = entered();
+    _current = parts.empty() ? kHost : parts.back().part;
+    _label = parts.empty() ? 0 : parts.back().label;
+}
+
 std::array<uint64_t, TimeSplit::kParts> TimeSplit::spent() const {
     std::array<uint64_t, kParts> all = _spent;
     all[_current] += _clock() - _since;

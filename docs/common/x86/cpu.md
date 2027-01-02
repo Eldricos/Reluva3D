@@ -142,7 +142,13 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   - the program's threads run one at a time, so one split serves them
     all; each host thread keeps its own nesting, and what passes while
     the turn changes hands goes to the part the last thread to move
-    between parts was in, a few microseconds a change;
+    between parts was in, a few microseconds a change, and the thread
+    given the turn is then in its own part (`TimeSplit::resumed`, from
+    the scheduler). Without it, the program's code between a
+    thread's turn and its next native call would go to the part of the
+    thread before it: in Nightfire's loads, where a thread sleeps 200 ms
+    at a time while the main one compresses textures, 3 to 9 seconds
+    charged to `Sleep`;
   - a native function that waits for another thread's turn (a wait,
     `Sleep`) has that thread's time charged as that thread moves, not to
     itself;
