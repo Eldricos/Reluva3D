@@ -89,6 +89,10 @@ last for Options' title alone.
 - **Measured** (T61): each entry the screens Reluva plays draw is held
   against the text box each draws it in, in that box's first font with
   the pack's letters added, as `LayoutScreen::drawTextAt` draws it.
+  Each is measured as `fill` gives it to the game, in the pack's code
+  page, where a letter the code page lacks is a `?` (T70: game setup's
+  *Irregular* past its field, with letters Windows-1252 lacks measured
+  as the font's narrower space, was passed).
   Single lines are measured against the box's text width: Reluva draws
   them uncut, so a longer one runs past the box. Empire
   Selection's description is wrapped to the width and counted in rows

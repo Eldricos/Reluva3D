@@ -76,13 +76,18 @@ new line at each letter until the rest of it fits (0x40588c).
 - **Messages:** the frame (`Frame0010TranspSmall.tga`, 327 x 122) from
   (24, 42) holds five lines.
 - **Questions:** the box (`window1.tga`, 263 x 139) from (50, 40) holds
-  seven.
+  seven, but OK and Cancel are drawn over it, their pictures 27 high
+  with their middles at y 267, so a question is held to the four rows
+  above them (T70's shots; a fifth row short enough to end left of OK
+  is seen, yet told).
 - **Things in the hand:** the label (400 x 60) holds four.
 - **Tips:** one line, not wrapped, as wide as its bytes in the font's
-  cells and 2 pixels more (0x413a6b). The check names a tip wider than
-  the screen's 640. A tip is centred on the pointer, so near the
-  screen's edge less room is left; how much depends on where the pointer
-  is, which the check can't know.
+  cells and 2 pixels more (0x413a6b). A tip is centred on its button
+  (`Panels::tipPlaces`), so it's held to twice the way from the
+  button's middle to the nearer edge of the screen, or the English's
+  width where that's wider; a tip on several buttons to the least
+  (T70: the loading menu's Back tip at x 561 was cut at the screen's
+  edge, which the old check, against 640, passed).
 
 The English already has two messages that need a sixth line: level 1's
 message 13 and level 2's message 73. The check names them when the

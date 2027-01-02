@@ -86,11 +86,14 @@ The second row with the same key adds ` #2`, the third ` #3`, in the
 table's order: a thread's lines share their four cells. An item's name
 as `itemlist.txt`'s *Flipped Description* isn't a line: it is a print
 card's match, which the magnifier compares (T7, [Played with a made-up
-translation](#played-with-a-made-up-translation)). With the English 1.0
-install that is 4,610 lines, no key twice: 3,191 of dialogue, 214 of
-the movies' subtitles, 720 of the journal, 369 of the items, 59 exits'
+translation](#played-with-a-made-up-translation)). Nor is a clipping's
+photograph, the `.jpg` in `clippings.txt`'s fourth row, which the
+scrapbook loads by that name: T70's shots show the picture gone when
+it's translated. With the English 1.0
+install that is 4,595 lines, no key twice: 3,191 of dialogue, 214 of
+the movies' subtitles, 705 of the journal, 369 of the items, 59 exits'
 labels and 57 of the interface (4,621 until T7 left out the 11 print
-cards' matches). Each was filled with a
+cards' matches, 4,610 until T70 left out the 15 photographs). Each was filled with a
 marked translation and read back from its own cell
 (`awe.unit.translation`, and once with the real install on
 2026-12-23).
@@ -217,8 +220,10 @@ cut in rows of 230 as a sub-heading; the sliders' labels (`options1` to
 question (`quit2`) on `mainmenuwin.tga`'s width, 338 in the game, in
 font 8 (0x42a9a0). Not held: the check boxes' labels (`options4` to
 `9`), ending at x 645 with nothing known to stop them on the left; the
-contents' sub-headings (font 4, from x + 115), whose drawn width isn't
-known, the 200 its click box takes not being one.
+contents' rows are held in font 4 from x + 115 (0x41c720) to the
+paper's edge in `journalborder.tga`, at x + 356 by its pixels: 241, or
+the English's width where that's wider. 225, where the entries end,
+told rows T70's shots show fit on the paper.
 
 ### Star Trek Generations
 
@@ -371,7 +376,13 @@ scroll, either measured against the English's own if it is over; a
 label with no box of its own, drawn from its point on (*You now have
 enough players to begin*, under Start Game), wider than the room
 across its row to the first button or field, or to the screen's edge
-(found in T66's shots; a centred one isn't measured); a
+(found in T66's shots; a centred one isn't measured); a title centred
+across the screen under a picture to the plate it's drawn on, the
+picture's width (the logo's 201 pixels, under Connection Options',
+Preferences' and How to Play's titles); a label with no bottom to its
+rows above the first label below it that is shown with it (the
+players' picker's names over its seats' *is*), both found in T70's
+shots; a
 notepad line wider than the widest English one. How to Play and the
 credits scroll; Reluva's lines are in boxes of many sizes, not
 measured.
@@ -541,7 +552,11 @@ whole. The menu shows a label's first 24 bytes, as the game does (a
 so a label longer is *too long*. The game's 1,717 labels are at most 24
 bytes. The other lines are measured in their font's pixels against
 their place: the confirmation box's 358 pixels, the description bar's
-325 (the name prompt, the automatic saves' names), the credits' 380.
+326 (the name prompt, the automatic saves' names), the credits' 380. A
+glyph's width includes the gap after it, so a line's last ink is a
+pixel short of its width: in the question box that pixel falls on the
+frame, in the bar, which has none, on its last black column (T70's
+shots, with `stharbinger shots -saves`).
 
 **The menu's room (T69).** The menu goes right of its conversation's
 hotspot, at x + w + 10, while the dialogue's widest label fits before
@@ -681,8 +696,14 @@ with more rows than the area holds, or a row wider than 620.
 
 Not known: where the menus, the HUD, the credits, `sithstrings` and
 `cogstrings` are drawn, which the code doesn't say; Mysteries of the
-Sith's `COG_` subtitles, whose area's bottom isn't traced (620 wide is
-taken); and the font "Paused" is drawn in.
+and the font "Paused" is drawn in. Mysteries of the Sith's cut-scene
+lines, which have no `cutstrings.uni`, are the `COG_` keys whose TRES
+numbers the cut scenes name (JKM.EXE 0x4247fc: `COG_7`, `COG_8` or
+`COG_9` and four digits, and `COG_50148` and `COG_50166`), held in
+`subtitlefont` to 620 wide and from row 385 to the screen's bottom, 5
+rows, the `|` mark taking no room (T70, from its shots: a sixth row is
+cut by the screen's bottom). 11 of those 159 keys no cut scene uses, so
+one made too long is told though it's never drawn.
 
 ### Elite Force
 
@@ -864,9 +885,12 @@ own cuts too:
   alone is the least it takes.
 
 The counts are Reluva's own, shared with the screens, not the game's.
-The lobby's car name (cut at 19) and the results' columns aren't
-measured for the game's strings: no table says which of `mmlang.dll`'s
-strings go there.
+The results' columns aren't measured for the game's strings: no table
+says which of `mmlang.dll`'s strings go there. The lobby's are (T70,
+from its shots): a car's `Description` to the 19 letters of its column
+with teams, the narrower (29 without), and `mmlang.dll`'s 122 to 125
+(COPS, ROBBERS, BLUE, RED) to the team column's 9, the English's
+length being the room where it's longer.
 
 **Reluva's own lines (T69).** Each is held where Reluva draws it, in
 its font's 6 pixels a letter at its scale: in its `tune/widget.csv`
@@ -1322,8 +1346,8 @@ Generations', Clue's and Harbinger's fonts are known to it
 for each value, as their colours are the screen's palette's.
 
 With the English 1.0 install (2026-12-23): the export writes all 4,621
-lines in six tables (4,610 since T7), and again over itself adds none and changes no
-byte; the check of a pack with a line of each kind found each: a line
+lines in six tables (4,610 since T7, 4,595 since T70), and again over
+itself adds none and changes no byte; the check of a pack with a line of each kind found each: a line
 made from changed English, one for an item the game hasn't got, seven
 Polish letters Calisto MT lacks (its `ó` is there), a dialogue line of
 9 rows and a label of 530 pixels. The `translation` step of the
@@ -5403,6 +5427,7 @@ only where the run says what the game does, with the cause recorded.
     real game with a made-up pack and a `font.ttf`, in each game that
     has one; where a shot shows a line past its room and the check
     doesn't say so, the check is made to, as with Clue's label in T66.
+    Done: [T70](#t70-shots-of-the-places-2027-01-02).
 71. **T71, acceptance with the real games**: every game's steps rerun,
     the check's counts for each made-up pack per game, and the shots of
     T70 each matched to what the check reports.
@@ -5734,6 +5759,142 @@ the frame holds is always on a page. The English as its own
 translation is 2 too long, as before: messages 13 of level 1 and 73 of
 level 2 take 6 of the frame's 5 lines in the game's own words.
 
+#### T70: shots of the places (2027-01-02)
+
+Each place T67 listed as measured and never seen, and each T69 held,
+was reached in the real game with T66's made-up packs, DejaVu Sans as
+each one's `font.ttf`, and the shot looked at against what the check
+says of the lines on it: a line told is past its room on screen, a line
+that fits is whole. The shots and what reached each are in the round's
+scratch, not the repository. Where a shot showed a line past its room
+that the check passed, or told one that fits, the check was changed,
+with a unit test that fits and one over and a mutant caught.
+
+| Game | Reached with | Agrees | Changed |
+| --- | --- | --- | --- |
+| Orient Express | `awe game-run -play` with `key`, `point` and `run` lines after the route | map names, item bar, clippings, scrapbook pages, options' sliders | a clipping's photograph isn't a line |
+| And Then There Were None | the same | item descriptions, journal entries, titles and tabs, options' sliders | the journal contents' rows held to 241 |
+| Clue | `run-copy -release -keysfile` (How to Play, credits, Host and Join, the lobby on one address) | menus, How to Play, credits, Start Game, the network dialogs, seats, Load Game | titles held to the plate under the logo; labels to the one below |
+| Ultimate Yahtzee | `run-copy -release -keysfile` | the players' combos, About, Save and Load, help | nothing |
+| Birth of the Federation | `run-copy -release -keysfile` | game setup, Empire Selection (cut at 14 rows) | lines measured as `fill` gives them, in the code page |
+| New Worlds | `run-copy -release -keysfile`, to COMMAND by MISSION | COMMAND's objectives, COMMUNICATIONS' messages | commented-out missions' titles not told |
+| Midtown Madness 2 | `run-copy -release -gpu -keysfile`, the lobby on one address | records table, lobby headings and chat | the lobby's car and team columns held |
+| Harbinger | `stharbinger shots -saves` (new: the game's five automatic saves) | Load and Delete questions, the saves' names | the description bar holds 326 |
+| Star Trek Generations | `stgenerations play --story --click --shot` | bridge subtitles, scans, both endings | nothing |
+| Jedi Knight | `sith host -keys` from the Cutscenes list, `fullsubtitles 1` | every cut scene's lines, the 254 bytes a line is read to | nothing |
+| Mysteries of the Sith | the same, New Game, with Jedi Knight's CD 2 beside it | | its cut-scene lines held, 620 by 5 rows |
+| Elite Force | `idtech3 ui-run`, `sp-menus` | the byte limits | nothing: no width is measured |
+| The Mystery of the Mummy | `phoenixvr play` with `shot` lines | messages, items | questions held above the buttons; tips by their button |
+| The Crystal Key | `ishell play` with `shot` lines, a full game saved | the two lines of 3 rows in 2 | a field cut where an opaque field covers it |
+| SimAnt | `simant play` with `save.txt` and `quit.txt` | Save As, Load, captions | nothing |
+| Scooby-Doo | `scoobydoo play -fixed-clock`, a pack line with a long word | a word too wide, a word that fits | nothing |
+
+*Too long for where it's drawn*, T69's count and now, where it changed:
+
+| Game | Latin | Central European | Cyrillic | Greek |
+| --- | --- | --- | --- | --- |
+| And Then There Were None | 22 to 28 | 23 to 31 | 40 to 52 | 36 to 48 |
+| Clue | 3,805 to 3,809 | 4,030 to 4,035 | 4,079 to 4,086 | 4,079 to 4,085 |
+| Birth of the Federation | 17 to 20 | 20 | 28 | 27 |
+| New Worlds | 110 to 107 | 110 to 107 | 78 to 75 | 94 to 91 |
+| Midtown Madness 2 | 62 to 78 | 62 to 78 | 62 to 78 | 62 to 78 |
+| Harbinger | 301 to 300 | 295 | 296 | 297 |
+
+The others are as T69 left them: Orient Express 80, 80, 91, 88;
+Yahtzee 13, 13, 6, 7; Jedi Knight 13 and Mysteries of the Sith 2 in
+each; the Mummy 11 and the Crystal Key 2 in each; Generations 446, 414,
+655, 783. The made-up packs' own lines weren't past the new rooms of
+Mysteries of the Sith, the Mummy and the Crystal Key: the shots of
+those used copies with a line made too long. The English as its own
+translation is 0 too long in each, the Mummy's two messages apart.
+
+**The records.** The game-files steps' records: And Then There Were
+None's *too long* 22 to 28, the contents' rows; Clue's 2.0 85 to 88,
+the titles and the picker's names (the 2.0 CD's and 2.2's, whose files
+aren't here, weren't rerun); Birth of the Federation's 15 to 18;
+New Worlds' 107 to 104; Midtown Madness 2's 62 to 78; Harbinger's
+298 to 297. Orient Express's export: 4,610 lines to 4,595.
+
+**What each change is.**
+
+- *Orient Express*: a clipping's fourth row is its photograph's file
+  (`taylor.jpg`), which the scrapbook loads by that name; the made-up
+  pack translated it and the picture was gone. It's no longer a line
+  ([Orient Express](#orient-express)).
+- *And Then There Were None*: the journal contents' rows ran off the
+  paper and the screen, untold; they're held to the paper's edge
+  ([And Then There Were None](#and-then-there-were-none)).
+- *Clue*: Connection Options', Preferences' and How to Play's titles
+  have the screen for their box but are drawn on the logo's plate, and
+  the picker's names wrap onto the seats' *is* below them
+  ([Clue](#clue)).
+- *Birth of the Federation*: *Irregular*, *Elliptical* and *BEGINNING*
+  in the Latin pack ran past their fields: the check had measured a
+  letter Windows-1252 lacks as the font's space, where the game is
+  given a `?`
+  ([translation.md](../engines/botf/systems/translation.md)).
+- *New Worlds*: C9 to C11 are `//` lines in `level.dat`, which the
+  front end leaves out; their titles were told where nothing draws
+  them.
+- *Midtown Madness 2*: the lobby cuts a car's name at 19 letters with
+  teams (29 without) and a team's at 9; none was told
+  ([Midtown Madness 2](#midtown-madness-2)).
+- *Harbinger*: *Holosuite Simulation: Citadel Run* was told at 326 in
+  325, its ink ending on the bar's last black column
+  ([Harbinger](#harbinger)).
+- *Mysteries of the Sith*: its cut-scene lines weren't measured, as it
+  has no `cutstrings.uni`; a wide one ran off both sides and a tall
+  one was cut by the screen's bottom
+  ([Jedi Knight and Mysteries of the Sith](#jedi-knight-and-mysteries-of-the-sith)).
+- *The Mummy*: OK and Cancel cover a question's rows 5 to 7, and the
+  loading menu's Back tip, centred at x 561, was cut at the screen's
+  edge; both were passed
+  ([translation.md](../engines/phoenixvr/games/shmummy/systems/translation.md)).
+- *The Crystal Key*: the save page's prompt past 3 rows goes under the
+  saved game's name box, drawn after it
+  ([translation.md](../engines/ishell/games/crystalkey/systems/translation.md)).
+
+**Not reached.** Orient Express's placard, shown for 1.5 seconds after
+F2's quick save, as `game-run`'s `key` takes a byte and `page-shot`,
+which presses F2, takes no pack; And Then There Were None's quit
+question, which the settling after a click closes; Midtown Madness
+2's unlock messages, as no tool finishes a race; Birth of the
+Federation's save description, as Save Game is dimmed until a game is
+in progress; New Worlds' senders past their room, later in missions no
+script plays; Clue's *%1 Game* with the longest name and the Save
+dialog's filled slot. The check calls each of these fitting in every
+pack but the placard's and the quit question's, which it holds too.
+Orient Express's exits are never drawn.
+
+**Told, never drawn.** Harbinger's reply labels of `com070` and
+`quarkx1` (T69): COM070 offers no choice and QUARKX1's one comes after
+an EXIT; leaving them out needs the check to know which choices a
+conversation offers. Orient Express's `hardmanscard`, which no scene
+or table gives the player. Mysteries of the Sith's 11 cut-scene keys
+no cut scene names.
+
+**Seen and not the check's.**
+
+- Elite Force: the copyright lines run off both sides of Holomatch's
+  first screen, *INPUT KEY LATER* past its button, single player's
+  captions and labels past their frames and over the version, the
+  crew's data lines off the screen's edge; the crew biographies are
+  cut by their box of 12 rows, Tuvok's (932 bytes) and Kim's (902) as
+  well, which the byte limit passes. Its fields' widths and rows
+  aren't measured.
+- Jedi Knight: a line wider than the screen leaves its ends outside
+  the cut scene's area for the rest of the scene, and for 0.1 to 0.2
+  seconds, as it first shows, part of its row is the font's letters in
+  order.
+- The Mummy: a question's fifth row short enough to end left of OK is
+  seen, yet told.
+- Scooby-Doo: a row a pixel past the 568 is told but whole, as the
+  band grows with its row; letters are lost past about 632.
+- Clue: *Please Enter the Address of the Host*, Reluva's own, wraps
+  onto the address field in English too; its English needs rewording.
+- Ultimate Yahtzee: the About box draws *Version 1.05* as *105* with no
+  pack, outside the translation.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -5816,6 +5977,7 @@ level 2 take 6 of the frame's 5 lines in the game's own words.
 | 2026-12-27 | Yahtzee's pack over its English program, in the pack's code page | Its three editions differ only in their resources; a pack is a language beside them, and the English's are the ones a pack's table names |
 | 2026-12-27 | Yahtzee's menus written as code-page bytes in UTF-16 units | Its program builds its menus from the template by keeping each unit's low byte (0x40aebb) |
 | 2026-12-27 | Yahtzee's file-name strings left out of a pack | They name the program's files: a translation of one would lose the file |
+| 2027-01-02 | A clipping's photograph in Orient Express isn't a line | It names the picture the scrapbook loads: translated, the clipping shows none |
 
 | 2026-12-27 | The Need for Speeds' text written into a folder of its own, over the game as a mod's layer | The programs read their files from disk; a layer above the mods is read first, and the install and mods aren't changed |
 | 2026-12-27 | NFS III's titles' alphabet the pack's capitals, the least used left out past 45 | The program makes the titles' glyphs from that one string into a table of 46 (0x4d9484); a letter left out is a space, which the host names |

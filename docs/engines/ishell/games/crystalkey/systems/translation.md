@@ -76,7 +76,11 @@ scripts compare and the player never sees.
   the letters in the same way.
 - **Measured:** a field wraps its text as it draws it (`fieldLines`). The
   check counts the lines a translation takes in the field it is shown in,
-  against the lines the field's height holds, and names a word wider
+  against the lines the field's height holds, cut where a later, shown,
+  opaque field drawn over it starts (the save page's prompt under the
+  saved game's name box, found in T70's shots; a picture over a field
+  isn't held, as whether it covers it is in its pixels), and names a
+  word wider
   than the field, which the field clips at its edge (from the code). The
   room is the field's width, or the English's widest row where that is
   wider. A field's width the game adjusts as it plays (`GetDataWidth`)
