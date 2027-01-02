@@ -3,7 +3,10 @@
 
 #include "engines/stlegacy/game/camera.h"
 
+#include "common/maths.h"
+#include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/commands.h"
 
 #include <algorithm>
 #include <cmath>
@@ -354,6 +357,176 @@ void Cineractive::apply() {
         _camera = CameraFrame();
         _camera.at = at;
     }
+}
+
+namespace {
+
+// The program's degrees to radians (0x6c9220).
+constexpr float kDegrees = 0.0174532924f;
+
+// How far ahead of the pivot the point looked at is put (0x79b640's 500).
+constexpr float kLookAhead = 500;
+
+// 0x52a670: from a to b by t, held to them.
+Vec3 towards(const Vec3 &a, const Vec3 &b, float t) {
+    if (t >= 1)
+        return b;
+    if (t <= 0)
+        return a;
+    return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+}
+
+// A way's pitch, down from level, and yaw (0x52a890, 0x52bf3a).
+void anglesOf(const Vec3 &d, float &pitch, float &yaw) {
+    pitch = -float(maths::atan2(d[1], std::sqrt(d[0] * d[0] + d[2] * d[2])));
+    yaw = float(maths::atan2(d[0], d[2]));
+}
+
+void readReal(const xml::Element &e, const char *name, float &out) {
+    if (const std::string *v = e.attribute(name))
+        out = odfReal(*v);
+}
+
+void readChase(const xml::Element &p, ChaseSettings &s) {
+    readReal(p, "pivotRadius", s.pivotRadius);
+    readReal(p, "positionSmoothing", s.positionSmoothing);
+    if (const xml::Element *at = p.child("Position")) {
+        readReal(*at, "x", s.position[0]);
+        readReal(*at, "y", s.position[1]);
+        readReal(*at, "z", s.position[2]);
+    }
+    const auto angle = [](const xml::Element *e, const char *name, float &out) {
+        if (const std::string *v = e ? e->attribute(name) : nullptr)
+            out = odfReal(*v) * kDegrees;
+    };
+    angle(p.child("MinRotation"), "p", s.minPitch);
+    angle(p.child("MinRotation"), "y", s.minYaw);
+    angle(p.child("MaxRotation"), "p", s.maxPitch);
+    angle(p.child("MaxRotation"), "y", s.maxYaw);
+}
+
+} // namespace
+
+ChaseSettings readChaseSettings(const xml::Element &controls, std::string_view setup) {
+    ChaseSettings s;
+    const xml::Element *mode = findElement(controls, "CameraMode", "GameCamera");
+    if (!mode)
+        return s;
+    if (const xml::Element *p = mode->child("Properties"))
+        readChase(*p, s);
+    if (const xml::Element *events = mode->child("Events"))
+        if (const xml::Element *e = events->child(setup))
+            if (const xml::Element *p = e->child("MODE_SET_PROPERTIES"))
+                readChase(*p, s);
+    return s;
+}
+
+CameraFrame frameOfAngles(float pitch, float yaw, float roll) {
+    const float ca = float(maths::cos(pitch));
+    const float sa = float(maths::sin(pitch));
+    const float cb = float(maths::cos(yaw));
+    const float sb = float(maths::sin(yaw));
+    const float cc = float(maths::cos(roll));
+    const float sc = float(maths::sin(roll));
+    CameraFrame f;
+    f.right = {cb * cc + sa * sb * sc, ca * sc, cb * sa * sc - cc * sb};
+    f.up = {cc * sa * sb - cb * sc, ca * cc, cb * cc * sa + sb * sc};
+    f.forward = {ca * sb, -sa, ca * cb};
+    f.at = {0, 0, 0};
+    return f;
+}
+
+void ChaseCamera::turn(float dx, float dy, float perPixel, float deadZone, const ChaseSettings &s) {
+    // 0x4dab50: a move shorter than the dead zone is none; the yaw is
+    // never held (0x52c891), the pitch is (0x52c83f).
+    if (dx * dx + dy * dy < deadZone * deadZone)
+        return;
+    _pitch += dy * perPixel;
+    _yaw += dx * perPixel;
+    _pitch = std::clamp(_pitch, s.minPitch, s.maxPitch);
+}
+
+void ChaseCamera::setMode(Mode mode) {
+    if (mode == _mode)
+        return;
+    if (mode == Mode::kFree)
+        anglesOf(minus(_look, _pivot), _pitch, _yaw);
+    else if (mode == Mode::kTarget)
+        _pitch = _yaw = 0;
+    _mode = mode;
+}
+
+void ChaseCamera::setAngles(float pitch, float yaw) {
+    _pitch = pitch;
+    _yaw = yaw;
+}
+
+void ChaseCamera::place(const ChaseShip &ship, const Vec3 &target, const ChaseSettings &s) {
+    const float r = ship.radius;
+    _distance = s.pivotRadius * ship.cameraRadiusScale * r;
+    const float k = ship.pivotRadiusScale;
+    const std::array<float, 12> &m = ship.transform;
+    const auto fromShip = [&](const Vec3 &v) {
+        Vec3 out;
+        for (size_t i = 0; i < 3; ++i)
+            out[i] = m[i] * v[0] + m[3 + i] * v[1] + m[6 + i] * v[2] + m[9 + i];
+        return out;
+    };
+    const Vec3 offset = {r * s.position[0] * k, r * s.position[1] * k, r * s.position[2] * k};
+    float pitch = _pitch;
+    float yaw = _yaw;
+    if (_mode == Mode::kFree) {
+        // Its height is the world's, the rest in the ship's axes (0x52b0f8).
+        _pivot = fromShip({offset[0], 0, offset[2]});
+        _pivot[1] += offset[1];
+    } else {
+        // At the object, the offsets put where the pointer's input is
+        // between their bounds, its middle when still (0x52ae45); the
+        // pitch held to them (0x52b2c2).
+        _pitch = (s.maxPitch - s.minPitch) * 0.5f + s.minPitch;
+        _yaw = (s.maxYaw - s.minYaw) * 0.5f + s.minYaw;
+        _pivot = fromShip(offset);
+        float p = 0;
+        float y = 0;
+        anglesOf(minus(target, _pivot), p, y);
+        pitch = std::clamp(p + _pitch, s.minPitch, s.maxPitch);
+        yaw = y + _yaw;
+    }
+    const CameraFrame r0 = frameOfAngles(pitch, yaw, 0);
+    for (size_t i = 0; i < 3; ++i)
+        _look[i] = _pivot[i] + r0.forward[i] * kLookAhead;
+}
+
+void ChaseCamera::step(float dt, const ChaseShip &ship, const Vec3 &target, const ChaseSettings &s) {
+    place(ship, target, s);
+    if (!_started) {
+        _smoothLook = _look;
+        _eyeDistance = _distance;
+        _started = true;
+    }
+    // At an object the look goes to it at the share a second (0x52be37);
+    // free, it is as placed, and so is the eye's distance (0x52beb5).
+    if (_mode == Mode::kFree) {
+        _smoothLook = _look;
+        _eyeDistance = _distance;
+    } else {
+        _smoothLook = towards(_smoothLook, _look, dt * s.positionSmoothing);
+    }
+    Vec3 way = minus(_smoothLook, _pivot);
+    if (std::fabs(way[2]) < 0.001f)
+        way[2] = 0;
+    float pitch = 0;
+    float yaw = 0;
+    anglesOf(way, pitch, yaw);
+    const float t = dt * s.positionSmoothing;
+    if (t >= 1)
+        _eyeDistance = _distance;
+    else if (t > 0)
+        _eyeDistance += (_distance - _eyeDistance) * t;
+    // The eye behind the pivot (0x52c017); the hits' shaking (0x52a4c0) isn't made.
+    _camera = frameOfAngles(pitch, yaw, 0);
+    for (size_t i = 0; i < 3; ++i)
+        _camera.at[i] = _pivot[i] - _camera.forward[i] * _eyeDistance;
 }
 
 void ScreenFade::start(bool out, float overSeconds, float after, bool toWhite, uint32_t holding) {

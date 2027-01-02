@@ -198,6 +198,21 @@ struct TracedCamera {
     std::array<float, 3> forward = {0, 0, 1};
     std::array<float, 3> up = {0, 1, 0};
     float fov = 0;
+    /**
+     * The game camera's mode, once it has one (ChaseCamera::Mode, +0x268
+     * of the CameraMode 0x52c8d0 last ran for; 0 for none): the seconds
+     * of each of its frames since the last pass began ([0x79b678] after
+     * each); its free angles, or an object's offsets (0x79b5cc,
+     * 0x79b5d0); the object it looks at (+0x2dc); and the ship's matrix
+     * it last read (0x79b5e4): ` chase 1 frames 2 seconds 0.02 0.03
+     * angles 0.1 0.2 target 1 2 3 ship` and twelve numbers.
+     */
+    int chase = 0;
+    std::vector<float> seconds;
+    float pitch = 0;
+    float yaw = 0;
+    std::array<float, 3> target = {0, 0, 0};
+    std::array<float, 12> ship = {};
 };
 std::string traceCameraLine(const TracedCamera &c);
 
@@ -382,12 +397,17 @@ struct TraceComparison {
         size_t chaseNear = 0;
         double chaseFurthest = 0;
         double chaseAim = 0;
+        /** Of the chase camera's passes, the first further than kTraceTolerance or kAimTolerance (0 for none). */
+        uint64_t chaseApart = 0;
         size_t sameFov = 0;
     } camera;
 };
 
 /** Compares the native game's trace with the hosted program's, over the passes both have. */
 TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace &native);
+/** Their cameras alone (TraceComparison::camera), over the first `passes`. */
+TraceComparison::Camera compareCameraTraces(const std::map<uint64_t, TracedCamera> &hosted,
+                                            const std::map<uint64_t, TracedCamera> &native, uint64_t passes);
 
 /**
  * The answers a trace gave some slots, for the native game to give the

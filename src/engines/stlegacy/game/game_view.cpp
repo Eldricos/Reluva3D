@@ -65,7 +65,7 @@ void GameView::draw(const Game &game, const Surface *overlay) {
         if (_drawn[i] >= 0)
             _scene.place(size_t(_drawn[i]), objects[i].transform.data(), objects[i].modelScale);
     GpuView view;
-    if (game.director()) {
+    if (game.director() || game.chaseCamera().started()) {
         view = shotView(game.camera());
     } else {
         gfx::Vec3 centre{};

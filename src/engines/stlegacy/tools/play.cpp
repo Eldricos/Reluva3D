@@ -87,7 +87,8 @@ uint64_t total(const std::map<int, uint64_t> &slots) {
 // The native game's trace against the hosted program's: in counts, and
 // unless `quiet` the first calls that differ, which hold the mission's
 // own text (its labels and names).
-void printComparison(const TraceComparison &c, bool quiet) {
+// `onHosted`: the game camera's rule on the hosted run's inputs (Game::chaseOnHosted) against its cameras.
+void printComparison(const TraceComparison &c, const TraceComparison::Camera &onHosted, bool quiet) {
     std::string slots;
     for (const auto &[offset, n] : c.bySlot) {
         char buf[48];
@@ -154,10 +155,13 @@ void printComparison(const TraceComparison &c, bool quiet) {
         }
         std::printf("compare camera: %s; first apart %llu; %zu passes, %zu held by the director in both, %zu within "
                     "%g and %g, the furthest %.3f apart (pass %llu), aim %.4f; %zu chasing in both, %zu within, the "
-                    "furthest %.3f apart, aim %.4f; %zu of the same field of view\n",
+                    "furthest %.3f apart, aim %.4f, first apart %llu; on the program's own inputs %zu within, the "
+                    "furthest %.3f apart, aim %.4f, first apart %llu; %zu of the same field of view\n",
                     events.c_str(), static_cast<unsigned long long>(m.firstApart), m.passes, m.held, m.heldNear,
                     kTraceTolerance, kAimTolerance, m.heldFurthest, static_cast<unsigned long long>(m.heldFurthestPass),
-                    m.heldAim, m.chase, m.chaseNear, m.chaseFurthest, m.chaseAim, m.sameFov);
+                    m.heldAim, m.chase, m.chaseNear, m.chaseFurthest, m.chaseAim,
+                    static_cast<unsigned long long>(m.chaseApart), onHosted.chaseNear, onHosted.chaseFurthest,
+                    onHosted.chaseAim, static_cast<unsigned long long>(onHosted.chaseApart), m.sameFov);
     }
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
                 "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
@@ -343,8 +347,10 @@ int cmdPlay(int argc, char **argv) {
         game.replayAnswers(traceAnswers(hosted, {0x4a8, 0x4d4}));
     const Error opened = game.open(files, mission);
     // The planets turn as the hosted program drew them, the native game's draws being its own.
-    if (!comparePath.empty())
+    if (!comparePath.empty()) {
         game.setSpins(hosted.spins);
+        game.giveCameraFrames(hosted.cameras);
+    }
     // The hits the hosted program's crafts dealt, by its own AI and weapons.
     if (hostedHits)
         game.giveHits(hosted.hits);
@@ -441,7 +447,9 @@ int cmdPlay(int argc, char **argv) {
                     p ? unsigned(p->order.target) : 0u);
     }
     if (!comparePath.empty())
-        printComparison(compareTraces(hosted, readTrace(traced)), quiet);
+        printComparison(compareTraces(hosted, readTrace(traced)),
+                        compareCameraTraces(hosted.cameras, game.chaseOnHosted(hosted.cameras), hosted.passes.size()),
+                        quiet);
     if (!keysPath.empty()) {
         const GameObject *p = game.player();
         const std::array<float, 3> at = p ? p->position() : std::array<float, 3>{0, 0, 0};

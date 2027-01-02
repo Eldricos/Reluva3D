@@ -582,7 +582,8 @@ test's `native` step, and its own unit tests.
 | 6d (partial) | The flight under the attack: the world's step in the program's order, every AI steering and choosing its weapons before any craft flies (0x404de0), then each craft's flight, recharge and weapons system the newest first (0x48d4b0, 0x4ac1e0), the repairs and the weapons' steps after (0x4aa5c0, 0x637b50); the flyby steered straight for its goal (0x4401be, [0x763aa0] clear); an attack's weapons chosen before its manoeuvre's flight (0x443850 before 0x445890); the engines' figures by their system's health (0x484710); a weapon's seconds quickened by the craft's power to its weapons and `weaponRateBoost` (0x634f30); each craft's flight in the trace (`flight`, `-flight`) and compared (`compare flight`) | STL12's ambush fought by the AI against a scripted player, its hits, deaths and hulls near the program's |
 | 6e | AI, the rest: the control's curve in the program's floats (0x4beef0, 0x4bee30) with the rest of its step's (the bank, 0x4c0159, 0x4c0275), so a bend near nothing has the program's sign; the Enterprise's velocity 5e-5 of a radian off its heading at warp on 1.1 and 1.2; a pulse's aim and meeting its target (0x635a00, 0x5d76f0); the flyby's pause from 4,600 to 5,400 on 1.0 (0x445240); the torpedoes' choice (0x4a6a40 past 0x4a6ad4, 0x492a10, 0x48f940), flight and aim, energy (+0x64, +0x9d, +0x9e) and a launcher's hit draw (0x634530), and the draws to follow on 1.1 and 1.2 at their return sites; a blocked shot (vfunc +0x54), a bank holding a beam fired again, the key's CeasePrimary; the circle and the chase (0x443020, 0x4428a0, 0x448330, 0x4423b0); waiting, finding targets and retreating (0x447a60, 0x444bd0); the orders of type 0x1c and 0x22 and the commands' other orders; `+0x1bc`, `+0x304`, `+0x2a8` and the cloak's effects; `+0x288`'s flag (+0x28, 0x4443ed); `+0x43c` with the direct control; going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges; `planet_nothing`'s turning scale; RTS_CFG.h's AI figures; the program's speed falling at warp (4e's) | STL12's ambush fought by the AI against a scripted player, its hits, deaths and hulls near the program's |
 | 7 (partial) | The camera and cinematics: the cineractive director (0x620170, its update 0x620720): its four tracks, the Hermite curve along a path (0x61fc00, 0x61f480), `+0x524`'s one pace (0x621ba0, 0x620460: `yayapath` done at 2.62), the camera it makes (0x61f950, 0x59ec10) and the script it holds; `+0x4dc`, `+0x52c`, `+0x4f4`, `+0x504`, `+0x4e4`, `+0x524` answered; the fade (0x798b80: `+0x484`, `+0x488`, `+0x48c`); `+0x4d8` found the sound's; no letterbox; the camera in the trace each pass (`camera`) and compared (`compare camera`) | STL12's cinematics run to their end, in counts: every cinematic and shot started and ended at the program's pass, the director's eye against the program's |
-| 7b | The camera, the rest: the chase camera (0x52b9a0 with 0x52a670, 0x52a890, 0x52a4c0: its pivot, its smoothing frame by frame, ui/controls.xml's settings) following the player's ship between the cinematics; what `+0x4dc` and `+0x52c` do to the teams (+0x12a), the crafts (0x4ae040), [0x7a413c]+5 and the interface's chosen objects; a skip (Escape, `isCineractiveCancel`); the following track (mode 4, 0x61ff4c) and the director's other slots, which STL12 doesn't call (`+0x4e0`, `+0x4e8` to `+0x4f0`, `+0x4f8` to `+0x500`, `+0x508` and on); the fade drawn, by frames | The chase camera's place and aim within 0.5 and 0.001 of the program's between STL12's cinematics, in counts |
+| 7b (partial) | The game camera (`CameraMode`, 0x52c8d0): placed from the player's ship free and at an object (0x52b070, 0x52b1b0), turned by the pointer (0x52c5a0, 0x52ad10), its modes set (0x52c130, 0x52a890) and smoothed frame by frame (0x52b9a0 with 0x52a670), from ui/controls.xml's GameCamera and its Setup events and the ship's `cameraRadiusScale` and `pivotRadiusScale`, free, at the context menu's object and at the ship's target, between the cinematics, drawn, and the crosshair picking at its middle; its mode, frames and their seconds, angles, object and ship in the trace (`camera`) and its rule run on the hosted program's own inputs (`compare camera`) | The chase camera's place and aim within 0.5 and 0.001 of the program's between STL12's cinematics, in counts: on the program's own inputs all but the shaking's passes; natively up to the native flight's parting |
+| 7c | The camera, the rest: the game camera's shaking on hits (0x52a4c0, 0x52a7f0, 0x529fc0 and its generator at 0x7d270c; the HUD's MODE_CAMERA_SHAKE); the context menu's camera at the program's pass; the snap, pause and strategic modes, the keys' and pad's turning and the options' sensitivity read; what `+0x4dc` and `+0x52c` do to the teams (+0x12a), the crafts (0x4ae040), [0x7a413c]+5 and the interface's chosen objects; a skip (Escape, `isCineractiveCancel`); the following track (mode 4, 0x61ff4c) and the director's other slots, which STL12 doesn't call (`+0x4e0`, `+0x4e8` to `+0x4f0`, `+0x4f8` to `+0x500`, `+0x508` and on); the fade drawn, by frames | The chase camera within 0.5 and 0.001 of the program's at every pass between STL12's cinematics on the program's own inputs, and natively as far as the native flight is the program's (6e) |
 | 8 | Sound: voices (`+0x4a8`), music (`+0x4ac`, `+0x4c4`), effects, on the mixer | Counts of what is played, by name hash |
 | 9 | The HUD from `hud/hud.xml`: interface elements (`+0x600`), titles and messages (`+0x328` to `+0x338`), objectives (`+0x464` to `+0x470`), trackers (`+0x5f4` to `+0x5fc`), targeting; the flight's keys through the interface's events (0x544ef0, 0x547d70) | The HUD's pages drawn by `stlegacy play -png`, element counts in the record |
 | 10 | The shell to STL12 and back: the logo movies, the main menu, the campaign screen, the loading screen, the mission's end (`+0x524`, `+0x620`, `+0x644`, `+0x660`), the campaign's state | A script from the main menu to the mission and back |
@@ -601,6 +602,30 @@ native game's fixed one may change how a mission's timers fall. The
 comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 7b is partial: the game camera between the cinematics is the
+program's rule, but natively it is the program's only until the
+native flight parts from it, so the gate is met on the program's own
+inputs only, not natively. The game camera (0x52c8d0) is followed from
+the code: placed from the player's ship free and at an object
+(0x52b070, 0x52b1b0), turned by the pointer by 0.008 times the
+options' sensitivity and 0.0005 a pixel (0x52c5a0, 0x52ad10), its
+modes set (0x52c130, 0x52a890) and smoothed frame by frame (0x52b9a0
+with 0x52a670), the pivot's own smoothing out of reach in these modes,
+from ui/controls.xml's settings and the ship's `cameraRadiusScale` and
+`pivotRadiusScale` ([systems/camera.md](systems/camera.md#the-chase-camera)).
+The trace has its mode, each frame's seconds, angles, object and ship
+at each pass, and `compare camera` compares it natively (given the
+hosted run's frames and seconds) and by its rule on the hosted
+program's own inputs: on those, 6,848 of 6,857 chasing passes are
+within 0.5 and 0.001 on 1.0, 6,861 of 6,882 on 1.1 and 6,537 of 6,543
+on 1.2, each miss within 5 passes of a hit on the player's ship, its
+shaking not made. Natively 1,322, 1,176 and 1,221 are within: nearly
+all those before the ambusher becomes the target, and none after, the
+Enterprise's flight parting from the program's at the ambush (6e).
+The crosshair picks from the game camera's view, and `stlegacy play`
+draws it. The shaking, the context menu's camera two passes early and
+the rest of the camera and the cinematics' effects go to 7c.
 
 Slice 7 is partial: the cinematics' camera is the program's, but the
 chase camera between them isn't, so the gate is met for the cinematics

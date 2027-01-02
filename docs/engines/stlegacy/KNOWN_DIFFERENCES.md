@@ -79,9 +79,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   what a cinematic does to the teams, the crafts and the interface isn't
   made, nor a skip, and the fade isn't drawn and moves on by the cycles,
   not the frames ([systems/camera.md](systems/camera.md#in-reluva));
-  between cinematics the camera is the viewer's Maps camera about the
-  first craft of team 1, not the chase camera, and the editor's markers
-  are drawn. An object
+  between cinematics the camera is the game camera's, behind the first
+  craft of team 1, without its shaking on hits, and the context menu's
+  turns to its object two passes early
+  ([systems/camera.md](systems/camera.md#in-reluva)); the editor's
+  markers are drawn. An object
   the mission spawns isn't drawn, and one removed is drawn until the
   scene starts again; a craft moved to another team (`+0x388`) is left
   with no order, where the program gives it one of its own

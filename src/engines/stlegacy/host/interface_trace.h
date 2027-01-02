@@ -99,6 +99,11 @@ private:
     uint32_t _random = 0;                // the random numbers' generator
     uint32_t _camera = 0;                // the render camera's pointer
     uint32_t _director = 0;              // the cineractive director's
+    uint32_t _chase = 0;                 // the game camera's frame
+    uint32_t _chaseStatics = 0;          // and its statics
+    uint32_t _chaseMode = 0;             // the CameraMode it last ran for
+    std::vector<float> _chaseSeconds;    // the seconds of its frames since the last pass began, but the last
+    bool _chaseFrame = false;            // whether one ran since then
     std::vector<PendingHit> _hits;
     uint32_t _low = 0; // the methods' addresses, to tell one quickly
     uint32_t _high = 0;
@@ -118,7 +123,7 @@ private:
     void taken(uint64_t input);
     void objects(const x86::Cpu &cpu) const;
     void flights(const x86::Cpu &cpu) const;
-    void camera(const x86::Cpu &cpu) const;
+    void camera(const x86::Cpu &cpu);
     void spins(const x86::Cpu &cpu) const;
     bool object(const x86::Cpu &cpu, uint32_t slot, TracedObject &out) const;
     void variables(const x86::Cpu &cpu);

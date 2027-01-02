@@ -188,6 +188,24 @@ public:
      */
     void giveDraws(const std::vector<std::pair<uint64_t, TracedDraw>> &draws);
 
+    /**
+     * Gives the game camera the frames the hosted program's ran (TracedCamera's
+     * `seconds`, by the pass whose trace tells them), in
+     * place of one a cycle of the cycle's seconds: the program's frames
+     * aren't its passes, and its camera's seconds are the frame's.
+     */
+    void giveCameraFrames(const std::map<uint64_t, TracedCamera> &cameras);
+    /**
+     * The game camera's rule run on the hosted program's own inputs, as its
+     * trace tells them at each pass (its mode, frames and their seconds,
+     * angles, the object looked at and the ship's matrix), with the
+     * player's craft's sphere and scales: the cameras it makes, by pass,
+     * to compare with the program's (compareCameraTraces).
+     */
+    std::map<uint64_t, TracedCamera> chaseOnHosted(const std::map<uint64_t, TracedCamera> &hosted) const;
+    /** The game camera between the cinematics. */
+    const ChaseCamera &chaseCamera() const { return _chase; }
+
     /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
     bool tutorial = true;
 
@@ -255,6 +273,22 @@ private:
     int32_t _menuTarget = 0;
     float _fovY = 0.9f;
     float _reticule = 16;
+    // The game camera, and its settings in the free mode, at the ship's
+    // target and at an object of the interface's (SetupFreeCam,
+    // SetupCombatCam, SetupTargetCam).
+    ChaseCamera _chase;
+    std::array<ChaseSettings, 3> _chaseSettings;
+    // Whether its frames after the last cycle are still to be made, and that cycle's seconds.
+    bool _chasePending = false;
+    float _chaseDt = 0;
+    // Free again, the frames it is still to be held at its object for, once counted.
+    int _chaseHold = 0;
+    bool _chaseHeld = false;
+    // The hosted program's frames' seconds, by the pass that tells them.
+    std::map<uint64_t, std::vector<float>> _cameraFrames;
+    // The seconds of the game camera's frames before this cycle, and the object it looked at.
+    std::vector<float> _chaseSeconds;
+    Vec3 _chaseTarget = {0, 0, 0};
     // The director's answer for an object: its place (+0xe8) and its node's forward.
     CameraObject cameraObjects() const;
     // +0x3dc's flag ([0x72fea8]).
@@ -280,6 +314,10 @@ private:
     void applyKeys();
     // The teams' strengths into the game's variables.
     void countStrengths();
+    // The game camera's frames after the cycle, with no cinematic.
+    void chaseStep(float dt);
+    ChaseShip chaseShip(const GameObject &o) const;
+    const ChaseSettings &chaseSettings(ChaseCamera::Mode mode) const;
 
     uint32_t positionOf(MissionHost &host, const GameObject *o);
     // A path by its name, compared exactly (0x4060c0, strcmp); -1 for none.

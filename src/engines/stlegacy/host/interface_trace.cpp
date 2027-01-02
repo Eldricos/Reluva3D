@@ -45,6 +45,8 @@ struct Addresses {
     std::array<uint32_t, 6> drawn;
     uint32_t camera;   // the render camera's pointer
     uint32_t director; // the cineractive director's
+    uint32_t chase;    // the game camera's frame (0x52c8d0)
+    uint32_t statics;  // and its statics' first (0x79b56c)
 };
 constexpr Addresses kReleases[] = {
     {"1.0",
@@ -58,7 +60,9 @@ constexpr Addresses kReleases[] = {
      0x62ec20,
      {0x442d8c, 0x443415, 0x444866, 0x4a6aa6, 0x4a6c0e, 0x63a661},
      0x745fac,
-     0x7cf754},
+     0x7cf754,
+     0x52c8d0,
+     0x79b56c},
     {"1.1",
      0x6a9304,
      0x4194c0,
@@ -70,7 +74,9 @@ constexpr Addresses kReleases[] = {
      0x62cd60,
      {0x442f1c, 0x4435a5, 0x4449f6, 0x4a6b16, 0x4a6c7e, 0x6386e1},
      0x743fac,
-     0x7ccac0},
+     0x7ccac0,
+     0x52ca60,
+     0x79956c},
     {"1.2",
      0x6a930c,
      0x419780,
@@ -82,7 +88,9 @@ constexpr Addresses kReleases[] = {
      0x62ceb0,
      {0x4431ac, 0x443835, 0x444c86, 0x4a7126, 0x4a728e, 0x638861},
      0x743fac,
-     0x7ccac8},
+     0x7ccac8,
+     0x52cfe0,
+     0x79956c},
 };
 // The id table's slots: an id's low 15 bits (0x485ebf).
 constexpr uint32_t kIdSlots = 0x8000;
@@ -114,6 +122,11 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _drawn = at->drawn;
     _camera = at->camera;
     _director = at->director;
+    _chase = at->chase;
+    _chaseStatics = at->statics;
+    _chaseMode = 0;
+    _chaseSeconds.clear();
+    _chaseFrame = false;
     _hits.clear();
     _programLow = program->base;
     _programHigh = program->base + program->size;
@@ -242,7 +255,7 @@ void HostedInterfaceTrace::flights(const Cpu &cpu) const {
 // The render camera (its matrix at +0x28: right, up, forward, place; its
 // field of view at +0x238), and the director's tracks (+0x24 to +0x30:
 // the eye's progress at +4, each done at +0x59), as 0x620720 reads them.
-void HostedInterfaceTrace::camera(const Cpu &cpu) const {
+void HostedInterfaceTrace::camera(const Cpu &cpu) {
     TracedCamera c;
     const uint32_t director = cpu.read32(_director);
     if (director && cpu.valid(director, 0x34)) {
@@ -266,6 +279,24 @@ void HostedInterfaceTrace::camera(const Cpu &cpu) const {
         }
         c.fov = asFloat(cpu.read32(camera + 0x238));
     }
+    // The game camera's, from the statics its frame keeps (0x52b9a0) and
+    // the mode it last ran for: the seconds at +0x10c, the angles at
+    // +0x60, the ship's matrix at +0x78.
+    if (_chaseMode && cpu.valid(_chaseMode, 0x2e8)) {
+        const uint32_t at = _chaseStatics;
+        c.chase = int(cpu.read32(_chaseMode + 0x268));
+        c.seconds = std::move(_chaseSeconds);
+        if (_chaseFrame)
+            c.seconds.push_back(asFloat(cpu.read32(at + 0x10c)));
+        c.pitch = asFloat(cpu.read32(at + 0x60));
+        c.yaw = asFloat(cpu.read32(at + 0x64));
+        for (uint32_t i = 0; i < 3; ++i)
+            c.target[i] = asFloat(cpu.read32(_chaseMode + 0x2dc + 4 * i));
+        for (uint32_t i = 0; i < 12; ++i)
+            c.ship[i] = asFloat(cpu.read32(at + 0x78 + 4 * i));
+    }
+    _chaseSeconds.clear();
+    _chaseFrame = false;
     line(traceCameraLine(c));
 }
 
@@ -390,6 +421,18 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         TracedObject made;
         if (call.offset == 0x358 && cpu.reg[Cpu::EAX] && object(cpu, cpu.reg[Cpu::EAX] & (kIdSlots - 1), made))
             line(traceSpawnLine(made));
+        return;
+    }
+    if (eip == _chase) {
+        // Only an active mode's frame moves the camera (+0x240, 0x52c8d4).
+        const uint32_t mode = cpu.reg[Cpu::ECX];
+        if (cpu.valid(mode, 0x2e8) && cpu.read8(mode + 0x240)) {
+            // The frame before's seconds, as it left them ([0x79b678]).
+            if (_chaseFrame)
+                _chaseSeconds.push_back(asFloat(cpu.read32(_chaseStatics + 0x10c)));
+            _chaseFrame = true;
+            _chaseMode = mode;
+        }
         return;
     }
     if (eip == _pass0) {

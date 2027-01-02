@@ -31,9 +31,13 @@ public:
 
     /** Reads the game's map's models and lights and puts them on `renderer`. */
     Error begin(gfx::Renderer3D &renderer, const Game &game, GraphicsDetail detail);
-    /** Draws a frame, `overlay` (RGBA32, the view's size) over it if given. */
+    /**
+     * Draws a frame, `overlay` (RGBA32, the view's size) over it if given:
+     * by the game's camera (Game::camera) once it has one, else by the
+     * viewer's about the player's ship.
+     */
     void draw(const Game &game, const Surface *overlay);
-    /** A key for the camera (MapCamera::handleKey); whether it was one. */
+    /** A key for the viewer's camera (MapCamera::handleKey); whether it was one. */
     bool handleKey(uint32_t pressed) { return _camera.handleKey(pressed); }
 
     const GpuMap &scene() const { return _scene; }

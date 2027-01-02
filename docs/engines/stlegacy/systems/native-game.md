@@ -728,10 +728,14 @@ the program's draws (the screen's places); the native game's are in
   within two passes of the move, as if at once. In STL12 it starts level
   along +z (yaw 0, pitch 0), whichever way the ship faces (**measured**);
   the program's scale ([0x742850], [0x742854], set at run time, times
-  2^-16, 2 and 20) isn't worked out. Natively: `turnCamera`, applied the
-  cycle after the move; pitch kept within ±89° (Reluva's own). While
-  the objectives' screen or the context menu is up the pointer is the
-  cursor and doesn't turn it.
+  2^-16, 2 and 20) isn't worked out. The game camera turns by the same
+  moves at 0.008 times the options' sensitivity (0.49) and 0.0005
+  radians a pixel, 0.2532°, which is where that comes from
+  ([camera.md](camera.md#the-chase-camera)). Natively: `turnCamera`,
+  applied the cycle after the move, pitch kept within ±89° (Reluva's
+  own); and `ChaseCamera::turn`, by the moves given since the last pass,
+  as the next cycle begins. While the objectives' screen or the context
+  menu is up the pointer is the cursor and doesn't turn it.
 - **The crosshair** (`FreeTargeting`, a `TargetingMode`, 0x547310)
   highlights the object under the display's middle (0x547070 to
   0x547305, each frame, 0x545b90 when it changes): each object but the
@@ -744,10 +748,10 @@ the program's draws (the screen's places); the native game's are in
   `reticuleRadius`, 16 pixels) and its own projected radius (0x555620)
   squared, added; the nearest, a later one on a tie. One behind the
   eye has a projected radius under 0, and is passed over. Natively:
-  `pickUnderCrosshair`, from an eye behind the ship by 1.3 of its
-  sphere (the game camera's `pivotRadius`; the hosted eye was measured
-  about 35 from the ship, so this is **inferred**), the background's
-  objects left out too (**inferred**), the sensors' range
+  `pickUnderCrosshair`, from the game camera's eye along its forward
+  (`ChaseCamera`; before it has one, an eye behind the ship by 1.3 of
+  its sphere along the free camera's way), the background's objects
+  left out too (**inferred**), the sensors' range
   (`checkInSensorRange`) not checked.
 - **F** (`DoTarget`) with an object highlighted starts a timer
   (`CommandTimer`, its animation's end, 0.4 s in ui/controls.xml): let
@@ -896,7 +900,8 @@ done, and `+0x484`, `+0x488` and `+0x48c` fade the screen. How it's done
 is on its own page, [camera.md](camera.md): the director's tracks, the
 Hermite curve along a path, `+0x524`'s one pace, which makes `yayapath`
 done at 2.62 on 1.0 rather than 3, the frame the camera looks by, the
-fade, the chase camera's settings, and why there's no letterbox.
+fade, the game camera between the cinematics, and why there's no
+letterbox.
 
 The director's camera is the program's as STL12 plays
 ([camera.md](camera.md#sources-and-checks)): each cinematic and shot

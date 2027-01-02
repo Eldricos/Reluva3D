@@ -182,6 +182,12 @@ void Game::cycle(float dt) {
         for (const auto &[id, f] : flights)
             _trace(traceFlightLine(f));
     }
+    // The game camera's frames after the last cycle's passes, with the
+    // pointer's moves taken since (see chaseStep).
+    if (_chasePending) {
+        _chasePending = false;
+        chaseStep(_chaseDt);
+    }
     if (_trace) {
         TracedCamera c;
         const CameraFrame f = camera();
@@ -192,6 +198,15 @@ void Game::cycle(float dt) {
         c.forward = f.forward;
         c.up = f.up;
         c.fov = _fovY;
+        if (_chase.started()) {
+            c.chase = int(_chase.mode());
+            c.seconds = _chaseSeconds;
+            c.pitch = _chase.pitch();
+            c.yaw = _chase.yaw();
+            c.target = _chaseTarget;
+            if (const GameObject *p = player())
+                c.ship = p->transform;
+        }
         _trace(traceCameraLine(c));
     }
     // The interface takes what was given (the window's messages, the
@@ -253,6 +268,13 @@ void Game::cycle(float dt) {
         if (const uint32_t script = done ? _director->release() : 0; script && _mission)
             _mission->resume(script);
     }
+    // The game camera's frames come after the passes (0x474ba0's
+    // 0x52cfa0), while no cinematic has the camera: made as the next
+    // cycle begins.
+    _chasePending = !_director;
+    _chaseDt = dt;
+    if (_director)
+        _chaseSeconds.clear();
     // The fade moves on as a frame is drawn; here, one a cycle.
     if (const uint32_t script = _fade.step(dt); script && _mission)
         _mission->resume(script);
@@ -274,6 +296,8 @@ CameraObject Game::cameraObjects() const {
 CameraFrame Game::camera() const {
     if (_director)
         return _director->camera();
+    if (_chase.started())
+        return _chase.camera();
     const CrosshairView v = crosshairView();
     return lookAlong(v.eye, cameraForward(v.camera));
 }
@@ -404,6 +428,14 @@ void Game::readInterface(const GameFiles &files) {
     _commands.clear();
     _pointerKnown = false;
     _camera = {};
+    _chase = {};
+    _chasePending = false;
+    _chaseHold = 0;
+    _chaseHeld = false;
+    _chaseDt = 0;
+    _chaseSeconds.clear();
+    _chaseTarget = {0, 0, 0};
+    _chaseSettings = {};
     _objectives = false;
     _objectivesClose.reset();
     _flight = false;
@@ -418,6 +450,8 @@ void Game::readInterface(const GameFiles &files) {
     float hold = 0.4f;
     xml::Document doc;
     if (readInterfaceFile(files, "ui/controls.xml", doc)) {
+        _chaseSettings = {readChaseSettings(doc.root, "SetupFreeCam"), readChaseSettings(doc.root, "SetupCombatCam"),
+                          readChaseSettings(doc.root, "SetupTargetCam")};
         if (const xml::Element *free = findElement(doc.root, "TargetingMode", "FreeTargeting"))
             if (const xml::Element *p = free->child("Properties"))
                 if (const std::string *r = p->attribute("reticuleRadius"))
@@ -459,6 +493,12 @@ CrosshairView Game::crosshairView() const {
     CrosshairView v;
     v.camera = _camera;
     v.fovY = _fovY;
+    // The crosshair is at the middle of the game camera's view.
+    if (_chase.started() && !_director) {
+        v.eye = _chase.camera().at;
+        v.camera = cameraAlong(_chase.camera().forward);
+        return v;
+    }
     // The eye is behind the ship by its sphere and a third (the game
     // camera's pivotRadius, 1.3, in ui/controls.xml), as near as the
     // hosted run's eye was measured; the camera's own motion isn't followed.
@@ -590,8 +630,11 @@ void Game::interfaceStep(float dt) {
     for (const Input &in : _inputs) {
         switch (in.kind) {
         case Input::Kind::kMove:
-            if (_pointerKnown && !_objectives && !_targetKey.menu())
-                turnCamera(_camera, displayX(in.x) - displayX(_pointerX), displayY(in.y) - displayY(_pointerY));
+            if (_pointerKnown && !_objectives && !_targetKey.menu()) {
+                const int dx = displayX(in.x) - displayX(_pointerX);
+                const int dy = displayY(in.y) - displayY(_pointerY);
+                turnCamera(_camera, dx, dy);
+            }
             _pointerX = in.x;
             _pointerY = in.y;
             _pointerKnown = true;
@@ -668,6 +711,153 @@ void Game::interfaceStep(float dt) {
         }
     }
     _picked = pickNow();
+}
+
+namespace {
+
+// The free mode's turn a display pixel, radians (0x52ad3f): 0.008 times
+// the options' mouse sensitivity ([0x7a3c00]+0x48, 0.49 as the hosted
+// run has it) and 0.0005 ([0x7432f0], [0x7432f4]).
+constexpr float kChasePerPixel = 0.008f * 0.49f + 0.0005f;
+// A frame's move of the pointer as short as this is none ([0x7406a4], 0x4dab50).
+constexpr float kChaseDeadZone = 2;
+
+} // namespace
+
+ChaseShip Game::chaseShip(const GameObject &o) const {
+    ChaseShip ship;
+    ship.transform = o.transform;
+    ship.radius = o.radius;
+    ship.cameraRadiusScale = o.cameraRadiusScale;
+    ship.pivotRadiusScale = o.pivotRadiusScale;
+    return ship;
+}
+
+const ChaseSettings &Game::chaseSettings(ChaseCamera::Mode mode) const {
+    switch (mode) {
+    case ChaseCamera::Mode::kTarget:
+        return _chaseSettings[1];
+    case ChaseCamera::Mode::kFocus:
+        return _chaseSettings[2];
+    case ChaseCamera::Mode::kFree:
+        break;
+    }
+    return _chaseSettings[0];
+}
+
+void Game::giveCameraFrames(const std::map<uint64_t, TracedCamera> &cameras) {
+    _cameraFrames.clear();
+    for (const auto &[pass, c] : cameras)
+        if (c.chase)
+            _cameraFrames[pass] = c.seconds;
+}
+
+void Game::chaseStep(float dt) {
+    const size_t before = _chaseSeconds.size();
+    _chaseSeconds.clear();
+    const GameObject *p = player();
+    if (!p)
+        return;
+    // One frame a cycle, or the hosted run's between the last pass and this.
+    std::vector<float> seconds = {dt};
+    if (!_cameraFrames.empty()) {
+        const auto it = _cameraFrames.find(_cycles + 1);
+        seconds = it == _cameraFrames.end() ? std::vector<float>() : it->second;
+    }
+    // The open context menu looks at its object (ContextMode's
+    // SetupTargetCam, MODE_SET_LOOK_AT focus); an enemy made the ship's
+    // target, at it (NewEnemyTarget's CombatCamera, the look `target`);
+    // else the camera is free (NoTarget's FreeCamera).
+    ChaseCamera::Mode mode = ChaseCamera::Mode::kFree;
+    const GameObject *t = _targetKey.menu() ? _world.find(_menuTarget) : nullptr;
+    if (t) {
+        mode = ChaseCamera::Mode::kFocus;
+    } else if (const GameObject *e = _world.liveCraft(p->combat.target); e && e->team != 0 && e->team != p->team) {
+        t = e;
+        mode = ChaseCamera::Mode::kTarget;
+    }
+    // Free again, the camera is at its object for the frame that took
+    // the change and one more (FreeCamera's MODE_ACTIVATE_EX is
+    // `delayed`), the angles from the last: the program's frames after
+    // the menu's key is let go are at the object for two, on each
+    // release. Natively the last cycle's frames were the first of them.
+    const ChaseCamera::Mode was = _chase.mode();
+    if (mode != ChaseCamera::Mode::kFree) {
+        _chaseHold = 0;
+        _chaseHeld = false;
+    } else if (was != ChaseCamera::Mode::kFree && !_chaseHeld) {
+        _chaseHold = before < 2 ? 2 - int(before) : 0;
+        _chaseHeld = true;
+    }
+    if (t)
+        _chaseTarget = t->position();
+    const ChaseSettings &s = chaseSettings(mode);
+    const ChaseShip ship = chaseShip(*p);
+    // The program's frame takes the pointer's moves the passes after it
+    // are given (the hosted run's, taken after a pass, have turned the
+    // camera by the next pass's start): those not yet taken by the
+    // interface, in display pixels, as it would take them.
+    float dx = 0;
+    float dy = 0;
+    if (!_objectives && !_targetKey.menu()) {
+        float x = _pointerX;
+        float y = _pointerY;
+        bool known = _pointerKnown;
+        for (const Input &in : _inputs)
+            if (in.kind == Input::Kind::kMove) {
+                if (known) {
+                    dx += float(displayX(in.x) - displayX(x));
+                    dy += float(displayY(in.y) - displayY(y));
+                }
+                x = in.x;
+                y = in.y;
+                known = true;
+            }
+    }
+    for (float t : seconds) {
+        if (_chaseHold > 0) {
+            _chase.step(t, ship, _chaseTarget, chaseSettings(was));
+            --_chaseHold;
+            continue;
+        }
+        _chase.setMode(mode);
+        if (mode == ChaseCamera::Mode::kFree)
+            _chase.turn(dx, dy, kChasePerPixel, kChaseDeadZone, s);
+        _chase.step(t, ship, _chaseTarget, s);
+    }
+    if (_chaseHold == 0) {
+        _chase.setMode(mode);
+        _chaseHeld = false;
+    }
+    _chaseSeconds = std::move(seconds);
+}
+
+std::map<uint64_t, TracedCamera> Game::chaseOnHosted(const std::map<uint64_t, TracedCamera> &hosted) const {
+    std::map<uint64_t, TracedCamera> out;
+    const GameObject *p = player();
+    if (!p)
+        return out;
+    ChaseCamera chase;
+    ChaseShip ship = chaseShip(*p);
+    for (const auto &[pass, h] : hosted) {
+        TracedCamera c = h;
+        if (!h.director && h.chase >= 1 && h.chase <= 3) {
+            const auto mode = ChaseCamera::Mode(h.chase);
+            const ChaseSettings &s = chaseSettings(mode);
+            chase.setMode(mode);
+            chase.setAngles(h.pitch, h.yaw);
+            ship.transform = h.ship;
+            for (float t : h.seconds)
+                chase.step(t, ship, h.target, s);
+            if (chase.started()) {
+                c.at = chase.camera().at;
+                c.forward = chase.camera().forward;
+                c.up = chase.camera().up;
+            }
+        }
+        out[pass] = c;
+    }
+    return out;
 }
 
 int32_t Game::pickNow() const {

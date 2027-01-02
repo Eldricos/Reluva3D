@@ -177,7 +177,10 @@ What Reluva does that hasn't been checked against the running original.
   after moves of 35 to 339 of the 1024×768 display's pixels, the same
   across and up, starting level along +z; the program's own scale
   ([0x742850], [0x742854], set at run time, at 0x4de919) isn't read.
-  Settled by a probe of those two at 0x4de919.
+  The game camera's own turn is 0.008 times the options' sensitivity
+  (0.49) and 0.0005 radians a pixel (0x52ad10), the same 0.2532°, so
+  that is likely where it comes from. Settled by a probe of those two
+  at 0x4de919.
 - **A tutorial dialog's pause has no way out by Enter or a click**
   (December 2026): with the tutorial on, STL12's first dialog
   (`+0x600` then `+0x674`) pauses the game (`MODE_PAUSE`, 0x5490b0,
@@ -187,14 +190,29 @@ What Reluva does that hasn't been checked against the running original.
   Settled by the dialog's buttons found in the program's draws, or the
   pause's own release traced.
 
-- **The chase camera** (January 2027): between the cinematics the
-  render camera is the game camera's mode's (0x52b9a0), set each frame:
-  on 1.0 after STL12's opening the eye is its pivot less the forward
-  times 106.9, the pivot some 25 above the player's ship, its smoothed
-  points the same as the others at each pass probed. How the pivot is
-  placed and the smoothing goes isn't worked out, and the native chase
-  camera is a stand-in. Settled by tracing 0x52b9a0 with 0x52a670 and
-  0x52a4c0 ([systems/camera.md](systems/camera.md#the-chase-camera)).
+- **The game camera's shaking** (January 2027): between the
+  cinematics the game camera's eye and aim are the program's rule, run
+  on the hosted program's own inputs (its mode, frames, angles, object
+  and the ship's matrix), but in bursts of a few passes through the
+  ambush, some after hits on the player's ship and some not, where the
+  program's eye is up to 6.5 from the rule's and its aim 0.06
+  (STL12_MISSES). The shaking (0x52a4c0, the HUD's MODE_CAMERA_SHAKE,
+  0x52a7f0, its amplitudes drawn by 0x529fc0 from the generator at
+  0x7d270c, not the AI's) is read, not followed: which events start it,
+  their settings, and the generator's state aren't traced. Settled by
+  tracing 0x52a7f0's calls and that generator.
+- **The game camera's other figures** (January 2027): the options'
+  mouse sensitivity is 0.49 in the hosted runs ([0x7a3c00]+0x48), where
+  it is set isn't traced; the context menu's camera turns to its object
+  two passes after the native menu opens (3,369 against 3,367 on 1.0),
+  why isn't traced; a frame the program runs twice in one (0x52cf50 and
+  0x52cfa0) takes the pointer's move once or twice, unseen; the
+  pivot's own smoothing is taken to be out of reach in the free mode
+  and at an object (**inferred**, from the setter and the frame's
+  flags); `rotationSmoothing` is read and unused by these modes
+  (**inferred**). Settled by probing the options' reader and
+  ContextMode's activation
+  ([systems/camera.md](systems/camera.md#the-chase-camera)).
 - **No letterbox** (January 2027): the draws of two frames of STL12's
   opening on 1.0 have no bars across the screen's top or bottom; other
   missions' cinematics aren't looked at
@@ -274,11 +292,11 @@ What Reluva does that hasn't been checked against the running original.
   it, and when 0x444290 runs, isn't followed.
 
 - **The commands' details Reluva fills in** (December 2026): the
-  crosshair's eye 1.3 of the ship's sphere behind it (the game camera's
-  `pivotRadius`), the background's objects left out of the pick, the
-  context menu's rules each `Include` matched and no `Exclude`, a
-  `Range` middle to middle. Settled by tracing the camera's mode
-  (0x52cc70), the filter (0x546240) and the rules' reader.
+  crosshair's eye 1.3 of the ship's sphere behind it before the game
+  camera has one (after, the game camera's), the background's objects
+  left out of the pick, the context menu's rules each `Include` matched
+  and no `Exclude`, a `Range` middle to middle. Settled by tracing the
+  filter (0x546240) and the rules' reader.
 - **What gives the player the flight interface back** (December 2026):
   the flight interface first runs, and chooses the player's ship, in
   the pass of the opening's last calls (2,465 on 1.0), and the native

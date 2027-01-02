@@ -17,6 +17,7 @@
 
 #include "common/events.h"
 #include "common/maths.h"
+#include "common/xml.h"
 #include "emulation/x86/cpu.h"
 
 #include "tests/engines/stlegacy/fixtures.h"
@@ -30,6 +31,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -1716,6 +1718,82 @@ void testCamera(const std::filesystem::path &) {
     CHECK(m.chase == 2 && m.chaseNear == 2 && m.chaseFurthest == 0 && m.sameFov == 5);
 }
 
+void testChase(const std::filesystem::path &) {
+    // The mode's Properties, then a Setup event's over them; the angles' bounds in degrees.
+    xml::Document doc;
+    CHECK(!xml::read(R"(<Controls><CameraMode name="GameCamera"><Properties pivotRadius="2" positionSmoothing="4">)"
+                     R"(<Position x="0" y="0.5" z="0"/></Properties><Events><SetupX><MODE_SET_PROPERTIES )"
+                     R"(pivotRadius="3"><MinRotation p="-45" y="-90"/><MaxRotation p="30" y="90"/>)"
+                     R"(</MODE_SET_PROPERTIES></SetupX></Events></CameraMode></Controls>)",
+                     doc));
+    ChaseSettings s = readChaseSettings(doc.root, "SetupX");
+    CHECK(near(s.pivotRadius, 3) && near(s.positionSmoothing, 4) && near3(s.position, 0, 0.5f, 0));
+    CHECK(near(s.minPitch, -0.785398f) && near(s.maxPitch, 0.523599f) && near(s.minYaw, -1.570796f));
+    s = readChaseSettings(doc.root, "SetupY");
+    CHECK(near(s.pivotRadius, 2) && near(s.minPitch, -1.22173f) && near(s.maxYaw, 3.14159f));
+
+    // A yaw of a right angle looks along +x; a pitch of 30 degrees down.
+    CameraFrame f = frameOfAngles(0, 1.5707963f, 0);
+    CHECK(near3(f.forward, 1, 0, 0) && near3(f.right, 0, 0, -1) && near3(f.up, 0, 1, 0));
+    f = frameOfAngles(0.5235988f, 0, 0);
+    CHECK(near3(f.forward, 0, -0.5f, 0.866025f) && near3(f.up, 0, 0.866025f, 0.5f));
+
+    // A ship at (10, 0, 0) facing +x, of sphere 4 and scales 1.5 and 0.5:
+    // the eye 2 * 1.5 * 4 = 12 from the pivot, 4 * 0.5 * 0.5 = 1 above it.
+    ChaseShip ship;
+    ship.transform = {0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 0, 0};
+    ship.radius = 4;
+    ship.cameraRadiusScale = 1.5f;
+    ship.pivotRadiusScale = 0.5f;
+    ChaseCamera c;
+    CHECK(!c.started() && c.mode() == ChaseCamera::Mode::kFree);
+    // Free, at no angles it looks along +z, whichever way the ship faces.
+    c.step(0.1f, ship, {0, 0, 0}, s);
+    CHECK(c.started() && near3(c.pivot(), 10, 1, 0) && near3(c.look(), 10, 1, 500));
+    CHECK(near3(c.camera().at, 10, 1, -12) && near3(c.camera().forward, 0, 0, 1));
+    // A move inside the dead zone doesn't turn it; the pitch is held at 70 degrees.
+    c.turn(10, 0, 0.01f, 2, s);
+    c.turn(1, 1, 0.01f, 2, s);
+    CHECK(near(c.yaw(), 0.1f) && c.pitch() == 0);
+    c.turn(0, 200, 0.01f, 2, s);
+    CHECK(near(c.pitch(), 1.22173f));
+    c.setAngles(0, 0.1f);
+    c.step(0.1f, ship, {0, 0, 0}, s);
+    CHECK(near3(c.camera().at, 8.802f, 1, -11.94005f));
+    // At its target, 100 along +z, the offsets are nothing and the look
+    // goes 4 a second for 0.1 of the way from its last: 0.4 of it.
+    c.setMode(ChaseCamera::Mode::kTarget);
+    CHECK(c.pitch() == 0 && c.yaw() == 0);
+    c.step(0.1f, ship, {10, 1, 100}, s);
+    CHECK(near3(c.look(), 10, 1, 500) && near3(c.smoothLook(), 39.95002f, 1, 498.50125f));
+    CHECK(near3(c.camera().at, 9.28034f, 1, -11.97840f));
+    // Straight above, it is held at 70 degrees up; free again, those are its angles.
+    c.step(0.1f, ship, {10, 101, 0}, s);
+    c.setMode(ChaseCamera::Mode::kFree);
+    CHECK(near(c.pitch(), -1.22173f) && near(c.yaw(), 0));
+
+    // The game camera's part of the camera's line, read back.
+    TracedCamera k;
+    k.chase = 3;
+    k.seconds = {0.05f, 0.25f};
+    k.pitch = 0.25f;
+    k.yaw = -0.5f;
+    k.target = {1, 2, 3};
+    k.ship = {1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6};
+    const std::string line = traceCameraLine(k);
+    CHECK(line == "camera director 0 progress 0 done 0 at 0 0 0 forward 0 0 1 up 0 1 0 fov 0 chase 3 frames 2 "
+                  "seconds 0.0500000007 0.25 angles 0.25 -0.5 target 1 2 3 ship 1 0 0 0 1 0 0 0 1 4 5 6");
+    const InterfaceTrace t = readTrace(line + "\npass 1 0.1\n" + line + "\npass 2 0.1\n");
+    const TracedCamera &back = t.cameras.at(1);
+    CHECK(back.chase == 3 && back.seconds == k.seconds && back.pitch == 0.25f && back.yaw == -0.5f);
+    CHECK(back.target == k.target && back.ship == k.ship);
+    // The first pass of the chase camera's apart.
+    std::map<uint64_t, TracedCamera> native = t.cameras;
+    native[2].at = {0, 0.6f, 0};
+    const TraceComparison::Camera m = compareCameraTraces(t.cameras, native, 2);
+    CHECK(m.chase == 2 && m.chaseNear == 1 && m.chaseApart == 2);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stlegacy.unit.game", {
@@ -1728,6 +1806,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"what isn't answered", testUnanswered},
                                                                   {"the map's paths", testPaths},
                                                                   {"the cinematics' camera", testCamera},
+                                                                  {"the game camera", testChase},
                                                                   {"a craft's motion", testMotion},
                                                                   {"the engines and the approach", testApproach},
                                                                   {"flight", testFlight},

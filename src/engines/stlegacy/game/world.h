@@ -251,6 +251,14 @@ struct GameObject {
      */
     float warpSuppression = 0;
     /**
+     * The game camera's distance from its pivot and the pivot's from it,
+     * in its spheres, scaled by its definition's `cameraRadiusScale` and
+     * `pivotRadiusScale` (+0x17c, +0x180 of the definition; 0x4c8f3a), 1
+     * unless given (0x4c9448).
+     */
+    float cameraRadiusScale = 1;
+    float pivotRadiusScale = 1;
+    /**
      * A planet's turning (+0xf8): its definition's `rotationSpeed` times
      * 0.7 to 1.3, and backwards one time in ten, as the program draws
      * them at its making (0x4b8c90). The program's numbers aren't

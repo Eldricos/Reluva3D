@@ -8,9 +8,12 @@
 // curve and pace, the camera they make, and the screen's fade the missions
 // start with them. See docs/engines/stlegacy/systems/camera.md.
 
+#include "common/xml.h"
+
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <string_view>
 #include <vector>
 
 namespace reluva::stlegacy {
@@ -152,6 +155,113 @@ private:
     void evaluate(Track &t, const CameraObject &objects) const;
     void reset(const CameraObject &objects);
     void apply();
+};
+
+/**
+ * The game camera's settings in one of its modes (CameraMode GameCamera in
+ * ui/controls.xml, read by 0x529b40): its Properties, and over them a
+ * Setup event's MODE_SET_PROPERTIES. Without the file, the ones its
+ * GameCamera and SetupFreeCam give.
+ */
+struct ChaseSettings {
+    /** The eye's distance from the pivot, in the ship's spheres times its cameraRadiusScale (+0x340). */
+    float pivotRadius = 1.5f;
+    /** The pivot from the ship, in its spheres times its pivotRadiusScale (+0x334). */
+    Vec3 position = {0, 0.4f, 0};
+    /** The share a second the look at an object and the eye's distance go to theirs by (+0x350). */
+    float positionSmoothing = 3;
+    /** The pitch's and yaw's bounds, radians (MinRotation's and MaxRotation's `p` and `y`, +0x288 to +0x298). */
+    float minPitch = -1.2217305f;
+    float minYaw = -3.14159274f;
+    float maxPitch = 1.2217305f;
+    float maxYaw = 3.14159274f;
+};
+
+/**
+ * The settings of the GameCamera in `controls` (ui/controls.xml's root),
+ * with those the event `setup` (SetupFreeCam, SetupCombatCam and the
+ * like) sets; the defaults where it has none.
+ */
+ChaseSettings readChaseSettings(const xml::Element &controls, std::string_view setup);
+
+/** The ship the game camera follows, as it reads it. */
+struct ChaseShip {
+    /** Its node's matrix (0x485cf0): right, up, forward, then its place. */
+    std::array<float, 12> transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    /** Its node's sphere (0x485d00's +0xc). */
+    float radius = 0;
+    /** Its definition's `cameraRadiusScale` and `pivotRadiusScale` (+0x17c, +0x180; 0x4c8f3a). */
+    float cameraRadiusScale = 1;
+    float pivotRadiusScale = 1;
+};
+
+/**
+ * The frame (0x59e130) of a pitch (down from level), a yaw (from +z
+ * towards +x) and a roll, radians, at the world's origin.
+ */
+CameraFrame frameOfAngles(float pitch, float yaw, float roll);
+
+/**
+ * The game camera's mode between the cinematics (CameraMode, 0x52c8d0 each
+ * frame): its pivot and the point it looks at placed from the player's
+ * ship (0x52b070, 0x52b1b0), then the look smoothed and the eye put
+ * behind the pivot (0x52b9a0). It keeps its points where the program
+ * does, in statics (0x79b56c to 0x79b5d4 in 1.0).
+ *
+ * The frame's smoothing of the pivot itself (0x52bc7b) is the pause's and
+ * the strategic map's, or the free mode's with a flag (0x79b57c) that
+ * only the modes at an object set and their own frames clear (0x52bde7):
+ * in these three the pivot is where it's placed.
+ */
+class ChaseCamera {
+public:
+    /** How it looks (+0x268): as the pointer turns it, at an object of the interface's, at the ship's target. */
+    enum class Mode { kFree = 1, kFocus = 2, kTarget = 3 };
+
+    /**
+     * The free mode turned by a frame's move of the pointer, in display
+     * pixels, by `perPixel` radians a pixel (0x52ad10, 0x52c5a0): nothing
+     * for one shorter than `deadZone`; the pitch kept within `s`'s bounds.
+     */
+    void turn(float dx, float dy, float perPixel, float deadZone, const ChaseSettings &s);
+    /**
+     * A mode set (0x52c130): back to free, the angles are the look's
+     * (MODE_SET_LOOK_AT force, 0x52a890); at the ship's target, the
+     * offsets nothing (0x52c204).
+     */
+    void setMode(Mode mode);
+    /** The free mode's angles, radians: pitch down from level, yaw (0x79b5cc, 0x79b5d0). */
+    void setAngles(float pitch, float yaw);
+    /**
+     * A frame of `dt` seconds: its pivot and look placed from `ship` and,
+     * looking at an object, that object's place, then the camera made.
+     */
+    void step(float dt, const ChaseShip &ship, const Vec3 &target, const ChaseSettings &s);
+
+    Mode mode() const { return _mode; }
+    /** Whether it has made a camera. */
+    bool started() const { return _started; }
+    const CameraFrame &camera() const { return _camera; }
+    float pitch() const { return _pitch; }
+    float yaw() const { return _yaw; }
+    const Vec3 &pivot() const { return _pivot; }
+    const Vec3 &look() const { return _look; }
+    /** The point looked at as smoothed (0x79b5c0). */
+    const Vec3 &smoothLook() const { return _smoothLook; }
+
+private:
+    Mode _mode = Mode::kFree;
+    float _pitch = 0;             // 0x79b5cc
+    float _yaw = 0;               // 0x79b5d0
+    Vec3 _pivot = {0, 0, 0};      // 0x79b59c, and as smoothed (0x79b5b4)
+    Vec3 _look = {0, 0, 0};       // 0x79b5a8
+    Vec3 _smoothLook = {0, 0, 0}; // 0x79b5c0
+    float _distance = 0;          // 0x79b56c: as placed
+    float _eyeDistance = 0;       // 0x79b570: as smoothed
+    bool _started = false;        // 0x79b574
+    CameraFrame _camera;
+
+    void place(const ChaseShip &ship, const Vec3 &target, const ChaseSettings &s);
 };
 
 /**

@@ -339,6 +339,10 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
             g.radius = odfReal(*r) * 1.5f;
     if (const std::string *m = def.table.find("warpSuppressionRadiusMultiplier"))
         g.warpSuppression = odfReal(*m);
+    if (const std::string *c = def.table.find("cameraRadiusScale"))
+        g.cameraRadiusScale = odfReal(*c);
+    if (const std::string *c = def.table.find("pivotRadiusScale"))
+        g.pivotRadiusScale = odfReal(*c);
     // The program reads it of any definition (0x4c462b); a planet's
     // making draws its turning from it (World::drawSpin).
     if (const std::string *r = def.table.find("rotationSpeed"))

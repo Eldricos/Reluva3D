@@ -255,7 +255,18 @@ std::string traceCameraLine(const TracedCamera &c) {
     add("at", c.at);
     add("forward", c.forward);
     add("up", c.up);
-    return s + " fov " + number(double(c.fov));
+    s += " fov " + number(double(c.fov));
+    if (!c.chase)
+        return s;
+    s += " chase " + std::to_string(c.chase) + " frames " + std::to_string(c.seconds.size()) + " seconds";
+    for (float x : c.seconds)
+        s += " " + number(double(x));
+    s += " angles " + number(double(c.pitch)) + " " + number(double(c.yaw));
+    add("target", c.target);
+    s += " ship";
+    for (float x : c.ship)
+        s += " " + number(double(x));
+    return s;
 }
 
 namespace {
@@ -405,6 +416,32 @@ InterfaceTrace readTrace(std::string_view text) {
             read(" forward ", c.forward);
             read(" up ", c.up);
             c.fov = fov ? std::strtof(fov, nullptr) : 0;
+            if (const char *chase = field(" chase ")) {
+                c.chase = int(std::strtol(chase, nullptr, 10));
+                const char *frames = field(" frames ");
+                const char *p = field(" seconds");
+                for (long n = frames ? std::strtol(frames, nullptr, 10) : 0; n > 0 && p; --n) {
+                    char *end = nullptr;
+                    c.seconds.push_back(std::strtof(p, &end));
+                    p = end;
+                }
+                std::array<float, 3> angles = {0, 0, 0};
+                p = field(" angles ");
+                for (size_t i = 0; i < 2 && p; ++i) {
+                    char *end = nullptr;
+                    angles[i] = std::strtof(p, &end);
+                    p = end;
+                }
+                c.pitch = angles[0];
+                c.yaw = angles[1];
+                read(" target ", c.target);
+                p = field(" ship ");
+                for (float &x : c.ship) {
+                    char *end = nullptr;
+                    x = p ? std::strtof(p, &end) : 0;
+                    p = end;
+                }
+            }
             trace.cameras[trace.passes.size() + 1] = c;
         } else if (line.rfind("died ", 0) == 0) {
             const auto id = int32_t(std::strtoul(std::string(line.substr(5)).c_str(), nullptr, 16));
@@ -568,6 +605,8 @@ void compareCameras(const std::map<uint64_t, TracedCamera> &hosted, const std::m
         } else {
             ++out.chase;
             out.chaseNear += near ? 1 : 0;
+            if (!near && !out.chaseApart)
+                out.chaseApart = pass;
             out.chaseFurthest = std::max(out.chaseFurthest, d);
             out.chaseAim = std::max(out.chaseAim, aim);
         }
@@ -575,6 +614,13 @@ void compareCameras(const std::map<uint64_t, TracedCamera> &hosted, const std::m
 }
 
 } // namespace
+
+TraceComparison::Camera compareCameraTraces(const std::map<uint64_t, TracedCamera> &hosted,
+                                            const std::map<uint64_t, TracedCamera> &native, uint64_t passes) {
+    TraceComparison::Camera out;
+    compareCameras(hosted, native, passes, out);
+    return out;
+}
 
 TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace &native) {
     TraceComparison out;
