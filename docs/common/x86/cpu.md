@@ -25,6 +25,12 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   does for it): add, subtract, multiply, divide and square root are
   rounded to 24 bits of mantissa, the transcendental instructions aren't,
   as on the processor (Intel SDM vol. 1, 8.1.5.2).
+  - A compare is unordered (C3, C2 and C0 set) where neither less nor
+    equal nor greater holds, not by `std::isnan`: Visual Studio's
+    headers before 2022's 17.12 give Clang as well as its own compiler
+    a call into the C runtime for that (its `_dtest`), where GCC's and
+    newer ones give the compare itself *(inferred)*.
+    `common.unit.windows` ("x87 invalid operations") checks FCOM's codes.
   - A 64-bit integer loaded with FILD is kept exactly beside its double,
     and FISTP stores it back unchanged. Programs of the time copy memory
     8 bytes at a time that way (Need for Speed III's `memcpy` does), and

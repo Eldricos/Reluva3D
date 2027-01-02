@@ -604,6 +604,22 @@ static void testX87NaN() {
     CHECK(std::isnan(given) && !std::signbit(given));
     // fscale by more than an int holds.
     CHECK(run({0xd9, 0xfd}, 1e30, 1) == inf && run({0xd9, 0xfd}, -1e30, 1) == 0);
+    // fcom st(1): C3, C2 and C0 all set by a NaN either side, as unordered.
+    const auto compared = [](double st1, double st0) {
+        x86::Cpu cpu(8u << 20);
+        x86::Win32Process process(cpu);
+        const uint32_t at = process.memory().alloc(32);
+        const uint8_t code[] = {0xd8, 0xd1, 0xc3};
+        for (uint32_t i = 0; i < sizeof code; ++i)
+            cpu.write8(at + i, code[i]);
+        cpu.fpuPush(st1);
+        cpu.fpuPush(st0);
+        uint32_t r = 0;
+        CHECK(!cpu.call(at, {}, r));
+        return cpu.fpu.status & 0x4500;
+    };
+    CHECK(compared(1, nan) == 0x4500 && compared(nan, 1) == 0x4500 && compared(nan, nan) == 0x4500);
+    CHECK(compared(2, 1) == 0x0100 && compared(1, 1) == 0x4000 && compared(1, 2) == 0);
 }
 
 // Reluva's MSVCP60.dll, called as the games call it: strings in Visual C++

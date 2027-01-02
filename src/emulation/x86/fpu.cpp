@@ -123,13 +123,16 @@ void Cpu::copyExact(int to, int from) {
 }
 
 void Cpu::fpuCompare(double a, double b, bool setEflags, bool) {
+    // Unordered (a NaN) when neither compare holds, not by std::isnan,
+    // which with some C libraries is a call (Visual Studio's before 2022's
+    // 17.12, for Clang too).
     uint16_t c = 0;
-    if (std::isnan(a) || std::isnan(b))
-        c = kC3 | kC2 | kC0;
-    else if (a < b)
+    if (a < b)
         c = kC0;
     else if (a == b)
         c = kC3;
+    else if (!(a > b))
+        c = kC3 | kC2 | kC0;
     if (setEflags) {
         eflags &= ~(ZF | PF | CF | OF | SF | AF);
         if (c & kC3)
