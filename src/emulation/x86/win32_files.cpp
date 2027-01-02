@@ -18,13 +18,16 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 
 namespace reluva::x86 {
@@ -112,7 +115,8 @@ std::string lower(std::string s) {
 
 struct FileObject : KernelObject {
     std::FILE *file = nullptr;
-    std::string path; // the Windows path
+    std::string path;        // the Windows path
+    bool forWriting = false; // a writable copy, or the drive's own file where it has none
     // Opened for writing but not written yet: `file` is the drive's own,
     // read only, and this makes the writable copy and opens it.
     std::function<std::FILE *()> makeWritable;
@@ -203,6 +207,9 @@ struct FileCounts {
     std::atomic<uint64_t> foldersSearched{0};
     std::atomic<uint64_t> foldersMade{0};
     std::atomic<uint64_t> opened{0};
+    std::atomic<uint64_t> closedBehind{0};
+    std::atomic<uint64_t> waits{0};
+    std::atomic<uint64_t> waitedNs{0};
 };
 
 FileCounts &fileCounts() {
@@ -373,7 +380,93 @@ uint64_t Win32Process::foldersRead() {
 
 Win32Process::FileWork Win32Process::fileWork() {
     const FileCounts &c = fileCounts();
-    return {c.queries, c.foldersRead, c.foldersSearched, c.foldersMade, c.opened};
+    return {c.queries, c.foldersRead, c.foldersSearched, c.foldersMade, c.opened, c.closedBehind, c.waits, c.waitedNs};
+}
+
+// Files closed on a thread of its own, in turn (Win32Process::closeFilesBehind).
+class FileCloser {
+public:
+    explicit FileCloser(std::function<void(std::FILE *)> close)
+        : _close(close ? std::move(close) : [](std::FILE *f) { std::fclose(f); }), _thread([this] { run(); }) {}
+    ~FileCloser() {
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            _stop = true;
+        }
+        _more.notify_all();
+        _thread.join(); // once all are closed
+    }
+    FileCloser(const FileCloser &) = delete;
+    FileCloser &operator=(const FileCloser &) = delete;
+
+    // `key`: the file's full Windows path, in lower case.
+    void close(std::string key, std::FILE *file) {
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            ++_pending[key];
+            _queue.emplace_back(std::move(key), file);
+        }
+        ++fileCounts().closedBehind;
+        _more.notify_one();
+    }
+    void waitFor(const std::string &key) {
+        std::unique_lock<std::mutex> lock(_mutex);
+        if (!busy(key))
+            return;
+        const auto start = std::chrono::steady_clock::now();
+        _done.wait(lock, [&] { return !busy(key); });
+        ++fileCounts().waits;
+        fileCounts().waitedNs += uint64_t(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+    }
+
+private:
+    // The file at `key` being closed, or one in the folder it names.
+    bool busy(const std::string &key) const {
+        for (auto it = _pending.lower_bound(key); it != _pending.end(); ++it) {
+            const std::string &k = it->first;
+            if (k.compare(0, key.size(), key) != 0)
+                break;
+            if (k.size() == key.size() || k[key.size()] == '\\')
+                return true;
+        }
+        return false;
+    }
+    void run() {
+        std::unique_lock<std::mutex> lock(_mutex);
+        while (true) {
+            _more.wait(lock, [this] { return _stop || !_queue.empty(); });
+            if (_queue.empty())
+                return;
+            auto [key, file] = std::move(_queue.front());
+            _queue.pop_front();
+            lock.unlock();
+            _close(file);
+            lock.lock();
+            if (--_pending[key] == 0)
+                _pending.erase(key);
+            _done.notify_all();
+        }
+    }
+
+    std::function<void(std::FILE *)> _close;
+    std::mutex _mutex;
+    std::condition_variable _more;
+    std::condition_variable _done;
+    std::deque<std::pair<std::string, std::FILE *>> _queue;
+    std::map<std::string, int> _pending; // files in the queue or being closed, by key
+    bool _stop = false;
+    std::thread _thread; // last, so that it starts with the rest made
+};
+
+void Win32Process::closeFilesBehind(std::function<void(std::FILE *)> close) {
+    if (!_closer)
+        _closer = std::make_shared<FileCloser>(std::move(close));
+}
+
+void Win32Process::waitForCloses(const std::string &full) {
+    if (_closer)
+        _closer->waitFor(lower(full));
 }
 
 namespace {
@@ -629,6 +722,8 @@ void Win32Process::addDriveStandIns() {
                 _lastError = kAccessDenied;
                 return kInvalidHandle;
             }
+            waitForCloses(full);
+            f->forWriting = true;
             const stdfs::path copy = hostPath(name, true);
             if (exists && !truncate && copy != existing) {
                 // Programs open files for writing that they only read (Jedi
@@ -889,6 +984,15 @@ void Win32Process::addDriveStandIns() {
         const uint32_t h = c.arg(0);
         if (h >= kStdHandles && h <= kStdHandles + 2)
             return 1u;
+        // What's written flushed now, so that it's there to read, and the
+        // close left to the closing thread; not where a mapping holds the
+        // file too.
+        if (auto f = _closer ? object<FileObject>(h) : nullptr;
+            f && f->forWriting && !f->makeWritable && f->file && f.use_count() == 2) {
+            std::fflush(f->file);
+            _closer->close(lower(f->path), f->file);
+            f->file = nullptr;
+        }
         // Handles of the stand-ins for mapPath (the C runtime's files) too.
         if (!closeHandle(h) && !closeFile(h) && !_mappings.erase(h)) {
             _lastError = kInvalidHandleError;
@@ -1004,6 +1108,7 @@ void Win32Process::addDriveStandIns() {
         std::error_code ec;
         if (!writable(full))
             return false;
+        waitForCloses(full);
         const stdfs::path p = hostPath(full, true);
         if (!there(p)) {
             _lastError = kFileNotFound;
@@ -1022,6 +1127,8 @@ void Win32Process::addDriveStandIns() {
             _lastError = kAccessDenied;
             return 0u;
         }
+        waitForCloses(drivePath(from));
+        waitForCloses(drivePath(to));
         const stdfs::path source = writableCopy(from, true);
         const stdfs::path target = hostPath(to, true);
         makeFolders(target.parent_path());

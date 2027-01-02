@@ -14,10 +14,15 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -190,6 +195,104 @@ void testFolderNames() {
 
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
+// Files written closed on a thread of their own (closeFilesBehind): the
+// program told at once, what it wrote there to read meanwhile; moving,
+// removing or writing one waits for its close, and so does a folder's
+// removal; another file doesn't.
+void testClosesBehind() {
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_closes_behind";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "game" / "Save");
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    c.writable = root / "save";
+    process.addDrive(c);
+    // Each close held back until let go.
+    std::mutex mutex;
+    std::condition_variable changed;
+    int letGo = 0;
+    int closed = 0;
+    process.closeFilesBehind([&](std::FILE *f) {
+        std::unique_lock<std::mutex> lock(mutex);
+        changed.wait(lock, [&] { return letGo > closed; });
+        std::fclose(f);
+        ++closed;
+        changed.notify_all();
+    });
+    const auto release = [&] {
+        const std::lock_guard<std::mutex> lock(mutex);
+        ++letGo;
+        changed.notify_all();
+    };
+    auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
+        return r;
+    };
+    const uint32_t mem = process.memory().alloc(256);
+    const uint32_t other = process.memory().alloc(256);
+    const uint32_t buf = process.memory().alloc(16);
+    const x86::Win32Process::FileWork before = x86::Win32Process::fileWork();
+    const auto write = [&](const char *name, const char *text) {
+        cpu.writeString(mem, name, 64);
+        const uint32_t h = call("CreateFileA", {mem, 0x40000000u, 0, 0, 2, 0x80, 0}); // CREATE_ALWAYS
+        CHECK(h != 0xffffffffu);
+        cpu.writeString(buf, text, 16);
+        CHECK(call("WriteFile", {h, buf, uint32_t(std::strlen(text)), 0, 0}) == 1);
+        CHECK(call("CloseHandle", {h}) == 1); // at once
+    };
+    write("C:\\Save\\a.sav", "saved");
+    write("C:\\Save\\b.sav", "other");
+    CHECK(x86::Win32Process::fileWork().closedBehind == before.closedBehind + 2);
+    // Read back, not waiting.
+    cpu.writeString(mem, "C:\\Save\\a.sav", 64);
+    const uint32_t h = call("CreateFileA", {mem, 0x80000000u, 0, 0, 3, 0x80, 0});
+    CHECK(h != 0xffffffffu && call("ReadFile", {h, buf, 16, 0, 0}) == 1 && cpu.string(buf) == "saved");
+    CHECK(call("CloseHandle", {h}) == 1);
+    CHECK(x86::Win32Process::fileWork().closedBehind == before.closedBehind + 2); // not written: closed here
+    CHECK(x86::Win32Process::fileWork().waits == before.waits);
+    // a.sav moved, once its close (the first) is let go; b.sav still held.
+    std::thread letting([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        release();
+    });
+    cpu.writeString(other, "C:\\Save\\c.sav", 64);
+    CHECK(call("MoveFileA", {mem, other}) == 1);
+    letting.join();
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        CHECK(closed == 1);
+    }
+    const x86::Win32Process::FileWork moved = x86::Win32Process::fileWork();
+    CHECK(moved.waits == before.waits + 1 && moved.waitedNs - before.waitedNs >= 40'000'000);
+    CHECK(stdfs::exists(root / "save" / "Save" / "c.sav") && !stdfs::exists(root / "save" / "Save" / "a.sav"));
+    // Writing a new file doesn't wait for b.sav; removing its folder does.
+    write("C:\\Save\\d.sav", "new");
+    CHECK(x86::Win32Process::fileWork().waits == moved.waits);
+    letting = std::thread([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        release(); // b.sav
+        release(); // d.sav
+    });
+    cpu.writeString(mem, "C:\\Save", 64);
+    call("RemoveDirectoryA", {mem});
+    letting.join();
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        CHECK(closed == 3);
+    }
+    CHECK(x86::Win32Process::fileWork().waits == moved.waits + 1);
+    std::ifstream in(root / "save" / "Save" / "b.sav");
+    std::string text;
+    in >> text;
+    CHECK(text == "other");
+    in.close();
+    stdfs::remove_all(root);
+}
+
 void testWin32SerialPort() {
     struct Port : x86::DeviceObject {
         std::string incoming;
@@ -263,5 +366,6 @@ static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
                                      {"folder names", [](const std::filesystem::path &) { testFolderNames(); }},
+                                     {"closes behind", [](const std::filesystem::path &) { testClosesBehind(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

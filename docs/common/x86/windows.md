@@ -414,8 +414,18 @@ a host folder:
   tried in a Linux container, asked 70 questions and read 3 folders,
   where that way had asked 257 and read 20 before. A file closed after
   it's written (`CloseHandle` is `fclose`, with no flush to the disk)
-  can still take milliseconds on Windows, as Windows Defender may scan it
-  then; that's the system's, and isn't worked around;
+  can still take milliseconds on Windows, up to 53 in Nightfire's
+  autosave on the reference machine, perhaps as a scanner such as
+  Windows Defender looks at it then, unconfirmed *(inferred)*. Where
+  asked (`Win32Process::closeFilesBehind`), such a file is flushed and
+  its `CloseHandle` succeeds at once, as it would have, and the close is
+  left to a thread of its own, one file after another. A stand-in that
+  would remove, move, empty or write a file still being closed, or
+  remove or move a folder holding one, waits for it first, so what the
+  program sees is as before; one that reads it doesn't wait, as what was
+  written is there. The close's own failure, of which `CloseHandle`
+  didn't tell the program either, is lost. `fileWork` counts the files
+  closed so, the waits and their time;
 - a path stays on its drive: `..` at the top is the top, as on Windows,
   and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own

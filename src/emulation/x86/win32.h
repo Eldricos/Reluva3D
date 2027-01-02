@@ -105,6 +105,9 @@ struct DeviceObject : KernelObject {
     virtual bool write(Cpu &cpu, uint32_t buffer, uint32_t size, uint32_t &done, uint32_t &error) = 0;
 };
 
+// Win32Process::closeFilesBehind's thread (win32_files.cpp).
+class FileCloser;
+
 /**
  * A Windows process for 32-bit programs and DLLs built for Windows 95 to
  * XP (the C runtime of Visual C++ 6 and its kind) to run in: their images
@@ -473,9 +476,27 @@ public:
         uint64_t foldersSearched = 0; // read for FindFirstFileA
         uint64_t foldersMade = 0;     // folders made, with those above them
         uint64_t opened = 0;          // host files opened
+        uint64_t closedBehind = 0;    // files written closed on the closing thread (closeFilesBehind)
+        uint64_t waits = 0;           // stand-ins that waited for those closes
+        uint64_t waitedNs = 0;        // how long they waited, in all
     };
     /** The counts so far. */
     static FileWork fileWork();
+    /**
+     * From now on a file opened for writing is closed on a thread of its
+     * own, in the order they're closed, once what was written is flushed
+     * to the system, so that a slow close (on Windows, a scanner's look at
+     * what was written) doesn't hold up the program. Its CloseHandle
+     * succeeds at once, as it would have: the close's own failure, which
+     * a program isn't told of either way, is lost. A stand-in that
+     * removes, moves, empties or writes a file still being closed, or a
+     * folder holding one, waits for it first; one that reads it doesn't,
+     * as it's all there. Off unless asked: on the instruction clock a
+     * run's results are the same either way, but its time isn't.
+     * @param close How each is closed, on that thread: std::fclose if none
+     *     (a test's, to hold one back).
+     */
+    void closeFilesBehind(std::function<void(std::FILE *)> close = {});
     // Exceptions (win32_exceptions.cpp).
 
     /** An exception as Windows describes one (EXCEPTION_RECORD). */
@@ -1285,6 +1306,10 @@ private:
 
     // Drives (win32_files.cpp).
     std::vector<Drive> _drives;
+    // closeFilesBehind's thread; shared so that its type can stay in win32_files.cpp.
+    std::shared_ptr<FileCloser> _closer;
+    // Waits for what's being closed behind at `full` (a full Windows path) or under it.
+    void waitForCloses(const std::string &full);
     void addDriveStandIns();
     // A Windows path made full ("C:\\NFS3\\GameData"): "." and ".."
     // resolved, a drive's own current folder for "D:name".
