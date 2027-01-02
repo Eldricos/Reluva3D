@@ -193,7 +193,16 @@ Each phase ends with something that runs, is tested and is committed.
      no-go
      ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-3)).
      Next: the load's regression, the music decoded natively, and the
-     autosave's closes off the game's thread.
+     autosave's closes off the game's thread. **Round 4, in the
+     container:** the regression not found there, the native block fits
+     still winning; they now go untimed, and `-gate` loads each map with
+     the renderer's own fits too, saying where each load's time goes;
+     the music decoded by stb_vorbis on the wall clock, within 1 in
+     32768 of the game's, its start from 37 million instructions to 13;
+     the files the game writes closed off its thread on Windows,
+     untested there
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-4)).
+     Next: the gate again on the reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

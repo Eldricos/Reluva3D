@@ -239,6 +239,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-02 | English 1.0 | Linux | The gate's fourth round of remedies in a container ([round 4](#the-gates-measurements-in-a-container-round-4)): the loads' regression on the reference machine not found, the block fits untimed and `-gate` loading both ways; the music decoded natively, all 49 of a retail 1.0 install's music files the same in format and length and within 1 in 32768 of the game's decoding, the music's start from 37 million instructions to 13; the autosave's closes off the game's thread on Windows, untested there; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 16 runs to their end, on a slower day |
 | 2027-01-02 | English 1.0 | Windows 10 | The gate's set after round 3 ([round 3](#the-gate-on-the-reference-machine-round-3)): `m1_austria01` 28.0 frames a second, `m4_infiltrate05` 58.6, no underruns; the loads with native code for the blocks slower than round 2's, `m1_austria01` 27.35 seconds and `m7_island03` 42.17; the worst frames the music's start and the autosave's `CloseHandle` |
 | 2027-01-01 | English 1.0 | Linux | The gate's third round of remedies in a container ([round 3](#the-gates-measurements-in-a-container-round-3)): the drives' questions to the file system cut, untested on Windows; the music's start found to be the game's own thread's work; `RenderD3D.dll`'s block fits run natively, every call of `m1_austria01`'s and `m7_island03`'s loads checked against the routines with `-texture-blocks compare`, the loads from 25.4 seconds to 21.1 and from 39.7 to 32.0; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, on a slower day |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's set after round 2 ([round 2](#the-gate-on-the-reference-machine-round-2)): `m1_austria01` 27.9 frames a second, `m4_infiltrate05` 53.1, without pixel shaders 30.3 and 58.8; the worst frames the autosave's file calls and the music's start; `m7_island03`'s load 38.5 seconds |
@@ -948,3 +949,80 @@ and 146.10 (38.48 and 177.58).
 - **What this names next:** why the native block fits lose on this
   build, the music decoded natively, and the autosave's closes taken
   off the game's thread.
+
+#### The gate's measurements in a container, round 4
+
+2027-01-02, indicative only: the same kind of 4-thread Linux container
+and build as [round 3](#the-gates-measurements-in-a-container-round-3),
+the remedies the [reference machine's round 3](#the-gate-on-the-reference-machine-round-3)
+names. On the instruction clock, 200 frames of `m1_austria01` and 260
+of `m4_infiltrate05` gave the same checksums of their pixels before and
+after each, and the `level` step its record; `m4_infiltrate05`'s with
+its files closed behind too.
+
+- **The loads' regression:** not found, and so not fixed. In the
+  container the renderer's block fits still win run natively: three
+  loads of `m1_austria01` each way, alternated, 25.2 to 28.4 seconds
+  against 31.6 to 33.5 with its own routines run, and two each without
+  native code for the blocks, 76.1 and 79.6 against 100.2 and 105.1
+  ([research/texture-blocks.md](research/texture-blocks.md#how-fast)).
+  A fit costs about 2.5 µs natively, and the call round it 0.4; nothing
+  in that is Windows' alone, but each call read the clock twice, whose
+  cost there depends on the machine's timer. The fits now go untimed,
+  and the time of a thread given its turn back is charged to that
+  thread: before, a thread's 200 ms sleeps during a load took 3 to 9
+  seconds of the main thread's code as `Sleep`. The fits stay native by
+  default. `-gate` now loads each map three ways, the third with the
+  renderer's own block fits, and each load gives where its wall clock
+  went, the file work, the fits stood in for, the native calls and what
+  a read of the clock costs (23 to 31 ns here, once 70), so that the reference
+  machine's run says where its seconds go.
+- **The music decoded natively** (`-vorbis native`, the default on the
+  wall clock; [systems/hosting.md](systems/hosting.md#in-reluva)):
+  `vorbisfile.dll`'s three calls answered with stb_vorbis, and it,
+  `vorbis.dll` and `ogg.dll` not loaded. All 49 music files of a retail
+  1.0 install decoded both ways have the same channels, rate and length,
+  and 0.08% of their samples differ, by 1 in 32768
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)); decoding
+  them all took 110 seconds emulated and 5.7 natively. In
+  `m1_austria01`, two runs each way, alternated: the music's start, near
+  the 59th frame, from 37 million instructions to 13 and from 185 or
+  187 ms to 116 or 134, no longer the slowest frame; a frame from about
+  8.2 million instructions to 7.2. The frame rates didn't move beyond
+  the container's noise (16.1 and 14.8 frames a second emulated, 17.0
+  and 14.8 native).
+- **The autosave's closes** (`-closes behind`, the default on Windows on
+  the wall clock; [windows.md](../../common/x86/windows.md)): the files
+  written closed on a thread of their own, the game waiting only where
+  it moves, removes or writes one still being closed. In the container
+  `m4_infiltrate05`'s autosave closed 4 files so and waited for none,
+  reading back what it had just written without waiting; but there a
+  close takes under a millisecond anyway, so the effect is for the
+  reference machine to show. Its rename and removal stay on the game's
+  thread, as the file renamed is written anew straight after, which
+  would wait for them. **Untested on Windows.** Whether the closes are
+  Windows Defender's is still unconfirmed; the check is in
+  [How to run the gate](#how-to-run-the-gate).
+- **The pixel-shader draws on the processor:** not done in this round.
+- **The whole set again** (`-gate`, sound on, 16 runs, 16 minutes), on a
+  slower day than round 3's, not to be compared with it run by run:
+  `m1_austria01`'s first run went at 107 million instructions a second
+  and 14.5 frames a second, where the build with only the first of this
+  round's remedies gave 16.8 the same day:
+
+  | Run | Frames a second | Median, 99th, worst (ms) |
+  |---|---|---|
+  | `m1_austria01`, 640×480, all | 14.5 | 68.7, 136.8, 145.5 |
+  | `m4_infiltrate05`, 640×480, all | 25.7 | 41.8, 54.5, 56.9 |
+  | `m1_austria01`, no pixel shaders | 14.7 | 67.7, 131.2, 153.6 |
+  | `m4_infiltrate05`, no pixel shaders | 23.9 | 42.5, 57.3, 85.5 |
+  | `m1_austria01`, one texture | 13.3 | 75.1, 148.9, 168.2 |
+  | `m4_infiltrate05`, one texture | 11.6 | 84.2, 124.4, 188.3 |
+  | `m1_austria01`, 1024×768, all | 6.9 | 155.1, 289.3, 312.9 |
+  | `m4_infiltrate05`, 1024×768, all | 10.4 | 98.5, 128.7, 131.4 |
+  | `m1_austria01`, `-draw gpu` | 5.2 | 199.8, 231.2, 242.6 |
+  | `m4_infiltrate05`, `-draw gpu` | 11.2 | 91.5, 113.8, 125.6 |
+
+  Loads, in seconds, with the block fits native, with the renderer's
+  own, and without native code for the blocks: `m1_austria01` 25.6,
+  30.8 and 74.3; `m7_island03` 38.1, 47.0 and 115.2. No underruns.
