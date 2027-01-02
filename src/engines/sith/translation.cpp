@@ -190,6 +190,17 @@ std::string_view markOf(std::string_view data, const Entry &e) {
     return cog && textOf(data, e).starts_with('|') ? "|" : "";
 }
 
+// Mysteries of the Sith's cut scenes' lines, by the key their TRES number
+// names (0x4247fc): COG_7, COG_8 or COG_9 and four digits, and COG_50148
+// and COG_50166.
+bool isMotsCutSceneLine(std::string_view key) {
+    const std::string k = lower(key);
+    if (k == "cog_50148" || k == "cog_50166")
+        return true;
+    return k.size() == 9 && k.starts_with("cog_") && (k[4] == '7' || k[4] == '8' || k[4] == '9') &&
+           std::all_of(k.begin() + 5, k.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
 // A string's English as a pack has it: its text without its mark.
 std::string_view englishOf(std::string_view data, const Entry &e) {
     return textOf(data, e).substr(markOf(data, e).size());
@@ -505,6 +516,8 @@ public:
         std::vector<uint8_t> fontBytes;
         const bool haveSubtitles = !files.read("ui/sft/" + std::string(kSubtitleFont) + ".sft", fontBytes) &&
                                    !parseFont(fontBytes, subtitles) && !subtitles.strip.cels.empty();
+        // Mysteries of the Sith has no cutstrings.uni: its cut scenes' lines are COG_ strings.
+        const bool mots = !files.has("ui/cutstrings.uni");
         for (const std::string &name : files.list()) {
             if (!isTable(name))
                 continue;
@@ -532,24 +545,37 @@ public:
                     out.push_back({key, std::to_string(written.size() - room(entries[i])) + " bytes past the " +
                                             std::to_string(kStringLineBytes) +
                                             " of its line the game reads: cut short"});
-                else if (name == "ui/cutstrings.uni" && haveSubtitles)
-                    if (auto detail = pastSubtitleArea(subtitles, written))
-                        out.push_back({key, std::move(*detail)});
+                else if (haveSubtitles) {
+                    // Jedi Knight's area is 120 high; Mysteries of the Sith's
+                    // lines run from row 385 to the screen's foot, its mark
+                    // not drawn.
+                    int height = 0;
+                    std::string drawn = written;
+                    if (name == "ui/cutstrings.uni") {
+                        height = 120;
+                    } else if (mots && isMotsCutSceneLine(entries[i].key)) {
+                        height = 480 - 385;
+                        drawn.erase(0, markOf(data, entries[i]).size());
+                    }
+                    if (height > 0)
+                        if (auto detail = pastSubtitleArea(subtitles, drawn, height))
+                            out.push_back({key, std::move(*detail)});
+                }
             }
         }
         return out;
     }
 
 private:
-    // A cut scene's subtitle in Jedi Knight's area below the picture, (10,
-    // 360) 620 by 120, broken as the game breaks it (0x4352c0): a row past
-    // the area's foot is cut there (0x434cca), and a word wider than the
+    // A cut scene's subtitle in its area below the picture, 620 wide from x
+    // 10 and `height` high, broken as the game breaks it (0x4352c0): a row
+    // past the area's foot is cut there (Jedi Knight's 0x434cca; Mysteries
+    // of the Sith's by the screen's foot, seen), and a word wider than the
     // area, a row of its own, runs past its sides.
-    static std::optional<std::string> pastSubtitleArea(const Font &font, const std::string &written) {
+    static std::optional<std::string> pastSubtitleArea(const Font &font, const std::string &written, int height) {
         constexpr int kAreaWidth = 620;
-        constexpr int kAreaHeight = 120;
         const int pitch = font.strip.cels[0].h + font.gap;
-        const int rowsRoom = pitch > 0 ? kAreaHeight / pitch : 0;
+        const int rowsRoom = pitch > 0 ? height / pitch : 0;
         const std::vector<std::string> rows = subtitleLines(font, written, kAreaWidth);
         if (rowsRoom > 0 && int(rows.size()) > rowsRoom)
             return std::to_string(rows.size()) + " rows, the cut scene's area holds " + std::to_string(rowsRoom);

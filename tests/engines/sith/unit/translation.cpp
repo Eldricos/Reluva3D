@@ -238,6 +238,42 @@ void testOverlongSubtitles() {
               .empty());
 }
 
+// Mysteries of the Sith's cut scenes' lines, COG_ strings, from row 385 to
+// the screen's foot: in a font 17 high, as its subtitle font, five rows; an
+// H 7 pixels wide, 88 to a row, and a W 20 wide. Its levels' lines and Jedi
+// Knight's COG_ strings aren't held there.
+void testOverlongMotsSubtitles() {
+    Font font;
+    font.spaceWidth = 7;
+    font.fallback = 'H';
+    font.glyphs['H'] = {0, 7};
+    font.glyphs['W'] = {7, 20};
+    font.strip.bitsPerPixel = 8;
+    font.strip.cels.push_back({27, 17, std::vector<uint8_t>(27 * 17, 1)});
+    const std::string table = "MSGS 3\r\n\"COG_71101\" 0 \"Test\"\r\n\"COG_60001\" 0 \"Test\"\r\n"
+                              "\"COG_81234\" 0 \"|Test\"\r\nEND\r\n";
+    const Files files({{"ui/jkstrings.uni", bytesOf(table)}, {"ui/sft/subtitlefont.sft", writeFont(font)}});
+    const auto told = [&](const Files &in, const std::string &k, const std::string &written) {
+        const auto out = translationAdapter()->overlong(in, {}, {{key(k), written}});
+        CHECK(out.size() <= 1 && (out.empty() || out[0].key == key(k)));
+        return out.empty() ? std::string() : out[0].detail;
+    };
+    CHECK(told(files, "COG_71101", std::string(88, 'H')).empty());
+    CHECK(told(files, "COG_71101", std::string(89, 'H')) == "a row 623 pixels wide, past the cut scene's 620");
+    // Words of 320 pixels, one to a row: a sixth row is past the screen's foot.
+    const std::string word(16, 'W');
+    const std::string five = word + " " + word + " " + word + " " + word + " " + word;
+    CHECK(told(files, "COG_71101", five).empty());
+    CHECK(told(files, "COG_71101", five + " " + word) == "6 rows, the cut scene's area holds 5");
+    // The mark isn't drawn, so it takes no room.
+    CHECK(told(files, "COG_81234", std::string(88, 'H')).empty());
+    CHECK(told(files, "COG_60001", std::string(89, 'H')).empty());
+    const Files jediKnight({{"ui/jkstrings.uni", bytesOf(table)},
+                            {"ui/cutstrings.uni", bytesOf("MSGS 0\r\nEND\r\n")},
+                            {"ui/sft/subtitlefont.sft", writeFont(font)}});
+    CHECK(told(jediKnight, "COG_71101", std::string(89, 'H')).empty());
+}
+
 // A font of `ranges` of characters, each glyph 2 pixels wide.
 ByteList makeFont(const std::vector<std::pair<uint16_t, uint16_t>> &ranges) {
     ByteList out = makeHeader("SFNT", {10, 0, 4, 32, uint32_t(ranges.size())}, 40);
@@ -543,14 +579,16 @@ void testTranslateFiles(const stdfs::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("sith.unit.translation",
-                                        {
-                                            {"text", [](const stdfs::path &) { testText(); }},
-                                            {"fill", [](const stdfs::path &) { testFill(); }},
-                                            {"overlong", [](const stdfs::path &) { testOverlong(); }},
-                                            {"cut scenes", [](const stdfs::path &) { testOverlongSubtitles(); }},
-                                            {"letters", [](const stdfs::path &) { testLetters(); }},
-                                            {"fonts for text", [](const stdfs::path &) { testFontForText(); }},
-                                            {"text files", testTextFiles},
-                                            {"translate files", testTranslateFiles},
-                                        });
+static const reluva::test::Suite
+    kSuite("sith.unit.translation",
+           {
+               {"text", [](const stdfs::path &) { testText(); }},
+               {"fill", [](const stdfs::path &) { testFill(); }},
+               {"overlong", [](const stdfs::path &) { testOverlong(); }},
+               {"cut scenes", [](const stdfs::path &) { testOverlongSubtitles(); }},
+               {"cut scenes of Mysteries of the Sith", [](const stdfs::path &) { testOverlongMotsSubtitles(); }},
+               {"letters", [](const stdfs::path &) { testLetters(); }},
+               {"fonts for text", [](const stdfs::path &) { testFontForText(); }},
+               {"text files", testTextFiles},
+               {"translate files", testTranslateFiles},
+           });
