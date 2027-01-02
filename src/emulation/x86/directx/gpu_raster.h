@@ -11,10 +11,10 @@
 #include <atomic>
 #include <cstdint>
 #include <initializer_list>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace reluva::x86::dx {
@@ -59,9 +59,9 @@ public:
      * those drawn at the next flush. A draw into other surfaces than those
      * waiting flushes them first.
      */
-    void add(const Draw &d, std::vector<std::array<ClipVertex, 3>> triangles);
+    void add(Draw d, std::vector<std::array<ClipVertex, 3>> triangles);
     /** The same for a primitive's triangles, set up from its vertices on the threads here. */
-    void add(const Draw &d, std::shared_ptr<Primitives> primitives);
+    void add(Draw d, std::shared_ptr<Primitives> primitives);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
      * `color` (in its format) and of the depth buffer to `depthValue`, in
@@ -143,7 +143,7 @@ private:
     // Some of a draw's triangles, one after another, or a clear or a copy:
     // set up by one thread, into words of its own.
     struct Work {
-        std::shared_ptr<const Source> source; // none for a clear or a copy
+        const Source *source = nullptr; // (its batch's) none for a clear or a copy
         size_t first = 0;
         size_t last = 0;
         bool beyond7 = false;
@@ -164,6 +164,7 @@ private:
         std::vector<uint32_t> states; // the state records
         // Its triangles, clears and copies, in order.
         std::vector<std::unique_ptr<Work>> works;
+        std::vector<std::unique_ptr<Source>> sources;
         size_t unfinished = 0; // of the works given to the threads (theirs to count)
         Resident *target = nullptr;
         Resident *depth = nullptr;
@@ -210,8 +211,10 @@ private:
     };
     std::shared_ptr<const TextureSlot> textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Source &source);
-    void add(const Draw &d, Source source, size_t count);
+    // Adds `count` triangles of `source`, a new one with them and nothing else.
+    void add(Draw d, std::unique_ptr<Source> source, size_t count);
     Work &newWork();
+    std::unique_ptr<Source> newSource();
     // A clear, a fill or a copy of a rectangle's pixels, `words` (from kPKind on) saying what.
     Work &addRectangle(int x0, int y0, int x1, int y1, std::initializer_list<uint32_t> words);
     static void setUp(Work &work);
@@ -235,7 +238,7 @@ private:
 
     // The runner's alone once there's one, but for finishDownload.
     std::unique_ptr<gfx::Compute> _gpu;
-    std::mutex _mutex; // for _failure and _spare
+    std::mutex _mutex; // for _failure and _done
     Error _failure;
     std::atomic<bool> _failed{false};
     gfx::ComputeKernel _kernel = 0;
@@ -253,13 +256,22 @@ private:
     uint64_t _batches = 1;            // that one's number
     std::vector<uint32_t> _lastState; // its last state record's words, to reuse it
     uint32_t _lastStateAt = 0;
-    std::vector<std::unique_ptr<Work>> _spare; // done with, their memory kept
-    std::vector<uint32_t> _binned;             // the part of a batch that says what's in each tile
+    std::vector<uint32_t> _state; // the one being made
+    // Works and sources done with, their memory kept: the runner's leavings,
+    // and those of them the program's thread has taken to use again, all at
+    // once, so as not to wait for the other at each draw.
+    struct Spare {
+        std::vector<std::unique_ptr<Work>> works;
+        std::vector<std::unique_ptr<Source>> sources;
+    };
+    Spare _done;
+    Spare _spare;
+    std::vector<uint32_t> _binned; // the part of a batch that says what's in each tile
     // Texture memory: its words as uploaded, and where each texture is.
     std::vector<uint32_t> _texWords;
     uint32_t _texUploaded = 0; // words already given to the runner
     size_t _texRoom = 0;       // words the buffer has room for, as the runner will have made it
-    std::map<const DecodedTexture *, std::shared_ptr<const TextureSlot>> _textures;
+    std::unordered_map<const DecodedTexture *, std::shared_ptr<const TextureSlot>> _textures;
     // The last members: they stop before the rest goes, the runner first.
     std::unique_ptr<SetupThreads> _threads;
     std::unique_ptr<Runner> _runner;

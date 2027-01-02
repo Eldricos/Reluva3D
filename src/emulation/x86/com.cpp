@@ -61,6 +61,7 @@ void ComHost::release(ComObject *object) {
         gone.push_back(p);
     _byObject.erase(found);
     std::sort(gone.begin(), gone.end());
+    _last = nullptr;
     for (uint32_t p : gone) {
         _process.memory().free(p);
         // Last, and out of the map first: it may drop the object's last
@@ -74,13 +75,26 @@ void ComHost::unreference(ComObject &object) {
         release(&object);
 }
 
+const ComHost::Entry *ComHost::entry(uint32_t pointer) {
+    if (!_last || _lastPointer != pointer) {
+        const auto it = _pointers.find(pointer);
+        if (it == _pointers.end())
+            return nullptr;
+        _lastPointer = pointer;
+        _last = &it->second;
+    }
+    return _last;
+}
+
 uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {
-    auto it = _pointers.find(c.arg(0));
-    if (it == _pointers.end()) {
+    const Entry *const called = entry(c.arg(0));
+    if (!called) {
         c.abort(iface.name + "::" + iface.methods[size_t(index)].name + " called on something that isn't one");
         return kEFail;
     }
-    std::shared_ptr<ComObject> object = it->second.object; // alive until this returns
+    if (uint32_t result; index > 2 && called->object->invokeQuick(iface.methods[size_t(index)].key, c, result))
+        return result;
+    std::shared_ptr<ComObject> object = called->object; // alive until this returns
     switch (index) {
     case 0: { // QueryInterface(iid, out)
         const uint32_t out = c.arg(2);

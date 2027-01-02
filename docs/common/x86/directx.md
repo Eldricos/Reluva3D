@@ -274,6 +274,11 @@ How it's kept quick, each change giving the same pixels:
 
 ### Direct3D 8
 
+`SetRenderState`, `SetTextureStageState` and their `Get`s are answered
+before anything else is looked at (`ComObject::invokeQuick`): Mysterious
+Journey II's slowest world makes 30,000 of those calls a frame, over twice
+as many as of all others together.
+
 `Direct3DCreate8` gives an `IDirect3D8`, whatever SDK version it's
 called with. It isn't always there, as its interfaces take room in the
 program's memory, which would move what the programs hosted without it
@@ -418,13 +423,18 @@ does too.
   of eight. Each thread lights the vertices of its own triangles, up to 512
   together, and those two threads share twice, as waiting for one thread to
   light a large mesh kept the others idle. Then each triangle's pixels on
-  each row, exactly, so
+  each row: about where each edge crosses it from the edge's slope, then
+  exactly by the edges there, so
   which pixels are drawn is the same by construction; the planes of z,
   1/w and the attributes divided by w; each stage's mip level and its
   filter.
 - **Batches and tiles.** A draw's state goes into a record (a new one
   only when it changes), and its triangles, up to 512 at a time, to a
-  thread that sets them up with their rows' spans. At a flush the batch
+  thread that sets them up with their rows' spans. Small draws are given
+  to the threads some together, 256 triangles or 16 draws, so that they
+  and the program wait for each other less; and what a draw needs is used
+  again from batch to batch, as allocating it took a tenth of the
+  program's thread in Mysterious Journey II. At a flush the batch
   goes to one more thread, the runner, and the program goes on. The runner
   helps with what's left to set up, and what the threads made is
   put together in the order it was drawn, written by the threads straight

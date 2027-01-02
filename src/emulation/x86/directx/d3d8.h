@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace reluva::x86::dx {
@@ -101,9 +102,11 @@ public:
         uint32_t least = 0;
         uint32_t most = 0;
         std::shared_ptr<const std::vector<uint32_t>> indices;
+        /** What they're asked for by: where, and how many. */
+        static uint64_t key(uint32_t address, uint32_t count) { return uint64_t(address) << 32 | count; }
     };
-    /** Those made since the last change, by the address and the count they're asked for by. */
-    std::map<std::pair<uint32_t, uint32_t>, Order> orders;
+    /** Those made since the last change, by what they're asked for by. */
+    std::unordered_map<uint64_t, Order> orders;
 
 private:
     std::shared_ptr<const std::vector<uint8_t>> _contents;
@@ -163,6 +166,7 @@ public:
     }
     ~Device8() override;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
+    bool invokeQuick(MethodName m, Cpu &c, uint32_t &result) override;
     const ComInterface *query(const std::string &iid) override;
 
 private:
