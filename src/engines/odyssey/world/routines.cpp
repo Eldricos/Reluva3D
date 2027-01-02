@@ -557,6 +557,19 @@ struct Routines {
             levels += level;
         c.returnInt(levels);
     }
+    // Kept only: levelling up isn't played yet.
+    static void getXP(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.experience : 0);
+    }
+    static void setXP(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0); o && o->info.kind == ObjectKind::kCreature)
+            o->info.experience = std::max(0, c.intArgument(1));
+    }
+    static void giveXP(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0); o && o->info.kind == ObjectKind::kCreature)
+            o->info.experience = std::max(0, o->info.experience + c.intArgument(1));
+    }
     static int skillRank(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 1);
         const int32_t skill = c.intArgument(0);
@@ -646,6 +659,16 @@ struct Routines {
         if (length <= 0)
             return;
         o->info.orientation = {dx / length, dy / length, 0};
+        if (std::find(w._turned.begin(), w._turned.end(), o->info.id) == w._turned.end())
+            w._turned.push_back(o->info.id);
+    }
+    // Anticlockwise degrees from east, as nwscript.nss has it.
+    static void setFacing(World &w, ScriptCall &c) {
+        GameObject *o = w.find(c.self);
+        if (!o || o->info.kind != ObjectKind::kCreature)
+            return;
+        const float radians = c.floatArgument(0) * kPi / 180;
+        o->info.orientation = {maths::cos(radians), maths::sin(radians), 0};
         if (std::find(w._turned.begin(), w._turned.end(), o->info.id) == w._turned.end())
             w._turned.push_back(o->info.id);
     }
@@ -938,6 +961,10 @@ struct Routines {
         {"GetIsEncounterCreature", getIsEncounterCreature},
         {"GetHasSpell", getHasSpell},
         {"SetFacingPoint", setFacingPoint},
+        {"SetFacing", setFacing},
+        {"GetXP", getXP},
+        {"SetXP", setXP},
+        {"GiveXPToCreature", giveXP},
         {"SetLockOrientationInDialog", setLockOrientationInDialog},
         {"SetLockHeadFollowInDialog", setLockHeadFollowInDialog},
         {"SetListening", setListening},

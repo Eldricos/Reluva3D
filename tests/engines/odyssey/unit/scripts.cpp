@@ -966,6 +966,45 @@ void testCreateCreature() {
                     "spawned as creature end_reinforce1 (" + std::to_string(id) + ")") != world.log().end());
 }
 
+// As the level-up talk's k_pend_xpboost gives the player 1000 and turns
+// the party: experience set and added to, and a facing north.
+void testExperienceRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("void SetXP(object oCreature, int nXpAmount);\n"
+                          "void GiveXPToCreature(object oCreature, int nXpAmount);\n"
+                          "void SetFacing(float fDirection);\n"));
+    Code c;
+    const auto self = [&c] { c.op(NCSOp::kConst, ncs_type::kObject).u32(0); };
+    constInt(c, 1000);
+    self();
+    action(c, 0, 2);
+    constInt(c, 50);
+    self();
+    action(c, 1, 2);
+    constFloat(c, 90);
+    action(c, 2, 1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    world.setBlueprints([](const std::string &, uint16_t, GFF &out) {
+        out = GFF("UTC ");
+        out.root().addString("Tag", "tester");
+        return true;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    const ObjectId id = world.createCreature("tester", Location{});
+    CHECK(world.find(id) && world.find(id)->info.experience == 0);
+    CHECK(world.runScript("boost", id));
+    const GameObject *o = world.find(id);
+    CHECK(o && o->info.experience == 1050);
+    CHECK(o && std::abs(o->info.orientation[0]) < 1e-6f && std::abs(o->info.orientation[1] - 1) < 1e-6f);
+}
+
 // As the Endar Spire's entry starts: cut to black, film 01A asked for, the
 // return offered, and the fade in, from dark red, after 3 seconds over 1.5.
 void testFadeRoutines() {
@@ -1407,6 +1446,7 @@ static const reluva::test::Suite kSuite(
         {"world moves", [](const std::filesystem::path &) { testMoveRoutines(); }},
         {"world cut-scene attacks", [](const std::filesystem::path &) { testCutsceneAttack(); }},
         {"world creatures made", [](const std::filesystem::path &) { testCreateCreature(); }},
+        {"world experience and facing", [](const std::filesystem::path &) { testExperienceRoutines(); }},
         {"world fades and films", [](const std::filesystem::path &) { testFadeRoutines(); }},
         {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
         {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},

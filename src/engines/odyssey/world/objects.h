@@ -83,6 +83,8 @@ struct WorldObject {
     /** A creature's hit points and its most, with its Constitution's. */
     int hitPoints = 0;
     int maxHitPoints = 0;
+    /** A creature's experience: none to start, as no template of the game's has any. */
+    int experience = 0;
     /** A creature's Con. */
     int constitution = 10;
     /** A creature's WalkRate: creaturespeed.2da's row; 7, the Default, for none. */

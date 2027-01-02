@@ -114,7 +114,12 @@ comment doesn't settle something, Reluva's choice is marked guessed in
   area, as the startup command runs, it's put there at once, short by
   the range asked;
 - `SetFacingPoint` turning the creature at once about the up axis, the
-  area turning its model; `GetIsEncounterCreature` false, as no
+  area turning its model, and `SetFacing` likewise to its anticlockwise
+  degrees from east, as the comment has them;
+- `GetXP`, `SetXP` and `GiveXPToCreature` on a creature's experience,
+  none to start, as no template of the game's has any *(inferred)*; only
+  kept, as levelling up isn't played yet, and never below 0
+  *(guessed)*; `GetIsEncounterCreature` false, as no
   encounter spawns one yet;
 - `SetLockOrientationInDialog` and `SetLockHeadFollowInDialog` kept
   for the conversation's turns

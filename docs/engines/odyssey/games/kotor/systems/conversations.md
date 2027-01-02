@@ -412,7 +412,17 @@ after the duel, as the game's scripts show *(inferred)*:
   bridge (`END_PC_ON_BRIDGE`, `END_TRASK_ON_BRIDGE`, which its triggers
   set), the door is shut and locked and the bridge sealed
   (`END_BRIDGE_SEALED`), and Trask begins `end_trask01`: "Bastila's not
-  here on the bridge".
+  here on the bridge". The bridge door won't open again: its
+  `OnFailToOpen` then gives `end_bridgeseal`, "[This door has been
+  damaged and will not open.]"
+- The way on is `end_door15`, locked, its `OnFailToOpen`
+  `k_pend_door15`. With the bridge's Sith dead, a player above level 1
+  has it unlocked and opened; one still at level 1 is faded and jumped
+  there if more than 10 m away, and Trask begins `end_levelup`, "[You
+  have enough experience to level up. You must level up before you pass
+  through the door.]" Its entry's script, `k_pend_xpboost`, sets a
+  level 1 player's experience to 1000 if it's less, jumps the party to
+  `wp_end_room8_1`, each facing as it was, and heals them.
 
 ### Subtitles
 
@@ -563,7 +573,13 @@ skills in the `_VAL` labels, isn't traced.
   reinforcements, trying the bridge door (`try:end_door08`) and killing
   the bridge's `SithSoldier`s plays on to `end_trask01`, its shot
   Trask's face over the player's shoulder as the recording's, though
-  there the two stand in the corridor the recorder fought from.
+  there the two stand in the corridor the recorder fought from. Then
+  walking to `end_door15` and trying it plays `end_levelup` with its two
+  replies, "Okay." and "How do I level up?", as the recording has; the
+  level-up screen they lead to isn't played yet. The recording has
+  Trask stand beside the player at the door, where here both jump to
+  the same point of `wp_end_room8_1`: how the game keeps creatures
+  apart isn't traced.
 - Not yet, for combat ([PLAN.md](../PLAN.md)): the attacker's animation,
   its shots and their sounds, the dying animation before the pose, and
   the fight after: the Sith walk up rather than fight.
@@ -696,6 +712,10 @@ skills in the `_VAL` labels, isn't traced.
 - Where the program decides a missing condition script, and what
   `GetIsInConversation` counts as in it.
 - What happens to a second conversation asked for while one goes on.
+- Where a jump puts a creature when another stands at the place, as
+  `k_pend_xpboost` jumps the player and Trask to one waypoint: the
+  recording has them apart. The jump routines queue action 5
+  (0x52caa0, by 0x4ce480); what carries it out isn't traced.
 - How the start range is walked when `bIgnoreStartRange` is false.
 - How long a line without a voice lasts, and what moves it on; whether a
   voice is heard from its speaker's place, and what the program does
