@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+//
+// Copies pixels drawn on the GPU into the textures' memory, to be drawn with
+// there (gpu_raster.cpp; docs/common/x86/directx.md, Drawing on the GPU), as
+// ArgbConverter (surface.cpp) has them: a word a pixel in both.
+//
+// Rebuild dx_kernels.h with build.sh after changing this file.
+
+#version 450
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer From { uint from[]; };
+layout(std430, set = 1, binding = 0) buffer To { uint to[]; };
+
+layout(std140, set = 2, binding = 0) uniform Params {
+    uint fromAt, toAt, count, kind; // kind: 0 as they are, 1 a 565 pixel, 2 an X888 one
+};
+
+const uint kRow = 1024; // the threads in a row: 64 workgroups
+
+// A channel of `most` at full as one of 255, rounded.
+uint scaled(uint v, uint most) {
+    return (v * 255u + most / 2u) / most;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.y * kRow + gl_GlobalInvocationID.x;
+    if (i >= count)
+        return;
+    uint v = from[fromAt + i];
+    if (kind == 1u)
+        v = 0xff000000u | scaled(v >> 11 & 31u, 31u) << 16 | scaled(v >> 5 & 63u, 63u) << 8 | scaled(v & 31u, 31u);
+    else if (kind == 2u)
+        v |= 0xff000000u;
+    to[toAt + i] = v;
+}

@@ -8,10 +8,12 @@
 #include "graphics/gpu_compute.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <initializer_list>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -23,7 +25,8 @@ namespace reluva::x86::dx {
  * here as Draw::rasterize sets it up (its pixels on each row, exactly, and
  * its values' planes), on threads of its own while the program goes on; its
  * pixels worked out by a compute kernel (shaders/rasterize.comp) as
- * Draw::shade and Draw::finish work them out.
+ * Draw::shade and Draw::finish work them out. A batch is put together and
+ * sent by another thread, the runner, while the program goes on to the next.
  *
  * The surfaces drawn into are kept on the GPU between batches: before a
  * batch, the rows the program changed since are sent; after it, nothing
@@ -48,6 +51,7 @@ public:
      * polygon stipple.
      */
     static bool canDraw(const Draw &d);
+    static bool canDraw(const Surface *target, const Draw::PixelConfig &cfg);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */
     static bool canClear(const Surface *target, const Surface *depth);
     /**
@@ -84,20 +88,32 @@ public:
      * @return False, having done nothing, for any other.
      */
     bool fill(const Surface &s, const Rect &to, uint32_t value);
+    /**
+     * Whether `s` was last drawn here, and its pixels are still only here:
+     * it can be a texture (DecodedTexture::onGpu) without bringing them
+     * back. What's waiting to be drawn into it is flushed.
+     */
+    bool drewLast(const Surface &s);
+    /** Whether there's a copy of `s` here, for a texture it was made before (by drewLast), its pixels the same since. */
+    bool has(const Surface &s) { return canCopy(find(&s)); }
     /** Whether draws are waiting for flush(). */
-    bool pending() const { return !_works.empty(); }
-    /** Sends what's waiting to the GPU; its pixels stay there. */
+    bool pending() const { return !_batch->works.empty(); }
+    /** Has what's waiting sent to the GPU, by a thread of its own; its pixels stay there. */
     void flush();
     /** Flushes, then brings what the GPU drew back into the surfaces' memory. */
     void sync();
-    /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
-    void sync(const Surface *s);
+    /**
+     * The same for one surface (if it's kept on the GPU), before its pixels
+     * are read or written; or only read, if `toRead`, so that nothing has to
+     * be sent of it after.
+     */
+    void sync(const Surface *s, bool toRead = false);
     /** Starts what sync(&s) does, for it to finish: the GPU goes on with what it's given meanwhile. */
     void startSync(const Surface &s);
     /** What's kept of a flipping chain's surfaces goes with their memory, which has just moved round. */
     void flipped(const std::vector<Surface *> &chain);
     /** What first went wrong on the GPU (its memory full, say), if anything has: some of what was drawn is lost. */
-    const Error &failure() const { return _failure; }
+    const Error &failure() const;
 
 private:
     explicit GpuRaster(std::unique_ptr<gfx::Compute> compute);
@@ -107,6 +123,8 @@ private:
         std::vector<uint64_t> versions;
         std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height; a cube's first face's
         uint32_t faceWords = 0;                      // from one of a cube's faces to the next; 0: flat
+        uint32_t drawnWords = 0;                     // of its one level, copied from a surface here; 0: uploaded
+        mutable uint64_t usedIn = 0;                 // the last batch that draws with it
     };
     // A draw's triangles before they're set up, and what that takes of the draw.
     struct Source {
@@ -139,7 +157,32 @@ private:
         uint32_t wordsFrom = 0;
         uint32_t spansFrom = 0;
     };
+    struct Resident;
+    // What's drawn together, and what the GPU needs for it: made by the
+    // program's thread, then the runner's.
+    struct Batch {
+        std::vector<uint32_t> states; // the state records
+        // Its triangles, clears and copies, in order.
+        std::vector<std::unique_ptr<Work>> works;
+        size_t unfinished = 0; // of the works given to the threads (theirs to count)
+        Resident *target = nullptr;
+        Resident *depth = nullptr;
+        bool compareTarget = true; // whether the program may have changed it since it was last sent
+        bool compareDepth = true;
+        // Words of texture memory copied from the surfaces drawn here (or, with
+        // none, from the buffer before a new one) before the batch is drawn.
+        struct Copy {
+            const Resident *from = nullptr;
+            uint32_t at = 0;
+            uint32_t count = 0;
+        };
+        std::vector<Copy> copies;
+        uint32_t texAt = 0; // texture memory's new words, and from where they go
+        std::vector<uint32_t> texWords;
+        uint32_t texRoom = 0; // the bytes of the new buffer they go in, if it's to be one
+    };
     class SetupThreads;
+    class Runner;
     // A surface kept on the GPU: its memory, its copy there, and its words
     // as the two last agreed on.
     struct Resident {
@@ -149,12 +192,19 @@ private:
         int height = 0;
         int pitch = 0;
         uint32_t bytes = 0;
+        // The program's thread's, as the runner will have made things:
+        uint64_t lastJob = 0;  // the last of its jobs that takes this or the surface's memory
+        bool drawn = false;    // into, since it was last asked for
+        bool asked = false;    // for, and not yet back in the surface's memory
+        bool used = false;     // in a batch: its copy there is made, or will be
+        bool mayDiffer = true; // the memory from the copy, as the program may have written there
+        // The runner's until lastJob is done:
         gfx::ComputeBuffer buffer = 0;
         bool sent = false;            // its copy there made
         std::vector<uint32_t> shadow; // a word a pixel
-        int drawnTop = 0;             // the rows the GPU drew since the last sync
+        int drawnTop = 0;             // the rows the GPU drew since it was last asked for
         int drawnBottom = -1;
-        gfx::ComputeReading reading = 0; // rows on their way back, asked for before any of those
+        gfx::ComputeReading reading = 0; // rows on their way back
         int readingTop = 0;
         int readingRows = 0;
     };
@@ -173,38 +223,46 @@ private:
     Resident *find(const Surface *s);
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
-    Error send(Resident &r);
+    // Whether it can be copied to a texture: one drawn here, in a format drawn to as it's shown.
+    static bool canCopy(const Resident *r);
+    void run(Batch &batch); // on the runner
+    void copyTextures(const Batch &batch, gfx::ComputeBuffer before);
+    Error send(Resident &r, bool compare);
     void bringBack(Resident &r);
     void startReading(Resident &r);
     void finishReading(Resident &r);
     void keepFailure(const Error &e);
 
+    // The runner's alone once there's one, but for finishDownload.
     std::unique_ptr<gfx::Compute> _gpu;
+    std::mutex _mutex; // for _failure and _spare
     Error _failure;
+    std::atomic<bool> _failed{false};
     gfx::ComputeKernel _kernel = 0;
     gfx::ComputeKernel _beyond7Kernel = 0; // for the tiles with a draw that needs it
+    gfx::ComputeKernel _copyKernel = 0;
     gfx::ComputeBuffer _batchBuffer = 0;
     gfx::ComputeBuffer _texBuffer = 0;
     gfx::ComputeBuffer _noDepth = 0; // bound without a depth buffer
     uint32_t _batchCapacity = 0;
-    uint32_t _texCapacity = 0;
 
     std::vector<std::unique_ptr<Resident>> _resident;
     Resident *_target = nullptr; // the waiting batch's
     Resident *_depth = nullptr;
-    // The batch being built: its state records, and its triangles, clears
-    // and copies in order.
-    std::vector<uint32_t> _states;
-    std::vector<uint32_t> _lastState; // the last record's words, to reuse it
+    std::shared_ptr<Batch> _batch;    // being built
+    uint64_t _batches = 1;            // that one's number
+    std::vector<uint32_t> _lastState; // its last state record's words, to reuse it
     uint32_t _lastStateAt = 0;
-    std::vector<std::unique_ptr<Work>> _works;
     std::vector<std::unique_ptr<Work>> _spare; // done with, their memory kept
     std::vector<uint32_t> _binned;             // the part of a batch that says what's in each tile
     // Texture memory: its words as uploaded, and where each texture is.
     std::vector<uint32_t> _texWords;
-    uint32_t _texUploaded = 0; // words already on the GPU
+    uint32_t _texUploaded = 0; // words already given to the runner
+    size_t _texRoom = 0;       // words the buffer has room for, as the runner will have made it
     std::map<const DecodedTexture *, std::shared_ptr<const TextureSlot>> _textures;
-    std::unique_ptr<SetupThreads> _threads; // the last member: they stop before the rest goes
+    // The last members: they stop before the rest goes, the runner first.
+    std::unique_ptr<SetupThreads> _threads;
+    std::unique_ptr<Runner> _runner;
 };
 
 } // namespace reluva::x86::dx

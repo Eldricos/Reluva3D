@@ -17,7 +17,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace reluva::x86::dx {
@@ -74,7 +73,7 @@ struct Resource8 {
      * and type.
      * @return Nothing for any other.
      */
-    std::optional<uint32_t> invoke(std::string_view method, DirectX::State &s, Cpu &c);
+    std::optional<uint32_t> invoke(MethodName method, DirectX::State &s, Cpu &c);
 };
 
 /** An IDirect3DVertexBuffer8 or IDirect3DIndexBuffer8. */
@@ -238,7 +237,7 @@ private:
                              std::map<uint32_t, ShaderValue> &recorded) const;
     uint32_t createPixelShader(Cpu &c);
     void setPixelShader(uint32_t handle);
-    std::optional<uint32_t> invokePixelShaders(std::string_view m, Cpu &c);
+    std::optional<uint32_t> invokePixelShaders(MethodName m, Cpu &c);
     // The pixel shader set, with the states it takes, for the draws that follow.
     void bindPixelShader();
     uint32_t present(Cpu &c);
@@ -246,11 +245,11 @@ private:
     uint32_t updateTexture(const Surface *from, Surface *to);
     uint32_t getFrontBuffer(Surface *to);
     uint32_t setRenderTarget(Cpu &c);
-    std::optional<uint32_t> invokeResources(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeStates(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeBlocks(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeDraws(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeShaders(std::string_view m, Cpu &c);
+    std::optional<uint32_t> invokeResources(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeStates(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeBlocks(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeDraws(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeShaders(MethodName m, Cpu &c);
     /** Where a stream's vertices are in the process, and the bytes from one to the next. */
     struct Source {
         uint32_t memory = 0;

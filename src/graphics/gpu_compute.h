@@ -52,7 +52,11 @@ using ComputeKernel = uint32_t;
 using ComputeReading = uint32_t;
 ///@}
 
-/** A GPU device for compute work (this file's opening comment says how it runs). */
+/**
+ * A GPU device for compute work (this file's opening comment says how it
+ * runs). Used by one thread at a time, but for finishDownload, which another
+ * may call meanwhile.
+ */
 class Compute {
 public:
     virtual ~Compute() = default;

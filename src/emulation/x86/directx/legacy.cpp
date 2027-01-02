@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <string_view>
 
 namespace reluva::x86::dx {
 
@@ -121,7 +120,7 @@ const ComInterface *LegacyMaterial::query(const std::string &iid) {
 }
 
 std::optional<uint32_t> LegacyMaterial::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // D3DMATERIAL: size, diffuse, ambient, specular, emissive (D3DCOLORVALUEs), power.
     if (m == "SetMaterial" || m == "GetMaterial") {
         const uint32_t p = c.arg(1);
@@ -173,7 +172,7 @@ const ComInterface *LegacyLight::query(const std::string &iid) {
 }
 
 std::optional<uint32_t> LegacyLight::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "SetLight" || m == "GetLight") { // D3DLIGHT, its size first
         const uint32_t p = c.arg(1);
         const uint32_t size = c.valid(p, 4) ? std::min(c.read32(p), 128u) : 0;
@@ -349,7 +348,7 @@ uint32_t LegacyViewport::transformVertices(Cpu &c) const {
 }
 
 std::optional<uint32_t> LegacyViewport::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // D3DVIEWPORT: size, x, y, width, height, scale x and y, max x and y,
     // min and max z. D3DVIEWPORT2: size, x, y, width, height, the clip
     // volume's x, y, width and height, min and max z. The older one's
@@ -466,7 +465,7 @@ std::optional<uint32_t> LegacyViewport::invoke(const ComInterface &iface, int in
 }
 
 std::optional<uint32_t> invokeViewports(const std::shared_ptr<Device> &device, const ComInterface &viewport,
-                                        std::string_view m, Cpu &c) {
+                                        MethodName m, Cpu &c) {
     DirectX::State *s = device->s;
     auto &viewports = device->viewports;
     if (m == "AddViewport") {

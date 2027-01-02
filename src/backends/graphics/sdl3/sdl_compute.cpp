@@ -9,6 +9,7 @@
 #include <bit>
 #include <cstring>
 #include <deque>
+#include <mutex>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -157,16 +158,21 @@ public:
         Reading r;
         r.bytes = bytes;
         r.room = roomFor(bytes);
-        std::vector<SDL_GPUTransferBuffer *> &spare = _downloads[r.room];
-        if (spare.empty()) {
-            r.to = transferBuffer(SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, r.room);
-        } else {
-            r.to = spare.back();
-            spare.pop_back();
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            std::vector<SDL_GPUTransferBuffer *> &spare = _downloads[r.room];
+            if (!spare.empty()) {
+                r.to = spare.back();
+                spare.pop_back();
+            }
         }
+        if (!r.to)
+            r.to = transferBuffer(SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, r.room);
         if (!r.to || !cmd()) {
-            if (r.to)
-                spare.push_back(r.to);
+            if (r.to) {
+                const std::lock_guard<std::mutex> lock(_mutex);
+                _downloads[r.room].push_back(r.to);
+            }
             return Error::fail(std::string("Cannot read back from the GPU: ") + SDL_GetError());
         }
         SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(_cmd);
@@ -178,16 +184,21 @@ public:
         _cmd = nullptr;
         r.sent = ++_sent;
         out = _next++;
+        const std::lock_guard<std::mutex> lock(_mutex);
         _readings[out] = r;
         return {};
     }
 
     Error finishDownload(gfx::ComputeReading reading, void *out) override {
-        auto it = _readings.find(reading);
-        if (it == _readings.end())
-            return Error::fail("No such read-back from the GPU");
-        const Reading r = it->second;
-        _readings.erase(it);
+        Reading r;
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            auto it = _readings.find(reading);
+            if (it == _readings.end())
+                return Error::fail("No such read-back from the GPU");
+            r = it->second;
+            _readings.erase(it);
+        }
         Error err;
         if (!r.fence || !SDL_WaitForGPUFences(_device, true, &r.fence, 1)) {
             err = Error::fail(std::string("The GPU's work failed: ") + SDL_GetError());
@@ -199,6 +210,7 @@ public:
         }
         if (r.fence)
             SDL_ReleaseGPUFence(_device, r.fence);
+        const std::lock_guard<std::mutex> lock(_mutex);
         _downloads[r.room].push_back(r.to);
         while (!_inFlight.empty() && _inFlight.front().sent < r.sent) // so done too
             releaseOldest();
@@ -213,12 +225,22 @@ public:
         // at once (see kTexturesPerWait in sdl_gpu.h), and a command buffer
         // for each batch, with no wait before the frame's read-back, made
         // hundreds.
-        if (_inFlight.size() >= kInFlight) {
-            SDL_WaitForGPUFences(_device, true, &_inFlight.front().fence, 1);
-            releaseOldest();
+        Sent oldest;
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            if (_inFlight.size() >= kInFlight) {
+                oldest = _inFlight.front();
+                _inFlight.pop_front();
+            }
         }
-        if (SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd))
+        if (oldest.fence) {
+            SDL_WaitForGPUFences(_device, true, &oldest.fence, 1);
+            SDL_ReleaseGPUFence(_device, oldest.fence);
+        }
+        if (SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd)) {
+            const std::lock_guard<std::mutex> lock(_mutex);
             _inFlight.push_back({fence, ++_sent});
+        }
         _cmd = nullptr;
     }
 
@@ -282,6 +304,7 @@ private:
     }
 
     SDL_GPUDevice *_device;
+    std::mutex _mutex; // for what finishDownload shares with the rest: _inFlight, _readings and _downloads
     SDL_GPUCommandBuffer *_cmd = nullptr;
     std::deque<Sent> _inFlight; // flushed, oldest first
     uint64_t _sent = 0;

@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <string_view>
 #include <vector>
 
 namespace reluva::x86 {
@@ -135,7 +134,7 @@ uint32_t Surface::useMemory(Cpu &c, uint32_t desc) {
     return kDDOk;
 }
 
-std::optional<uint32_t> Surface::invokePrivateData(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Surface::invokePrivateData(MethodName m, Cpu &c) {
     if (m != "SetPrivateData" && m != "GetPrivateData" && m != "FreePrivateData")
         return std::nullopt;
     if (!c.valid(c.arg(1), 16))
@@ -190,7 +189,7 @@ std::optional<uint32_t> Surface::invokePrivateData(std::string_view m, Cpu &c) {
 
 // The display has no overlays (GetCaps says so): there are none to list,
 // and no surface is one.
-std::optional<uint32_t> Surface::invokeOverlay(std::string_view m) {
+std::optional<uint32_t> Surface::invokeOverlay(MethodName m) {
     if (m == "EnumOverlayZOrders")
         return kDDOk;
     if (m == "GetOverlayPosition" || m == "SetOverlayPosition" || m == "UpdateOverlay" || m == "UpdateOverlayZOrder")
@@ -257,7 +256,7 @@ uint32_t DirectDraw::duplicateSurface(Cpu &c, const ComInterface &surfaceIface) 
     return kDDOk;
 }
 
-std::optional<uint32_t> DirectDraw::invokeSurfaces(const ComInterface &iface, std::string_view m, Cpu &c) {
+std::optional<uint32_t> DirectDraw::invokeSurfaces(const ComInterface &iface, MethodName m, Cpu &c) {
     const ComInterface &surfaceIface = &iface == &s->interfaces.directDraw7   ? s->interfaces.surface7
                                        : &iface == &s->interfaces.directDraw4 ? s->interfaces.surface4
                                                                               : s->interfaces.surface;

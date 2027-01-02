@@ -163,7 +163,7 @@ const ComInterface *Direct3D8::query(const std::string &iid) {
 }
 
 std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "RegisterSoftwareDevice")
         return kDDOk;
     if (m == "GetAdapterCount")
@@ -620,7 +620,7 @@ uint32_t Device8::setRenderTarget(Cpu &c) {
 // Device8: its methods.
 
 std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // What isn't stood in for ends the run, saying so, as anywhere else:
     // these have methods of Direct3D 7's by their name, or none.
     if (m == "ProcessVertices" || m == "CreateAdditionalSwapChain")
@@ -692,7 +692,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
     return Device::invoke(iface, index, c);
 }
 
-std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokeResources(MethodName m, Cpu &c) {
     if (m == "CreateTexture")
         return createTexture(c, false);
     if (m == "CreateCubeTexture")
@@ -756,7 +756,7 @@ std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
     return std::nullopt;
 }
 
-std::optional<uint32_t> Device8::invokeStates(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokeStates(MethodName m, Cpu &c) {
     // The states there are; Device's own methods do the rest.
     if ((m == "SetRenderState" || m == "GetRenderState") && c.arg(1) >= renderStates.size())
         return kD3DErrInvalidCall;
@@ -1068,7 +1068,7 @@ void Device8::bindPixelShader() {
     _pixelProgram = std::move(program);
 }
 
-std::optional<uint32_t> Device8::invokePixelShaders(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokePixelShaders(MethodName m, Cpu &c) {
     if (m == "CreatePixelShader")
         return createPixelShader(c);
     if (m == "SetPixelShader") { // a handle, or 0
@@ -1100,7 +1100,7 @@ std::optional<uint32_t> Device8::invokePixelShaders(std::string_view m, Cpu &c) 
     return std::nullopt;
 }
 
-std::optional<uint32_t> Device8::invokeShaders(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokeShaders(MethodName m, Cpu &c) {
     if (m == "CreateVertexShader")
         return createVertexShader(c);
     if (m == "SetVertexShader") { // an FVF, or a layout's handle
@@ -1339,7 +1339,7 @@ uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std
     return drawStreams(primitive, from, base + least, most - least + 1, &order);
 }
 
-std::optional<uint32_t> Device8::invokeDraws(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokeDraws(MethodName m, Cpu &c) {
     if (m == "DrawPrimitive") { // (type, first vertex, primitives)
         const std::optional<uint32_t> count = verticesOf(c.arg(1), c.arg(3));
         if (!count || !c.arg(3))
@@ -1410,12 +1410,12 @@ bool blockHas(uint32_t type, uint32_t state) {
 
 } // namespace
 
-std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device8::invokeBlocks(MethodName m, Cpu &c) {
     const ComInterface &own = s->interfaces.device8;
     // Device's method of the same name, for the states it has.
     const auto base = [&]() -> uint32_t {
         for (size_t i = 0; i < own.methods.size(); ++i)
-            if (own.methods[i].name == m)
+            if (own.methods[i].key == m)
                 return Device::invoke(own, int(i), c).value_or(kD3DErrInvalidCall);
         return kD3DErrInvalidCall;
     };

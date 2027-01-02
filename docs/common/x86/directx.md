@@ -424,8 +424,9 @@ does too.
   filter.
 - **Batches and tiles.** A draw's state goes into a record (a new one
   only when it changes), and its triangles, up to 512 at a time, to a
-  thread that sets them up with their rows' spans. At a flush the
-  program's thread helps with what's left, and what the threads made is
+  thread that sets them up with their rows' spans. At a flush the batch
+  goes to one more thread, the runner, and the program goes on. The runner
+  helps with what's left to set up, and what the threads made is
   put together in the order it was drawn, written by the threads straight
   into the memory the GPU takes it from. The batch is binned into 16x16
   tiles in drawing order, each triangle with the box of the tile's pixels
@@ -459,7 +460,9 @@ does too.
 - **Surfaces kept on the GPU.** Each target and depth buffer drawn into
   has a copy there (a word a pixel, a buffer each), and beside it its
   words as the two last agreed. Before a batch, the rows whose memory
-  differs from those are sent; after it, nothing comes back until
+  differs from those are sent, and looked for only if the program can have
+  written there: with Direct3D 8 it has to lock a surface for that, while
+  with those before it may keep the memory's address. After it, nothing comes back until
   something touches the surface's pixels: a lock, a blt from or onto it, a
   device context, a present of the primary. Then the rows the GPU drew
   since are brought back into its memory (`GpuRaster::sync`), for that
@@ -470,6 +473,11 @@ does too.
   still its. On LEGO Island's island this sends next to nothing and
   brings back only the back buffer's drawn rows, once a frame, for the
   present: the depth buffer never comes back.
+- **The runner** alone gives the GPU work, in the order the batches were
+  flushed. Each surface has the number of the last batch that draws into
+  it, and the program's thread waits for that one before the surface's
+  memory is read or written. Before Direct3D 8 it waits at each flush, as
+  the program may write to the memory without a word.
 - **A frame ahead.** With `DirectX::presentLate` a flip asks for its frame's
   pixels without waiting for them (`GpuRaster::startSync`), then waits for
   those of the frame before and shows it. The GPU then draws one frame
@@ -479,6 +487,14 @@ does too.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
   the colour key, kept while their surfaces' versions don't change, and
   started again once it's 256 MB.
+- **Textures drawn into** (Direct3D 8's, of one level) are copied there
+  by the GPU itself (`directx/shaders/copy.comp`), before the first batch
+  that draws with them. Their pixels come back only if the processor has
+  to draw with them: into a target the GPU doesn't draw into, say. Four of
+  Mysterious Journey II's slowest worlds did that two to seven times a
+  frame, and waited for the GPU each time.
+  `common.unit.direct3d8` compares them with the processor's, every 16-bit
+  value included.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel

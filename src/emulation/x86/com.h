@@ -18,6 +18,30 @@
 namespace reluva::x86 {
 
 /**
+ * A method's name, as a number: a stand-in's methods compare it with each
+ * name they know on every call, some with a hundred. (FNV-1a's 64 bits:
+ * no two of COM's names have the same.)
+ */
+class MethodName {
+public:
+    explicit constexpr MethodName(const char *name) {
+        for (; *name; ++name)
+            _hash = (_hash ^ uint8_t(*name)) * 0x100000001b3u;
+    }
+    /** A name in the code, its number worked out by the compiler. */
+    struct Known {
+        uint64_t hash;
+        consteval Known(const char *name)
+            : hash(MethodName(name)._hash) {} // NOLINT(google-explicit-constructor): for ==
+    };
+    friend constexpr bool operator==(MethodName a, Known b) { return a._hash == b.hash; }
+    friend constexpr bool operator==(MethodName a, MethodName b) { return a._hash == b._hash; }
+
+private:
+    uint64_t _hash = 0xcbf29ce484222325u;
+};
+
+/**
  * A COM interface as a program sees it: its methods in vtable order, each
  * with the number of 32-bit argument words it takes after `this` (what the
  * stdcall method pops). The first three are always IUnknown's.
@@ -29,6 +53,8 @@ struct ComInterface {
     struct Method {
         const char *name;
         int args;
+        MethodName key;
+        Method(const char *n, int a) : name(n), args(a), key(n) {}
     };
     std::vector<Method> methods;
     uint32_t vtable = 0; // in the process's memory, once ComHost has made it
