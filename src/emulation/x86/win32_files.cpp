@@ -820,7 +820,9 @@ void Win32Process::addDriveStandIns() {
             _lastError = kInvalidHandleError;
             return 0u;
         }
-        const size_t n = size ? std::fread(c.memory().data() + buffer, 1, size, f->file) : 0;
+        // Noted as a write, not memory() taken: cached code checks its bytes
+        // again only where the buffer is on its pages.
+        const size_t n = size ? std::fread(c.toWrite(buffer, size), 1, size, f->file) : 0;
         if (done)
             c.write32(done, uint32_t(n));
         if (fileRead && n)
@@ -1533,7 +1535,7 @@ void Win32Process::addFileStandIns() {
             _lastError = kErrorInvalidHandle;
             return 0u;
         }
-        const size_t n = std::fread(c.memory().data() + buffer, 1, size, f->file);
+        const size_t n = std::fread(c.toWrite(buffer, size), 1, size, f->file);
         if (c.arg(3))
             c.write32(c.arg(3), uint32_t(n));
         if (fileRead && n)

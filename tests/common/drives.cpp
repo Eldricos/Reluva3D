@@ -92,6 +92,23 @@ void testWin32Files() {
     const uint32_t done = mem + 192;
     CHECK(config != 0xffffffffu && call("ReadFile", {config, buffer, 1, done, 0}) == 1 && cpu.read8(buffer) == 'x');
     CHECK(!stdfs::exists(root / "save" / "GameData" / "Config.TXT"));
+    // A read has cached code checked again only where it lands on code's
+    // pages, not after every read (Nightfire reads its sounds as it plays).
+    const auto epochMoves = [&](const char *name, const std::vector<uint32_t> &args) {
+        const uint32_t before = cpu.codeEpoch();
+        call(name, args);
+        return cpu.codeEpoch() - before;
+    };
+    const uint32_t plain = epochMoves("GetLastError", {});
+    call("SetFilePointer", {config, 0, 0, 0});
+    CHECK(epochMoves("ReadFile", {config, buffer, 1, done, 0}) == plain);
+    // On a page of its own, with the page before it (code too) free.
+    const uint32_t ret = ((process.memory().alloc(3 * 4096) + 4095) & ~4095u) + 4096;
+    cpu.write8(ret, 0xc3);
+    uint32_t unused = 0;
+    CHECK(!cpu.call(ret, {}, unused));
+    call("SetFilePointer", {config, 0, 0, 0});
+    CHECK(epochMoves("ReadFile", {config, ret + 64, 1, done, 0}) == plain + 1 && cpu.read8(ret + 64) == 'x');
     cpu.write8(buffer, 'y');
     CHECK(call("WriteFile", {config, buffer, 1, done, 0}) == 1);
     call("CloseHandle", {config});

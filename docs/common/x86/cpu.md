@@ -223,7 +223,13 @@ to write what isn't known beforehand:
   program's instructions do, and so does the heap (`Arena` zeroing what
   it gives out).
 - `Cpu::toWrite(address, size)` gives the bytes to write to and notes
-  them: memcpy, a file's read, a structure's.
+  them: memcpy, a file's read, a structure's. `ReadFile` is one: as a
+  native that asked for `memory()`, Nightfire's reads as m1 starts its
+  music had 27,800 blocks checked in that frame, against 6,100 so, and
+  its load took 3% less (23.55 s against 24.3, runs back to back in a
+  container). `common.unit.drives` checks a read off code's pages moves
+  the epoch no more than a call that writes nothing, and one onto them
+  does.
 - `Cpu::bytes` is the memory to read from only.
 - `Cpu::pixels` is the memory to draw into, noted nowhere: a program's
   surfaces and pictures never hold code, and the drawing threads fill
