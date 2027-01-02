@@ -137,8 +137,8 @@ and is at 10 by 4.2 seconds. So it is within 132 as it comes within
 seconds, the program's 16.7: the same 16.2 to 16.3 from when each is
 within 132, the program's shots not watched here *(inferred)*. The first round, from the start by the moon, the program's is
 still at 31 within 120 and shoots 1.35 seconds on; Reluva's is at 16
-and shoots 0.4 on. How the program holds its dive to about 7 degrees
-isn't known (open). The program's laps spiral from 115 to 85 out in
+and shoots 0.4 on. The program flies its height by pitch and lift
+([movement](movement.md#height-and-moving-in-a-fight)), not along its way. The program's laps spiral from 115 to 85 out in
 6 seconds; Reluva's hold 94 to 98. From its
 line-up point both take about 4.7 seconds to unloading, the program's
 all but stopping, 5 to 10 a second, in its curve in *(confirmed)*. A moon

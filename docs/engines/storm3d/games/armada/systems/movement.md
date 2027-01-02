@@ -427,6 +427,24 @@ From the code *(from the code)*:
   dimensional, but its upward part is dropped while a ship is above the
   ceiling and its downward part while it's below the floor (0x42b53d,
   0x42c457 and five more places).
+- **Holding a height** (0x462200): out of a fight a ship isn't moved
+  up or down along the way it wants. Two sticks fly it to a height:
+  - its lift, the height wanted less its own, held to ±1 (0x462140);
+  - its pitch, held to ±1 (0x455e10): its height less the one wanted
+    times `shp_verticalPosCoeff`, plus its pitch angle times
+    `shp_pitchAngleCoeff`, its pitch rate times `shp_pitchVelocCoeff`
+    and its vertical speed times `shp_verticalVelocCoeff`, the two
+    rates' coefficients a twentieth of the physics file's (the unit's
+    +0x724 to +0x730).
+  Its engine drives it along its nose (0x456b2f), so a pitched ship
+  climbs or dives as it goes. Assimilation's Klingon freighter, watched
+  each frame out from its dock, held its height 2 seconds, then dived
+  about 7 degrees at 50 a second and about 5 at 20 *(confirmed)*. How
+  the sticks turn and lift the ship (`pitchRotationSpeed`, `maxPitch`,
+  `upDownInertia`, `maxVerticalSpeed` and the control stiffnesses), and
+  which height is passed in, aren't yet read (open). Reluva moves a
+  ship's height along the way it wants, so its freighter dives 11
+  degrees there (see [mining](mining.md#in-reluva)).
 - **A fight, by default** (0x42b240): a ship closes on its target at
   impulse, never warp, to its weapons' reach, stops, and keeps turning
   to face it; a ship that only turns its turrets only turns. Centres of
