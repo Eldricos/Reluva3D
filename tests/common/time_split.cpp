@@ -4,8 +4,8 @@
 // The x86 emulator's split of the wall clock by what it went on
 // (x86::TimeSplit), on a clock of the test's own: parts inside parts,
 // another thread moving between parts, a thread given its turn back, and
-// the processor's own, the program's code and native functions, each
-// stand-in by its label.
+// the processor's own, the program's code and native functions (timed or
+// not), each stand-in by its label.
 //
 //   reluva-tests common.unit.time_split
 
@@ -87,7 +87,7 @@ void testResumed() {
 }
 
 // The processor's call() is the program's code, and a native function its
-// own.
+// own; one added untimed is the part it's called from.
 void testProcessor() {
     // The program's instructions take a microsecond each.
     uint64_t now = 0;
@@ -114,6 +114,22 @@ void testProcessor() {
     const auto spent = split.spent();
     CHECK(spent[Split::kNative] == 7 && spent[Split::kHost] == 2);
     CHECK(spent[Split::kGuest] == cpu.executed() * 1000 && cpu.executed() >= 2);
+    const uint32_t untimed = cpu.addNative(
+        "untimed",
+        [&](x86::Cpu &c) {
+            now += 30;
+            c.reg[x86::Cpu::EAX] = 2;
+            return 0u;
+        },
+        false);
+    const uint32_t untimedRelative = untimed - (at + 5);
+    for (uint32_t i = 0; i < 4; ++i)
+        cpu.memory()[at + 1 + i] = uint8_t(untimedRelative >> (8 * i));
+    const uint64_t executed = cpu.executed();
+    CHECK(!cpu.call(at, {}, result) && result == 2);
+    const auto after = split.spent();
+    CHECK(after[Split::kNative] == 7 && after[Split::kHost] == 2);
+    CHECK(after[Split::kGuest] == cpu.executed() * 1000 + 30 && cpu.executed() > executed);
 }
 
 // Stand-ins labelled: kNative's time is theirs too, a part inside one
@@ -165,6 +181,7 @@ void testNativeLabels() {
     CHECK(!cpu.call(second, {}, result));
     CHECK(split.labelled().size() == 3 && split.labelled()[2] == 4 && split.labelled()[1] == 0);
     CHECK(cpu.nativeNameAt(1) && *cpu.nativeNameAt(1) == "second" && !cpu.nativeNameAt(2));
+    CHECK(!cpu.call(second, {}, result) && cpu.nativeCalls() == 2);
 }
 
 const test::Suite kSuite("common.unit.time_split",

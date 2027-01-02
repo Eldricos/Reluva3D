@@ -156,7 +156,13 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
     pointer and nothing else; with one, each reads the steady clock
     twice. In Nightfire's frames that cost was lost in the runs' own
     spread: 300 frames of `m1_austria01` ran at 12.9 and 13.0 frames a
-    second without it, 12.8 and 14.6 with it.
+    second without it, 12.8 and 14.6 with it;
+  - a native added untimed (`addNative`'s `timed` false), one standing
+    in for the program's own code and called often, reads no clock: its
+    time is the part it's called from, the program's code. Where the
+    clock is slow to read (the steady clock is Windows'
+    `QueryPerformanceCounter`, whose cost depends on the machine's
+    timer) a million timed calls would cost seconds.
 
 ## How it works
 

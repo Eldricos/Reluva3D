@@ -156,12 +156,12 @@ void Cpu::setArea(uint32_t start, uint32_t size, int area) {
     _codeEpoch = std::max(_codeEpoch, codeEpochRenewal); // the code made for these pages counted elsewhere
 }
 
-uint32_t Cpu::addNative(std::string name, Native fn) {
+uint32_t Cpu::addNative(std::string name, Native fn, bool timed) {
     if (_natives.size() >= _maxNatives) {
         log::warning("x86: no room for the native function %s", name.c_str());
         return 0;
     }
-    _natives.push_back({std::move(name), std::move(fn)});
+    _natives.push_back({std::move(name), std::move(fn), 0, timed});
     return _nativeBase + uint32_t(_natives.size() - 1) * kNativeStride;
 }
 
@@ -1353,7 +1353,7 @@ void Cpu::callNative(uint32_t address) {
     uint32_t popBytes;
     {
         Taking taking(*this);
-        const TimeSplit::Scope timed(split, TimeSplit::kNative, i + 1);
+        const TimeSplit::Scope timed(_natives[i].timed ? split : nullptr, TimeSplit::kNative, i + 1);
         if (nativeTrace)
             nativeTrace(*this, _natives[i].name);
         popBytes = _natives[i].fn(*this);
@@ -1492,6 +1492,13 @@ std::vector<std::pair<std::string, uint64_t>> Cpu::nativeCallCounts() const {
         if (n.calls)
             out.push_back({n.name, n.calls});
     return out;
+}
+
+uint64_t Cpu::nativeCalls() const {
+    uint64_t all = 0;
+    for (const NativeEntry &n : _natives)
+        all += n.calls;
+    return all;
 }
 
 Cpu::Context Cpu::saveContext() const {

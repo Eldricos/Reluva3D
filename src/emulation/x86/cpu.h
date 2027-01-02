@@ -267,13 +267,19 @@ public:
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
      * @param name For logs and nativeName().
+     * @param timed Whether a split (TimeSplit) times it as a stand-in of
+     *        its own. One standing in for the program's own code, called
+     *        often, isn't: its time goes to the part it's called from,
+     *        the program's code, without reading the clock twice a call.
      * @return 0, with a warning, if the range is full.
      */
-    uint32_t addNative(std::string name, Native fn);
+    uint32_t addNative(std::string name, Native fn, bool timed = true);
     /** Tells the cache that native code wrote these bytes: blocks of code on their pages are checked again. */
     void noteWrite(uint32_t address, uint32_t size);
     /** How many times each native function has been called, by name (those called at least once). */
     std::vector<std::pair<std::string, uint64_t>> nativeCallCounts() const;
+    /** How many times native functions have been called, all of them. */
+    uint64_t nativeCalls() const;
     /** The name of the native function at `address`, or null if it isn't one. */
     const std::string *nativeName(uint32_t address) const;
     /**
@@ -594,6 +600,7 @@ private:
         std::string name;
         Native fn;
         uint64_t calls = 0;
+        bool timed = true;
     };
     std::vector<NativeEntry> _natives;
     const uint32_t _maxNatives;
