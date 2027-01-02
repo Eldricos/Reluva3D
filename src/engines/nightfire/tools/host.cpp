@@ -379,6 +379,7 @@ int cmdHost(int argc, char **argv) {
     bool presentNow = false;
     std::optional<bool> nativeVorbis;
     std::optional<bool> closesBehind;
+    std::optional<reluva::nightfire::TextureBlocks::Mode> textureBlocks;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool more = a + 1 < argc;
@@ -440,11 +441,11 @@ int cmdHost(int argc, char **argv) {
             const std::string mode = argv[++a];
             using Mode = reluva::nightfire::TextureBlocks::Mode;
             if (mode == "native")
-                options.textureBlocks = Mode::kNative;
+                textureBlocks = Mode::kNative;
             else if (mode == "emulated")
-                options.textureBlocks = Mode::kEmulated;
+                textureBlocks = Mode::kEmulated;
             else if (mode == "compare")
-                options.textureBlocks = Mode::kCompare;
+                textureBlocks = Mode::kCompare;
             else {
                 std::fprintf(stderr, "-texture-blocks takes native, emulated or compare\n");
                 return 2;
@@ -500,6 +501,14 @@ int cmdHost(int argc, char **argv) {
 #else
     options.closesBehind = closesBehind.value_or(false);
 #endif
+    // The renderer's own block fits on Windows, where its build ran them
+    // faster made native than the fits natively (TESTING.md, round 4 on
+    // the reference machine); the native fits elsewhere.
+#if defined(_WIN32)
+    options.textureBlocks = textureBlocks.value_or(reluva::nightfire::TextureBlocks::Mode::kEmulated);
+#else
+    options.textureBlocks = textureBlocks.value_or(reluva::nightfire::TextureBlocks::Mode::kNative);
+#endif
     if (gate) {
         options.measure = true;
         return runGate(settings);
@@ -526,8 +535,8 @@ const Commands kCommands(
          "frame's wall clock went, the draws only the processor draws, Direct3D's refusals); -mode, -caps and -draw "
          "set the display, Direct3D 8's capabilities and its draw threads; on the wall clock each Present shows the "
          "frame before, the drawing going on while the game works out the next, unless -present-now; -interpret turns native code for the x86 "
-         "blocks off; -texture-blocks native, emulated or compare: RenderD3D.dll's block fits natively (the default), "
-         "run, or run and checked against the native fits; -vorbis native or emulated: the music decoded by Reluva (the "
+         "blocks off; -texture-blocks native, emulated or compare: RenderD3D.dll's block fits natively (the default but "
+         "on Windows), run (Windows' default), or run and checked against the native fits; -vorbis native or emulated: the music decoded by Reluva (the "
          "default on the wall clock) or by the game's vorbisfile.dll (on the instruction clock); -closes behind or "
          "inline: files written closed on a thread of their own (the default on Windows' wall clock) or on the "
          "game's; -sound mixes the sound at real time and counts underruns; -techniques lists how the draws were "

@@ -129,13 +129,17 @@ The instructions counted are the same each way. On the reference
 machine (Windows 10, Clang) the load with native code for the blocks got
 slower with the stand-ins, where without native code it got faster by
 as much as in the container
-([TESTING.md](../TESTING.md#the-gate-on-the-reference-machine-round-3)).
-Nothing in the stand-ins' own work is Windows' alone; a load's block
-fits were then timed, each reading the clock twice, and how long a read
-of it takes on Windows depends on the machine. Why is not yet known
-*(inferred)*: `-gate` now loads each map both ways, with the load's
-split, its native calls and the clock's read given, so the reference
-machine's next run says.
+([TESTING.md](../TESTING.md#the-gate-on-the-reference-machine-round-3)),
+and going untimed didn't change it: there `m1_austria01`'s load took
+28.16 seconds with them and 24.24 with the routines' native code, and
+`m7_island03`'s 43.84 and 37.71, the difference all in the program's
+code, which their time is part of
+([round 4](../TESTING.md#the-gate-on-the-reference-machine-round-4)).
+So there a fit costs about 5 µs more natively than as native code,
+where in the container it costs about 7 less. On Windows the routines
+therefore run by default (`reluva-tool nightfire host` without
+`-texture-blocks`), and the stand-ins only when asked for; elsewhere
+the stand-ins are the default.
 
 ## How sure
 
