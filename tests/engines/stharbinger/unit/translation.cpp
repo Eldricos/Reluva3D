@@ -313,12 +313,12 @@ void testOverlong() {
     const Files files(gameText());
     const std::vector<TranslatableText> text = adapter->text(files);
     // The font's letters are 3 wide, its space 1: the confirmation holds 358
-    // pixels, the description bar 325, the credits 380.
+    // pixels, the description bar 326, the credits 380.
     const std::map<TranslationKey, std::string> applied = {
         {{"ccr.all/com010", "choice 0", ""}, std::string(24, 'a')},
         {{"ccr.all/com010", "choice 2", ""}, std::string(25, 'a')},
         {{"text/menu.txt", kNewGameText, ""}, std::string(120, 'a')},
-        {{"text/menu.txt", kNameSaveText, ""}, std::string(108, 'a') + " "},
+        {{"text/menu.txt", kNameSaveText, ""}, std::string(108, 'a') + "  "},
         {{"text/menu.txt", kDeleteGameText, ""}, std::string(119, 'a') + " "},
         {{"text/reluva.txt", kQuitText, ""}, std::string(119, 'a') + " "},
         {{"text/credits.txt", "Heading", ""}, std::string(127, 'a')},
@@ -332,10 +332,10 @@ void testOverlong() {
     CHECK(found["ccr.all/com010: choice 2"] == "25 letters, the menu shows 24");
     CHECK(found[std::string("text/menu.txt: ") + kNewGameText] == "360 pixels wide, the line holds 358");
     CHECK(found["text/credits.txt: Heading"] == "381 pixels wide, the line holds 380");
-    // Each line just as wide as its place fits; the name prompt, in the bar, 2 pixels more does not.
+    // Each line just as wide as its place fits; the name prompt, in the bar, a pixel more does not.
     const std::map<TranslationKey, std::string> bar = {{{"text/menu.txt", kNameSaveText, ""}, std::string(109, 'a')}};
     const std::vector<TranslationOverflow> barOver = adapter->overlong(files, text, bar);
-    CHECK(barOver.size() == 1 && barOver[0].detail == "327 pixels wide, the line holds 325");
+    CHECK(barOver.size() == 1 && barOver[0].detail == "327 pixels wide, the line holds 326");
 }
 
 // The reply menu beside the hotspot a scene's CONVERSE holds its dialogue

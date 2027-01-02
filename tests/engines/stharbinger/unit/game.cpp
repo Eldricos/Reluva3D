@@ -782,6 +782,16 @@ static void testMenuSaveAndLoad(const std::filesystem::path &tmp) {
     CHECK(fs::exists(saves / "savegame" / "00000000.ds9"));
     Event none;
     CHECK(!system.pollEvent(none));
+
+    // The automatic save before the holosuite's action sequence, named by
+    // the game; a sequence with none makes none.
+    game.debugAutosave(0x04);
+    game.debugAutosave(0x07);
+    std::vector<std::string> made;
+    for (const SavedGameInfo &save : Game::localSaves(saves))
+        made.push_back(save.id + ": " + save.label);
+    std::stable_sort(made.begin(), made.end());
+    CHECK((made == std::vector<std::string>{"00000000.ds9: Sec", "holosave.ds9: " + std::string(kHoloSaveText)}));
 }
 
 static void testCreditsAndDeckMap(const std::filesystem::path &tmp) {

@@ -42,9 +42,11 @@ constexpr const char *kCreditsFontFile = "art/han.fnt";
 // Where a line is drawn, in pixels from its left to its box's right: the
 // confirmation's (x 162 in its box of 120 to 520) and the description
 // bar's (x 301, the bar to 626) (game_menu.cpp); the credits centred in
-// their window, 380 wide (game_extras.cpp).
+// their window, 380 wide (game_extras.cpp). A glyph's width holds the gap
+// after it, so a line's last ink is a pixel short of its width: in the
+// box, on its frame's column; in the bar, which has no frame, on its last.
 constexpr int kConfirmRoom = 520 - 162;
-constexpr int kBarRoom = 626 - 301;
+constexpr int kBarRoom = 626 - 301 + 1;
 constexpr int kCreditsRoom = 638 - 258;
 // The reply menu's gap from its hotspot; it goes right of the hotspot while
 // hx + hw + its widest label + twice this < the screen's width, else left

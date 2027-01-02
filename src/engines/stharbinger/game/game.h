@@ -87,12 +87,14 @@ public:
     ///@}
     /** A key pressed (common/events.h codes), as the player would. */
     void pressKey(uint32_t key);
-    /** For tests: open the game menu, press a button, answer a confirmation, type a save name. */
+    /** For tests: open the game menu, press a button, answer a confirmation, type a save name, save as the game does. */
     ///@{
     void showMenu() { openMenu(false); }
     void pressMenuButton(int button) { menuButton(button); }
     void answerMenu(bool yes) { menuConfirm(yes); }
     void typeSaveName(const std::string &name);
+    /** The automatic save the game makes before action sequence `type` (0x04 ...), if that one has one. */
+    void debugAutosave(int type) { autosave(type); }
     /** The events waiting in the platform handled, as the game's loop handles them between steps. */
     void takeEvents();
     ///@}

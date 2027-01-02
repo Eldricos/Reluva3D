@@ -49,8 +49,10 @@ bool gameOptions(const char *folder, Options &options) {
 // Runs `fn` on the game, reporting a fault in its data as the engine does;
 // with the translation pack in `pack`, if not empty, and the subtitles as
 // `subtitles` says (off, on, speaker; empty: the game's way).
+// With `saves`, if not empty, the folder the game saves in (none: it can't).
 template<class Fn>
-int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}, const std::string &subtitles = {}) {
+int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}, const std::string &subtitles = {},
+             const std::filesystem::path &saves = {}) {
     Options options;
     if (!gameOptions(folder, options))
         return 1;
@@ -69,7 +71,7 @@ int withGame(const char *folder, Fn fn, const std::filesystem::path &pack = {}, 
         }
     } cleanup{options.translationFolder};
     HeadlessSystem system;
-    Platform platform(system, nullptr, {});
+    Platform platform(system, nullptr, saves);
     try {
         Harbinger engine(&platform, options);
         engine.initResources();
@@ -273,9 +275,47 @@ int shotOfTypedName(Harbinger &engine, HeadlessSystem &system, const std::string
     return 0;
 }
 
+// The automatic saves the game makes before its action sequences, made
+// as it makes them in the save folder, each then shown in the game menu,
+// its name in the description bar; and the menu's Load and Delete
+// questions, answered no.
+int shotsOfSaves(Harbinger &engine, const std::filesystem::path &out) {
+    Game game(&engine);
+    game.start(0);
+    game.runSteps(1);
+    for (const int type : {0x04, 0x05, 0x06, 0x19, 0x1b})
+        game.debugAutosave(type);
+    game.showMenu();
+    game.runSteps(1);
+    const int saves = game.getSaveCount();
+    if (saves == 0) {
+        std::fprintf(stderr, "No automatic save made\n");
+        return 1;
+    }
+    // From the first, in the order of their files' names.
+    for (int i = 0; i < saves; i++)
+        game.pressMenuButton(11); // the one before
+    for (int i = 0; i < saves; i++) {
+        game.runSteps(1);
+        std::printf("save %d: %s\n", i + 1, shot(game, out / ("save" + std::to_string(i + 1) + ".ppm")).c_str());
+        game.pressMenuButton(12); // the next
+    }
+    game.pressMenuButton(2); // Load
+    game.runSteps(1);
+    std::printf("load?: %s\n", shot(game, out / "load.ppm").c_str());
+    game.answerMenu(false);
+    game.pressMenuButton(5); // Delete
+    game.runSteps(1);
+    std::printf("delete?: %s\n", shot(game, out / "delete.ppm").c_str());
+    game.answerMenu(false);
+    return 0;
+}
+
 // Shots of each kind of text: a conversation's reply menu (COM010's, the
 // computer's directions), the game menu's question for a new game, and the
-// credits, with a translation pack if given; with -type, a save's name typed.
+// credits, with a translation pack if given; with -type, a save's name
+// typed; with -saves, the automatic saves' names and the Load and Delete
+// questions, the saves made in the out folder's saves.
 int cmdShots(int argc, char **argv) {
     std::string subtitles;
     std::vector<std::string> args = withoutSubtitles(argc, argv, subtitles);
@@ -286,9 +326,13 @@ int cmdShots(int argc, char **argv) {
             args.erase(args.begin() + long(i), args.begin() + long(i) + 2);
             break;
         }
-    if ((args.size() != 4 && args.size() != 5) || !validSubtitleChoice(subtitles)) {
+    const auto savesArg = std::find(args.begin(), args.end(), "-saves");
+    const bool saves = savesArg != args.end();
+    if (saves)
+        args.erase(savesArg);
+    if ((args.size() != 4 && args.size() != 5) || !validSubtitleChoice(subtitles) || (saves && !typed.empty())) {
         std::fprintf(stderr, "usage: reluva-tool stharbinger shots <game folder> <out folder> [translation pack] "
-                             "[-subtitles off|on|speaker] [-type <save name>]\n");
+                             "[-subtitles off|on|speaker] [-type <save name> | -saves]\n");
         return 2;
     }
     const std::filesystem::path out = args[3];
@@ -296,7 +340,9 @@ int cmdShots(int argc, char **argv) {
     std::filesystem::create_directories(out, ec);
     return withGame(
         args[2].c_str(),
-        [&out, &typed](Harbinger &engine, HeadlessSystem &system) {
+        [&out, &typed, saves](Harbinger &engine, HeadlessSystem &system) {
+            if (saves)
+                return shotsOfSaves(engine, out);
             if (!typed.empty())
                 return shotOfTypedName(engine, system, typed, out);
             Game game(&engine);
@@ -337,7 +383,8 @@ int cmdShots(int argc, char **argv) {
                         menu.isCreditsActive() ? shot(menu, out / "credits.ppm").c_str() : "not shown");
             return 0;
         },
-        args.size() == 5 ? std::filesystem::path(args[4]) : std::filesystem::path(), subtitles);
+        args.size() == 5 ? std::filesystem::path(args[4]) : std::filesystem::path(), subtitles,
+        saves ? out / "saves" : std::filesystem::path());
 }
 
 const Commands kCommands(
@@ -355,10 +402,12 @@ const Commands kCommands(
          "given; fails if one gets stuck. With subtitles (on by the game's way where the pack has them), the lines "
          "said, told to the subtitles and shown are counted",
          cmdConversations},
-        {"shots", "<game folder> <out folder> [translation pack] [-subtitles off|on|speaker] [-type <save name>]",
+        {"shots",
+         "<game folder> <out folder> [translation pack] [-subtitles off|on|speaker] [-type <save name> | -saves]",
          "pictures of a conversation's reply menu, the game menu's question and the credits (PPM), and their "
          "checksums, with a translation pack if given; with subtitles, a line said with its subtitle over it; "
-         "with -type, the game menu's Save with that name typed instead, not saved",
+         "with -type, the game menu's Save with that name typed instead, not saved; with -saves, the game's "
+         "automatic saves made in <out folder>/saves, the game menu with each, and its Load and Delete questions",
          cmdShots},
     });
 
