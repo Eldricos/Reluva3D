@@ -322,6 +322,8 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
         }
         // The others on the leader's way, off by their slots' places from
         // its, each at its own speed (0x427340).
+        for (const auto &slot : slots)
+            ++ships[slot.first].moves;
         for (const auto &[i, place] : slots) {
             const gfx::Vec3 off{place[0] - slots[lead].second[0], 0, place[2] - slots[lead].second[2]};
             ships[i].waiting = Movement::kSetOff;
@@ -332,6 +334,7 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
             if (formation && i != leader) {
                 ships[i].leader = leader;
                 ships[i].ledTo = ships[i].goal;
+                ships[i].ledAt = ships[leader].moves;
             }
             ships[i].route.clear();
             for (const gfx::Vec3 &p : route)
@@ -5615,6 +5618,15 @@ void MissionView::draw(uint64_t millis) {
         // behind flies at its own speed (0x427628). Not while the
         // Director's Cut steers it, at its own throttle.
         Movement::Ship &self = _ships[i];
+        // Its leader sent on another move without it, it stops: the
+        // follower's record of its leader's command serial no longer
+        // matches (0x42747e, 0x4274a8). Assimilation's third Romulan
+        // destroyer stood so at the wormhole's mouth.
+        if (self.leader && *self.leader < _ships.size() && _ships[*self.leader].moves != self.ledAt &&
+            self.goal == self.ledTo) {
+            self.goal.reset();
+            self.route.clear();
+        }
         // Its leader gone or its way changed, the leader's speed goes with
         // it: A Line in the Sand's Borg battleship, its cruiser leader
         // stopped as it died, stood for good by the player's mining station.

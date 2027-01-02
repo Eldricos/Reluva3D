@@ -78,6 +78,8 @@ public:
         float most = 0;                  // a cap on its speed: impulse closing to fight, a formation's leader's; 0 none
         std::optional<size_t> leader;    // in a formation, the ship whose speed it keeps to
         std::optional<gfx::Vec3> ledTo;  // the goal it was sent to with it, for as long as it keeps that
+        int moves = 0;                   // the moves it's been sent on, as its process's command serial
+        int ledAt = 0;                   // its leader's moves when it was sent with it
         std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
         bool undocking = false;          // sliding out of a dock, held from flying
         bool kept = false;               // once inside the map's edge, held to it from then on

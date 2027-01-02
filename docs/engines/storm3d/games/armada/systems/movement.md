@@ -342,6 +342,19 @@ program's group move below has it.
   leader: kept, A Line in the Sand's Borg battleship, its cruiser leader
   stopped as it died at 463.9, crept on at 0.001 a second for the rest
   of the mission by the player's mining station *(confirmed)*.
+- **A leader sent on** (0x42747e, 0x4274a8): joining, a follower
+  keeps its leader's command serial (the leader's process +0x14, in
+  its own +0xf0); each update, if the leader's serial is no longer
+  that, the follower is given order 2 and stands *(from the code)*.
+  Read in the program's memory in Assimilation at 555 and 560 seconds
+  *(confirmed)*: the third Romulan wave's destroyer, `rdestroy32`,
+  followed `rspecial31` to (9000, 9000) keeping serial 15135; by 560
+  the special had 16062, sent with two cruisers for the Borg fleet,
+  and the destroyer stood at the wormhole's far mouth, which it held
+  past 611. Reluva counts each ship's moves and stops a follower so.
+  Its destroyer still goes for the Borg there: its computer's walk
+  sends it and the home battleship to (9000, 9000), not the special
+  and the cruisers ([computer player](computer-player.md)).
 
 ### Keeping clear
 

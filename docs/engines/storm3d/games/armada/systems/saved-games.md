@@ -955,6 +955,20 @@ fields, and there was no saved game of the program's to check one on.
   in Reluva from 611.7; the other 19 missions lose the same units at
   the same times, Call to Power's score the same 23 and A Line in the
   Sand's 191 *(confirmed)*.
+  That destroyer, in the program, stands at the wormhole's far mouth
+  from about 557: it was following the special ship when the special
+  was sent on without it ([movement](movement.md#group-moves)). With
+  a follower stopping so in Reluva, Assimilation's score is the same
+  12: Reluva's computer sends its destroyer for the Borg fleet with
+  the home battleship, not after the special
+  ([computer player](computer-player.md)). A Line in the Sand's score
+  is 135, from 191, nearer the program's at every save from 478.1 on
+  (8 units off at 743.9, from 15), and Call to Power's the same 23.
+  To the Gates of Sto'Vo'Kor loses its Borg ships a few seconds apart
+  from before, and one battleship more, at 317. In Unholy Alliances
+  Sela's warbird is destroyed at 541.9, 12 seconds later, and the
+  mission lost then; the other 16 lose the same units at the same
+  times *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).

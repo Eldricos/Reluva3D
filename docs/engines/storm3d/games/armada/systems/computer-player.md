@@ -409,6 +409,21 @@ all (0x4142e0).
   `kdestroy6`'s tied at 7294, `kcruise28`'s first: the three are sent,
   as their 108, 202.5 and 225 meet its 428. Sorted by squad, Reluva put
   the destroyer before the cruiser, and sent the cruiser elsewhere.
+  Read in the program's memory in Assimilation at 555 seconds
+  *(confirmed)*: the third Romulan wave's four ships, out of the
+  wormhole, were each a squad paired with the attack at (9000, 9000)
+  alone, all bidding 50014. The special and the two cruisers were
+  sent, and at 560 were one squad paired with all 26 goals, going for
+  the Borg fleet. The destroyer, out first at 523 and so last of the
+  tied bids, was left a squad of its own, paired with (9000, 9400).
+  The home battleship, `rbattle27`, was in a squad with the cruiser
+  `rcruise129`, paired with 24 goals and bidding most for attacks on
+  bases. In Reluva that battleship was a squad of its own paired with
+  (9000, 9000) only, bidding 50055, and the wave's squads were
+  numbered by unit, the destroyer's last and its bid the first of the
+  tied. So the battleship and the
+  destroyer were sent and made the new squad at 546.5, and the
+  destroyer was lost at the Borg fleet by 580.
 - **A walk** (0x413a90), on each of the five updates after: down the
   bids while ships are free, a goal not yet met takes every free ship
   of the squad, not stopping at enough; one met is ordered, and one
