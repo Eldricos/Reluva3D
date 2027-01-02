@@ -146,25 +146,31 @@ also the two pixel shaders, one that averages four samples of a picture
 drawn into a 256-pixel texture (`ps.1.1`, 13 worlds), and one that looks a
 cube texture up by a bump map (`ps.1.0`, 10 worlds).
 
-Measured on a Windows PC with an NVIDIA GeForce RTX 2080, built by
-clang-cl, 7 of the 27 worlds ran at 30 frames a second or more and one
-(`PRISON`, 62) at 60: most at 15 to 30, `GALEASWRECKSUPPER` slowest at 9.
-That's short of [the plan's gate](../PLAN.md#phases). `reluva-tool lithtech
-profile` showed why: each frame waited for the GPU, 13 to 33 ms of it, and
-the GPU then for the next; a fifth of the game's thread went in waiting for
-another to light a mesh. What the drawing does about both is in
-[directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu); that
-PC hasn't been measured with it yet.
+Measured on a Windows PC with an Intel i7-6700K and an NVIDIA GeForce
+RTX 2080, built by clang-cl, 22 of the 27 worlds ran at 30 frames a second
+or more, and seven at 60. The slowest were `NOMAD` at 19,
+`CRASHEDSPACESHIPEXTERIOR` and `GALEASWRECKSLOWER` at 21,
+`GALEASWRECKSUPPER` at 26 and `CRASHEDSPACESHIP` just short of 30. That's
+short of [the plan's gate](../PLAN.md#phases). They ran no faster with a
+GPU that took no time, so the processor held them back. Two things have
+been done about that since, and that PC hasn't been measured with them yet:
 
-With a GPU that does nothing (`-idle-gpu`), the Xeon now runs the worlds,
-at 1024 by 768 where each starts, at:
+- The game's code runs faster, its registers kept in the host's
+  ([jit.md](../../../../../common/x86/jit.md)).
+- The game's thread hands each batch of drawing to another and goes on, and
+  no longer waits for the pictures it draws into textures, which four of these
+  worlds do two to seven times a frame
+  ([directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu)).
+
+With a GPU that does nothing (`-idle-gpu`), a 2.1 GHz Xeon with four
+cores now runs the worlds 1.3 to 2.2 times as fast as without those two:
+at 1024 by 768, where each starts:
 
 | Frames a second | Worlds |
 |---|---|
-| 19 to 25 | `GALEASWRECKSLOWER`, `GALEASWRECKSUPPER` |
-| 25 to 30 | `NOMAD`, `CRASHEDSPACESHIPEXTERIOR`, `TRANSAIVILLAGE`, `TRANSAITOWER`, `CRASHEDSPACESHIP`, `NEUTRALZONE` |
-| 30 to 60 | `WINDYLABYRINTH`, `UNDERWATERPORT`, `SHUTTLEBAY`, `NEUTRALZONE_SUNSET`, `EMPTYORACLEROOM`, `WOODS`, `ORACLEDECOY`, `PROMENADE`, `ANSALAVILLAGE_NIGHT`, `ANSALAVILLAGE`, `AIRFIELD`, `OUTRO`, `WINDMILLS` |
-| over 60 | `OVERRIDECHAMBER`, `MUSEUM`, `CHEMAYSCABIN`, `INTRO`, `BEACH`, `PRISON` |
+| 39 to 50 | `NEUTRALZONE`, `NOMAD`, `GALEASWRECKSLOWER`, `CRASHEDSPACESHIP`, `NEUTRALZONE_SUNSET`, `GALEASWRECKSUPPER` |
+| 50 to 60 | `TRANSAIVILLAGE`, `WINDYLABYRINTH`, `TRANSAITOWER` |
+| over 60 | `WOODS`, `CRASHEDSPACESHIPEXTERIOR`, `ORACLEDECOY`, `EMPTYORACLEROOM`, `UNDERWATERPORT`, `SHUTTLEBAY`, `ANSALAVILLAGE_NIGHT`, `PROMENADE`, `AIRFIELD`, `MUSEUM`, `ANSALAVILLAGE`, `OVERRIDECHAMBER`, `WINDMILLS`, `CHEMAYSCABIN`, `OUTRO`, `INTRO`, `BEACH`, `PRISON` |
 
 A frame is up to 1000 draws. Where each of these worlds starts, in
 thousands of triangles:
