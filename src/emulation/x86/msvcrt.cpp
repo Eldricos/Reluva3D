@@ -912,13 +912,14 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
     fpu2("_CIatan2", [](double y, double x) { return maths::atan2(y, x); });
     // _ftol: the top of the FPU stack, popped, as a 64-bit integer cut
     // towards zero, in EDX:EAX.
-    process.provide(dll, "_ftol", [](Cpu &c) {
-        const double v = std::trunc(c.fpuPop());
-        const int64_t i = v >= 9.2e18 || v <= -9.2e18 || std::isnan(v) ? INT64_MIN : int64_t(v);
+    const uint32_t ftol = process.provide(dll, "_ftol", [](Cpu &c) {
+        const double v = c.fpuPop();
+        const int64_t i = v >= -0x1p63 && v < 0x1p63 ? int64_t(v) : INT64_MIN;
         c.reg[Cpu::EAX] = uint32_t(uint64_t(i));
         c.reg[Cpu::EDX] = uint32_t(uint64_t(i) >> 32);
         return 0u;
     });
+    process.cpu().setTruncation(ftol);
     // _controlfp(new, mask): Visual C++'s portable control bits, as the
     // x87 control word holds them.
     provideCdecl("_controlfp", [](Cpu &c) {

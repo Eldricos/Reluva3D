@@ -61,7 +61,7 @@ public:
         }
     }
 
-    /** One instruction. EBX, ESI, ECX and EDI, which address memory, are only read. */
+    /** One instruction. EBX, ECX, ESI and EDI address memory: the first two are only read, the others move a little. */
     std::vector<uint8_t> instruction(bool faults) {
         _bytes.clear();
         _faults = faults;
@@ -71,8 +71,25 @@ public:
             integer();
         return _bytes;
     }
+    /** What puts ESP, ESI and EDI back as they were: the end of a program. */
+    std::vector<uint8_t> end() {
+        _bytes.clear();
+        for (const uint8_t r : {4, 6, 7})
+            if (_moved[r])
+                move(r);
+        return _bytes;
+    }
 
 private:
+    /** Moves one of them up or down, or back. */
+    void move(uint8_t r) {
+        const int by = _moved[r] ? -_moved[r] : r == 4 ? -4 * int(1 + pick(8)) : 4 * int(pick(2)) * 2 - 4;
+        _moved[r] += by;
+        if (pick(2))
+            put({0x83, uint8_t(0xc0 | r), uint8_t(by)}); // ADD
+        else
+            put({0x83, uint8_t(0xe8 | r), uint8_t(-by)}); // SUB
+    }
     static float fromBits(uint32_t bits) {
         float f;
         std::memcpy(&f, &bits, 4);
@@ -88,7 +105,10 @@ private:
             modrm(1, 7), put({uint8_t(pick(12))});
             return;
         }
-        switch (pick(6)) {
+        switch (pick(7)) {
+        case 6: // [esi + d8]
+            modrm(1, 6), put({d});
+            break;
         case 0: // [ebx]
             modrm(0, 3);
             break;
@@ -104,9 +124,12 @@ private:
         case 4: // [d32]
             modrm(0, 5), put32(kData + d);
             break;
-        default:                                               // [esp + d8]
-            modrm(1, 4), put({0x24, uint8_t(4 + pick(0x20))}); // (past the return address)
+        default: { // [esp + d8], above the return address or below it
+            const uint32_t lowered = uint32_t(-_moved[4]);
+            const uint32_t at = lowered >= 8 && pick(2) ? pick(lowered - 7) : lowered + 4 + pick(0x20);
+            modrm(1, 4), put({0x24, uint8_t(at)});
             break;
+        }
         }
     }
     void floating() {
@@ -204,7 +227,7 @@ private:
             if (!byte && !word)
                 put({uint8_t(any()), uint8_t(any())});
         };
-        switch (pick(17)) {
+        switch (pick(19)) {
         case 0: // ALU r, m
             prefix(), put({uint8_t(pick(8) << 3 | 2 | wide)}), memory(to);
             break;
@@ -289,6 +312,12 @@ private:
             else
                 put({0x99});
             break;
+        case 16: // ESP, ESI or EDI moved
+            move(of({4, 6, 7}));
+            break;
+        case 17: // INC, DEC by their short forms
+            put({uint8_t((pick(2) ? 0x40 : 0x48) | of(kFree))});
+            break;
         default: // Jcc to the next instruction: the block's end
             put({uint8_t(0x70 | pick(16)), 0});
             break;
@@ -299,6 +328,7 @@ private:
     bool _exact;
     std::vector<uint8_t> _bytes;
     bool _faults = false;
+    std::array<int, 8> _moved{}; // how far each register is from where it began
 };
 
 /** What a run leaves. */
@@ -331,6 +361,8 @@ void testAgreement(uint32_t seed, bool exact) {
             const std::vector<uint8_t> one = g.instruction(faults);
             code.insert(code.end(), one.begin(), one.end());
         }
+        const std::vector<uint8_t> end = g.end();
+        code.insert(code.end(), end.begin(), end.end());
         code.push_back(0xc3);
         std::vector<uint8_t> data(kDataSize);
         for (uint32_t at = 0; at < kControls; at += 4) {
@@ -353,25 +385,31 @@ void testAgreement(uint32_t seed, bool exact) {
         std::array<double, 8> fpu{};
         for (double &f : fpu)
             f = g.pick(3) ? double(g.number()) : double(g.number()) * 1.1;
-        const uint8_t top = uint8_t(g.pick(8));
+        // The x87 unit as the code is made for it, and another way after.
+        const std::array<uint8_t, 2> tops{uint8_t(g.pick(8)), uint8_t(g.pick(8))};
         const uint8_t tags = uint8_t(g.any());
-        const uint16_t control = uint16_t(0x7f | g.pick(4) << 10 | (g.pick(3) ? 0u : 2u) << 8);
+        std::array<uint16_t, 2> controls{};
+        for (uint16_t &control : controls) {
+            const uint32_t rounding = g.pick(4);
+            control = uint16_t(0x7f | rounding << 10 | (g.pick(3) ? 0u : 2u) << 8);
+        }
         const uint32_t flags = 0x202 | (g.any() & 0x8d5);
 
         // The native code is made on a block's second run.
-        constexpr int kRuns = 4;
+        constexpr int kOther = 4; // from here on, the other way
+        constexpr int kRuns = 6;
         After after[kRuns];
         for (int k = 0; k < kRuns; ++k) {
-            x86::Cpu &cpu = k == 0 ? plain : made;
+            x86::Cpu &cpu = k % kOther == 0 ? plain : made;
             cpu.setInstructionLimit(10000);
             cpu.reg = reg;
             cpu.setStack(kStack);
             cpu.eflags = flags;
             cpu.fpu = {};
             cpu.fpu.regs = fpu;
-            cpu.fpu.top = top;
+            cpu.fpu.top = tops[k / kOther];
             cpu.fpu.tags = tags;
-            cpu.fpu.control = control;
+            cpu.fpu.control = controls[k / kOther];
             auto &&memory = cpu.memory();
             std::copy(data.begin(), data.end(), memory.begin() + kData);
             std::fill(memory.begin() + kStack - 0x100, memory.begin() + kStack + 0x40, uint8_t(0));
@@ -399,9 +437,9 @@ void testAgreement(uint32_t seed, bool exact) {
         }
         faulted += !after[0].ok;
         for (int k = 1; k < kRuns; ++k) {
-            if (after[k] == after[0])
+            const After &a = after[k / kOther * kOther];
+            if (after[k] == a)
                 continue;
-            const After &a = after[0];
             const After &b = after[k];
             std::fprintf(stderr,
                          "x86 native code disagrees on run %d, time %d: ok %d %d, eip %x %x, flags %x %x, top %d %d, "

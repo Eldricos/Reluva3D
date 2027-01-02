@@ -619,6 +619,38 @@ uint32_t Device8::setRenderTarget(Cpu &c) {
 
 // Device8: its methods.
 
+// The states, set and read: most of a game's calls. As invokeStates and
+// Device's have them, but for a state block being recorded.
+bool Device8::invokeQuick(MethodName m, Cpu &c, uint32_t &result) {
+    const bool setsStage = m == "SetTextureStageState";
+    if (setsStage || m == "GetTextureStageState") { // (stage, state, value)
+        const uint32_t stage = c.arg(1);
+        const uint32_t state = c.arg(2);
+        if (recording || stage >= 8 || state >= 32 || (setsStage && state == 12)) // (ADDRESS sets two more)
+            return false;
+        uint32_t &kept = stageStates[stage][state];
+        if (setsStage)
+            kept = c.arg(3);
+        else
+            c.write32(c.arg(3), kept);
+        result = kDDOk;
+        return true;
+    }
+    const bool sets = m == "SetRenderState";
+    if (sets || m == "GetRenderState") { // (state, value)
+        const uint32_t state = c.arg(1);
+        if (recording || state >= renderStates.size())
+            return false;
+        if (sets)
+            renderStates[state] = c.arg(2);
+        else
+            c.write32(c.arg(2), renderStates[state]);
+        result = kDDOk;
+        return true;
+    }
+    return false;
+}
+
 std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cpu &c) {
     const MethodName m = iface.methods[size_t(index)].key;
     // What isn't stood in for ends the run, saying so, as anywhere else:
@@ -1302,7 +1334,7 @@ uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std
     if (!count || !primitives || !c.valid(indices, *count * (wide ? 4 : 2)))
         return kD3DErrInvalidCall;
     if (buffer)
-        if (const auto kept = buffer->orders.find({indices, *count}); kept != buffer->orders.end()) {
+        if (const auto kept = buffer->orders.find(Buffer8::Order::key(indices, *count)); kept != buffer->orders.end()) {
             const Buffer8::Order &o = kept->second;
             return drawStreams(primitive, from, base + o.least, o.most - o.least + 1, o.indices.get(), o.indices);
         }
@@ -1333,7 +1365,7 @@ uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std
         if (buffer->orders.size() >= kMostKept)
             buffer->orders.clear();
         const auto kept = std::make_shared<const std::vector<uint32_t>>(order);
-        buffer->orders[{indices, *count}] = {least, most, kept};
+        buffer->orders[Buffer8::Order::key(indices, *count)] = {least, most, kept};
         return drawStreams(primitive, from, base + least, most - least + 1, kept.get(), kept);
     }
     return drawStreams(primitive, from, base + least, most - least + 1, &order);

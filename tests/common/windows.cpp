@@ -472,6 +472,31 @@ static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
     // The FPU-stack ones: _ftol cuts towards zero, _CIpow takes x below y.
     cpu.fpuPush(-2.7);
     CHECK(!cpu.call(fn("MSVCRT.dll", "_ftol"), {}, r) && r == uint32_t(-2) && cpu.reg[x86::Cpu::EDX] == 0xffffffffu);
+    // And from native code, which does it itself: fld qword [v]; call _ftol; ret
+    {
+        const uint32_t value = process.memory().alloc(8);
+        const uint32_t code = process.memory().alloc(16);
+        cpu.write8(code, 0xdd), cpu.write8(code + 1, 0x05), cpu.write32(code + 2, value);
+        cpu.write8(code + 6, 0xe8), cpu.write32(code + 7, fn("MSVCRT.dll", "_ftol") - (code + 11));
+        cpu.write8(code + 11, 0xc3);
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        const double two63 = 9223372036854775808.0;
+        for (int i = 0; i < 3; ++i)
+            for (const auto &[v, cut] : {std::pair<double, int64_t>{-2.7, -2},
+                                         {2.999, 2},
+                                         {5e9, 5000000000},
+                                         {-two63, std::numeric_limits<int64_t>::min()},
+                                         {two63, std::numeric_limits<int64_t>::min()},
+                                         {-1e30, std::numeric_limits<int64_t>::min()},
+                                         {nan, std::numeric_limits<int64_t>::min()}}) {
+                uint64_t bits = 0;
+                std::memcpy(&bits, &v, 8);
+                cpu.write32(value, uint32_t(bits)), cpu.write32(value + 4, uint32_t(bits >> 32));
+                const uint8_t top = cpu.fpu.top;
+                CHECK(!cpu.call(code, {}, r) && r == uint32_t(cut));
+                CHECK(cpu.reg[x86::Cpu::EDX] == uint32_t(uint64_t(cut) >> 32) && cpu.fpu.top == top);
+            }
+    }
     cpu.fpuPush(2);
     cpu.fpuPush(10);
     CHECK(!cpu.call(fn("MSVCRT.dll", "_CIpow"), {}, r) && cpu.fpuPop() == 1024);

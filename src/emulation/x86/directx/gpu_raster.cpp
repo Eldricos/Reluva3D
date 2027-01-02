@@ -134,18 +134,31 @@ public:
     SetupThreads(const SetupThreads &) = delete;
     SetupThreads &operator=(const SetupThreads &) = delete;
 
+    // From the program's thread, which keeps some back to give together.
     void push(Batch &batch, Work &work) {
+        _gathered.push_back({&batch, &work});
+        _gatheredTriangles += work.last - work.first;
+        if (_gatheredTriangles >= kTogether || _gathered.size() >= kMostItems)
+            give();
+    }
+    // Those kept back, before the batch goes to the runner.
+    void give() {
+        if (_gathered.empty())
+            return;
         bool wake = false;
         {
             const std::lock_guard<std::mutex> lock(_mutex);
-            _waiting.push_back({&batch, &work});
-            ++batch.unfinished;
-            _held += work.last - work.first;
+            for (const Item &item : _gathered)
+                ++item.batch->unfinished;
+            _waiting.insert(_waiting.end(), _gathered.begin(), _gathered.end());
+            _held += _gatheredTriangles;
             if (_sleeping && _held >= kWakeTriangles) {
                 wake = true;
                 _held = 0;
             }
         }
+        _gathered.clear();
+        _gatheredTriangles = 0;
         if (wake)
             _wake.notify_all();
     }
@@ -177,13 +190,16 @@ public:
         _held = 0;
         // (A batch's come before the next's, so none of its are behind others.)
         while (!_waiting.empty() && _waiting.front().batch == &batch)
-            takeOne(lock);
+            takeSome(lock);
         _done.wait(lock, [&batch] { return batch.unfinished == 0; });
     }
 
 private:
     // Waking threads for each of many small draws takes longer than the draws do.
     static constexpr size_t kWakeTriangles = 2048;
+    // Nor is it worth each waiting for the others to take or give so few.
+    static constexpr size_t kTogether = 256;
+    static constexpr size_t kMostItems = 16;
     static constexpr size_t kWakeWords = size_t(1) << 17; // the same of copying them
 
     // A work to set up or to copy, or a part of what's shared.
@@ -194,25 +210,39 @@ private:
         int part = 0;
     };
 
-    void takeOne(std::unique_lock<std::mutex> &lock) {
-        const Item item = _waiting.front();
-        _waiting.pop_front();
+    // The first, or the first few small ones to set up.
+    void takeSome(std::unique_lock<std::mutex> &lock) {
+        std::array<Item, kMostItems> items;
+        size_t count = 0;
+        size_t triangles = 0;
+        do {
+            const Item &item = items[count++] = _waiting.front();
+            _waiting.pop_front();
+            if (item.shared || item.work->wordsTo)
+                break;
+            triangles += item.work->last - item.work->first;
+        } while (count < kMostItems && !_waiting.empty() && _waiting.front().batch == items[0].batch &&
+                 _waiting.front().work && !_waiting.front().work->wordsTo &&
+                 triangles + _waiting.front().work->last - _waiting.front().work->first <= kTogether);
         lock.unlock();
-        if (item.shared)
-            (*item.shared)(item.part);
-        else if (item.work->wordsTo)
-            copyToBatch(*item.work);
-        else
-            setUp(*item.work);
+        for (size_t i = 0; i < count; ++i) {
+            const Item &item = items[i];
+            if (item.shared)
+                (*item.shared)(item.part);
+            else if (item.work->wordsTo)
+                copyToBatch(*item.work);
+            else
+                setUp(*item.work);
+        }
         lock.lock();
-        if (--item.batch->unfinished == 0)
+        if ((items[0].batch->unfinished -= count) == 0)
             _done.notify_all();
     }
     void run() {
         std::unique_lock<std::mutex> lock(_mutex);
         for (;;) {
             while (!_waiting.empty())
-                takeOne(lock);
+                takeSome(lock);
             if (_quit)
                 return;
             ++_sleeping;
@@ -225,6 +255,8 @@ private:
     std::condition_variable _wake;
     std::condition_variable _done;
     std::deque<Item> _waiting;
+    std::vector<Item> _gathered; // the program's thread's alone, as is their count
+    size_t _gatheredTriangles = 0;
     size_t _held = 0; // triangles given since the threads were last woken
     int _sleeping = 0;
     bool _quit = false;
@@ -357,6 +389,13 @@ GpuRaster::~GpuRaster() {
 
 GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
     uint8_t *at = s->s->cpu.pixels() + s->d.memory;
+    // Most often what the draw before drew into.
+    if (pending())
+        for (Resident *r : {_target, _depth})
+            if (r && r->at == at && !r->surface.owner_before(s) && !s.owner_before(r->surface) &&
+                r->width == s->d.width && r->height == s->d.height && r->pitch == s->d.pitch &&
+                r->bytes == s->d.format.bytes())
+                return r;
     for (auto it = _resident.begin(); it != _resident.end(); ++it) {
         Resident &r = **it;
         auto alive = r.surface.lock();
@@ -600,14 +639,29 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
 }
 
 GpuRaster::Work &GpuRaster::newWork() {
-    const std::lock_guard<std::mutex> lock(_mutex);
-    if (_spare.empty()) {
+    if (_spare.works.empty()) {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        std::swap(_spare.works, _done.works);
+    }
+    if (_spare.works.empty()) {
         _batch->works.push_back(std::make_unique<Work>());
     } else {
-        _batch->works.push_back(std::move(_spare.back()));
-        _spare.pop_back();
+        _batch->works.push_back(std::move(_spare.works.back()));
+        _spare.works.pop_back();
     }
     return *_batch->works.back();
+}
+
+std::unique_ptr<GpuRaster::Source> GpuRaster::newSource() {
+    if (_spare.sources.empty()) {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        std::swap(_spare.sources, _done.sources);
+    }
+    if (_spare.sources.empty())
+        return std::make_unique<Source>();
+    std::unique_ptr<Source> source = std::move(_spare.sources.back());
+    _spare.sources.pop_back();
+    return source;
 }
 
 GpuRaster::Work &GpuRaster::addRectangle(int x0, int y0, int x1, int y1, std::initializer_list<uint32_t> words) {
@@ -745,7 +799,8 @@ std::shared_ptr<const GpuRaster::TextureSlot> GpuRaster::textureSlot(const Decod
 uint32_t GpuRaster::stateRecord(const Source &source) {
     const Draw &d = source.draw;
     const Draw::PixelConfig &c = d.cfg;
-    std::vector<uint32_t> w(kStateWords, 0);
+    std::vector<uint32_t> &w = _state;
+    w.assign(kStateWords, 0);
     w[kSZTest] = c.zTest;
     w[kSZWrite] = c.zWrite;
     w[kSZFunc] = c.zFunc;
@@ -831,25 +886,25 @@ uint32_t GpuRaster::stateRecord(const Source &source) {
         return _lastStateAt;
     _lastStateAt = uint32_t(states.size());
     states.insert(states.end(), w.begin(), w.end());
-    _lastState = std::move(w);
+    std::swap(_lastState, w);
     return _lastStateAt;
 }
 
-void GpuRaster::add(const Draw &d, std::vector<std::array<ClipVertex, 3>> triangles) {
+void GpuRaster::add(Draw d, std::vector<std::array<ClipVertex, 3>> triangles) {
     const size_t count = triangles.size();
-    Source source;
-    source.triangles = std::move(triangles);
-    add(d, std::move(source), count);
+    std::unique_ptr<Source> source = newSource();
+    source->triangles = std::move(triangles);
+    add(std::move(d), std::move(source), count);
 }
 
-void GpuRaster::add(const Draw &d, std::shared_ptr<Primitives> primitives) {
+void GpuRaster::add(Draw d, std::shared_ptr<Primitives> primitives) {
     const size_t count = primitives->count();
-    Source source;
-    source.primitives = std::move(primitives);
-    add(d, std::move(source), count);
+    std::unique_ptr<Source> source = newSource();
+    source->primitives = std::move(primitives);
+    add(std::move(d), std::move(source), count);
 }
 
-void GpuRaster::add(const Draw &d, Source source, size_t count) {
+void GpuRaster::add(Draw d, std::unique_ptr<Source> source, size_t count) {
     if (!count)
         return;
     Resident *target = resident(d.target);
@@ -857,25 +912,25 @@ void GpuRaster::add(const Draw &d, Source source, size_t count) {
     // Draws without depth go into the batch of the target's depth buffer as
     // well, rather than starting another.
     use(target, depth ? depth : (target == _target ? _depth : nullptr));
-    source.draw = d;
-    source.draw.target = source.draw.depth = nullptr;
-    source.draw.palette = nullptr;
-    source.draw.nearest = nullptr;
-    source.draw.held.clear();
+    d.target = d.depth = nullptr;
+    d.palette = nullptr;
+    d.nearest = nullptr;
+    d.held.clear();
     for (int st = 0; st < d.stages; ++st)
         if (const DecodedTexture *t = d.bound[st]; t && !t->levels.empty())
-            source.slots[size_t(st)] = textureSlot(*t);
-    source.state = stateRecord(source);
-    const auto shared = std::make_shared<const Source>(std::move(source));
+            source->slots[size_t(st)] = textureSlot(*t);
+    source->draw = std::move(d);
+    source->state = stateRecord(*source);
     constexpr size_t kMostTogether = 512;
     for (size_t first = 0; first < count; first += kMostTogether) {
         Work &work = newWork();
-        work.source = shared;
+        work.source = source.get();
         work.first = first;
         work.last = std::min(count, first + kMostTogether);
-        work.beyond7 = d.cfg.beyond7;
+        work.beyond7 = source->draw.cfg.beyond7;
         _threads->push(*_batch, work);
     }
+    _batch->sources.push_back(std::move(source));
 }
 
 void GpuRaster::setUp(Work &work) {
@@ -928,37 +983,61 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
         double b;
         double c;
         bool topLeft;
+        // Where it crosses a row: at `x` + `slope` * y, the pixels inside on
+        // one side of it, give or take `off`; not known so well, if `off` is
+        // over kFurthestOff.
+        double x = 0;
+        double slope = 0;
+        double off = 0;
     } e[3];
+    constexpr double kFurthestOff = 0.25;
     for (int i = 0; i < 3; ++i) {
         const ClipVertex &p = *v[(i + 1) % 3];
         const ClipVertex &q = *v[(i + 2) % 3];
-        e[i].a = sign * (p.y - q.y);
-        e[i].b = sign * (q.x - p.x);
-        e[i].c = sign * (double(p.x) * q.y - double(q.x) * p.y);
-        e[i].topLeft = e[i].a > 0 || (e[i].a == 0 && e[i].b > 0);
+        Edge &ed = e[i];
+        ed.a = sign * (p.y - q.y);
+        ed.b = sign * (q.x - p.x);
+        ed.c = sign * (double(p.x) * q.y - double(q.x) * p.y);
+        ed.topLeft = ed.a > 0 || (ed.a == 0 && ed.b > 0);
+        if (ed.a == 0)
+            continue;
+        const double by = 1 / ed.a;
+        ed.x = -ed.c * by;
+        ed.slope = -ed.b * by;
+        // The most that rounding (2^-53 of a value, a few times) makes of
+        // it, here and in `inside`.
+        ed.off = (std::fabs(ed.x) + std::fabs(ed.slope) * y1 + x1) * 0x1p-48 + 0x1p-20;
     }
     // Each row's pixels inside, as the software one finds them.
     const uint32_t spansAt = uint32_t(work.spans.size());
+    work.spans.resize(spansAt + size_t(y1 - y0 + 1));
+    uint32_t *spans = work.spans.data() + spansAt;
     bool any = false;
     for (int y = y0; y <= y1; ++y) {
         int first = x0;
         int last = x1;
         bool empty = false;
-        for (const Edge &ed : e) {
-            const double rest = ed.b * y + ed.c;
-            if (ed.a > 0)
-                first = std::max(first, floorOf(std::clamp(-rest / ed.a, x0 - 1.0, x1 + 3.0)) - 1);
-            else if (ed.a < 0)
-                last = std::min(last, ceilOf(std::clamp(-rest / ed.a, x0 - 3.0, x1 + 1.0)) + 1);
-            else if (rest < 0 || (rest == 0 && !ed.topLeft))
-                empty = true;
+        double down[3]; // each edge's part of it that's the same all along the row
+        for (int i = 0; i < 3; ++i) {
+            const Edge &ed = e[i];
+            down[i] = ed.b * y;
+            if (ed.a == 0) {
+                const double rest = down[i] + ed.c;
+                empty = empty || rest < 0 || (rest == 0 && !ed.topLeft);
+            } else if (ed.off <= kFurthestOff) {
+                const double x = ed.x + ed.slope * y;
+                if (ed.a > 0)
+                    first = std::max(first, ceilOf(std::clamp(x - ed.off, x0 - 1.0, x1 + 1.0)));
+                else
+                    last = std::min(last, floorOf(std::clamp(x + ed.off, x0 - 1.0, x1 + 1.0)));
+            }
         }
         uint32_t span = 1; // none: from 1 to 0
         if (!empty && first <= last) {
             auto inside = [&](int x) {
-                for (const Edge &ed : e) {
-                    const double w = ed.a * x + ed.b * y + ed.c;
-                    if (!(w > 0 || (w == 0 && ed.topLeft)))
+                for (int i = 0; i < 3; ++i) {
+                    const double w = e[i].a * x + down[i] + e[i].c;
+                    if (!(w > 0 || (w == 0 && e[i].topLeft)))
                         return false;
                 }
                 return true;
@@ -972,7 +1051,7 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
                 any = true;
             }
         }
-        work.spans.push_back(span);
+        *spans++ = span;
     }
     if (!any) {
         work.spans.resize(spansAt);
@@ -1029,6 +1108,7 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
 void GpuRaster::flush() {
     if (!pending())
         return;
+    _threads->give();
     const std::shared_ptr<Batch> batch = std::exchange(_batch, std::make_shared<Batch>());
     batch->target = _target;
     batch->depth = _depth;
@@ -1237,19 +1317,28 @@ void GpuRaster::run(Batch &b) {
     if (batch)
         _gpu->finishUpload();
     Resident *depth = b.depth;
+    for (const auto &work : works) {
+        work->source = nullptr;
+        work->beyond7 = false;
+        work->wordsTo = work->spansTo = nullptr;
+        work->prims.clear();
+        work->words.clear();
+        work->spans.clear();
+    }
+    for (const auto &source : b.sources) {
+        source->draw.program = nullptr;
+        source->draw.cfg.stipple = nullptr;
+        source->slots.fill(nullptr);
+        source->primitives = nullptr;
+        source->triangles.clear();
+    }
     {
         const std::lock_guard<std::mutex> lock(_mutex);
-        for (auto &work : works) {
-            work->source = nullptr;
-            work->beyond7 = false;
-            work->wordsTo = work->spansTo = nullptr;
-            work->prims.clear();
-            work->words.clear();
-            work->spans.clear();
-            _spare.push_back(std::move(work));
-        }
+        std::move(works.begin(), works.end(), std::back_inserter(_done.works));
+        std::move(b.sources.begin(), b.sources.end(), std::back_inserter(_done.sources));
     }
     works.clear();
+    b.sources.clear();
 
     // The surfaces' copies up to date, texture memory, then the run.
     if (!e)

@@ -850,6 +850,7 @@ private:
     bool _projected = false;           // the vertices being drawn came transformed (XYZRHW)
     int _stages = 0;                   // texture stages in use
     const DecodedTexture *_bound[8]{};
+    std::vector<Surface *> _levels; // texture()'s, its memory kept
     using PixelConfig = Draw::PixelConfig;
     using StageConfig = Draw::StageConfig;
     PixelConfig _cfg;

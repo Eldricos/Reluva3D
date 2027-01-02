@@ -1462,9 +1462,11 @@ Cpu::Context Cpu::context() const {
 
 std::vector<std::pair<std::string, uint64_t>> Cpu::nativeCallCounts() const {
     std::vector<std::pair<std::string, uint64_t>> out;
-    for (const NativeEntry &n : _natives)
-        if (n.calls)
-            out.push_back({n.name, n.calls});
+    for (size_t i = 0; i < _natives.size(); ++i) {
+        const bool truncation = _truncation && _nativeBase + uint32_t(i) * kNativeStride == _truncation;
+        if (const uint64_t calls = _natives[i].calls + (truncation ? _truncations : 0))
+            out.push_back({_natives[i].name, calls});
+    }
     return out;
 }
 
@@ -1483,7 +1485,7 @@ Cpu::Context Cpu::saveContext() const {
     c.run.nativeStart = _run.nativeStart;
     c.run.end = _run.end;
     c.counting.ops = _counting.ops;
-    c.counting.code = _counting.code;
+    c.counting.made = _counting.made;
     c.counting.count = _counting.count;
     c.counting.start = _counting.start;
     return c;
@@ -1505,8 +1507,9 @@ void Cpu::loadContext(const Context &c) {
     _run.returnAddress = c.run.returnAddress;
     _run.nativeStart = c.run.nativeStart;
     _run.end = c.run.end;
+    boundJit();
     _counting.ops = static_cast<const Cached *>(c.counting.ops);
-    _counting.code = c.counting.code;
+    _counting.made = c.counting.made;
     _counting.count = c.counting.count;
     _counting.start = c.counting.start;
 }

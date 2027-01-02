@@ -71,6 +71,15 @@ public:
      *         ends the run naming it.
      */
     virtual std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) = 0;
+    /**
+     * invoke() for a method programs call all the time that lets go of
+     * nothing (this object may be gone after one that does).
+     * @return Whether it's one of those, and has given `result`.
+     */
+    virtual bool invokeQuick(MethodName method, Cpu &c, uint32_t &result) {
+        (void)method, (void)c, (void)result;
+        return false;
+    }
     /** The interface QueryInterface finds for `iid` (as guid() writes it), or null if the object hasn't it. */
     virtual const ComInterface *query(const std::string &iid) = 0;
     /**
@@ -145,9 +154,13 @@ private:
     };
     Win32Process &_process;
     std::map<uint32_t, Entry> _pointers; // interface pointer -> object
+    // The one called last: most calls in a row are one device's.
+    uint32_t _lastPointer = 0;
+    const Entry *_last = nullptr;
     // The same, by object: its pointers (each interface's), to find them
     // without walking every one made.
     std::unordered_map<const ComObject *, std::vector<std::pair<const ComInterface *, uint32_t>>> _byObject;
+    const Entry *entry(uint32_t pointer);
     uint32_t dispatch(const ComInterface &iface, int index, Cpu &c);
 };
 

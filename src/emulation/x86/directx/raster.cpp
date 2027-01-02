@@ -1558,7 +1558,7 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
         finishQueue();
     if (mode == DirectX::DrawThreads::kGpu)
         if (GpuRaster *g = gpuFor(job.front().draw)) {
-            g->add(job.front().draw, std::move(job.front().triangles));
+            g->add(std::move(job.front().draw), std::move(job.front().triangles));
             return;
         }
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
@@ -1602,7 +1602,7 @@ void Device::drawTriangles(std::shared_ptr<Primitives> prims) {
         finishQueue();
     if (mode == DirectX::DrawThreads::kGpu)
         if (GpuRaster *g = gpuFor(draw)) {
-            g->add(draw, std::move(prims));
+            g->add(std::move(draw), std::move(prims));
             return;
         }
     // Their pixels aren't known until they're set up: roughly, for waking
@@ -2339,7 +2339,8 @@ const DecodedTexture *Device::texture(int stage, bool needed) {
     if (!t)
         return nullptr;
     // The surface and its smaller mip levels, then a cube's other faces and theirs.
-    std::vector<Surface *> levels;
+    std::vector<Surface *> &levels = _levels;
+    levels.clear();
     const size_t faces = 1 + (t->resource ? t->resource->faces.size() : 0);
     for (size_t face = 0; face < faces; ++face) {
         levels.push_back(face ? t->resource->faces[face - 1].get() : t.get());
@@ -2355,7 +2356,7 @@ const DecodedTexture *Device::texture(int stage, bool needed) {
         }
     }
     DecodedTexture &d = decoded[t.get()];
-    bool fresh = d.owner.lock() == t && d.levels.size() == levels.size();
+    bool fresh = !d.owner.owner_before(t) && !t.owner_before(d.owner) && d.levels.size() == levels.size();
     for (size_t i = 0; fresh && i < levels.size(); ++i)
         fresh = d.versions[i] == levels[i]->d.version;
     GpuRaster *const g = gpu();

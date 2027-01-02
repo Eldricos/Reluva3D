@@ -170,6 +170,26 @@ public:
      */
     bool writeString(uint32_t address, std::string_view text, uint32_t size);
 
+private:
+    // What the Jit's code reads and writes most, next to the registers and
+    // the x87 unit: near enough for its shortest addresses.
+    struct Cached;
+    uint64_t _executed = 0;
+    // The count made code stops at: _run's end, or 0 once asked to stop.
+    std::atomic<uint64_t> _jitEnd{0};
+    // The block running, counted whole before it ran: its instructions,
+    // how many, and where it began; or, of one the Jit went on to, what the
+    // Jit keeps of it (Jit::Header). No block: ops and made nullptr.
+    struct Counting {
+        const void *made = nullptr;
+        const Cached *ops = nullptr;
+        uint32_t count = 0;
+        uint32_t start = 0;
+    } _counting;
+    uint32_t _codeEpoch = 1; // see _codePages
+    uint32_t _instructionStart = 0;
+
+public:
     // State.
 
     std::array<uint32_t, 8> reg{};
@@ -247,8 +267,8 @@ public:
             uint64_t end = 0;
         } run;
         struct {
+            const void *made = nullptr;
             const void *ops = nullptr;
-            const uint8_t *code = nullptr;
             uint32_t count = 0;
             uint32_t start = 0;
         } counting;
@@ -270,6 +290,12 @@ public:
      * @return 0, with a warning, if the range is full.
      */
     uint32_t addNative(std::string name, Native fn);
+    /**
+     * Says that the native at `address` is Visual C++'s _ftol (EDX:EAX <-
+     * st(0) cut short, popped), which the Jit's code then does itself:
+     * games call it for every number they show or look up.
+     */
+    void setTruncation(uint32_t address) { _truncation = address; }
     /** Tells the cache that native code wrote these bytes: blocks of code on their pages are checked again. */
     void noteWrite(uint32_t address, uint32_t size);
     /** How many times each native function has been called, by name (those called at least once). */
@@ -300,7 +326,10 @@ public:
      * Asks a run on another thread to stop: it ends with an error ("stopped")
      * at the next instruction. Safe to call from any thread.
      */
-    void requestStop() { _stop.store(true, std::memory_order_relaxed); }
+    void requestStop() {
+        _stop.store(true);
+        _jitEnd.store(0); // (after: see boundJit)
+    }
     /** Lets code run again after requestStop: for a call made once a run has stopped. */
     void clearStop() { _stop.store(false, std::memory_order_relaxed); }
     // Whether instructions run through the decoded-instruction cache (on by
@@ -455,9 +484,9 @@ private:
     // A load outside memory: 0 in the first page if readableFirstPage, else
     // a fault.
     uint32_t loadOutside(uint32_t address, int size);
-    // A load in the first page from native code (the Jit's), to be run
-    // again by the interpreter (readableFirstPage).
-    struct FirstPageLoad {};
+    // An instruction of native code (the Jit's) whose memory isn't all
+    // there, to be run from its bytes: it faults, or not, as it does there.
+    struct RunFromBytes {};
     // The count at which runs must stop for events(): the instruction
     // limit, or the next slice; and those, when it's reached (false: no
     // slice ran).
@@ -557,8 +586,6 @@ private:
     const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
-    uint32_t _instructionStart = 0;
-    uint64_t _executed = 0;
     uint64_t _limit = 0;
     uint64_t _limitAt = 0;
     std::atomic<bool> _stop{false};
@@ -633,7 +660,22 @@ private:
         uint32_t nativeStart = 0;
         uint64_t end = 0;
     } _run;
+    // _ftol's address (0: none), what the Jit's dispatch goes by for it (0
+    // while natives are traced), and how often it was run there.
+    uint32_t _truncation = 0;
+    uint32_t _truncationNow = 0;
+    uint64_t _truncations = 0;
     void compileBlock(Block &b);
+    // _jitEnd as _run has it, unless asked to stop: requestStop() sets the
+    // flag and then the count, and this looks the other way round, so one
+    // of them sees the other.
+    void boundJit() {
+        _jitEnd.store(_run.end);
+        if (_stop.load())
+            _jitEnd.store(0);
+    }
+    // What a block's native code is no longer for: its bytes have changed.
+    void forgetCode(const Block &b);
     // Blocks with native code that others took the place of in the table,
     // by their start, to put back as they were (decoded and made) when
     // their address comes round again with the same bytes: the table is
@@ -647,7 +689,7 @@ private:
     // The code epoch back to 1, no block's stamp left current and the Jit's
     // code gone (codeEpochRenewal); with no native code running.
     void renewCodeEpoch();
-    static void jitMemoryFault(void *cpu, uint32_t address, uint32_t access); // for the Jit's code
+    static void jitRunFromBytes(void *cpu); // for the Jit's code
     static int jitCallNative(void *cpu);
     void decode(Cached &e, uint32_t at);
     void build(Block &b, uint32_t at);
@@ -657,7 +699,6 @@ private:
     // native notes one (noteWrite), after a native that took memory(), and
     // each time the host calls in, as it may have written memory since.
     std::vector<uint8_t> _codePages;
-    uint32_t _codeEpoch = 1;
     // memory() was called by the native running, or by what a slice calls
     // (Taking). Atomic as the drawing and sound threads call it too, though
     // they write no code.
@@ -689,15 +730,6 @@ private:
         if (_codePages[a >> 12]) [[unlikely]]
             ++_codeEpoch;
     }
-    // The block running, counted whole before it ran: its instructions,
-    // how many, and where it began; or, of one the Jit went on to, its code
-    // (whose header has them). No block: ops and code nullptr.
-    struct Counting {
-        const Cached *ops = nullptr;
-        const uint8_t *code = nullptr;
-        uint32_t count = 0;
-        uint32_t start = 0;
-    } _counting;
     void uncountBlock(); // takes back the count of its instructions not run
     int _depth = 0;
     std::string _abort;

@@ -12,15 +12,26 @@ near the instruction limit.
 
 - Moves of 8, 16 and 32 bits (register, memory, immediate), MOVZX and
   MOVSX, LEA, PUSH and POP, LEAVE and CDQ become host instructions on
-  the emulated registers and memory (from r12). Each does what its handler does in the same order: the
-  address, `Cpu::valid`'s one compare and a jump to the fault, the mark
-  of a write to a page holding cached code (`_codeEpoch` on), and for
-  PUSH and POP ESP's change where the handler makes it.
+  the emulated registers and memory (from r12). Each does what its
+  handler does, with `Cpu::valid`'s one compare for its address, and the
+  mark of a write to a page holding cached code (`_codeEpoch` on).
+- **Memory checks.** Accesses by one register are checked together: the
+  first looks ahead for the others by it in the block, as far as the
+  register only moves by known amounts, and one compare covers them all,
+  from the least address to the most (up to 4 KB). One for writes looks
+  at the marks of the pages at both ends. Where such a check fails, the
+  first of them alone is run from its bytes by the interpreter
+  (`Cpu::jitRunFromBytes`), which faults, or doesn't if only a later one is
+  outside, or reads the first page (`readableFirstPage`), as it does
+  without the JIT; what follows it is then a block of its own.
+- PUSH, POP, CALL, RET and ESP's additions leave the host's register as it
+  is and only count how far ESP has moved, which addresses by it take in;
+  it's put right before something else reads ESP.
 - ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC, DEC, NEG and NOT (8,
   16 and 32 bits, every form), and SHL, SHR and SAR of 32 bits by 1 to 31
   (OF as `Cpu::shift` has it: SF ^ CF, the value's top bit, clear; AF
   clear), are the host's own instruction on the operands loaded as the
-  handler loads them, ADC and SBB taking CF in with BT. So are IMUL of two
+  handler loads them, ADC and SBB taking CF in from EFLAGS. So are IMUL of two
   operands or three, MUL and IMUL of EAX by 32 bits, and SHLD and SHRD of
   32 bits by an immediate: fixed-point code is made of these.
   The flags come from the host's (LAHF and SETO) into EFLAGS: as the
@@ -32,9 +43,9 @@ near the instruction limit.
   any), or after the block. Without LAHF in 64-bit mode (a few of the
   first x86-64 processors) these stay calls.
 - Jcc, JMP and CALL (relative, and to a register or memory) and RET are
-  made too. A Jcc tests its condition on EFLAGS as `CachedOps::condition`
-  does and jumps to one of two ends, one for each way it goes; SETcc's
-  condition is worked out alike.
+  made too. Right after the instruction that set the flags a Jcc or SETcc
+  takes them from the host's register they're still in; otherwise it loads
+  them from EFLAGS. Either way the host's own condition on them is used.
 - **Registers.** A block keeps the emulated registers in eight of the
   host's (eax in r8, and so on), each loaded from `Cpu::reg` (addressed
   from rbx) when the block first reads it. Those changed are stored
@@ -55,13 +66,17 @@ near the instruction limit.
 - **The x87 stack** is kept in xmm1 to xmm8 within a block, its eight
   registers by where the stack's top is as the block starts, and put back
   as the others are. A value known to be a float's is kept as a float until
-  a double is wanted. A block with arithmetic is made twice, for 24 bits
-  of precision and for 53, and chooses by the control word as it starts.
+  a double is wanted. A block that uses the unit is made for where its
+  top is, and if it rounds for the precision, as the block is about to be
+  run with, and once more for any other, out of the way; it looks at both
+  as it starts. In practice they're the same each time.
 - Every other instruction is a direct call to its handler, after
   storing eip and the instruction's start, which the handler and a fault
   read. The made instructions store neither: the block's end stores
-  them if its last didn't, and a fault's path stores them as the
-  handler would have had them before it throws.
+  them if its last didn't, and a fault's path before it throws.
+- **_ftol** (Visual C++'s, which games call for every number they turn
+  into an integer) is done by the dispatch itself where the C library says
+  which native it is (`Cpu::setTruncation`).
 - Faults are C++ exceptions thrown through the native code, so the
   buffer says how to unwind its one frame (eight registers saved, 88
   bytes below them, with xmm6 to xmm8 in them on Windows, which has a
@@ -69,9 +84,11 @@ near the instruction limit.
   `__register_frame` on Linux. Every block's code ends in that frame's
   epilogue.
 - The buffer (64 MB, near the program's code so calls take 32-bit
-  offsets) is filled in order, its first half with what usually runs, its
-  second with what seldom does (faults, marks of written code, links not
-  yet made), so the processor's caches hold less of that. When full, all its code is forgotten
+  offsets) is filled in order, in three parts: what usually runs (24 MB),
+  the blocks' other versions (16 MB), and what seldom runs (faults, marks
+  of written code, links not yet made), so the processor's caches hold
+  less of those. What the code keeps apart from itself follows in the same
+  memory (24 MB), so it's reached by its distance. When full, all its code is forgotten
   (`Jit::reset`, a new generation, which blocks compare with theirs) and
   made again as blocks run, but only while none is running: a native
   calling back in finds the old still under it (`Cpu::_jitDepth`), and
@@ -79,41 +96,46 @@ near the instruction limit.
 
 ## How it works
 
-A block's code goes on to the next itself (`Jit` dispatch, in the
-buffer): unless the run is over (eip at the run's return address) or
-asked to stop, it finds the block for eip, and if that's there with its
-bytes checked in this code epoch, made and within the instruction
-limit, counts it and jumps to its code. It reads the table's slot from
-an index of its own (`Jit::setEntry`: start, epoch, code, count; 16
-bytes a slot, 512 KB), which `runCached` keeps as each slot is checked,
-built or made, and `Jit::reset` empties: the 512-byte blocks themselves
-are a 16 MB table the processor's caches don't hold, and reading it
-first takes half the dispatch's time, a tenth of the game's thread, in
-a profile on Visual Studio's build. A native at eip is called from the
-dispatch too (`Cpu::jitCallNative`, as `step` calls it), which goes on
-after it unless the native asked the thread to yield; the run that
-native may call back into can make the buffer afresh, as the only made
-code under it is the dispatch's, which `reset` keeps. Anything else
-returns to `runCached`, which checks, builds, makes or counts it as
-before.
+**Size matters most.** Mysterious Journey II runs about 1,600 blocks
+for most of a frame's time, none of them more than a few hundredths of
+it, so what counts is how many bytes each of the game's instructions
+becomes: the processor's first cache for code is 32 KB. Hence one check
+for several accesses, and nothing stored that nothing reads; and hence
+`rbx` points among the Cpu's fields the code uses most (the registers, the
+x87 unit, the counts), which are kept together so that their addresses
+take one byte. There are 29 bytes for each instruction in that game,
+where there were 57.
 
-Where a block goes is mostly known when it's made: straight on, a
-jump's or call's target, either way of a Jcc. Each of those exits has a
-link (in the Jit's data, apart from the code): the code the dispatch
-last found there, and the code epoch then. While the epoch hasn't moved
-(no write to a page of cached code since, nor a native that took the
-memory to write), the exit checks the stop flag and the instruction
-limit, counts the block and jumps straight to its code; else it stores
-eip and goes to the dispatch, which fills the link when it finds the
-code. Along links eip isn't stored, as nothing reads it. For that a
-block's code depends on nothing in the table, which another block may
-take the place of: it has its own copy of its decoded instructions,
-which the handlers it calls are given. Their address and count and the
-block's start are in a header before the code (`Jit::Header`), so the
-count's record (`Cpu::_counting`, for `uncountBlock`) is one store, of the
-code's address. Without the links, the index's lookup is a fourteenth of the
-game's thread in a profile on Visual Studio's build; the links take 9%
-off the attract sequence's thread. A block's code is made on its second run: many
+A block's code starts by comparing the code epoch with the one its bytes
+were last checked in (`Jit::Header`), and by adding its instructions to
+the count if that stays within the limit, which `requestStop` makes 0. If
+either fails it leaves for `runCached`, which checks, builds or counts
+the block as before.
+
+Its end goes on to the next block itself. Where that is is mostly known
+when the code is made: straight on, a jump's or call's target, either way
+of a Jcc. Each of those exits is one jump instruction, which at first
+goes to the dispatch; once that has found the code there, it makes the
+jump go straight to it (`Jit::linkTo`). When a block's bytes turn out to
+have changed, `Jit::forget` turns every jump to its code back to the
+dispatch (they're in a list from its header). Along links eip isn't
+stored, as nothing reads it. For that a block's code depends on nothing in
+the table, which another block may take the place of: it has its own copy
+of its decoded instructions, which the handlers it calls are given.
+
+The dispatch (`Jit`, in the buffer) finds the block for eip, unless the
+run is over (eip at the run's return address), in an index of its own
+(`Jit::setEntry`: start and code; 8 bytes a slot), which `runCached` keeps
+as each slot is checked, built or made, and `Jit::reset` empties: the
+512-byte blocks themselves are a 16 MB table the processor's caches don't
+hold, and reading it first takes half the dispatch's time. A native at
+eip is called from the dispatch too (`Cpu::jitCallNative`, as `step` calls
+it), which goes on after it unless the native asked the thread to yield;
+the run that native may call back into can make the buffer afresh, as the
+only made code under it is the dispatch's, which `reset` keeps. Anything
+else returns to `runCached`.
+
+A block's code is made on its second run: many
 blocks run once before another address takes their place in the table.
 The table is two-way: a block is in either slot of a pair, found by
 Fibonacci hashing (`Cpu::slotOf`), the one used less lately replaced.
@@ -148,8 +170,8 @@ less than the instruction cache's misses.
 moves and jumps, and the x87 unit with NaNs, infinities, denormals and
 both precisions, some of them faulting) by the loop and by the made code,
 and compares every register, flag, x87 slot and byte of memory. It runs a
-few thousand; 640,000 agreed when registers were first kept in the
-host's.
+few thousand; 5.8 million agreed with the code as it is now. Each is run
+with the x87 unit as its code was made for and another way.
 
 Keeping registers in the host's made Mysterious Journey II's five
 slowest worlds 12 to 25% faster (on a 2.1 GHz Xeon, the GPU's work left

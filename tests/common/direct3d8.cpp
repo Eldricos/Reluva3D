@@ -98,6 +98,7 @@ enum Method : uint32_t {
     kCreateStateBlock = 57,
     kGetTexture = 60,
     kSetTexture = 61,
+    kGetTextureStageState = 62,
     kSetTextureStageState = 63,
     kSetPaletteEntries = 66,
     kSetCurrentTexturePalette = 68,
@@ -775,6 +776,21 @@ void testStates(Threads threads) {
     h.state(60, 4);
     CHECK(h.on(kApplyStateBlock, {recorded}) == 0);
     CHECK(state(60) == 3);
+    // A stage's alike; ADDRESS (12) sets both of its two.
+    const auto stage = [&](uint32_t of, uint32_t which) {
+        CHECK(h.on(kGetTextureStageState, {of, which, h.out}) == 0);
+        return h.cpu.read32(h.out);
+    };
+    h.stage(24, 1, 7);
+    CHECK(h.on(kBeginStateBlock, {}) == 0);
+    h.stage(24, 2, 7);
+    CHECK(h.on(kEndStateBlock, {h.out}) == 0);
+    const uint32_t stages = h.cpu.read32(h.out);
+    CHECK(stage(7, 24) == 1 && stage(6, 24) == 0);
+    CHECK(h.on(kApplyStateBlock, {stages}) == 0 && stage(7, 24) == 2);
+    h.stage(13, 1, 1);
+    h.stage(12, 3, 1);
+    CHECK(stage(1, 13) == 3 && stage(1, 14) == 3);
     // The pixels' states (TEXTUREFACTOR), and the vertices' (AMBIENT).
     for (const uint32_t type : {1u, 2u, 3u}) {
         h.state(60, 5);
