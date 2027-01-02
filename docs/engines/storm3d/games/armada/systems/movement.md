@@ -470,8 +470,8 @@ From the code *(from the code)*:
   the program's, but its rounds fell from 53.8 to 53.6 seconds, the
   program's 54.2 to 54.4: under its station it dived to −6. The
   program's stop by its line-up point costs it no time over Reluva's
-  way in ([mining](mining.md#in-reluva)); its rounds are longer
-  between leaving its dock and filling (open).
+  way in; with the program's slowing by the moon its rounds come each
+  54.5 seconds without the servo ([mining](mining.md#in-reluva)).
 - **A fight, by default** (0x42b240): a ship closes on its target at
   impulse, never warp, to its weapons' reach, stops, and keeps turning
   to face it; a ship that only turns its turrets only turns. Centres of

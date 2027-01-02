@@ -682,7 +682,7 @@ std::pair<gfx::Vec3, gfx::Vec3> MissionView::dockOf(size_t station) {
 
 void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
                        const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds, bool moonTaken,
-                       bool dockTaken, float impulse, float clear) {
+                       bool dockTaken, float impulse, float clear, float spheres) {
     // Where it mines from, √(120² − 60²) − 10 from the moon, its beam's
     // reach and the moon below the plane (0x455630);
     // minebm's damage and the shot delay; freight.odf's maxScrap;
@@ -724,15 +724,16 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             }
             break;
         }
-        // Nearing the moon it slows as if to stop at its beam's range, at
-        // the 14 a second each second a ship brakes by, and not below its
-        // impulse: Assimilation's Klingon freighter was at 50 207 from the
-        // moon, 32.8 by 160 and 20.5 by 140, and A Line in the Sand's east
-        // one at 23 by 128 *(inferred: fitted to those)*.
+        // Within its beam's range less 15 of the moon, between their
+        // spheres, in three dimensions, its order turns to lapping the
+        // moon, its throttle impulse's, and drag alone slows it from there
+        // (0x429fb3, 0x42a0c7, 0x42c2e0): Assimilation's Klingon freighter,
+        // its sticks watched each frame, turned to lapping 187.2 from the
+        // moon's middle, and slowed from 50 to 21 in 1.3 seconds
+        // *(confirmed)*.
         if (ship.goal && freighter.timer < 0) {
-            constexpr float kBrake = 14;
-            const float d = std::hypot(ship.at[0] - moon[0], ship.at[2] - moon[2]);
-            ship.most = std::max(impulse, std::sqrt(2 * kBrake * std::max(0.0f, d - kRange)));
+            const float gap = std::hypot(ship.at[0] - moon[0], ship.at[1] - moon[1], ship.at[2] - moon[2]) - spheres;
+            ship.most = gap <= kRange - 15 ? impulse : 0;
         }
         // Within 132 of the moon's middle on the way, in three dimensions,
         // it mines from there: Assimilation's Klingon freighter had each
@@ -2971,7 +2972,8 @@ void MissionView::build(double seconds) {
         const auto [dock, approach] = dockOf(f.station);
         work(f, _ships[f.unit], _moons[*moon], station, dock, approach, bank->dilithium, seconds, moonTaken, dockTaken,
              _physics[f.unit] ? _physics[f.unit]->cornerSpeed : 20,
-             1.1f * (_scene.units()[f.station].radius() + _scene.units()[f.unit].radius()));
+             1.1f * (_scene.units()[f.station].radius() + _scene.units()[f.unit].radius()),
+             _scene.units()[f.unit].radius() + (*moon < _moonSpheres.size() ? _moonSpheres[*moon] : 0));
         // Full, it's sent to its station by the program's move set-up
         // (0x42caa0), its way planned round the planner's dear cells, its
         // moon's among them (0x4505e0): Assimilation's Klingon freighter,

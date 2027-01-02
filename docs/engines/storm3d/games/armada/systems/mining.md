@@ -242,13 +242,28 @@ The original's rounds, read each second in its memory (its clock at
   20.5 by 140, slowed from about 175; within 120 8.5 seconds after it
   left its dock. A Line in the Sand's east freighter, read each second
   there, slowed the same, to 23 a second by 128 from its moon *(confirmed)*.
-  Reluva slows it as braking at a ship's 14 a second each second to
-  stop at its beam's range, 120, and not below its impulse, which
-  gives 49.4, 33.5 and 23.7 at 207, 160 and 140 *(inferred: fitted to
-  those)*. Flown in at full speed instead, that freighter's rounds came
-  each 48.3 seconds against the program's 50.7; slowed, each 50.2, and
-  the three freighters' unloading at about 410 falls within 3.3
-  seconds of the program's *(confirmed)*.
+  It isn't braked: within its beam's range less 15 of the moon,
+  between their spheres in three dimensions, its order turns from
+  flying there to lapping the moon (0x429fb3, 0x42a0c7), steered round
+  a circle by the moon (0x42c2e0) at a throttle of 1, its impulse, no
+  longer 2.5, and drag alone slows it *(from the code)*. Its sticks
+  watched each frame in Assimilation, its Klingon freighter turned to
+  lapping 187.2 from the moon's middle, its 24.5 and the moon's 56.6
+  apart, and slowed from 50 to 21 in 1.3 seconds; its loads came 9.91
+  seconds after it left its dock, then each 1.5 seconds *(confirmed)*.
+  Reluva slows it the same. With a fitted braking in its place, Reluva's
+  freighter there loaded 9.41 seconds out, and its rounds came each
+  53.8 seconds; slowed as the program's, each 54.5, the program's 54.2
+  to 54.5 *(confirmed)*.
+  In A Line in the Sand the program's three Borg freighters at the moon
+  at (5764, 695), their loads watched each frame, came round each 50.5
+  to 50.7 seconds, taking turns at the moon: each took its first load 9.6
+  seconds after it unloaded, none waiting. Reluva's came round each 55.3
+  seconds with the fitted braking and 53.0 slowed as the program's,
+  bunched, each waiting its turn for the moon (open). Against the
+  program's saves, that mission's count of units differing rose from
+  135 to 231, mostly the Federation's turrets lost sooner, and
+  Assimilation's from 12 to 16, in its Romulan raid *(confirmed)*.
 
 Reluva's Assimilation freighter was within range at 1.2, full at 15.2
 at (9224, 9401), and planned the original's way back round the north,

@@ -288,10 +288,13 @@ public:
      * @param clear how far from the dock it slides out before it's free:
      * 1.1 times its station's sphere and its own together (0x54d6a3); the
      * default, Assimilation's Klingon station's and freighter's
+     * @param spheres its sphere and the moon's together; the default,
+     * Assimilation's Klingon freighter's and its moon's
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
                      const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds,
-                     bool moonTaken = false, bool dockTaken = false, float impulse = 20, float clear = 77.6f);
+                     bool moonTaken = false, bool dockTaken = false, float impulse = 20, float clear = 77.6f,
+                     float spheres = 81.1f);
     /** Where a mining station's freighters dock, and the point they come back to before going in. */
     std::pair<gfx::Vec3, gfx::Vec3> dockOf(size_t station);
     std::optional<size_t>
