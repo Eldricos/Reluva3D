@@ -13,6 +13,7 @@
 #include "audio/wav.h"
 #include "common/fs.h"
 #include "common/maths.h"
+#include "common/meeting.h"
 #include "common/net.h"
 #include "common/stream.h"
 #include "common/types.h"
@@ -3935,6 +3936,82 @@ static void testDirectPlayMigration() {
 
 // The lobby, for a program no lobby started: not lobbied, no applications,
 // and addresses made, read and taken by InitializeConnection.
+// Players who can't reach each other, only the meeting server: a session
+// listed there as its host keeps it, found and joined through it, played
+// through it; and lost when its host goes, though it may migrate, as the
+// others know each other only by the names the server's connections give.
+static bool walledOff(const net::Address &from, const net::Address &to, size_t) {
+    auto player = [](uint16_t port) { return port != net::kMeetingPort; };
+    return player(from.port) && player(to.port) && from.port != to.port;
+}
+
+static void testDirectPlayThroughMeetingServer() {
+    auto network = net::LoopbackNetwork::create();
+    network->setDropFilter(walledOff);
+    net::MeetingServer server(network->open(net::kMeetingPort));
+    PlaySide host(network);
+    PlaySide joiner(network);
+    for (PlaySide *side : {&host, &joiner})
+        side->directPlay.network.meeting = net::Address{0x7f000001, net::kMeetingPort};
+    const auto start = std::chrono::steady_clock::now();
+    auto pump = [&] {
+        server.update(uint64_t(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count()));
+        host.directPlay.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+    joiner.directPlay.waiting = pump;
+    CHECK(host.connect() == 1 && joiner.connect() == 1);
+    CHECK(host.call(24, {host.sessionDesc("Cloud City", 4), 2}) == 0); // DPSESSION_MIGRATEHOST
+    const uint32_t hostPlayer = host.createPlayer("Lando");
+    for (int i = 0; i < 5; ++i)
+        pump();
+    CHECK(server.sessions().size() == 1 && server.sessions().begin()->second.game == "dplay" &&
+          server.sessions().begin()->second.name == "Cloud City");
+
+    joiner.join([&] {
+        for (int i = 0; i < 5; ++i)
+            pump();
+    });
+    const uint32_t joinerPlayer = joiner.createPlayer("Han");
+    for (int i = 0; i < 20; ++i) {
+        pump();
+        joiner.directPlay.update();
+    }
+    CHECK(server.connections().size() == 1);
+    CHECK(host.system(3) && host.cpu.read32(host.received + 8) == joinerPlayer); // DPSYS_CREATEPLAYERORGROUP
+
+    // A chat, through the server.
+    const uint32_t chat = joiner.mem(12);
+    joiner.cpu.write32(chat, 12);
+    joiner.cpu.write32(chat + 4, 0);
+    joiner.cpu.write32(chat + 8, joiner.text("never tell me the odds"));
+    CHECK(joiner.call(40, {joinerPlayer, hostPlayer, 0, chat}) == 0); // SendChatMessage
+    for (int i = 0; i < 20; ++i) {
+        pump();
+        joiner.directPlay.update();
+    }
+    CHECK(host.system(0x109) && host.cpu.read32(host.received + 8) == joinerPlayer); // DPSYS_CHAT
+    CHECK(server.connections().begin()->second.relayed > 0);
+
+    // The joiner as the server saw it, not its connection's name.
+    uint32_t sizeAt = host.mem(4);
+    host.cpu.write32(sizeAt, 256);
+    const uint32_t buffer = host.mem(256);
+    CHECK(host.call(18, {joinerPlayer, buffer, sizeAt}) == 0); // GetPlayerAddress
+    CHECK(host.cpu.string(buffer + 80) == "127.0.0.1");
+
+    // The host goes: the session is lost, not migrated.
+    joiner.drain();
+    CHECK(host.call(4, {}) == 0); // Close
+    for (int i = 0; i < 20; ++i) {
+        pump();
+        joiner.directPlay.update();
+    }
+    CHECK(joiner.system(0x31)); // DPSYS_SESSIONLOST
+    CHECK(server.sessions().empty());
+}
+
 static void testDirectPlayLobby() {
     auto network = net::LoopbackNetwork::create();
     PlaySide side(network);
@@ -4767,6 +4844,8 @@ static const test::Suite kSuite(
         {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
         {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
         {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+        {"directplay through a meeting server",
+         [](const std::filesystem::path &) { testDirectPlayThroughMeetingServer(); }},
         {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
         {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
         {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},

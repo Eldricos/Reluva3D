@@ -75,6 +75,12 @@ it doesn't talk to Microsoft's DirectPlay.
   when the host has gone from a session without host migration. They're
   for others' changes only, and not for what was there when joining,
   which `EnumPlayers` lists. Their layouts are dplay.h's.
+- **Through a meeting server:** given one (`DirectPlay::Network::meeting`),
+  a host lists its session at the [meeting server](../meeting-server.md)
+  too, and `EnumSessions` finds those listed there as well as those on
+  the network; joining one listed, the server introduces the two ends,
+  which then play straight to each other where their routers let them,
+  else through it ([below](#through-a-meeting-server)).
 - **Host migration:** in a session made with `DPSESSION_MIGRATEHOST`,
   when the host leaves or is lost, the one who joined with the lowest
   link number hosts from then on, and the others play on through it
@@ -164,6 +170,30 @@ TCP/IP port; the others use any port.
   when it went is lost. A joiner keeps the password it joined with, for
   should it become the host.
 
+### Through a meeting server
+
+The session's socket is a `net::MeetingSocket`, so the same socket
+reaches the local network as before and the meeting server too. The
+server's list is one for every DirectPlay game (`dplay`); each listing's
+description is the host's answer to an enumeration, so the application's
+GUID in it picks a game's own, and it is published again every three
+seconds, as the server forgets a host silent for 15. An answer too long
+for a listing (over 1,000 bytes) goes without its players; one too long
+even then isn't listed. A session found both on the network and at the
+server is joined on the network. Joining one found only at the server,
+the joiner asks the server to introduce it to the host, and sends its
+join to the connection's address; from then on the protocol is as
+above, over that connection.
+
+- **Host migration:** not for those joined through the server. Each end
+  knows the others only by its own names for its connections, which no
+  other end could reach, so when the host goes, the session is lost,
+  as without `DPSESSION_MIGRATEHOST`.
+- **`GetPlayerAddress`** gives the other end's IP as the server saw it:
+  its router's, from outside.
+- **Not done:** a host that became one by migration doesn't list its
+  session.
+
 Calls answer the network as they're made. `DirectPlay::update` does it
 between calls (the engine calls it as the program runs and while it
 waits), so a host whose program isn't calling still answers. A player's
@@ -205,6 +235,11 @@ or by a test's one thread.
     leaves, the first who joined hosts and the other plays on through
     it; a newcomer finds and joins the new host; that host leaves, and
     the two left play on.
+  - `directplay through a meeting server`: the two ends walled off from
+    each other, reaching only the server: the host's session listed
+    there, found and joined through it, a chat passed on by it, the
+    joiner's address as the server saw it, and the session lost, not
+    migrated, when the host goes.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.

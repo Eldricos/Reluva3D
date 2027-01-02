@@ -26,6 +26,7 @@
 #include "engines/sith/host/game_process.h"
 #include "engines/sith/render/scene_gpu.h"
 #include "image/image.h"
+#include "common/meeting.h"
 
 #include <algorithm>
 #include <array>
@@ -110,7 +111,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sith host <install> [-seconds N] [-args \"...\"] [-png file] "
-            "[-files] [-calls] [-d3d] [-net] [-join address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
+            "[-files] [-calls] [-d3d] [-net] [-join address] [-meet address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
             "[-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] [-peek address] [-wav file] "
             "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width] "
             "[-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [-video-filter on|off] [-voodoo none|voodoo1|voodoo2]\n");
@@ -126,6 +127,7 @@ int cmdHost(int argc, char **argv) {
     bool direct3d = false;
     bool network = false;
     std::string join;
+    std::string meet;
     std::vector<uint32_t> peeks;
     std::string keysArg;
     bool skim = false;
@@ -170,6 +172,8 @@ int cmdHost(int argc, char **argv) {
             network = true;
         else if (a == "-join" && i + 1 < argc)
             join = argv[++i], network = true;
+        else if (a == "-meet" && i + 1 < argc)
+            meet = argv[++i], network = true;
         else if (a == "-skim")
             skim = true;
         else if (a == "-close" && i + 1 < argc)
@@ -226,7 +230,8 @@ int cmdHost(int argc, char **argv) {
         game.useDirect3D(); // Setup's 3D acceleration, on the primary display with Direct3D's HAL device
     if (network) {
         // Multiplayer over this machine's network: sessions looked for on
-        // the local networks, on this machine and at -join's address.
+        // the local networks, on this machine and at -join's address, and
+        // listed at -meet's meeting server.
         x86::DirectPlay::Network &n = game.directPlay().network;
         game.directPlay().log = [](const std::string &line) { std::printf("network: %s\n", line.c_str()); };
         n.open = [](uint16_t port) {
@@ -245,6 +250,14 @@ int cmdHost(int argc, char **argv) {
             uint32_t ip = 0;
             if (reluva::net::resolveSystemHost(host, ip))
                 n.search.push_back({ip, port});
+            else
+                std::printf("network: can't find %s\n", host.c_str());
+        }
+        if (!meet.empty()) {
+            const auto [host, port] = reluva::net::splitHostPort(meet, reluva::net::kMeetingPort);
+            uint32_t ip = 0;
+            if (reluva::net::resolveSystemHost(host, ip))
+                n.meeting = reluva::net::Address{ip, port};
             else
                 std::printf("network: can't find %s\n", host.c_str());
         }
@@ -793,7 +806,7 @@ const Commands kCommands(
     "sith",
     {
         {"host",
-         "<install> [-seconds N] [-args \"...\"] [-png file] [-files] [-calls] [-d3d] [-net] [-join address] [-keys "
+         "<install> [-seconds N] [-args \"...\"] [-png file] [-files] [-calls] [-d3d] [-net] [-join address] [-meet address] [-keys "
          "\"s:key,...\"] [-skim] [-cheat word] [-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] "
          "[-peek address] [-wav file] [-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]",
          "run the retail JK.EXE or JKM.EXE in the x86 emulator: how far it gets", cmdHost},

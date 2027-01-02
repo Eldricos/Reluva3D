@@ -9,6 +9,7 @@
 
 #include "emulation/x86/dplay.h"
 
+#include "common/meeting.h"
 #include "emulation/x86/com.h"
 
 #include <array>
@@ -197,7 +198,20 @@ constexpr uint64_t kEnumEveryMs = 1000;
 constexpr uint64_t kFoundForMs = 5000;
 constexpr uint64_t kJoinResendMs = 500;
 constexpr uint64_t kJoinTimeoutMs = 5000;
-constexpr uint64_t kEnumWaitMs = 1500; // a synchronous EnumSessions' wait when it names none
+constexpr uint64_t kEnumWaitMs = 1500;        // a synchronous EnumSessions' wait when it names none
+constexpr uint64_t kPublishEveryMs = 3000;    // the meeting server forgets a session silent for 15 s
+constexpr size_t kMeetingInfoBytes = 1000;    // the most a listing's description may be
+constexpr const char *kMeetingGame = "dplay"; // one list for every application: its GUID is in each answer
+
+// A session listed at the meeting server, as _found keeps its host until
+// it's joined: port 0, which no datagram comes from, and the listing's id.
+net::Address listedAddress(uint32_t id) {
+    return {id, 0};
+}
+
+bool isListedAddress(const net::Address &a) {
+    return a.port == 0 && a.ip != 0;
+}
 
 uint64_t nowMs() {
     return uint64_t(
@@ -495,6 +509,9 @@ private:
     enum class MemberKind { kPlayer, kGroup };
     bool _connection = false; // InitializeConnection called
     std::unique_ptr<net::UdpSocket> _socket;
+    net::MeetingSocket *_meeting = nullptr; // _socket, when it reaches a meeting server
+    uint64_t _publishedMs = 0;
+    uint64_t _listHeardMs = 0; // when the meeting server's last list was taken in
     // A host by migration's second socket, on DirectPlay's port, where
     // those still to join look for it; null if the port can't be had.
     std::unique_ptr<net::UdpSocket> _listen;
@@ -600,6 +617,8 @@ private:
     uint32_t linkOf(const net::Address &a) const;
     const net::Address *addressOf(uint32_t link) const;
     void sendEnumRequests();
+    Writer sessionAnswer(bool players) const;
+    void meetingUpdate(uint64_t now);
     void wait() const;
     void reset();
     void log(const std::string &line) const {
@@ -678,7 +697,17 @@ uint32_t Play::initializeConnection(Cpu &c) {
 bool Play::openSocket(uint16_t port) {
     if (_socket && (port == 0 || _socket->port() == port))
         return true;
+    if (_meeting)
+        _meeting->unpublish();
+    _meeting = nullptr;
     _socket = s->owner.network.open ? s->owner.network.open(port) : nullptr;
+    if (_socket && s->owner.network.meeting) {
+        // The same socket reaches the local network as before.
+        auto meeting =
+            std::make_unique<net::MeetingSocket>(std::move(_socket), *s->owner.network.meeting, kMeetingGame);
+        _meeting = meeting.get();
+        _socket = std::move(meeting);
+    }
     return _socket != nullptr;
 }
 
@@ -703,7 +732,46 @@ void Play::sendEnumRequests() {
     w.guid(_enumApplication);
     for (const net::Address &a : s->owner.network.search)
         sendTo(a, w);
+    if (_meeting)
+        _meeting->requestList();
     _enumSentMs = nowMs();
+}
+
+Writer Play::sessionAnswer(bool players) const {
+    Writer w(kSessionFound);
+    _session.write(w);
+    uint32_t count = 0;
+    for (const auto &[id, m] : _members)
+        count += !players || m.group ? 0 : 1;
+    w.u32(count);
+    for (const auto &[id, m] : _members)
+        if (players && !m.group)
+            m.write(w);
+    return w;
+}
+
+void Play::meetingUpdate(uint64_t now) {
+    if (_role == Role::kHost && now - _publishedMs >= kPublishEveryMs) {
+        // The answer to an enumeration, as a listing's description; without
+        // its players if they'd make it too long.
+        Writer w = sessionAnswer(true);
+        if (w.b.size() > kMeetingInfoBytes)
+            w = sessionAnswer(false);
+        if (w.b.size() <= kMeetingInfoBytes)
+            _meeting->publish(_session.name, w.b);
+        _publishedMs = now;
+    }
+    if (_role == Role::kHost || _meeting->heardFromServerMs() == _listHeardMs)
+        return;
+    _listHeardMs = _meeting->heardFromServerMs();
+    for (const net::MeetingSocket::Listed &l : _meeting->listed()) {
+        const std::vector<uint8_t> &b = l.info;
+        if (b.size() < 6 || b[0] != 'R' || b[1] != 'v' || b[2] != 'D' || b[3] != 'P' || b[4] != kVersion ||
+            b[5] != kSessionFound)
+            continue;
+        Reader r{b, 6};
+        sessionFound(listedAddress(l.id), r);
+    }
 }
 
 uint32_t Play::enumSessions(Cpu &c, bool wide) {
@@ -802,6 +870,9 @@ uint32_t Play::open(Cpu &c, bool wide) {
     if (!openSocket(0))
         return kNoConnection;
     _joinHost = found->second.host;
+    // Listed at the meeting server: introduced to its host now.
+    if (_meeting && isListedAddress(_joinHost))
+        _joinHost = _meeting->connect(_joinHost.ip);
     _joinNonce = uint32_t(std::random_device{}()) | 1;
     _refusal = 0;
     _role = Role::kJoining;
@@ -875,6 +946,9 @@ uint32_t Play::close() {
         sendTo(link.address, bye);
     reset();
     _lost = false;
+    if (_meeting)
+        _meeting->unpublish();
+    _meeting = nullptr;
     _socket.reset();
     return kSOk;
 }
@@ -1497,6 +1571,10 @@ uint32_t Play::getPlayerAddress(Cpu &c, bool wide) {
     const net::Address *at = local(*m) ? nullptr : addressOf(m->link);
     if (!at)
         return kUnavailable;
+    // Reached through a meeting server: the other end as the server saw it.
+    if (_meeting && net::isMeetingAddress(*at))
+        if (const auto l = _meeting->links().find(*at); l != _meeting->links().end() && l->second.known)
+            at = &l->second.peer;
     const std::string ip = ipText(at->ip);
     const uint32_t ipBytes = textBytes(ip, wide);
     const uint32_t need = kConnectionBytes + 20 + ipBytes;
@@ -1891,6 +1969,8 @@ void Play::update() {
     if (!_socket)
         return;
     const uint64_t now = nowMs();
+    if (_meeting)
+        meetingUpdate(now);
     std::vector<uint32_t> lost;
     for (auto &[id, link] : _links) {
         if (now - link.heardMs > kLostMs) {
@@ -1934,7 +2014,9 @@ void Play::linkLost(uint32_t link) {
         return;
     }
     const bool wasJoined = _role == Role::kJoined && _synced;
-    if (wasJoined && (_session.flags & kSessionMigrateHost)) {
+    // Through a meeting server the others' addresses are this end's own
+    // names for its connections, which no other end could reach.
+    if (wasJoined && (_session.flags & kSessionMigrateHost) && !net::isMeetingAddress(_joinHost)) {
         migrate();
         return;
     }
@@ -2007,16 +2089,7 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
         const Guid none{};
         if (_role != Role::kHost || !r.ok || (application != none && application != _session.application))
             return;
-        Writer w(kSessionFound);
-        _session.write(w);
-        uint32_t players = 0;
-        for (const auto &[id, m] : _members)
-            players += m.group ? 0 : 1;
-        w.u32(players);
-        for (const auto &[id, m] : _members)
-            if (!m.group)
-                m.write(w);
-        sendTo(from, w);
+        sendTo(from, sessionAnswer(true));
         return;
     }
     case kSessionFound:
@@ -2122,6 +2195,11 @@ void Play::sessionFound(const net::Address &from, Reader &r) {
         return;
     f.host = from;
     f.heardMs = nowMs();
+    // Found on the network too: reached there, straight.
+    if (const auto known = _found.find(f.session.instance); isListedAddress(from) && known != _found.end() &&
+                                                            !isListedAddress(known->second.host) &&
+                                                            f.heardMs - known->second.heardMs <= kFoundForMs)
+        return;
     _found[f.session.instance] = f;
 }
 

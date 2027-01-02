@@ -646,7 +646,12 @@ where the player points on it, within the game's window
   the `joinaddress` setting names (`reluva.ini`, the game's section:
   `host` or `host:port`), for a host beyond the local network; a host
   listens on UDP port 47624, which a router has to pass on for players
-  from outside. Reluva answers the network as the game runs and while it
+  from outside. With a `meetingserver` setting (the same section, `host`
+  or `host:port`; `-meet` to `reluva-tool sith host`), a game hosted is
+  listed at that [meeting server](../../../../../common/meeting-server.md)
+  and found there, and played through it where the routers pass nothing
+  on ([dplay.md](../../../../../common/x86/dplay.md#through-a-meeting-server)).
+  Not yet tried in the game between two networks. Reluva answers the network as the game runs and while it
   waits, so a host in its menus still lets players join.
 - **Changing CDs:** the episode's steps each name their CD (levels 9 on,
   and their cut scenes, are on CD 2), and before one starts the game

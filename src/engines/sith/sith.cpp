@@ -24,6 +24,7 @@
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
 #include "graphics/gfx3d.h"
+#include "common/meeting.h"
 
 #include <algorithm>
 #include <chrono>
@@ -356,8 +357,8 @@ private:
     }
 
     // Multiplayer over the machine's network: sessions looked for on the
-    // local networks and on this machine, and at the host the joinaddress
-    // setting names.
+    // local networks and on this machine, at the host the joinaddress
+    // setting names, and listed at the meetingserver setting's server.
     x86::DirectPlay::Network network() {
         x86::DirectPlay::Network n;
         const auto setting = _target.settings.find("network");
@@ -376,6 +377,12 @@ private:
             uint32_t ip = 0;
             if (!host.empty() && _sys.resolveHost(host, ip))
                 n.search.push_back({ip, port});
+        }
+        if (const auto meet = _target.settings.find("meetingserver"); meet != _target.settings.end()) {
+            const auto [host, port] = net::splitHostPort(meet->second, net::kMeetingPort);
+            uint32_t ip = 0;
+            if (!host.empty() && _sys.resolveHost(host, ip))
+                n.meeting = net::Address{ip, port};
         }
         return n;
     }

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,11 @@ public:
          * local networks' broadcast addresses (their port kDirectPlayPort).
          */
         std::vector<net::Address> search;
+        /**
+         * A meeting server (docs/common/meeting-server.md), if any: a host
+         * lists its session there, and EnumSessions finds those listed.
+         */
+        std::optional<net::Address> meeting;
     };
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
