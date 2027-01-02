@@ -500,11 +500,11 @@ struct CachedOps {
         else if constexpr (R == 4)
             dst = c.fpuRound(x87Sum(x - y, x, y));
         else if constexpr (R == 5)
-            dst = c.fpuRound(x87Sum(y - x, x, y));
+            dst = c.fpuRound(x87Sum(y - x, y, x));
         else if constexpr (R == 6)
             dst = c.fpuRound(x87Sum(x / y, x, y));
         else
-            dst = c.fpuRound(x87Sum(y / x, x, y));
+            dst = c.fpuRound(x87Sum(y / x, y, x));
     }
     template<int R, bool Wide>
     static void fArithMem(Cpu &c, const Cached &e) { // D8 /r, DC /r
@@ -899,6 +899,9 @@ const std::unordered_map<const void *, Made> &made() {
         m[&O::fLoadInt<2>] = {K::kFLoad, 0, 1, 2, 0, false}, m[&O::fLoadInt<4>] = {K::kFLoad, 0, 1, 4, 0, false};
         m[&O::fArithInt<2, 2>] = {K::kFCom, 0, 1, 2, 0}, m[&O::fArithInt<2, 4>] = {K::kFCom, 0, 1, 4, 0};
         m[&O::fArithInt<3, 2>] = {K::kFCom, 0, 1, 2, 1}, m[&O::fArithInt<3, 4>] = {K::kFCom, 0, 1, 4, 1};
+        m[&O::ftst] = {K::kFCom, 1, 0, 4, 0}, m[&O::fsqrt] = {K::kFRoot, 0, 0, 4, 0, false};
+        m[&O::fStoreInt<4, false>] = {K::kFStoreInteger, 0, 0, 4, 0, false};
+        m[&O::fStoreInt<4, true>] = {K::kFStoreInteger, 0, 0, 4, 1, false};
         m[&O::fCompare2] = {K::kFCom, 0, 0, 4, 2}; // with st(1)
         m[&O::fchs] = {K::kFSign, 0, 0, 4, 0, false}, m[&O::fabs] = {K::kFSign, 1, 0, 4, 0, false};
         m[&O::fLoadConstant<0>] = {K::kFConstant, 0, 0, 4, 0, false};
@@ -964,6 +967,8 @@ void Cpu::compileBlock(Block &b) {
         // their handlers only (exactX87).
         if (exactX87 && (o.kind == K::kFLoadSt || o.kind == K::kFStoreSt || o.kind == K::kFxch))
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
+        // (FNINIT, FRSTOR and the like are run from their bytes.)
+        o.keepsControl = run != &O::legacy;
         // One run from its bytes (length 0) can't be made here: it reads eip.
         if (!e.length)
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;

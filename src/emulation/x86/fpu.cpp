@@ -220,13 +220,13 @@ void Cpu::x87(uint8_t op) {
             dst = fpuRound(x87Sum(x - y, x, y));
             break;
         case 5:
-            dst = fpuRound(x87Sum(y - x, x, y));
+            dst = fpuRound(x87Sum(y - x, y, x));
             break;
         case 6:
             dst = fpuRound(x87Sum(x / y, x, y));
             break;
         case 7:
-            dst = fpuRound(x87Sum(y / x, x, y));
+            dst = fpuRound(x87Sum(y / x, y, x));
             break;
         }
     };

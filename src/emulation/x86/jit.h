@@ -14,9 +14,12 @@ namespace reluva::x86 {
  * Native code for the decoded-instruction cache's blocks (Cpu::runCached),
  * on x86-64 Windows and Linux. The commonest instructions (moves, LEA,
  * PUSH, POP, the arithmetic of Kind::kAlu, jumps, calls and returns, the
- * commonest x87 ones) become the host's own instructions, on the emulated
- * registers and memory where the Cpu keeps them; every other is a direct
- * call to its handler, as the interpreter's loop would make it. Either way
+ * commonest x87 ones) become the host's own instructions; every other is a
+ * direct call to its handler, as the interpreter's loop would make it.
+ * Within a block the emulated registers are kept in the host's, and the
+ * x87 ones in SSE's, from their first use on; whatever else reads them (a
+ * handler, a fault, the end of the block) finds them where the Cpu keeps
+ * them, as they're put back before it. Either way
  * an instruction does what its handler does, step for step: the registers
  * it writes and in what order, the memory check and the note of writes to
  * code pages; so the two agree to the instruction, and a fault leaves the
@@ -39,7 +42,8 @@ namespace reluva::x86 {
  * unwind through it (C++ exceptions, the faults, pass through it):
  * RtlAddFunctionTable on Windows, __register_frame on Linux. Every block's
  * code runs in the frame its entry made (rbx the Cpu, r12 the memory, r13
- * the code pages' marks, 32 bytes of argument space); the dispatch leaves
+ * the code pages' marks, 32 bytes of argument space, and what the code
+ * uses of the registers a function keeps); the dispatch leaves
  * it through that frame's epilogue.
  */
 class Jit {
@@ -160,20 +164,22 @@ public:
         // operand's; `form` 1 for one that's an integer (`size` 2 or 4);
         // `alu` the operation (0 ADD, 1 MUL, 4 SUB, 5 SUBR, 6 DIV, 7
         // DIVR); `cc` how many to pop after; `rm` st(i)'s i.
-        kFLoad,     // push the memory operand
-        kFLoadSt,   // push st(i)
-        kFStore,    // the memory operand <- st(0)
-        kFStoreSt,  // st(i) <- st(0)
-        kFArith,    // st(0) <- st(0) op the memory operand
-        kFArithSt0, // st(0) <- st(0) op st(i)
-        kFArithSti, // st(i) <- st(i) op st(0)
-        kFxch,      // st(0) <-> st(i)
-        kFCom,      // FCOM/FCOMP: st(0) against the memory operand (mem) or st(i), into the status word
-        kFnstswAx,  // AX <- the status word, with top
-        kFSign,     // st(0)'s sign turned over (alu 0), or cleared (1)
-        kFConstant, // push 0 or 1 (alu)
-        kFldcw,     // the control word <- the memory operand
-        kFnstcw,    // the memory operand <- the control word
+        kFLoad,         // push the memory operand
+        kFLoadSt,       // push st(i)
+        kFStore,        // the memory operand <- st(0)
+        kFStoreSt,      // st(i) <- st(0)
+        kFArith,        // st(0) <- st(0) op the memory operand
+        kFArithSt0,     // st(0) <- st(0) op st(i)
+        kFArithSti,     // st(i) <- st(i) op st(0)
+        kFxch,          // st(0) <-> st(i)
+        kFCom,          // FCOM/FCOMP: st(0) against the memory operand (mem), st(i), or 0 (alu), into the status word
+        kFnstswAx,      // AX <- the status word, with top
+        kFSign,         // st(0)'s sign turned over (alu 0), or cleared (1)
+        kFConstant,     // push 0 or 1 (alu)
+        kFRoot,         // st(0) <- its square root
+        kFStoreInteger, // the memory operand (4 bytes) <- st(0), rounded as the control word says
+        kFldcw,         // the control word <- the memory operand
+        kFnstcw,        // the memory operand <- the control word
     };
     /** An instruction to compile: what it becomes, and its decoded operands. */
     struct Op {
@@ -190,6 +196,7 @@ public:
         int8_t index = -1;
         bool mem = false;
         bool fs = false;
+        bool keepsControl = false; // kCall's handler leaves the x87 control word as it is
         uint32_t disp = 0;
         uint32_t imm = 0;
         uint32_t start = 0;            // its address
@@ -225,11 +232,17 @@ public:
     void setEntry(uint32_t slot, uint32_t start, uint32_t epoch, const uint8_t *code, uint32_t count);
 
 private:
+    struct BlockCompiler;
     Layout _layout;
     uint8_t *_base = nullptr;
     size_t _size = 0;
     size_t _used = 0;
     size_t _bodyStart = 0;
+    // The code seldom run (faults, writes to code, links that missed) is in
+    // the buffer's second half, filled from _coldStart as the first is: out
+    // of the way of the code that is.
+    size_t _coldStart = 0;
+    size_t _coldUsed = 0;
     uint32_t _generation = 1;
     const uint8_t *_dispatch = nullptr; // where each block's code goes at its end
     // The dispatch's index of the table, 16 bytes a slot: a 32nd of the

@@ -12,8 +12,7 @@ near the instruction limit.
 
 - Moves of 8, 16 and 32 bits (register, memory, immediate), MOVZX and
   MOVSX, LEA, PUSH and POP, LEAVE and CDQ become host instructions on
-  the emulated registers (`Cpu::reg`, addressed from rbx) and memory
-  (from r12). Each does what its handler does in the same order: the
+  the emulated registers and memory (from r12). Each does what its handler does in the same order: the
   address, `Cpu::valid`'s one compare and a jump to the fault, the mark
   of a write to a page holding cached code (`_codeEpoch` on), and for
   PUSH and POP ESP's change where the handler makes it.
@@ -36,29 +35,43 @@ near the instruction limit.
   made too. A Jcc tests its condition on EFLAGS as `CachedOps::condition`
   does and jumps to one of two ends, one for each way it goes; SETcc's
   condition is worked out alike.
-- The x87 unit's loads and stores (float, double, st(i); loads of 16-
-  and 32-bit integers), FLD1 and FLDZ, FXCH, FCHS, FABS, FLDCW, FNSTCW,
-  and its arithmetic (ADD, MUL, SUB, SUBR, DIV, DIVR on memory, integers
+- **Registers.** A block keeps the emulated registers in eight of the
+  host's (eax in r8, and so on), each loaded from `Cpu::reg` (addressed
+  from rbx) when the block first reads it. Those changed are stored
+  before a handler's call, at the block's end, and on the way to a fault,
+  so what reads `Cpu::reg` finds what the loop would have left there.
+- The x87 unit's loads and stores (float, double, st(i); loads and
+  stores of 16- and 32-bit integers), FLD1 and FLDZ, FXCH, FCHS, FABS,
+  FSQRT, FTST, FLDCW, FNSTCW, and its arithmetic (ADD, MUL, SUB, SUBR, DIV, DIVR on memory, integers
   too, and st(i), popping or not) work on `Cpu::fpu`'s doubles with
   SSE2's double arithmetic, which is what the handlers compile to; with
   precision control's 24 bits through float, as `Cpu::fpuRound` does.
   Neither changes the host's rounding (MXCSR), so the results are the
-  same to the bit. FCOM, FCOMP and FCOMPP (memory and st(i)) set C0, C2
+  same to the bit. Which of two NaNs an operation gives is the compiler's
+  choice in C++, so `Cpu::x87Sum` says it: the first. FCOM, FCOMP and FCOMPP (memory and st(i)) set C0, C2
   and C3 from UCOMISD's CF, PF and ZF, as `Cpu::fpuCompare` does (all
   three unordered), and FNSTSW AX is made too; FCOMI and the like stay
   calls.
+- **The x87 stack** is kept in xmm1 to xmm8 within a block, its eight
+  registers by where the stack's top is as the block starts, and put back
+  as the others are. A value known to be a float's is kept as a float until
+  a double is wanted. A block with arithmetic is made twice, for 24 bits
+  of precision and for 53, and chooses by the control word as it starts.
 - Every other instruction is a direct call to its handler, after
   storing eip and the instruction's start, which the handler and a fault
   read. The made instructions store neither: the block's end stores
   them if its last didn't, and a fault's path stores them as the
   handler would have had them before it throws.
 - Faults are C++ exceptions thrown through the native code, so the
-  buffer says how to unwind its one frame (rbx, r12, r13 saved, 32 bytes
-  below): `RtlAddFunctionTable` on Windows, an `.eh_frame` given to
+  buffer says how to unwind its one frame (eight registers saved, 88
+  bytes below them, with xmm6 to xmm8 in them on Windows, which has a
+  function keep those): `RtlAddFunctionTable` on Windows, an `.eh_frame` given to
   `__register_frame` on Linux. Every block's code ends in that frame's
   epilogue.
-- The buffer (32 MB, near the program's code so calls take 32-bit
-  offsets) is filled in order. When full, all its code is forgotten
+- The buffer (64 MB, near the program's code so calls take 32-bit
+  offsets) is filled in order, its first half with what usually runs, its
+  second with what seldom does (faults, marks of written code, links not
+  yet made), so the processor's caches hold less of that. When full, all its code is forgotten
   (`Jit::reset`, a new generation, which blocks compare with theirs) and
   made again as blocks run, but only while none is running: a native
   calling back in finds the old still under it (`Cpu::_jitDepth`), and
@@ -131,12 +144,23 @@ native code, without making any, is 5% slower than the loop: the
 code is several times the size of the loop's, and the calls' gain was
 less than the instruction cache's misses.
 
+`common.unit.jit_random` runs programs made at random (the arithmetic,
+moves and jumps, and the x87 unit with NaNs, infinities, denormals and
+both precisions, some of them faulting) by the loop and by the made code,
+and compares every register, flag, x87 slot and byte of memory. It runs a
+few thousand; 640,000 agreed when registers were first kept in the
+host's.
+
+Keeping registers in the host's made Mysterious Journey II's five
+slowest worlds 12 to 25% faster (on a 2.1 GHz Xeon, the GPU's work left
+out).
+
 Small loops of the kinds games spend their time in, written for this,
 compiled with Clang for a 32-bit Pentium and run on Linux (GCC 13's
 Release build), in millions of the program's instructions a second,
 before and after the multiplications, 16-bit operands, MOVZX and MOVSX,
 the conditional branches and the natives' writes seen by themselves
-([cpu.md](cpu.md)); each gives the same checksum both ways:
+([cpu.md](cpu.md)), which was before registers were kept in the host's; each gives the same checksum both ways:
 
 | Loop | Before | After |
 |---|---|---|

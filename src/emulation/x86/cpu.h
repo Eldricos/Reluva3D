@@ -6,6 +6,7 @@
 #include "common/types.h"
 
 #include <array>
+#include <bit>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -819,13 +820,20 @@ inline double x87Result(double result, double x, double y = 0) {
     return std::isnan(result) && !std::isnan(x) && !std::isnan(y) ? -std::numeric_limits<double>::quiet_NaN() : result;
 }
 
-/** The same for +, -, *, / and the square root, which an x86 host works out as the x87 does. */
-RELUVA_FORCE_INLINE double x87Sum(double result, [[maybe_unused]] double x, [[maybe_unused]] double y = 0) {
-#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
-    return result;
-#else
-    return x87Result(result, x, y);
-#endif
+/** A NaN's quiet form. */
+inline double quietNan(double nan) {
+    return std::bit_cast<double>(std::bit_cast<uint64_t>(nan) | uint64_t(1) << 51);
+}
+
+/**
+ * `result` of +, -, *, / or the square root, done on `x` first and `y`
+ * second: of two NaNs the first, as SSE2 (and so the Jit) has it. The
+ * compiler may turn a sum or a product round, so the host's may be either.
+ */
+RELUVA_FORCE_INLINE double x87Sum(double result, double x, double y = 0) {
+    if (!std::isnan(result)) [[likely]]
+        return result;
+    return std::isnan(x) ? quietNan(x) : std::isnan(y) ? quietNan(y) : -std::numeric_limits<double>::quiet_NaN();
 }
 
 inline uint32_t Cpu::fetch8() {
