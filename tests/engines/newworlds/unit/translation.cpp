@@ -320,7 +320,7 @@ void testOverlong(const stdfs::path &dir) {
                                                     file(std::string(kPrefix) + "fnt\\fe5pt.fbp", cattag::kTexture,
                                                          std::string(fbp.begin(), fbp.end()))})})});
     writeArchive(game, b.build());
-    write(game / "level.dat", "F1,2,Power Corrupts\r\n");
+    write(game / "level.dat", "F1,2,Power Corrupts\r\n//C9,2,(Bonus Federation Mission) \"Slaver's Run\"\r\n");
     const GameFiles files(game);
     std::unique_ptr<Archive> view;
     CHECK(!textFiles(files, view));
@@ -395,6 +395,9 @@ void testOverlong(const stdfs::path &dir) {
     const std::map<TranslationKey, std::string> title = told({{{"level.dat", "F1", ""}, std::string(133, 'a')}});
     CHECK(title.size() == 1 &&
           title.begin()->second == "266 pixels wide as the mission's title on COMMAND, which has 265");
+    // A mission left out with "//" is in no list and can't be played, though it has a script.
+    CHECK(findMissionScript("C9", 'F'));
+    CHECK(told({{{"level.dat", "C9", ""}, std::string(133, 'a')}}).empty());
 }
 
 } // namespace

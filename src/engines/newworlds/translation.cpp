@@ -458,6 +458,8 @@ public:
             std::vector<std::string> skipped;
             if (files.read(name, bytes) || parseLevelList(asText(bytes), levels, &skipped))
                 continue;
+            // A "//" line (C9 to C11) is left out of the lists, and can't be played.
+            std::erase_if(levels, [](const Level &l) { return l.commentedOut; });
             static constexpr std::array<std::string_view, 5> kListed = {"C", "JF", "JK", "JR", "JD"};
             auto first = [](const Level &l) {
                 return l.shortName.empty() ? '\0' : char(std::toupper(static_cast<unsigned char>(l.shortName[0])));
