@@ -15,7 +15,6 @@
 #include <cstring>
 #include <mutex>
 #include <tuple>
-#include <string_view>
 
 namespace reluva::x86::dx {
 
