@@ -78,7 +78,11 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - the trigonometry in radians;
 - `GetObjectByTag` in the objects' order, case ignored, an empty tag
   finding the objects without one, such as the player, and never the
-  module or the area ([conversations.md](conversations.md));
+  module or the area ([conversations.md](conversations.md)); it,
+  `GetWaypointByTag` and `GetNearestObjectByTag` never find one
+  destroyed, as the Trask made when he joins is the one `end_trig02`
+  sends Carth's call to, after the first is destroyed *(inferred, as
+  the call comes in a recording of the game)*;
 - a door's or placeable's facing from its bearing, the rest's from
   their orientation, in degrees anticlockwise from east;
 - `Random(0)` and an unknown location giving 0;

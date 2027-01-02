@@ -364,8 +364,12 @@ skills in the `_VAL` labels, isn't traced.
   *(guessed)*. A conditional script says true when it finishes with a
   non-zero int at the bottom of its stack.
 - `DialogScreen` draws [the screen](#the-screen) over the area while a
-  conversation goes on. The main interface goes, and the player stands
-  still *(guessed)*. A click or a key ends a line before its replies
+  conversation goes on. The main interface goes, and the player and
+  the party's members stand still, one running stopping to stand
+  *(guessed: a recording of the game has Carth's call, which starts as
+  the player runs into `end_trig02`, show Trask and the player upright)*.
+  A member is shot, turned and animated as the area's creatures are
+  ([party.md](party.md)). A click or a key ends a line before its replies
   show *(guessed)*. Then a click on a reply, its number's key, or Return
   on the highlighted one gives it; Up and Down move the highlight
   *(guessed)*.

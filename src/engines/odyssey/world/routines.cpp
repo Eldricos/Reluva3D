@@ -229,11 +229,13 @@ struct Routines {
     // An empty tag finds the objects without one, such as the player: the
     // program's list of tags (0x4c5a20) makes no exception for it. The
     // list is filled from the objects' own code (0x4c7820), not the
-    // module's, so the module and the area aren't in it (inferred).
+    // module's, so the module and the area aren't in it (inferred). One
+    // destroyed has left it, as the Trask made when he joins is the one
+    // end_trig02 then calls (inferred, as the call comes in a recording).
     static void objectByTag(World &w, ScriptCall &c) {
         int32_t nth = c.intArgument(1);
         for (const auto &o : w._objects)
-            if (o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea &&
+            if (o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea && w.find(o->info.id) &&
                 text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)) && nth-- == 0) {
                 c.returnObject(o->info.id);
                 return;
@@ -242,7 +244,8 @@ struct Routines {
     }
     static void waypointByTag(World &w, ScriptCall &c) {
         for (const auto &o : w._objects)
-            if (o->info.kind == ObjectKind::kWaypoint && text::equalsIgnoreCase(o->info.tag, c.stringArgument(0))) {
+            if (o->info.kind == ObjectKind::kWaypoint && w.find(o->info.id) &&
+                text::equalsIgnoreCase(o->info.tag, c.stringArgument(0))) {
                 c.returnObject(o->info.id);
                 return;
             }
@@ -260,7 +263,7 @@ struct Routines {
         std::vector<std::pair<float, ObjectId>> found;
         for (const auto &o : w._objects)
             if (o.get() != from && o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea &&
-                text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)))
+                w.find(o->info.id) && text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)))
                 found.emplace_back(distance(o->info.position, from->info.position), o->info.id);
         std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
         c.returnObject(size_t(nth) <= found.size() ? found[size_t(nth) - 1].second : kInvalidObject);

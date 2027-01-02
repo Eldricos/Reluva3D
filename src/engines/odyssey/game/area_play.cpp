@@ -517,8 +517,12 @@ void AreaPlay::spawnFollowers() {
             continue;
         Follower f;
         f.id = id;
+        // Where the world put them, unless no one can stand there, as behind
+        // the player at the Endar Spire's footlocker (guessed: how the
+        // program places a member joining isn't traced).
         const std::optional<float> z = _area->groundAt(o->info.position[0], o->info.position[1], _feet[2]);
-        f.feet = {o->info.position[0], o->info.position[1], z ? *z : _feet[2]};
+        const gfx::Vec3 there{o->info.position[0], o->info.position[1], z ? *z : _feet[2]};
+        f.feet = z && !_area->blocked(there, there) ? there : _feet;
         f.facing = _facing;
         const int64_t appearance = utc.root().getInt("Appearance_Type", -1);
         Area::Placed p = _area->creature(appearance, int(utc.root().getInt("BodyVariation", 1)),
@@ -536,11 +540,18 @@ void AreaPlay::spawnFollowers() {
 
 // A member more than 2.5 metres from the player runs to them at the
 // player's rate, stopping at 1.5 (guessed: the program's following isn't
-// traced).
+// traced). In a conversation they keep the place, turn and animation it
+// gives them, as the player does.
 void AreaPlay::follow(float seconds) {
     for (size_t i = 0; i < _followers.size(); ++i) {
         Follower &f = _followers[i];
         Area::Placed &p = _player[1 + i];
+        if (_dialog) {
+            if (p.animation == f.run && f.run >= 0)
+                rest(p, f.rest);
+            p.animationTime += seconds;
+            continue;
+        }
         const float dx = _feet[0] - f.feet[0];
         const float dy = _feet[1] - f.feet[1];
         const float away = std::sqrt(dx * dx + dy * dy);
@@ -559,8 +570,10 @@ void AreaPlay::follow(float seconds) {
             p.place = placement(f.feet, f.facing - 3.14159265f / 2);
             p.lighting = _area->lightingAt({f.feet[0], f.feet[1], f.feet[2] + 1});
         }
-        if (_world)
+        if (_world) {
             _world->moveTo(f.id, f.feet);
+            _world->face(f.id, {maths::cos(f.facing), maths::sin(f.facing), 0});
+        }
     }
 }
 
@@ -734,11 +747,17 @@ void AreaPlay::update(float seconds) {
     if (_partyScreen || _container || _menu || (_tutorials && _tutorials->isOpen()))
         return;
     _time += seconds;
-    // The player doesn't walk while spoken to (guessed).
+    // The player doesn't walk while spoken to, and one running stops to
+    // stand (guessed: a recording of the game has the Endar Spire's Carth
+    // call, which starts on the run, show them upright).
     if (!_dialog)
         walk(seconds);
+    else if (_player[0].animation == _run && _run >= 0)
+        rest(_player[0], _rest);
     if (_world) {
+        // Facing as well, as a member joins behind the player (World::addPartyMember).
         _world->moveTo(_world->player(), _feet);
+        _world->face(_world->player(), {maths::cos(_facing), maths::sin(_facing), 0});
         _world->advance(seconds);
         takeParty();
         for (const int row : _world->takeTutorials())
@@ -1167,6 +1186,9 @@ void AreaPlay::turnInLine(ObjectId who, ObjectId toward) {
         placePlayer();
     } else {
         p->place = placement(feet, now - 3.14159265f / 2);
+        for (Follower &f : _followers)
+            if (f.id == who)
+                f.facing = now;
     }
 }
 
@@ -1379,11 +1401,19 @@ void AreaPlay::startLips(const std::string &resref, ObjectId speaker) {
     }
 }
 
-// The participant's own model, the player's or one of the area's
-// creatures'; nullptr for any other.
+void AreaPlay::rest(Area::Placed &p, int animation) {
+    p.animation = animation;
+    p.animationTime = 0;
+}
+
+// The participant's own model, the player's, a follower's or one of the
+// area's creatures'; nullptr for any other.
 Area::Placed *AreaPlay::cutPlaced(ObjectId id) {
     if (_world && id == _world->player())
         return &_player[0];
+    for (size_t i = 0; i < _followers.size(); ++i)
+        if (_followers[i].id == id)
+            return &_player[1 + i];
     const auto at =
         std::find_if(_creatureIds.begin(), _creatureIds.end(), [&](const auto &c) { return c.first == id; });
     return at == _creatureIds.end() ? nullptr : &_area->placedAt(at->second);

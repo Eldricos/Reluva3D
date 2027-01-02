@@ -101,12 +101,19 @@ time. You must accept the required party configuration." (42405), by
   as it was. Either way the exit script then runs as the player
   *(guessed)*. With no painter, as for the tests that draw nothing, the
   members it forces join without it.
-- A member joining is made from its template a metre behind the player
-  *(guessed)*, drawn by its UTC's appearance as the area's creatures
-  are ([creatures.md](creatures.md)). More than 2.5 metres from the
-  player it runs to them at the player's rate, by the player's steps
-  ([moving.md](moving.md)), until 1.5 away *(guessed)*. A creature a
-  script destroys is no longer drawn.
+- A member joining is made from its template a metre behind the player,
+  by the way the player faces as they last moved or turned, or where
+  the player stands if no one can stand there, as on the Endar Spire's
+  footlocker *(guessed)*. It's drawn by its UTC's appearance as the
+  area's creatures are ([creatures.md](creatures.md)). More than 2.5
+  metres from the player it runs to them at the player's rate, by the
+  player's steps ([moving.md](moving.md)), until 1.5 away *(guessed)*.
+  In a conversation members stand still, as the player does, and one
+  running stops to stand; they turn, look and are shot as the area's
+  creatures are ([conversations.md](conversations.md)) *(guessed: a
+  recording of the game shows Trask so at Carth's call)*. A creature a
+  script destroys is no longer drawn, and no longer found by its tag
+  ([routines.md](routines.md)).
 - Through a door to another module, the next module keeps the party,
   the NPCs available and the globals, the members made again behind the
   player as the module starts, before its scripts run *(guessed)*. Each
@@ -143,7 +150,16 @@ time. You must accept the required party configuration." (42405), by
   placed Trask gone from beyond it. The same with `open:end_door10`
   takes him on to `end_m01ab`, where `k_pend_modab` takes him out; the
   "world party" case also makes him in a module with no `end_trask`
-  from what the last one kept, with its globals. Not yet set beside the game.
+  from what the last one kept, with its globals.
+- **Set beside the game:** a recording of the Endar Spire played in the
+  game, supplied by the person this work is for and not kept, played
+  through in Reluva by its steps: the first conversation, the
+  footlocker's Get Items, the clothing put on in the equip screen,
+  Trask's "Okay, let's move out" after 20 seconds, the party screen and
+  its two windows, the lockdown's line, the door opened and the walk to
+  `end_trig02`. Trask then joins, follows, and at Carth's call says his
+  next two lines close up and upright, the bunk room behind him, as the
+  recording has it.
 
 ## Open questions
 

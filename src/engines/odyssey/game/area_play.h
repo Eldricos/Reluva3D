@@ -284,6 +284,7 @@ private:
     void playCut(float seconds);
     void endCut();
     Area::Placed *cutPlaced(ObjectId id);
+    static void rest(Area::Placed &p, int animation);
     // Looks through the camera the conversation's line asks for, if it's one that's made.
     void lineCamera();
     void startShot(uint32_t angle, ObjectId speaker, ObjectId listener, const DialogNode &node);

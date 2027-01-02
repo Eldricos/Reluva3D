@@ -377,7 +377,9 @@ rest.
   `PLAYER` row's rate, turned at once, kept on the walkmesh by the face
   nearest their height, stopped by doors' and placeables' walkmeshes
   as a point ([moving.md](systems/moving.md#in-reluva)).
-- **The party:** a member made a metre behind the player; the leader
+- **The party:** a member made a metre behind the player, or where the
+  player stands if no one can stand there; members standing still in a
+  conversation, one running stopping to stand; the leader
   first in `GetPartyMemberByIndex`, then the members as they joined; the
   party screen's double click bringing a member in or out, the area
   still behind it, and its exit script run as the player after Done or
