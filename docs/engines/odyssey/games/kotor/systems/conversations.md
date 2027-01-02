@@ -217,11 +217,19 @@ has these fields:
 | `MicRange` | float | 0 in most; what it does isn't known |
 
 `Orientation`'s first part is taken as w and its last as z, turning
-clockwise from east *(inferred)*. The Endar Spire's camera 17 frames
-Trask's first line, entry 54 of `end_trask01`. Turned that way, it
-looks 53.4° from east, within 5° of the module's entry, where the player
-stands; turned anticlockwise it would look at a wall. `Pitch` is read
-as the follow camera's is ([camera.md](camera.md)) *(inferred)*.
+anticlockwise a camera that looks north at rest, as one that looks down
+its −z would once pitched level *(inferred)*. Two of the Endar Spire's
+cameras fit it, as a recording of the game shows *(confirmed)*:
+
+- Camera 17 frames Trask's first line, entry 54 of `end_trask01`.
+  Turned so, it looks 36.6° from east, with the player at the left and
+  Trask's door right of the middle.
+- Camera 1 frames Carth's call, entry 32, from the bridge, at 93.2°,
+  with Carth 14° off the middle before the window.
+
+Read as turning clockwise from east, camera 17 would look at the player
+and camera 1 along the bridge, away from Carth. `Pitch` is read as the
+follow camera's is ([camera.md](camera.md)) *(inferred)*.
 
 Entry 54 has a `Delay` of 0. Its script, `k_pend_traskdl40`, opens the
 bunk room's door, then queues `ActionPauseConversation`, a move and

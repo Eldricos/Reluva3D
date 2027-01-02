@@ -410,12 +410,12 @@ void testCameras() {
     CHECK(cameras.size() == 1);
     if (cameras.empty())
         return;
-    // Turned 53.4 degrees anticlockwise from east, towards the module's
-    // entry, nearly level.
-    CHECK(cameras[0].id == 17 && std::abs(cameras[0].yaw - 0.9320f) < 0.001f && cameras[0].viewAngle == 55);
+    // Turned 53.4 degrees clockwise from north, past the module's entry to
+    // Trask's door, nearly level.
+    CHECK(cameras[0].id == 17 && std::abs(cameras[0].yaw - 0.6388f) < 0.001f && cameras[0].viewAngle == 55);
     const CameraPlace v = placedView(cameras[0]);
     CHECK(std::abs(v.eye[2] - 0.23f) < 0.001f);
-    CHECK(std::abs(v.forward[0] - 0.5962f) < 0.001f && std::abs(v.forward[1] - 0.8027f) < 0.001f &&
+    CHECK(std::abs(v.forward[0] - 0.8027f) < 0.001f && std::abs(v.forward[1] - 0.5962f) < 0.001f &&
           std::abs(v.forward[2] + 0.0140f) < 0.001f);
 }
 

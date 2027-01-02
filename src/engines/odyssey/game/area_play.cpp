@@ -67,9 +67,10 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
 }
 
 // Orientation turns about z only, its first and last parts set: taken as
-// w and z, turning clockwise, from east (inferred: so the Endar Spire's
-// camera 17, which frames Trask's first line, looks within 5 degrees of
-// the module's entry, where the player stands).
+// w and z, turning anticlockwise a camera that looks north at rest
+// (inferred: so the Endar Spire's cameras 17 and 1 frame the player at
+// Trask's door and Carth before the bridge's window, as a recording of
+// the game shows).
 std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git) {
     std::vector<PlacedCamera> cameras;
     for (const GFFStruct &s : git.getList("CameraList")) {
@@ -78,7 +79,7 @@ std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git) {
         c.position = s.getFloat3("Position");
         c.height = s.getFloat("Height");
         const std::array<float, 4> q = s.getFloat4("Orientation", {1, 0, 0, 0});
-        c.yaw = -2 * maths::atan2(q[3], q[0]);
+        c.yaw = 2 * maths::atan2(q[3], q[0]) + 3.14159265f / 2;
         c.pitch = s.getFloat("Pitch", 90);
         c.viewAngle = s.getFloat("FieldOfView", 55);
         cameras.push_back(c);
