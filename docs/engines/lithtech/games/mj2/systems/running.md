@@ -147,30 +147,33 @@ drawn into a 256-pixel texture (`ps.1.1`, 13 worlds), and one that looks a
 cube texture up by a bump map (`ps.1.0`, 10 worlds).
 
 Measured on a Windows PC with an Intel i7-6700K and an NVIDIA GeForce
-RTX 2080, built by clang-cl, 22 of the 27 worlds ran at 30 frames a second
-or more, and seven at 60. The slowest were `NOMAD` at 19,
-`CRASHEDSPACESHIPEXTERIOR` and `GALEASWRECKSLOWER` at 21,
-`GALEASWRECKSUPPER` at 26 and `CRASHEDSPACESHIP` just short of 30. That's
-short of [the plan's gate](../PLAN.md#phases). They ran no faster with a
-GPU that took no time, so the processor held them back. Two things have
-been done about that since, and that PC hasn't been measured with them yet:
+RTX 2080, built by clang-cl, 26 of the 27 worlds ran at 30 frames a second
+or more, and nine at 60. The slowest were `NOMAD` at 23, and `NEUTRALZONE`,
+`CRASHEDSPACESHIP`, `NEUTRALZONE_SUNSET` and `GALEASWRECKSUPPER` at 31 to
+35; eight more were at 50 to 60. That's short of [the plan's
+gate](../PLAN.md#phases) by `NOMAD`, and by five worlds at 60. The processor
+holds them back: where a 2.1 GHz Xeon ran `NOMAD` at 40 that PC ran it at
+23, as its caches are small for how much of the game's code each frame
+goes through. Three things have been done about that since, and that PC
+hasn't been measured with them yet:
 
-- The game's code runs faster, its registers kept in the host's
+- The game's code is translated into half as many bytes
   ([jit.md](../../../../../common/x86/jit.md)).
-- The game's thread hands each batch of drawing to another and goes on, and
-  no longer waits for the pictures it draws into textures, which four of these
-  worlds do two to seven times a frame
+- The Direct3D calls made most, which set and get states, and each draw,
+  take the game's thread less time
   ([directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu)).
+- Each triangle's pixels are found with fewer steps.
 
-With a GPU that does nothing (`-idle-gpu`), a 2.1 GHz Xeon with four
-cores now runs the worlds 1.3 to 2.2 times as fast as without those two:
-at 1024 by 768, where each starts:
+On the Xeon the game's thread takes 31% less time for a frame of `NOMAD`
+than before those, and the threads that set triangles up 18% less. With a
+GPU that does nothing (`-idle-gpu`) its four cores now run the worlds, at
+1024 by 768, where each starts, at:
 
 | Frames a second | Worlds |
 |---|---|
-| 39 to 50 | `NEUTRALZONE`, `NOMAD`, `GALEASWRECKSLOWER`, `CRASHEDSPACESHIP`, `NEUTRALZONE_SUNSET`, `GALEASWRECKSUPPER` |
-| 50 to 60 | `TRANSAIVILLAGE`, `WINDYLABYRINTH`, `TRANSAITOWER` |
-| over 60 | `WOODS`, `CRASHEDSPACESHIPEXTERIOR`, `ORACLEDECOY`, `EMPTYORACLEROOM`, `UNDERWATERPORT`, `SHUTTLEBAY`, `ANSALAVILLAGE_NIGHT`, `PROMENADE`, `AIRFIELD`, `MUSEUM`, `ANSALAVILLAGE`, `OVERRIDECHAMBER`, `WINDMILLS`, `CHEMAYSCABIN`, `OUTRO`, `INTRO`, `BEACH`, `PRISON` |
+| 42 to 52 | `NEUTRALZONE`, `GALEASWRECKSUPPER`, `NEUTRALZONE_SUNSET`, `NOMAD`, `CRASHEDSPACESHIP`, `GALEASWRECKSLOWER` |
+| 60 to 76 | `WINDYLABYRINTH`, `TRANSAIVILLAGE`, `TRANSAITOWER`, `UNDERWATERPORT`, `CRASHEDSPACESHIPEXTERIOR`, `EMPTYORACLEROOM` |
+| over 76 | `WOODS`, `ORACLEDECOY`, `SHUTTLEBAY`, `ANSALAVILLAGE_NIGHT`, `AIRFIELD`, `PROMENADE`, `ANSALAVILLAGE`, `MUSEUM`, `OVERRIDECHAMBER`, `CHEMAYSCABIN`, `INTRO`, `WINDMILLS`, `OUTRO`, `PRISON`, `BEACH` |
 
 A frame is up to 1000 draws. Where each of these worlds starts, in
 thousands of triangles:

@@ -598,12 +598,20 @@ double speedOf(const char *folder, const char *world, DrawnBy by, std::set<std::
 }
 
 int cmdSpeeds(int argc, char **argv) {
-    const std::string option = argc > 3 ? argv[3] : "";
-    if (argc < 3 || argc > 4 || !(option.empty() || option == "-idle-gpu" || option == "-no-gpu")) {
-        std::fprintf(stderr, "usage: reluva-tool lithtech speeds <game folder> [-idle-gpu or -no-gpu]\n");
+    std::string option;
+    std::vector<const char *> worlds;
+    for (int i = 3; i < argc; ++i)
+        if (argv[i][0] == '-' && option.empty())
+            option = argv[i];
+        else
+            worlds.push_back(argv[i]);
+    if (argc < 3 || !(option.empty() || option == "-idle-gpu" || option == "-no-gpu")) {
+        std::fprintf(stderr, "usage: reluva-tool lithtech speeds <game folder> [-idle-gpu or -no-gpu] [world]...\n");
         return 2;
     }
-    std::printf("%zu worlds, up to a minute or so each; the frames a second they run at:\n", std::size(kWorlds));
+    if (worlds.empty())
+        worlds.assign(std::begin(kWorlds), std::end(kWorlds));
+    std::printf("%zu worlds, up to a minute or so each; the frames a second they run at:\n", worlds.size());
     std::fflush(stdout);
     const DrawnBy by = option == "-no-gpu"     ? DrawnBy::kProcessor
                        : option == "-idle-gpu" ? DrawnBy::kIdleGpu
@@ -611,7 +619,7 @@ int cmdSpeeds(int argc, char **argv) {
     size_t atLeast30 = 0;
     size_t atLeast60 = 0;
     std::set<std::string> said;
-    for (const char *world : kWorlds) {
+    for (const char *world : worlds) {
         std::string error;
         const double speed = speedOf(argv[2], world, by, said, error);
         if (speed > 0)
@@ -622,23 +630,26 @@ int cmdSpeeds(int argc, char **argv) {
         atLeast30 += speed >= 30;
         atLeast60 += speed >= 60;
     }
-    std::printf("of %zu worlds, at 1024 by 768: %zu at 30 frames a second or more, %zu at 60 or more\n",
-                std::size(kWorlds), atLeast30, atLeast60);
+    std::printf("of %zu worlds, at 1024 by 768: %zu at 30 frames a second or more, %zu at 60 or more\n", worlds.size(),
+                atLeast30, atLeast60);
     return 0;
 }
 
 // Where the time goes in a few worlds, slow ones and a middling one, and
 // how much of it is the GPU's: for a computer that's slower than it should be.
 int cmdProfile(int argc, char **argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool lithtech profile <game folder>\n");
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool lithtech profile <game folder> [world]...\n");
         return 2;
     }
+    std::vector<const char *> worlds(argv + 3, argv + argc);
+    if (worlds.empty())
+        worlds = {"NOMAD", "GALEASWRECKSUPPER", "AIRFIELD"};
     if (!tool::Sampler::supported())
         std::printf("the speeds only: where the time goes is for perf to say here\n");
     std::printf("the processor runs %u threads at once\n", std::thread::hardware_concurrency());
     std::set<std::string> said;
-    for (const char *world : {"GALEASWRECKSUPPER", "WINDYLABYRINTH", "AIRFIELD"}) {
+    for (const char *world : worlds) {
         std::string error;
         const double idle = speedOf(argv[2], world, DrawnBy::kIdleGpu, said, error);
         tool::Sampler sampler;
@@ -664,12 +675,12 @@ const Commands kCommands(
          "run Lithtech.exe in the x86 emulator, at a world or from its menu, with scripted input, and say "
          "how far it gets: what nothing stands in for, the frames shown, where a failure was",
          cmdRun},
-        {"speeds", "<game folder> [-idle-gpu or -no-gpu]",
-         "the frames a second each world runs at where it starts, drawn on the GPU at 1024 by 768: a few minutes; "
+        {"speeds", "<game folder> [-idle-gpu or -no-gpu] [world]...",
+         "the frames a second each world (or those named) runs at where it starts, drawn on the GPU at 1024 by 768: a few minutes; "
          "-idle-gpu times all but the GPU's work, -no-gpu draws on the processor",
          cmdSpeeds},
-        {"profile", "<game folder>",
-         "where the time goes in three worlds, by function (on Windows), and their speed with and without the "
+        {"profile", "<game folder> [world]...",
+         "where the time goes in three worlds (or those named), by function (on Windows), and their speed with and without the "
          "GPU's work: about two minutes",
          cmdProfile},
     });
