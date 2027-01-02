@@ -197,6 +197,23 @@ or 3 for it as it sends the line (0x5a1471) *(from the code)*:
   player's shoulder, "Now hurry up" from the side, and "Bastila's the
   commanding officer" and the line after at his face *(confirmed)*. That
   the resref is what's hashed is inferred the same way.
+- **Each conversation walks afresh:** the owner's conversation at +0x34
+  is made only while it has none (0x4cef51), 0x12c bytes (0x4cf027),
+  and loaded by 0x5a25b0, which starts the walk (0x59ecf0) and sets the
+  first line's flag at +0xf4 *(from the code)*. So Carth's call, which
+  starts `end_trask01` again at entry 32, walks from 9 again: counted
+  as above, its entry 35, "There's a map of the Endar Spire", takes the
+  walk's seventh place, 3, from the side, where the recording shows
+  Trask at his face. Skipping the silent replies' lists would give it
+  1, but then the first conversation's "We've been ambushed" wouldn't
+  be over the shoulder. No count of entries, lists and replies tried fits both
+  *(inferred)*.
+- **A blocked shot of 2 or 3** is placed another way: the camera's
+  update, finding the flag at +0x34 that the sight test set (0x6b63f8),
+  places the eye from the two hooks' difference and the shot's heights
+  (0x6b6401 to 0x6b6689) rather than by the turn below *(from the
+  code; the maths not yet worked through)*. The recording's call, in
+  the bunk room's doorway, may be such a shot.
 
 The Endar Spire's lines: `end_trask01` has 53 entries at angle 0, 19 at
 1 and 2 at 6; `end_room3`'s entry 4, "These Sith must be the advance
@@ -527,7 +544,8 @@ skills in the `_VAL` labels, isn't traced.
   is; what the look's 0.25 is, and when a look ends; whether the
   replies' list turns anyone.
 - What the scene's sight test at +0x38 counts, and the camera's path
-  for `OldHitCheck`.
+  for `OldHitCheck`; where a blocked shot of 2 or 3 puts the eye
+  (0x6b6401), and whether that is entry 35's close shot at Carth's call.
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.
