@@ -184,7 +184,16 @@ Each phase ends with something that runs, is tested and is committed.
      run natively, bit for bit, checked on every call of two maps'
      loads, `m7_island03`'s load from 39.7 seconds to 32.0 there
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-3)).
-     Next: the gate again on the reference machine.
+     Next: the gate again on the reference machine. **There, after
+     round 3:** `m1_austria01` 28.0 frames a second, `m4_infiltrate05`
+     58.6, no underruns, but the loads with native code for the blocks
+     slower than round 2's, `m7_island03`'s 42.2 seconds, the native
+     block fits losing on that build; the worst frames the music's
+     start and the autosave's closes; so still between a go and a
+     no-go
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-3)).
+     Next: the load's regression, the music decoded natively, and the
+     autosave's closes off the game's thread.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

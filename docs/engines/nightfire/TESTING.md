@@ -220,6 +220,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-02 | English 1.0 | Windows 10 | The gate's set after round 3 ([round 3](#the-gate-on-the-reference-machine-round-3)): `m1_austria01` 28.0 frames a second, `m4_infiltrate05` 58.6, no underruns; the loads with native code for the blocks slower than round 2's, `m1_austria01` 27.35 seconds and `m7_island03` 42.17; the worst frames the music's start and the autosave's `CloseHandle` |
 | 2027-01-01 | English 1.0 | Linux | The gate's third round of remedies in a container ([round 3](#the-gates-measurements-in-a-container-round-3)): the drives' questions to the file system cut, untested on Windows; the music's start found to be the game's own thread's work; `RenderD3D.dll`'s block fits run natively, every call of `m1_austria01`'s and `m7_island03`'s loads checked against the routines with `-texture-blocks compare`, the loads from 25.4 seconds to 21.1 and from 39.7 to 32.0; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, on a slower day |
 | 2027-01-01 | English 1.0 | Windows 10 | The gate's set after round 2 ([round 2](#the-gate-on-the-reference-machine-round-2)): `m1_austria01` 27.9 frames a second, `m4_infiltrate05` 53.1, without pixel shaders 30.3 and 58.8; the worst frames the autosave's file calls and the music's start; `m7_island03`'s load 38.5 seconds |
 | 2027-01-01 | English 1.0 | Linux | The gate's second round of remedies in a container ([round 2](#the-gates-measurements-in-a-container-round-2)): the worst frames' stand-ins named, folders' names kept; a windowed `Present` shown a `Present` late; on a software Vulkan device, vertex shaders on the draw threads for the GPU; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 14 runs to their end, `m1_austria01` 25.6 frames a second, `m4_infiltrate05` 50.1 |
@@ -881,3 +882,50 @@ and after each, and the `level` step its record.
   `m1_austria01`'s first run is the music's start, 133.9 ms of the
   game's code; its autosave asked 379 questions of the file system and
   read 11 folders for names, on Linux's way.
+
+#### The gate on the reference machine, round 3
+
+2027-01-02, the maintainer's machine, `-gate` with round 3's remedies:
+
+| Run | After round 2 | After round 3 | Worst (ms), round 2 and 3 |
+|---|---|---|---|
+| `m1_austria01`, 640×480, all | 27.9 | 28.0 | 131.8, 152.1 |
+| `m4_infiltrate05`, 640×480, all | 53.1 | 58.6 | 80.3, 56.0 |
+| `m1_austria01`, no pixel shaders | 30.3 | 29.5 | 158.4, 104.0 |
+| `m4_infiltrate05`, no pixel shaders | 58.8 | 56.6 | 88.5, 58.1 |
+| `m1_austria01`, one texture | 28.3 | 29.8 | 164.6, 107.3 |
+| `m4_infiltrate05`, one texture | 31.4 | 30.3 | 49.8, 56.9 |
+| `m1_austria01`, 1024×768, all | 15.9 | 17.1 | 159.3, 134.8 |
+| `m4_infiltrate05`, 1024×768, all | 28.5 | 29.3 | 61.4, 65.7 |
+| `m1_austria01`, on the GPU | 19.7 | 19.4 | 129.3, 128.3 |
+| `m4_infiltrate05`, on the GPU | 66.8 | 67.0 | 85.8, 51.2 |
+
+Frames a second. No underruns anywhere, 1024×768 included. Loads,
+with native code for the blocks and without: `m1_austria01` 27.35
+seconds and 91.72 (round 2: 25.35 and 113.19); `m7_island03` 42.17
+and 146.10 (38.48 and 177.58).
+
+- **The loads got slower with native code for the blocks:** every
+  `m1_austria01` run's load was about 27.6 seconds, where round 2's
+  were about 25.3, and `m7_island03`'s went from 38.5 to 42.2; without
+  it they got much faster, 113 to 92 and 178 to 146. So on this
+  machine's build (clang, `x64-clang-release`) the renderer's block
+  fits run natively lose to the same routines run as native code,
+  where in the container they won: a regression of round 3's.
+- **The music's start,** near the 74th frame of `m1_austria01`: about
+  75 ms of the game's code, 19.7 million instructions of `vorbis.dll`
+  on the game's own thread. With the worst-frame rule kept as it is,
+  `m1_austria01` can't pass while that decoding is emulated.
+- **The autosave:** its stand-ins went from about 50 ms to 25:
+  `CreateFileA` from 20 to 4 or 5, `MoveFileA` from 11 to 6,
+  `CreateDirectoryA` from 6 to 4, the frame asking about 133 paths and
+  reading 3 folders. `CloseHandle` is still 7 or 8 ms, and 53 in two
+  runs, with nothing flushed: most likely Windows Defender scanning
+  the files just written as they close, unconfirmed *(inferred)*.
+- **Against the gate:** still between a go and a no-go. The frame
+  rates are near round 2's, `m4_infiltrate05`'s worst frames now near
+  50 ms; `m1_austria01`'s worst are the music's start and the
+  autosave, and `m7_island03`'s load is over 30 seconds.
+- **What this names next:** why the native block fits lose on this
+  build, the music decoded natively, and the autosave's closes taken
+  off the game's thread.
