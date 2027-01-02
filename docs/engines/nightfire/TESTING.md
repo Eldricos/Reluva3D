@@ -239,6 +239,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
 | 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
+| 2027-01-02 | English 1.0 | Linux | The gate's fifth round of remedies in a container ([round 5](#the-gates-measurements-in-a-container-round-5)): the underruns reproduced with a late mixer and gone with the play position waiting for it, untested on Windows; the renderer's own block fits the default on Windows, the compares' `std::isnan` gone; `ReadFile` no longer having every block checked; `-gate`'s 16 runs with no underruns, `m1_austria01` 16.2 frames a second |
 | 2027-01-02 | English 1.0 | Windows 10 | The gate's set after round 4 ([round 4](#the-gate-on-the-reference-machine-round-4)): `m1_austria01` 27.3 frames a second, `m4_infiltrate05` 54.8, and on the GPU 69.6, passing; the music's start 68 to 85 ms and the autosave's `CloseHandle` gone; the sound underrunning on the draw threads, 1 to 42 times a run; the loads faster with the renderer's own block fits, `m1_austria01` 24.24 seconds against 28.16 |
 | 2027-01-02 | English 1.0 | Linux | The gate's fourth round of remedies in a container ([round 4](#the-gates-measurements-in-a-container-round-4)): the loads' regression on the reference machine not found, the block fits untimed and `-gate` loading both ways; the music decoded natively, all 49 of a retail 1.0 install's music files the same in format and length and within 1 in 32768 of the game's decoding, the music's start from 37 million instructions to 13; the autosave's closes off the game's thread on Windows, untested there; the frames' checksums on the instruction clock and the `level` step's record unchanged; `reluva-tool nightfire host -gate`, the 16 runs to their end, on a slower day |
 | 2027-01-02 | English 1.0 | Windows 10 | The gate's set after round 3 ([round 3](#the-gate-on-the-reference-machine-round-3)): `m1_austria01` 28.0 frames a second, `m4_infiltrate05` 58.6, no underruns; the loads with native code for the blocks slower than round 2's, `m1_austria01` 27.35 seconds and `m7_island03` 42.17; the worst frames the music's start and the autosave's `CloseHandle` |
@@ -1078,3 +1079,69 @@ native code for the blocks: `m1_austria01` 28.16, 24.24 and 109.51
   would have to run that code 1.2 to 1.5 times as fast.
 - **What this names next:** the underruns, the block fits' cost on
   this build, and the emulator's speed on the game's one-off frames.
+
+#### The gate's measurements in a container, round 5
+
+2027-01-02, indicative only: the same kind of 4-thread Linux container
+and build as [round 4](#the-gates-measurements-in-a-container-round-4),
+the remedies the [reference machine's round 4](#the-gate-on-the-reference-machine-round-4)
+names. Every engine's tests and the game-files steps passed after each,
+the checksums of the pixels on the instruction clock the same.
+
+- **The underruns:** none in the container with either decoder (three
+  profiles each way), so the cause was found by making the mixer late,
+  8 ms every seventh time it mixed without catching up: 196 underruns
+  in 200 frames of `m1_austria01` with the music decoded natively, 276
+  emulated. The game writes each quarter of its looping music buffer
+  when the play position, which follows the clock, leaves it, so a
+  mixer behind the clock hears the quarter stale before it's rewritten.
+  The play position the game is told, and its notifications, now wait
+  for a mixer up to 100 ms behind
+  ([dsound.md](../../common/x86/dsound.md)): the same test gave 0 and
+  0, and 0 with the mixer late by 30 ms. That this is the reference
+  machine's cause, where the draw threads keep the mixer's thread from
+  its turn, is *inferred*; why round 3's build had none there is not
+  known. **Untested on Windows.**
+- **The block fits on Windows:** the renderer's own routines are now the
+  default there (`-texture-blocks` still chooses), as they were faster
+  on the reference machine by about 5 µs a fit
+  ([research/texture-blocks.md](research/texture-blocks.md#how-fast)).
+  The likely cause of the native fits' cost there, *inferred*: their
+  compares asked `std::isnan`, which with Visual Studio's headers before
+  2022 17.12 is a call into the C runtime; they, and the x87 unit's
+  compares, now find a NaN by comparing alone, with the same results
+  (`-texture-blocks compare` over `m1_austria01`'s load: 808,954 fits,
+  none differing). Whether that closes the gap is for the reference
+  machine's next run to show.
+- **The emulator's speed:** profiled in
+  [jit.md](../../common/x86/jit.md#how-it-works): the one-off frames run
+  at the same few nanoseconds an instruction as the rest, only 13 to 18
+  million of them; about half their thread is the made code and an
+  eighth making blocks. `ReadFile` had every block check its bytes after
+  each read: the music's start checked 27,800 blocks, now 6,100, and
+  `m1_austria01`'s load took 23.55 seconds against 24.3, back to back
+  ([cpu.md](../../common/x86/cpu.md)). Nothing found gives the 1.2 to
+  1.5 times the frames need: a table of twice the slots didn't, and the
+  made code itself, 70% of an ordinary frame's thread, is what's left.
+- **The pixel-shader draws on the processor:** not done in this round.
+- **The whole set again** (`-gate`, sound on, 16 runs, 14 minutes), on a
+  faster day than round 4's, not to be compared with it run by run:
+
+  | Run | Frames a second | Median, 99th, worst (ms) |
+  |---|---|---|
+  | `m1_austria01`, 640×480, all | 16.2 | 60.8, 100.5, 119.5 |
+  | `m4_infiltrate05`, 640×480, all | 29.4 | 32.3, 51.3, 58.8 |
+  | `m1_austria01`, no pixel shaders | 17.9 | 55.8, 94.9, 110.0 |
+  | `m4_infiltrate05`, no pixel shaders | 31.3 | 30.7, 47.6, 51.8 |
+  | `m1_austria01`, one texture | 15.6 | 60.7, 128.0, 139.5 |
+  | `m4_infiltrate05`, one texture | 15.6 | 58.6, 100.5, 113.1 |
+  | `m1_austria01`, 1024×768, all | 8.1 | 115.9, 289.8, 321.8 |
+  | `m4_infiltrate05`, 1024×768, all | 16.0 | 60.3, 97.5, 118.7 |
+  | `m1_austria01`, `-draw gpu` | 6.4 | 152.5, 225.8, 234.2 |
+  | `m4_infiltrate05`, `-draw gpu` | 13.8 | 69.6, 101.6, 113.0 |
+
+  Loads, in seconds, with the block fits native, with the renderer's
+  own, and without native code for the blocks: `m1_austria01` 23.98,
+  29.27 and 70.75; `m7_island03` 36.66, 45.34 and 112.68. No underruns.
+  The music's start, frame 62 of `m1_austria01`, took 110.0 ms, 54.1 of
+  them the game's code.

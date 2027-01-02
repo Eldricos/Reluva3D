@@ -119,6 +119,23 @@ decoded and made, when its address comes round with the same bytes
 (`Cpu::rebuild`): without it, making blocks again is a fifteenth of
 the game's thread in a profile.
 
+Where Nightfire's main thread goes, in a profile (perf, a Linux
+container, `m1_austria01`, frames timed one by one): in ordinary frames
+70% in the made code, about 2% in `Cpu::stringOp` (REP MOVS and STOS),
+1.6% in `runCached`, 1% in `rebuild`, and the rest in the renderer's
+and Windows' stand-ins, the allocator and the system. Its one-off frames
+(the music's start, the autosave) run the same few nanoseconds an
+instruction as the rest, only more of them (13 to 18 million against
+6): about half the thread in made code, and about 12% in making blocks
+(`rebuild` 4.5%, `_spare`'s map 2.9%, `Jit::compile` 2.6%, `decode`
+1.3%), with the 2,600 blocks made and 1,500 compiled in the music's
+frame against 60 and 30 in an ordinary one. Tried without a gain beyond
+the container's noise: a table of twice the slots (117 million
+instructions a second against 115, one run each). Left: the made code
+itself, which keeps every register in `Cpu::reg` and loads and stores
+it for each instruction; knowing which of its blocks are hot would
+need the buffer's code named for the profiler, which it isn't.
+
 ## Sources and checks
 
 Elsewhere (and with `Cpu::jitOn = false`, or the environment variable

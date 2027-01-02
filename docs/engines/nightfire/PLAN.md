@@ -211,7 +211,15 @@ Each phase ends with something that runs, is tested and is committed.
      block fits; so still between a go and a no-go
      ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-4)).
      Next: the underruns, the block fits' cost on that build, and the
-     emulator's speed on the one-off frames.
+     emulator's speed on the one-off frames. **Round 5, in the
+     container:** the underruns reproduced by making the mixer late and
+     gone with the play position waiting for it; the renderer's own
+     block fits the default on Windows, and the compares' `std::isnan`,
+     the likely cause of the native fits' cost there, gone; the one-off
+     frames profiled, `ReadFile`'s checks of every block cut, but no
+     1.2 to 1.5 times found; all untested on Windows
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-5)).
+     Next: the gate again on the reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
