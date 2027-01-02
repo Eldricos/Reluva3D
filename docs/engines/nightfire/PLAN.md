@@ -202,7 +202,16 @@ Each phase ends with something that runs, is tested and is committed.
      the files the game writes closed off its thread on Windows,
      untested there
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-round-4)).
-     Next: the gate again on the reference machine.
+     Next: the gate again on the reference machine. **There, after
+     round 4:** `m1_austria01` 27.3 frames a second, `m4_infiltrate05`
+     54.8, and 69.6 on the GPU with its worst frame under 50 ms; the
+     music's start down to 68 to 85 ms and the autosave's closes gone,
+     those frames now the game's own code; but the sound underrunning
+     on the draw threads, and the loads faster with the renderer's own
+     block fits; so still between a go and a no-go
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-round-4)).
+     Next: the underruns, the block fits' cost on that build, and the
+     emulator's speed on the one-off frames.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
