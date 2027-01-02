@@ -107,6 +107,36 @@ runs them all; `-texture-blocks compare` runs the copy every time, its
 stand-in worked out, the instructions too where no slice came among
 them (another thread's would be counted).
 
+The stand-ins are added untimed (`Cpu::addNative`): with `-measure`
+their time is the program's code's, without two reads of the clock for
+each of a load's million calls.
+
+## How fast
+
+In a Linux container, with native code for the blocks, a native fit
+costs about 2.5 µs (`m1_austria01`'s load, by `perf`), and the call
+round it, the routine's arguments and tables read and its results
+written back, about 0.4 more; the routine's native code, by the loads'
+difference, about 9. Three loads of `m1_austria01` each way,
+alternated:
+
+| Load | Native | Emulated |
+|---|---|---|
+| With native code for the blocks | 28.4, 25.2, 26.2 seconds | 31.6, 33.5, 32.2 |
+| Interpreted (`-interpret`) | 79.6, 76.1 | 100.2, 105.1 |
+
+The instructions counted are the same each way. On the reference
+machine (Windows 10, Clang) the load with native code for the blocks got
+slower with the stand-ins, where without native code it got faster by
+as much as in the container
+([TESTING.md](../TESTING.md#the-gate-on-the-reference-machine-round-3)).
+Nothing in the stand-ins' own work is Windows' alone; a load's block
+fits were then timed, each reading the clock twice, and how long a read
+of it takes on Windows depends on the machine. Why is not yet known
+*(inferred)*: `-gate` now loads each map both ways, with the load's
+split, its native calls and the clock's read given, so the reference
+machine's next run says.
+
 ## How sure
 
 - The routines' arguments and what they do are *from the code*: their

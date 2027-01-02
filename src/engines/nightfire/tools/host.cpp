@@ -173,6 +173,8 @@ Ran run(Settings settings, bool printAll) {
     result.mapCommand = host.mapCommand();
     result.drewOn = host.drawThreads();
     result.standInNames = host.standInNames();
+    if (options.measure)
+        result.clockRead = reluva::nightfire::clockRead();
     if (const reluva::x86::DirectX::Measures *m = host.direct3D()) {
         ran.refused = m->refused;
         ran.techniques = m->techniques;
@@ -245,7 +247,15 @@ Ran run(Settings settings, bool printAll) {
 
 GateRun described(const Settings &settings) {
     const GameHost::Options &o = settings.options;
-    return {o.map, o.display.width, o.display.height, o.caps, o.drawThreads, o.nativeBlocks, o.sound, o.presentLate};
+    return {o.map,
+            o.display.width,
+            o.display.height,
+            o.caps,
+            o.drawThreads,
+            o.nativeBlocks,
+            o.textureBlocks != reluva::nightfire::TextureBlocks::Mode::kEmulated,
+            o.sound,
+            o.presentLate};
 }
 
 void printMeasured(const Settings &settings, const Ran &ran) {
@@ -286,11 +296,16 @@ int runGate(const Settings &base) {
         scene(map, from, 1024, 768, Caps::kAll, Threads::kAuto);
     for (const auto &[map, from] : kGateScenes)
         scene(map, from, 640, 480, Caps::kAll, Threads::kGpu);
+    // Each map's load with native code for the blocks and the block fits
+    // native, with the renderer's own block fits, and interpreted.
+    using Fits = reluva::nightfire::TextureBlocks::Mode;
+    const std::pair<bool, Fits> loads[] = {{true, Fits::kNative}, {true, Fits::kEmulated}, {false, Fits::kNative}};
     for (const char *map : {kGateScenes[0].first, kLargestMap})
-        for (const bool native : {true, false}) {
+        for (const auto &[native, fits] : loads) {
             Settings s = base;
             s.options.map = map;
             s.options.nativeBlocks = native;
+            s.options.textureBlocks = fits;
             s.options.sound = true;
             s.loadOnly = true;
             s.options.frames = 1000; // ended at the first drawn
@@ -314,8 +329,10 @@ int runGate(const Settings &base) {
             const double seconds = r.mapCommand && r.firstDrawn
                                        ? double(r.firstDrawn->nanoseconds - r.mapCommand->nanoseconds) / 1e9
                                        : 0.0;
-            std::snprintf(line, sizeof line, "%-16s load, native code for the blocks %-3s %8.2f seconds",
-                          s.options.map.c_str(), s.options.nativeBlocks ? "on" : "off", seconds);
+            std::snprintf(line, sizeof line,
+                          "%-16s load, native code for the blocks %-3s, block fits %-8s %8.2f seconds",
+                          s.options.map.c_str(), s.options.nativeBlocks ? "on" : "off",
+                          s.options.textureBlocks == Fits::kEmulated ? "emulated" : "native", seconds);
         } else {
             const double seconds = r.from && r.to ? double(r.to->nanoseconds - r.from->nanoseconds) / 1e9 : 0.0;
             const double fps = seconds > 0 ? double(r.frameMs.size()) / seconds : 0.0;

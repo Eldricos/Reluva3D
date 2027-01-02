@@ -680,6 +680,8 @@ GateSnapshot GameHost::snapshot() const {
     }
     now.mixNanoseconds = _mixNanoseconds;
     now.files = x86::Win32Process::fileWork();
+    now.blockFits = _textureBlocks.counts().native;
+    now.nativeCalls = _cpu->nativeCalls();
     if (x86::DirectSound *sound = _media->directSound(); sound && _mixer) {
         const x86::DirectSound::Freshness f = sound->freshness();
         now.underruns = f.underruns;

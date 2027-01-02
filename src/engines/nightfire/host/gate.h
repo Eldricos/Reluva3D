@@ -39,6 +39,8 @@ struct GateSnapshot {
     uint64_t underruns = 0;            // x86::DirectSound::Freshness's
     uint64_t staleAudible = 0;         // the same
     x86::Win32Process::FileWork files; // what the file stand-ins asked of the host's file system
+    uint64_t blockFits = 0;            // RenderD3D.dll's block fits stood in for natively (TextureBlocks)
+    uint64_t nativeCalls = 0;          // x86::Cpu::nativeCalls()
 };
 
 /** What one run of the gate was: its scene and settings, as said in the report. */
@@ -49,6 +51,7 @@ struct GateRun {
     x86::DirectX::Direct3D8Caps caps = x86::DirectX::Direct3D8Caps::kAll;
     x86::DirectX::DrawThreads drawThreads = x86::DirectX::DrawThreads::kAuto;
     bool nativeBlocks = true;
+    bool nativeBlockFits = true; // RenderD3D.dll's, natively (-texture-blocks native)
     bool sound = false;
     bool presentLate = false; // each Present showing the frame before
 };
@@ -73,7 +76,13 @@ struct GateResult {
     x86::DirectX::DrawThreads drewOn = x86::DirectX::DrawThreads::kAuto;
     // The stand-ins' names, by GateSnapshot::standIns's index.
     std::vector<std::string> standInNames;
+    // Nanoseconds a read of the steady clock takes (clockRead()): a split
+    // reads it twice a timed native call.
+    double clockRead = 0;
 };
+
+/** Nanoseconds a read of the steady clock takes here, on average over many. */
+double clockRead();
 
 /**
  * The value under which `fraction` (0 to 1) of `values` lie, by the
@@ -95,7 +104,11 @@ const char *drawThreadsName(x86::DirectX::DrawThreads threads);
 
 /**
  * The gate's report of a run, in lines of text: its settings; the load,
- * on both clocks; its window's frames a second, frame times and where a
+ * on both clocks, where its wall clock went (the parts of a hundredth of
+ * a second or more, and the 8 other stand-ins that took the most, a
+ * twentieth or more), what the file stand-ins asked of the host's file
+ * system, the block fits stood in for, the native calls and the clock's
+ * read; its window's frames a second, frame times and where a
  * frame's time went, with the other stand-ins that took the most; the
  * draws only the processor draws; and the sound's underruns. Nothing of the install or the CD key is in it.
  */

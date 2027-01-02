@@ -59,8 +59,8 @@ void testReport() {
     nightfire::GateResult result;
     // Only the settings, before anything has run.
     CHECK(nightfire::gateReport(run, result) ==
-          "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, "
-          "sound on\n");
+          "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, the "
+          "renderer's block fits native, sound on\n");
     nightfire::GateSnapshot map;
     map.nanoseconds = 1'000'000'000;
     map.instructions = 1000;
@@ -88,6 +88,7 @@ void testReport() {
     to.drawThreadNanoseconds = 600'000'000;
     to.mixNanoseconds = 20'000'000;
     to.draws += 800;
+    to.nativeCalls = 240;
     to.pixelShaderDraws = 4;
     to.cubeTargetDraws = 2;
     to.underruns = 3;
@@ -100,8 +101,12 @@ void testReport() {
     result.frameWidth = 640;
     result.frameHeight = 480;
     const std::string want =
-        "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, sound on\n"
+        "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, the "
+        "renderer's block fits native, sound on\n"
         "  load, from the map command to the first frame drawn (frame 7): 2.50 seconds, 2.50 billion instructions\n"
+        "  the load's wall clock, seconds:\n"
+        "  the load's files opened 0, paths asked about 0, folders read for names 0, folders searched 0, folders made "
+        "0; block fits stood in for 0; native calls 0, the steady clock read in 0 ns\n"
         "  4 frames from frame 9: 2.00 seconds, 2.0 frames a second, 200 million instructions a second, "
         "100000000 a frame\n"
         "  frames presented at 640x480\n"
@@ -118,6 +123,7 @@ void testReport() {
         "       0.00 sound\n"
         "       0.00 every thread waiting\n"
         "  beside it, ms a frame: the draw threads 150.00, added up; the sound's mixing 5.00\n"
+        "  native calls a frame: 60.0\n"
         "  draws a frame: 200.0; drawn only by the processor: 1.0 with a pixel shader, 0.0 from a cube, "
         "0.5 into a cube\n"
         "  sound underruns: 2 (stale blocks heard: 4)\n"
@@ -131,13 +137,17 @@ void testReport() {
     // A GPU asked for and not found.
     run.drawThreads = Threads::kGpu;
     CHECK(nightfire::gateReport(run, result)
-              .find("draw threads gpu, native code for the blocks off, sound on\n"
+              .find("draw threads gpu, native code for the blocks off, the renderer's block fits native, sound on\n"
                     "  no GPU: drawn on the draw threads (auto)\n") != std::string::npos);
     result.drewOn = Threads::kGpu;
     CHECK(nightfire::gateReport(run, result).find("no GPU") == std::string::npos);
     // Frames shown a Present late, said.
     run.presentLate = true;
     CHECK(nightfire::gateReport(run, result).find("sound on, frames shown a Present late\n") != std::string::npos);
+    // The renderer's own block fits run.
+    run.nativeBlockFits = false;
+    CHECK(nightfire::gateReport(run, result).find(", the renderer's block fits emulated, sound on") !=
+          std::string::npos);
 }
 
 void testLists() {
@@ -208,6 +218,37 @@ void testStandIns() {
     result.frames = {to};
     result.frameMs = {20};
     result.fromFrame = 60;
+    // The load's: a hundredth of a second a part or more, a twentieth a
+    // stand-in; the files asked about, and the block fits, over it.
+    nightfire::GateSnapshot map;
+    map.split[Split::kGuest] = 1'000'000'000;
+    map.standIns = {0, 0, 0, 100'000'000};
+    map.files = {10, 1, 0, 2, 0};
+    map.blockFits = 5;
+    nightfire::GateSnapshot drawn = map;
+    drawn.split[Split::kGuest] += 2'500'000'000;
+    drawn.split[Split::kNative] = 400'000'000;
+    drawn.split[Split::kSound] = 9'999'999;
+    drawn.split[Split::kPresent] = 10'000'000;
+    drawn.standIns = {0, 250'000'000, 49'999'999, 150'000'000, 50'000'000};
+    drawn.files = {110, 4, 1, 3, 2};
+    drawn.blockFits = 805;
+    map.nativeCalls = 10;
+    drawn.nativeCalls = 1010;
+    result.clockRead = 24.6;
+    result.mapCommand = map;
+    result.firstDrawn = drawn;
+    CHECK(nightfire::gateReport({}, result)
+              .find("  the load's wall clock, seconds:\n"
+                    "       2.50 the program's code\n"
+                    "       0.40 other stand-ins\n"
+                    "              0.25 K!Sleep\n"
+                    "              0.05 K!CreateFileA\n"
+                    "              0.05 K!None\n"
+                    "       0.01 presenting\n"
+                    "  the load's files opened 2, paths asked about 100, folders read for names 3, folders searched 1, "
+                    "folders made 1; block fits stood in for 800; native calls 1000, the steady clock read in 25 "
+                    "ns\n") != std::string::npos);
     CHECK(nightfire::slowestReport(result, 1).starts_with(
         "  the slowest frames, ms:\n"
         "    frame 61, 20.0: other stand-ins 5.0 (K!Sleep 3.0, K!CreateFileA 1.6); the draw threads 0.0;"));

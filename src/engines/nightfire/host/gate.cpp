@@ -4,6 +4,7 @@
 #include "engines/nightfire/host/gate.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -51,7 +52,48 @@ std::vector<std::pair<std::string, uint64_t>> standInsBetween(const GateResult &
     return all;
 }
 
+std::string filesReport(const x86::Win32Process::FileWork &a, const x86::Win32Process::FileWork &b) {
+    return format("files opened %llu, paths asked about %llu, folders read for names %llu, folders searched %llu, "
+                  "folders made %llu",
+                  static_cast<unsigned long long>(b.opened - a.opened),
+                  static_cast<unsigned long long>(b.queries - a.queries),
+                  static_cast<unsigned long long>(b.foldersRead - a.foldersRead),
+                  static_cast<unsigned long long>(b.foldersSearched - a.foldersSearched),
+                  static_cast<unsigned long long>(b.foldersMade - a.foldersMade));
+}
+
+// Where the load's wall clock went, from the map command `a` to the first
+// frame drawn `b`, for a machine whose loads are to be compared with
+// another's.
+std::string loadReport(const GateResult &result, const GateSnapshot &a, const GateSnapshot &b) {
+    std::string out = "  the load's wall clock, seconds:\n";
+    for (size_t part = 0; part < x86::TimeSplit::kParts; ++part) {
+        const uint64_t spent = b.split[part] - a.split[part];
+        if (spent < 10'000'000)
+            continue;
+        out += format("    %7.2f %s\n", double(spent) / 1e9, x86::TimeSplit::name(x86::TimeSplit::Part(part)));
+        if (part != x86::TimeSplit::kNative)
+            continue;
+        for (const auto &[name, spent] : standInsBetween(result, a, b, 50'000'000, 8))
+            out += format("           %7.2f %s\n", double(spent) / 1e9, name.c_str());
+    }
+    out += "  the load's " + filesReport(a.files, b.files) +
+           format("; block fits stood in for %llu; native calls %llu, the steady clock read in %.0f ns\n",
+                  static_cast<unsigned long long>(b.blockFits - a.blockFits),
+                  static_cast<unsigned long long>(b.nativeCalls - a.nativeCalls), result.clockRead);
+    return out;
+}
+
 } // namespace
+
+double clockRead() {
+    constexpr int kReads = 100'000;
+    const auto start = std::chrono::steady_clock::now();
+    auto last = start;
+    for (int i = 0; i < kReads; ++i)
+        last = std::chrono::steady_clock::now();
+    return double(std::chrono::duration_cast<std::chrono::nanoseconds>(last - start).count()) / kReads;
+}
 
 double percentile(std::vector<double> values, double fraction) {
     if (values.empty())
@@ -119,10 +161,12 @@ const char *drawThreadsName(Threads threads) {
 }
 
 std::string gateReport(const GateRun &run, const GateResult &result) {
-    std::string out = format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, sound %s%s\n",
-                             run.map.c_str(), run.width, run.height, capsName(run.caps),
-                             drawThreadsName(run.drawThreads), run.nativeBlocks ? "on" : "off",
-                             run.sound ? "on" : "off", run.presentLate ? ", frames shown a Present late" : "");
+    std::string out =
+        format("%s, %ux%u, capabilities %s, draw threads %s, native code for the blocks %s, the "
+               "renderer's block fits %s, sound %s%s\n",
+               run.map.c_str(), run.width, run.height, capsName(run.caps), drawThreadsName(run.drawThreads),
+               run.nativeBlocks ? "on" : "off", run.nativeBlockFits ? "native" : "emulated", run.sound ? "on" : "off",
+               run.presentLate ? ", frames shown a Present late" : "");
     if (run.drawThreads == Threads::kGpu && result.drewOn != Threads::kGpu)
         out += "  no GPU: drawn on the draw threads (auto)\n";
     if (result.mapCommand && result.firstDrawn) {
@@ -132,6 +176,7 @@ std::string gateReport(const GateRun &run, const GateResult &result) {
                       "instructions\n",
                       result.firstDrawnFrame, double(b.nanoseconds - a.nanoseconds) / 1e9,
                       double(b.instructions - a.instructions) / 1e9);
+        out += loadReport(result, a, b);
     } else if (result.mapCommand) {
         out += "  load: no frame drawn\n";
     }
@@ -164,6 +209,7 @@ std::string gateReport(const GateRun &run, const GateResult &result) {
                   perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, frames),
                   perFrameMs(b.mixNanoseconds - a.mixNanoseconds, frames));
     const auto each = [frames](uint64_t from, uint64_t to) { return double(to - from) / frames; };
+    out += format("  native calls a frame: %.1f\n", each(a.nativeCalls, b.nativeCalls));
     out += format("  draws a frame: %.1f; drawn only by the processor: %.1f with a pixel shader, %.1f from a cube, "
                   "%.1f into a cube\n",
                   each(a.draws, b.draws), each(a.pixelShaderDraws, b.pixelShaderDraws), each(a.cubeDraws, b.cubeDraws),
@@ -219,13 +265,7 @@ std::string slowestReport(const GateResult &result, size_t count) {
         const x86::Win32Process::FileWork &fb = b.files;
         if (fb.queries != fa.queries || fb.opened != fa.opened || fb.foldersRead != fa.foldersRead ||
             fb.foldersSearched != fa.foldersSearched || fb.foldersMade != fa.foldersMade)
-            out += format(" files opened %llu, paths asked about %llu, folders read for names %llu, folders searched "
-                          "%llu, folders made %llu;",
-                          static_cast<unsigned long long>(fb.opened - fa.opened),
-                          static_cast<unsigned long long>(fb.queries - fa.queries),
-                          static_cast<unsigned long long>(fb.foldersRead - fa.foldersRead),
-                          static_cast<unsigned long long>(fb.foldersSearched - fa.foldersSearched),
-                          static_cast<unsigned long long>(fb.foldersMade - fa.foldersMade));
+            out += " " + filesReport(fa, fb) + ";";
         const uint64_t instructions = b.instructions - a.instructions;
         out += format(" the draw threads %.1f; %llu draws; %.2f million instructions",
                       perFrameMs(b.drawThreadNanoseconds - a.drawThreadNanoseconds, 1),

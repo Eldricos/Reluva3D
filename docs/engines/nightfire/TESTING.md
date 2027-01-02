@@ -159,8 +159,10 @@ input (`m1_austria01` from its 41st frame, `m4_infiltrate05` from its
 2. both at 1024 by 768;
 3. both with the triangles drawn on the GPU (`-draw gpu`), where there's
    one;
-4. the load times of `m1_austria01` and `m7_island03`, with native code
-   for the blocks and without.
+4. the load times of `m1_austria01` and `m7_island03`: with native code
+   for the blocks and the renderer's block fits native, with its own
+   block fits run (`-texture-blocks emulated`), and without native code
+   for the blocks.
 
 Each of the scenes lists its 5 slowest frames (`-slowest 5`).
 
@@ -175,10 +177,11 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | `-draw one\|auto\|gpu` | Where the triangles are drawn: on the game's thread, on the draw threads (Reluva's default), or on the GPU, falling back to the draw threads where there's none (the report says so) |
 | `-present-now` | Each `Present` shows its own frame, waiting for its drawing. Without it, on the wall clock, each shows the frame before, as a player would have them, and the report's first line says so; on the instruction clock (`-clock`) each shows its own, as the checksums need |
 | `-interpret` | Native code for the x86 blocks off |
+| `-texture-blocks native\|emulated\|compare` | `RenderD3D.dll`'s block fits as it compresses its textures: natively (the default), its own routines run, or both, each call checked ([research/texture-blocks.md](research/texture-blocks.md)) |
 | `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |
 | `-techniques` | With `-measure`, every draw of the run, the loading screen's too, by how it was made, by Direct3D 8's states |
 | `-slowest N` | With `-measure`, the window's N slowest frames, the slowest first: each one's number and time, where its wall clock went (the parts of 1 ms or more, and the 6 other stand-ins that took the most, 0.5 ms or more, by name), the draw threads' time, its draws, and its guest instructions, by the modules with a tenth of them or more |
-| `-load` | Ends at the first frame drawn, after the map's command, and gives the load's time on both clocks |
+| `-load` | Ends at the first frame drawn, after the map's command, and gives the load's time on both clocks; where its wall clock went, by part and by the 8 other stand-ins that took the most (0.05 seconds or more); what the file stand-ins asked of the host's file system; the block fits stood in for; the native calls; and how long a read of the steady clock takes, which a timed native call makes twice |
 | `-gate` | The whole set above |
 
 - **The wall clock's split** (`x86::TimeSplit`,

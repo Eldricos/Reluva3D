@@ -884,10 +884,15 @@ bool TextureBlocks::install(Cpu &cpu, const x86::Win32Process::Module &render, M
         jumpTo(cpu, _copies[0] + kAlphaSize - 1, checked);
         jumpTo(cpu, _copies[1] + kColourSize - 1, checked);
     }
-    jumpTo(cpu, alpha,
-           cpu.addNative("RenderD3D.dll alpha block fit", [this](Cpu &c) { return standIn(c, Routine::kAlpha); }));
+    // Untimed: the program's code, whose routines they are, is charged
+    // for them, without two reads of the clock for each of a load's
+    // million calls.
+    jumpTo(
+        cpu, alpha,
+        cpu.addNative("RenderD3D.dll alpha block fit", [this](Cpu &c) { return standIn(c, Routine::kAlpha); }, false));
     jumpTo(cpu, colour,
-           cpu.addNative("RenderD3D.dll colour block fit", [this](Cpu &c) { return standIn(c, Routine::kColour); }));
+           cpu.addNative(
+               "RenderD3D.dll colour block fit", [this](Cpu &c) { return standIn(c, Routine::kColour); }, false));
     return true;
 }
 
