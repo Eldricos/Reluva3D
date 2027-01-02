@@ -13,6 +13,7 @@
 // are there too.
 
 #include "emulation/x86/win32.h"
+#include "common/disc_drive.h"
 
 #include <algorithm>
 #include <cctype>
@@ -380,7 +381,11 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
         if (forWriting || stdfs::exists(copy, ec))
             return copy;
     }
-    return resolve(drive->root, names);
+    stdfs::path own = resolve(drive->root, names);
+    // Its bytes there before anything reads them, or copies them to be written.
+    if (drive->disc)
+        drive->disc->fetch(own);
+    return own;
 }
 
 // A mapping by name, and a view at an address: as on Windows where no

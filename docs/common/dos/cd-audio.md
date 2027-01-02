@@ -15,7 +15,9 @@ resumes it, and sets the drive's volume. In `dos::Mscdex`
 - **A disc's image**: a cue sheet with its BINARY or MOTOROLA files, its
   data and audio tracks; or an .iso, one data track. The machine's
   `discs` setting names it for a CD drive, and the `dos` engine's
-  `HostOptions::discs` for a game's record. Each track's first sector is
+  `HostOptions::discs` for a game's record. A drive with no folder of
+  its own then has the image's files too
+  ([disc-drive.md](../disc-drive.md)). Each track's first sector is
   where its INDEX 01 is in its file, or, in a file of its own, after
   the last track's whole file; PREGAP isn't counted, as it isn't in the
   files *(inferred)*. A data track can be raw (2352 bytes a sector) or
@@ -59,9 +61,6 @@ resumes it, and sets the drive's volume. In `dos::Mscdex`
 
 ## What it leaves out
 
-- **The disc's files through its image**: a CD drive's files are still a
-  folder's; an image gives MSCDEX's sectors and audio only. Reading
-  files from the image is item G13's shared file layer.
 - **Cue sheets with WAVE, MP3 or AIFF files**: only BINARY and MOTOROLA
   images are read; tracks ripped to files are read from a folder, with
   their numbers in their names, not their places in such a sheet.

@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "common/disc_drive.h"
 #include "emulation/dos/files.h"
 
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,6 +23,11 @@ namespace reluva::dos {
 struct Drives {
     /** Each drive's folder, by its letter in capitals. */
     std::map<char, std::filesystem::path> folders;
+    /**
+     * The drives whose folders are a disc image's (DiscDrive::folder()),
+     * by letter: a file's bytes read off the image before it's mapped.
+     */
+    std::map<char, std::shared_ptr<const DiscDrive>> discs;
     /** Where what the program writes goes; empty, to the drives' own folders. */
     std::filesystem::path writes;
 

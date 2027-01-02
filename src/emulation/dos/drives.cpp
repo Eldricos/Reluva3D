@@ -51,6 +51,8 @@ std::optional<stdfs::path> Drives::map(const std::string &path, bool forWriting)
         return std::nullopt;
     const std::vector<std::string> parts = components(path);
     const stdfs::path own = resolve(folders.at(path[0]), parts);
+    if (const auto disc = discs.find(path[0]); disc != discs.end())
+        disc->second->fetch(own);
     if (writes.empty())
         return own;
     // What the program writes is kept apart, a file copied there before

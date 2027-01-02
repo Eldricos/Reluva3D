@@ -78,8 +78,14 @@ public:
         std::map<char, std::filesystem::path> drives;
         /** Which of them are CDs, for MSCDEX. */
         std::string cdDrives;
-        /** The discs in them, by letter: a cue sheet or an .iso, for MSCDEX's sectors and audio. */
+        /**
+         * The discs in them, by letter: a cue sheet or an .iso, for MSCDEX's
+         * sectors and audio, and for the drive's files where `drives` has
+         * no folder for it (docs/common/disc-drive.md).
+         */
         std::map<char, std::filesystem::path> discs;
+        /** Where a disc's files are laid out, a folder for each drive; empty, `writes`/discs, or none without `writes`. */
+        std::filesystem::path discCache;
         /** For a CD drive with no image: its disc's volume label, the files its folder's (Mscdex::insertVolume). */
         std::map<char, std::string> labels;
         /** Where what the program writes goes; empty, to the drives' own folders. */
@@ -240,6 +246,7 @@ private:
         uint16_t environmentBytes = 0; // its strings, the program's path among them
     };
     Started startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt);
+    Error layOutDiscs();
     Error startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image);
     Error startP3(const std::vector<uint8_t> &bytes, const P3Image &image);
     void writeFileTables();

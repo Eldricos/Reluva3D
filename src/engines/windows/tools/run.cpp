@@ -119,7 +119,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool windows run <game folder> [seconds] [picture.ppm] [-program X.EXE] "
-            "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-memory MB] [-natives n] [-own-functions] [-trace file] [-every seconds] "
+            "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-disc image] [-memory MB] [-natives n] [-own-functions] [-trace file] [-every seconds] "
             "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...] [-set key=value,...]\n");
         return 2;
     }
@@ -131,6 +131,7 @@ int cmdRun(int argc, char **argv) {
     std::string version;
     std::string cpu;
     std::filesystem::path writes;
+    std::filesystem::path disc;
     double every = 0;
     uint32_t memoryMb = 0;
     uint32_t natives = 0;
@@ -152,6 +153,8 @@ int cmdRun(int argc, char **argv) {
             cpu = argv[++i];
         else if (a == "-writes" && more)
             writes = argv[++i];
+        else if (a == "-disc" && more)
+            disc = argv[++i];
         else if (a == "-memory" && more)
             memoryMb = uint32_t(std::atoi(argv[++i]));
         else if (a == "-trace" && more)
@@ -211,6 +214,7 @@ int cmdRun(int argc, char **argv) {
     }
     if (ownFunctions)
         setup.replacedFunctions.clear();
+    setup.disc = disc;
     setup.textures = windows::textureDetail(settings);
     setup.voodoo = windows::voodooBoard(setup.parts, settings);
     setup.voodooPipeline = windows::miniGlByPipeline(settings);
@@ -277,7 +281,7 @@ const Commands kCommands(
     {
         {"run",
          "<game folder> [seconds] [picture.ppm] [-program X.EXE] [-parts name,...] [-windows id] [-cpu id] [-memory MB] [-natives n] [-own-functions] [-trace file] "
-         "[-writes folder] [-every seconds] [-keys seconds:name,...] [-clicks seconds:x:y[:r],...]",
+         "[-writes folder] [-disc image] [-every seconds] [-keys seconds:name,...] [-clicks seconds:x:y[:r],...]",
          "play a game's program without a window: its record's, or one given with the parts "
          "given",
          cmdRun},

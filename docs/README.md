@@ -142,6 +142,8 @@ Laid out as `src/common/` is, a page per component:
   text and as binary.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
+- **[disc-drive.md](common/disc-drive.md):** drives from disc images:
+  a disc's files served to Windows and DOS programs from its image.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server
   for network play, for players who can't reach each other.
 - **[net-links.md](common/net-links.md):** network play's links: a

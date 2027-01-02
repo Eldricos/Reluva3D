@@ -12,6 +12,7 @@ add_library(reluva_common STATIC
     archive.cpp
     config.cpp
     cue.cpp
+    disc_drive.cpp
     iso9660.cpp
     dcl.cpp
     dos_program.cpp

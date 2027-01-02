@@ -77,7 +77,7 @@ public:
 } // namespace
 
 RealMachine::RealMachine(const Settings &settings)
-    : _settings(settings), _drives{settings.drives, settings.writes},
+    : _settings(settings), _drives{settings.drives, {}, settings.writes},
       _cpu(kExtended + settings.xmsKiB * 1024 + kVgaBytes),
       _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, 1024 + 64 + settings.xmsKiB,
                                  settings.speedLimit}),

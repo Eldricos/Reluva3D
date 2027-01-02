@@ -32,6 +32,10 @@
 #include <thread>
 #include <vector>
 
+namespace reluva {
+class DiscDrive;
+}
+
 namespace reluva::ttf {
 class Font;
 } // namespace reluva::ttf
@@ -593,6 +597,11 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        /**
+         * A disc image's files, if the drive is one: `root` is then its
+         * folder(), each file read off the image as it's first opened.
+         */
+        std::shared_ptr<const DiscDrive> disc;
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath

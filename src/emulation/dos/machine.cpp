@@ -64,7 +64,8 @@ std::string upper(std::string s) {
 } // namespace
 
 Machine::Machine(const Settings &settings)
-    : _settings(settings), _drives{settings.drives, settings.writes}, _cpu(std::make_unique<Cpu>(settings.memoryBytes)),
+    : _settings(settings), _drives{settings.drives, {}, settings.writes},
+      _cpu(std::make_unique<Cpu>(settings.memoryBytes)),
       _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, settings.memoryBytes >> 10,
                                  settings.speedLimit}),
       _bios(Bios::Settings{settings.memoryBytes >> 10, settings.start}),
@@ -76,7 +77,7 @@ Machine::Machine(const Settings &settings)
     _mscdex.clock = [this] { return _board.scheduler.now(); };
     _dos.screen = [this](std::string_view text) { _bios.write(*_cpu, text); };
     _dos.driveKind = [this](char drive) {
-        if (!_settings.drives.contains(drive))
+        if (!_drives.folders.contains(drive))
             return Interrupt21::Drive::kNone;
         return _settings.cdDrives.find(drive) == std::string::npos ? Interrupt21::Drive::kLocal
                                                                    : Interrupt21::Drive::kCd;
@@ -99,6 +100,8 @@ Machine::Machine(const Settings &settings)
 Machine::~Machine() = default;
 
 Error Machine::load() {
+    if (Error e = layOutDiscs())
+        return e;
     const std::optional<stdfs::path> file = _drives.map(upper(_settings.program), false);
     if (!file)
         return Error::fail("the program's drive isn't there: " + _settings.program);
@@ -438,6 +441,24 @@ Machine::Started Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t envi
 // linear memory, at their addresses from the block's base, CS and DS over
 // the block, FS the stub's information, and a transfer buffer in DOS
 // memory with the stub's selectors over it.
+// A CD drive with an image and no folder: its files the image's.
+Error Machine::layOutDiscs() {
+    const stdfs::path cache = !_settings.discCache.empty() ? _settings.discCache
+                              : _settings.writes.empty()   ? stdfs::path{}
+                                                           : _settings.writes / "discs";
+    std::error_code e;
+    for (const auto &[drive, image] : _settings.discs) {
+        if (_drives.folders.contains(drive) || stdfs::is_directory(image, e) || cache.empty())
+            continue;
+        auto disc = std::make_shared<DiscDrive>();
+        if (Error err = disc->open(image, cache / std::string(1, drive)))
+            return err;
+        _drives.folders[drive] = disc->folder();
+        _drives.discs[drive] = std::move(disc);
+    }
+    return {};
+}
+
 Error Machine::startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image) {
     // A page past the image for the stack the start-up has before it
     // takes its own *(guessed)*.

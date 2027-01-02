@@ -373,8 +373,7 @@ MSCDEX and CD drives with Red Book audio, on the shared file layer
 [CD audio](common/dos/cd-audio.md): a disc's tracks from a cue sheet,
 or ripped tracks from a folder, played, paused and resumed on the
 machine's time, the Q channel, the channels' volumes, and mixed into the
-machine's sound; left out is reading a CD's files from its image, which
-waits for G13. D15: VBE's direct-colour
+machine's sound; and a CD's files from its image, on G13's layer. D15: VBE's direct-colour
 modes, page flipping and protected-mode interface (S). Done:
 [the VGA](common/pc/vga.md): VESA's 15-, 16- and 24-bit modes, the
 display start in any mode's bytes and through the CRTC, and 4F0Ah's
@@ -816,7 +815,7 @@ meanings.
 | G10 | MIDI passthrough to the host's devices and synthesizers (ALSA, CoreMIDI, WinMM), for players with a real MT-32 or SC-55. Done ([midi-port.md](common/audio/midi-port.md)): `midi_synth` `port` and `midi_port`, for every hosted API but DirectMusic, sent at each message's time by the one synthesizer; ALSA's sequencer (loaded at run time), CoreMIDI and WinMM. Not yet played on a device | M |
 | G11 | Sound-card profiles and a "vintage" output character. Done: *Sound Card* (`sound_card`) for the hosted Windows games' DirectSound, a Sound Blaster 16, Live! or Aureal Vortex 2 ([dsound.md](common/x86/dsound.md#the-card)), by what it mixes and places itself and its EAX or A3D; and *Vintage Sound* (`sound_character`) for every engine's mix, like a Sound Blaster 2.0, Pro or 16 ([vintage.md](common/audio/vintage.md)), its numbers guessed. Not in the dos engine's card choice, and not tried in a game | S |
 | G12 | Internet play for hosted DirectPlay games through the meeting server. Done: DirectPlay's sessions listed at and joined through the meeting server, on the same socket as the local network, with Jedi Knight's `meetingserver` setting and `-meet` ([dplay.md](common/x86/dplay.md#through-a-meeting-server)); no host migration through it, and not yet tried in the game between two networks | M |
-| G13 | A small file layer for drives backed by disc images, used by Windows' drives, MSCDEX and F12 | L |
+| G13 | A small file layer for drives backed by disc images, used by Windows' drives, MSCDEX and F12. Done: `DiscDrive` lays a disc's files out at their sizes and reads each off its image when first opened ([disc-drive.md](common/disc-drive.md)), for Windows' drives (the `windows` engine's D:, `-disc`) and DOS's CD drives given only an image; F12's formats will be more images for it. A file is read whole, not in pieces, and the layout isn't kept between runs | L |
 | G14 | One import path, with every installer and image as an archive, before F10, F11, F17 and F34 | M |
 | G15 | A benchmark of the emulator's speed on each platform | S |
 | G16 | An MT-32 to General MIDI map, from the MT-32 owner's manual's timbre and rhythm lists | S |

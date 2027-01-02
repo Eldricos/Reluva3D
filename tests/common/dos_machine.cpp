@@ -17,6 +17,7 @@
 #include "emulation/dos/machine.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
+#include "tests/support/iso_writer.h"
 #include "tests/support/le_writer.h"
 #include "tests/support/test.h"
 
@@ -842,6 +843,43 @@ void testRippedTracks() {
 
 // From a program, a disc's audio in the machine's sound: 1510h's play
 // from protected mode, and the track's samples in what the machine makes.
+// A CD drive given only its disc's image: its files the image's, read off
+// it as the program opens them, laid out under the writes.
+void testDiscFiles() {
+    const Folder f("dos-machine-disc-files");
+    std::vector<uint8_t> level(5000);
+    for (size_t i = 0; i < level.size(); ++i)
+        level[i] = uint8_t(i * 7);
+    const std::vector<uint8_t> iso =
+        test::makeIsoImage({{"DATA/LEVEL.DAT", level}, {"README.TXT", {'h', 'i'}}}, "GAMECD");
+    std::ofstream(f.root / "disc.iso", std::ios::binary)
+        .write(reinterpret_cast<const char *>(iso.data()), std::streamsize(iso.size()));
+    Program p;
+    p.mov(Cpu::EAX, 0x3d00).movData(Cpu::EDX, 0x20).intn(0x21); // open D:\DATA\LEVEL.DAT
+    p.bytes({0x89, 0xc3});                                      // mov ebx, eax
+    p.mov(Cpu::EAX, 0x3f00).mov(Cpu::ECX, 64).movData(Cpu::EDX, 0x100).intn(0x21);
+    p.store(4);
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x200, 0);
+    std::memcpy(d.data() + 0x20, "D:\\DATA\\LEVEL.DAT", 17);
+    const std::vector<uint8_t> file = p.le(d);
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine::Settings s = settings(f);
+    s.cdDrives = "D";
+    s.discs['D'] = f.root / "disc.iso";
+    Machine m(s);
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate / 10));
+    CHECK(m.ended());
+    const uint32_t data = m.objects()[1];
+    CHECK(word(m, data + 4) == 64);
+    CHECK(std::equal(level.begin(), level.begin() + 64, m.cpu().memory().begin() + data + 0x100));
+    const stdfs::path laidOut = f.root / "writes/discs/D/files";
+    CHECK(stdfs::file_size(laidOut / "README.TXT") == 2 && stdfs::file_size(laidOut / "DATA/LEVEL.DAT") == 5000);
+    CHECK(m.mscdex().hasDisc('D'));
+}
+
 void testCdAudioMachine() {
     const Folder f("dos-machine-cd-sound");
     writeAudioDisc(f.root);
@@ -1492,6 +1530,7 @@ static const reluva::test::Suite
                {"console input", [](const std::filesystem::path &) { testConsoleInput(); }},
                {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
+               {"disc files", [](const std::filesystem::path &) { testDiscFiles(); }},
                {"cd audio", [](const std::filesystem::path &) { testCdAudio(); }},
                {"cd audio in the machine", [](const std::filesystem::path &) { testCdAudioMachine(); }},
                {"ripped tracks", [](const std::filesystem::path &) { testRippedTracks(); }},

@@ -30,6 +30,9 @@ struct HostSetup {
     std::string program;         // from the game's folder: "FLIGHT.EXE"
     uint32_t parts = 0;          // Part, or'd
     std::string driveLabel;
+    // A disc image (a cue sheet or an .iso) for drive D:, its files laid out
+    // in saves/discs/D as they're read; none, no CD drive.
+    std::filesystem::path disc;
     std::string windowsVersion; // a windows_version id, used where `machine` gives none
     std::string cpu;            // a cpu id, the same
     uint32_t memoryMb = 64;

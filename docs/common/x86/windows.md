@@ -401,7 +401,9 @@ a host folder:
   changed is copied there at its first write, and a search lists both. A
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
-- a CD drive is read-only, with its label and serial;
+- a CD drive is read-only, with its label and serial; its files may be
+  a disc image's (`Drive::disc`, [disc-drive.md](../disc-drive.md)), each
+  read off the image as it's first opened;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and file mappings, a view mapped

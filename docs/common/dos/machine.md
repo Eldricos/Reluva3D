@@ -188,7 +188,8 @@ Not supported:
 - **An LE object of 16-bit code**: loaded, but its segment is the
   host's flat 32-bit one.
 - **MSCDEX**: 1510h's writing, its other IOCTL codes, and the drive's
-  raw sectors; a disc's files read from its image (G13). Its audio's gaps
+  raw sectors. A CD drive given only its disc's image has the image's
+  files ([disc-drive.md](../disc-drive.md)). Its audio's gaps
   are on [CD audio's page](cd-audio.md).
 - **The mouse's cursor**: its shape (09h, 0Ah) taken but not drawn,
   and any cursor: a game that asks the driver to draw one sees none.

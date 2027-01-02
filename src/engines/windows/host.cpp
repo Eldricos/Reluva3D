@@ -24,6 +24,7 @@
 #include "emulation/x86/win32.h"
 #include "emulation/x86/windows_version.h"
 #include "emulation/x86/winsock.h"
+#include "common/disc_drive.h"
 
 #include <cstdio>
 #include <deque>
@@ -190,6 +191,16 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
         process.setMemoryProfile(machine.memory);
     process.timeStampFromClock();
     process.addDrive({'C', setup.game, setup.saves, 3, setup.driveLabel});
+    if (!setup.disc.empty()) {
+        if (setup.saves.empty())
+            return Error::fail("A disc needs a folder for the game's writes, to lay its files out in.");
+        auto disc = std::make_shared<DiscDrive>();
+        if (Error e = disc->open(setup.disc, setup.saves / "discs" / "D", IsoImage::Names::kLong))
+            return e;
+        x86::Win32Process::Drive d{'D', disc->folder(), {}, 5, disc->image().volume()};
+        d.disc = std::move(disc);
+        process.addDrive(std::move(d));
+    }
     const std::string recordProgram = "C:\\" + setup.program;
     std::string program = recordProgram;
     if (start) {
