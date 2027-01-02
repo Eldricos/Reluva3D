@@ -112,8 +112,9 @@ struct Params {
 
 } // namespace
 
-// Sets works up in the background, the first given first. The thread that
-// gives them helps when it needs them done.
+// Sets works up in the background, the first given first, but what finishes
+// a batch before what begins the next. The thread that needs a batch's done
+// helps.
 class GpuRaster::SetupThreads {
 public:
     SetupThreads() {
@@ -133,12 +134,12 @@ public:
     SetupThreads(const SetupThreads &) = delete;
     SetupThreads &operator=(const SetupThreads &) = delete;
 
-    void push(Work &work) {
+    void push(Batch &batch, Work &work) {
         bool wake = false;
         {
             const std::lock_guard<std::mutex> lock(_mutex);
-            _waiting.push_back({&work});
-            ++_unfinished;
+            _waiting.push_back({&batch, &work});
+            ++batch.unfinished;
             _held += work.last - work.first;
             if (_sleeping && _held >= kWakeTriangles) {
                 wake = true;
@@ -148,35 +149,36 @@ public:
         if (wake)
             _wake.notify_all();
     }
-    // Given together, for finish to follow at some point.
-    void push(const std::vector<std::unique_ptr<Work>> &works) {
+    // All the batch's works, to be copied; for finish to follow at some point.
+    void copy(Batch &batch) {
         const std::lock_guard<std::mutex> lock(_mutex);
         size_t words = 0;
-        for (const auto &work : works) {
-            _waiting.push_back({work.get()});
-            words += work->words.size();
+        for (auto work = batch.works.rbegin(); work != batch.works.rend(); ++work) {
+            _waiting.push_front({&batch, work->get()});
+            words += (*work)->words.size();
         }
-        _unfinished += works.size();
+        batch.unfinished += batch.works.size();
         if (_sleeping && words >= kWakeWords)
             _wake.notify_all();
     }
     // Calls f with 0 to parts - 1, each on some thread; `f` has to last until finish.
-    void share(int parts, const std::function<void(int)> &f) {
+    void share(Batch &batch, int parts, const std::function<void(int)> &f) {
         const std::lock_guard<std::mutex> lock(_mutex);
-        for (int i = 0; i < parts; ++i)
-            _waiting.push_back({nullptr, &f, i});
-        _unfinished += size_t(parts);
+        for (int i = parts; i-- > 0;)
+            _waiting.push_front({&batch, nullptr, &f, i});
+        batch.unfinished += size_t(parts);
         if (_sleeping && parts > 1)
             _wake.notify_all();
     }
-    void finish() {
+    void finish(Batch &batch) {
         std::unique_lock<std::mutex> lock(_mutex);
         if (_sleeping && _held >= kWakeTriangles / 8)
             _wake.notify_all();
         _held = 0;
-        while (!_waiting.empty())
+        // (A batch's come before the next's, so none of its are behind others.)
+        while (!_waiting.empty() && _waiting.front().batch == &batch)
             takeOne(lock);
-        _done.wait(lock, [this] { return _unfinished == 0; });
+        _done.wait(lock, [&batch] { return batch.unfinished == 0; });
     }
 
 private:
@@ -186,6 +188,7 @@ private:
 
     // A work to set up or to copy, or a part of what's shared.
     struct Item {
+        Batch *batch = nullptr;
         Work *work = nullptr;
         const std::function<void(int)> *shared = nullptr;
         int part = 0;
@@ -202,7 +205,7 @@ private:
         else
             setUp(*item.work);
         lock.lock();
-        if (--_unfinished == 0)
+        if (--item.batch->unfinished == 0)
             _done.notify_all();
     }
     void run() {
@@ -222,15 +225,72 @@ private:
     std::condition_variable _wake;
     std::condition_variable _done;
     std::deque<Item> _waiting;
-    size_t _unfinished = 0;
     size_t _held = 0; // triangles given since the threads were last woken
     int _sleeping = 0;
     bool _quit = false;
     std::vector<std::thread> _threads;
 };
 
+// Does what it's given, one after another, on a thread of its own.
+class GpuRaster::Runner {
+public:
+    Runner() : _thread([this] { run(); }) {}
+    ~Runner() {
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            _quit = true;
+        }
+        _given.notify_all();
+        _thread.join(); // once all it was given is done
+    }
+    Runner(const Runner &) = delete;
+    Runner &operator=(const Runner &) = delete;
+
+    // The job's number, for wait.
+    uint64_t push(std::function<void()> job) {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        _jobs.push_back(std::move(job));
+        _given.notify_one();
+        return ++_last;
+    }
+    // Until that one, and all before it, are done.
+    void wait(uint64_t job) {
+        std::unique_lock<std::mutex> lock(_mutex);
+        _finished.wait(lock, [&] { return _done >= job; });
+    }
+
+private:
+    void run() {
+        std::unique_lock<std::mutex> lock(_mutex);
+        for (;;) {
+            _given.wait(lock, [this] { return _quit || !_jobs.empty(); });
+            if (_jobs.empty())
+                return;
+            {
+                const std::function<void()> job = std::move(_jobs.front());
+                _jobs.pop_front();
+                lock.unlock();
+                job();
+            }
+            lock.lock();
+            ++_done;
+            _finished.notify_all();
+        }
+    }
+
+    std::mutex _mutex;
+    std::condition_variable _given;
+    std::condition_variable _finished;
+    std::deque<std::function<void()>> _jobs;
+    uint64_t _last = 0;
+    uint64_t _done = 0;
+    bool _quit = false;
+    std::thread _thread; // the last member: it uses the others from the start
+};
+
 GpuRaster::GpuRaster(std::unique_ptr<gfx::Compute> compute)
-    : _gpu(std::move(compute)), _threads(std::make_unique<SetupThreads>()) {
+    : _gpu(std::move(compute)), _batch(std::make_shared<Batch>()), _threads(std::make_unique<SetupThreads>()),
+      _runner(std::make_unique<Runner>()) {
 }
 
 std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
@@ -254,6 +314,14 @@ std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
         code.msl = shaders::kRasterizeBeyond7Msl;
         e = r->_gpu->createKernel(code, r->_beyond7Kernel);
     }
+    if (!e) {
+        code.readOnlyBuffers = code.readWriteBuffers = 1;
+        code.threadsX = code.threadsY = 16;
+        code.spirv = shaders::kCopySpirv;
+        code.spirvSize = sizeof shaders::kCopySpirv;
+        code.msl = shaders::kCopyMsl;
+        e = r->_gpu->createKernel(code, r->_copyKernel);
+    }
     if (e) {
         error = e.message;
         return nullptr;
@@ -262,11 +330,14 @@ std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
 }
 
 bool GpuRaster::canDraw(const Draw &d) {
+    return canDraw(d.target.get(), d.cfg);
+}
+
+bool GpuRaster::canDraw(const Surface *target, const Draw::PixelConfig &cfg) {
     using Target = Draw::PixelConfig::Target;
-    if (!d.target || d.cfg.logicOp >= 0 || d.cfg.stipple ||
-        (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
+    if (!target || cfg.logicOp >= 0 || cfg.stipple || (cfg.target != Target::kRgb565 && cfg.target != Target::kRgb888))
         return false;
-    return (!d.cfg.zTest && !d.cfg.stencil) || d.cfg.zBytes == 2 || d.cfg.zBytes == 4;
+    return (!cfg.zTest && !cfg.stencil) || cfg.zBytes == 2 || cfg.zBytes == 4;
 }
 
 bool GpuRaster::canClear(const Surface *target, const Surface *depth) {
@@ -291,10 +362,11 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
         auto alive = r.surface.lock();
         const bool fits =
             r.width == s->d.width && r.height == s->d.height && r.pitch == s->d.pitch && r.bytes == s->d.format.bytes();
-        const bool idle = r.drawnBottom < r.drawnTop && !(pending() && (&r == _target || &r == _depth));
+        const bool idle = !r.drawn && !(pending() && (&r == _target || &r == _depth));
         // Another's memory until a flip, with nothing drawn since: kept with
         // the memory, as send finds what differs.
         if (r.at == at && fits && (alive == s || (alive && idle))) {
+            r.mayDiffer = r.mayDiffer || alive != s;
             r.surface = s;
             return &r;
         }
@@ -303,12 +375,14 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
         // memory is still its.
         const bool flipped = alive == s && r.at != at && fits && idle;
         if (!alive || (alive == s && !flipped) || r.at == at) {
-            if (&r == _target || &r == _depth)
+            const auto from = [&r](const Batch::Copy &c) { return c.from == &r; };
+            if (&r == _target || &r == _depth || std::any_of(_batch->copies.begin(), _batch->copies.end(), from))
                 flush();
             if (alive)
                 bringBack(r);
             finishReading(r);
-            _gpu->destroyBuffer(r.buffer);
+            _runner->push(
+                [this, gone = std::shared_ptr<Resident>(std::move(*it))] { _gpu->destroyBuffer(gone->buffer); });
             if (&r == _target)
                 _target = nullptr;
             if (&r == _depth)
@@ -334,9 +408,10 @@ void GpuRaster::use(Resident *target, Resident *depth) {
 }
 
 // The surface's copy on the GPU made, or the rows the program changed since
-// they last agreed sent to it.
-Error GpuRaster::send(Resident &r) {
-    finishReading(r);
+// they last agreed sent to it: none if it can't have (`compare` false).
+Error GpuRaster::send(Resident &r, bool compare) {
+    if (r.sent && !compare)
+        return Error::success();
     const size_t rowWords = size_t(r.width);
     std::vector<uint32_t> wide(r.bytes == 2 ? rowWords : 0);
     // A row as the GPU has it, a word a pixel.
@@ -391,23 +466,33 @@ void GpuRaster::bringBack(Resident &r) {
 }
 
 void GpuRaster::startReading(Resident &r) {
-    if (r.drawnBottom < r.drawnTop)
+    if (!r.drawn)
         return;
-    finishReading(r);
-    r.readingTop = r.drawnTop;
-    r.readingRows = r.drawnBottom - r.drawnTop + 1;
-    r.drawnTop = 0;
-    r.drawnBottom = -1;
-    const uint32_t rowBytes = uint32_t(r.width) * 4;
-    if (Error e = _gpu->startDownload(r.buffer, uint32_t(r.readingTop) * rowBytes, uint32_t(r.readingRows) * rowBytes,
-                                      r.reading)) {
-        r.reading = 0;
-        keepFailure(e);
-    }
+    if (r.asked) // (not otherwise: that waits for the batch just given to the runner)
+        finishReading(r);
+    r.drawn = false;
+    r.asked = true;
+    r.lastJob = _runner->push([this, &r] {
+        if (r.drawnBottom < r.drawnTop)
+            return;
+        r.readingTop = r.drawnTop;
+        r.readingRows = r.drawnBottom - r.drawnTop + 1;
+        r.drawnTop = 0;
+        r.drawnBottom = -1;
+        const uint32_t rowBytes = uint32_t(r.width) * 4;
+        if (Error e = _gpu->startDownload(r.buffer, uint32_t(r.readingTop) * rowBytes,
+                                          uint32_t(r.readingRows) * rowBytes, r.reading)) {
+            r.reading = 0;
+            keepFailure(e);
+        }
+    });
 }
 
+// Until nothing the runner has to do takes the surface's memory or its
+// record, and what was asked for is there.
 void GpuRaster::finishReading(Resident &r) {
-    if (!r.reading)
+    _runner->wait(r.lastJob);
+    if (!std::exchange(r.asked, false) || !r.reading)
         return;
     const int top = r.readingTop;
     const int rows = r.readingRows;
@@ -431,8 +516,16 @@ void GpuRaster::finishReading(Resident &r) {
 }
 
 void GpuRaster::keepFailure(const Error &e) {
-    if (!_failure)
-        _failure = e;
+    const std::lock_guard<std::mutex> lock(_mutex);
+    if (_failed)
+        return;
+    _failure = e;
+    _failed = true;
+}
+
+const Error &GpuRaster::failure() const {
+    static const Error kNone;
+    return _failed ? _failure : kNone; // (kept once, before _failed says so)
 }
 
 GpuRaster::Resident *GpuRaster::find(const Surface *s) {
@@ -445,13 +538,26 @@ GpuRaster::Resident *GpuRaster::find(const Surface *s) {
     return nullptr;
 }
 
-void GpuRaster::sync(const Surface *s) {
+void GpuRaster::sync(const Surface *s, bool toRead) {
     Resident *r = find(s);
     if (!r)
         return;
     if (r == _target || r == _depth)
         flush();
     bringBack(*r);
+    r->mayDiffer = r->mayDiffer || !toRead;
+}
+
+bool GpuRaster::canCopy(const Resident *r) {
+    const auto s = r && r->used ? r->surface.lock() : nullptr;
+    return s && canClear(s.get(), nullptr);
+}
+
+bool GpuRaster::drewLast(const Surface &s) {
+    Resident *r = find(&s);
+    if (pending() && r && (r == _target || r == _depth))
+        flush();
+    return canCopy(r) && r->drawn;
 }
 
 void GpuRaster::startSync(const Surface &s) {
@@ -472,7 +578,7 @@ void GpuRaster::flipped(const std::vector<Surface *> &chain) {
 
 bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
     Resident *r = find(&s);
-    if (!r || _failure)
+    if (!r || _failed)
         return false;
     // A depth buffer is filled in the batch of the target it was drawn
     // with; a target in its own, with its depth buffer.
@@ -494,13 +600,14 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
 }
 
 GpuRaster::Work &GpuRaster::newWork() {
+    const std::lock_guard<std::mutex> lock(_mutex);
     if (_spare.empty()) {
-        _works.push_back(std::make_unique<Work>());
+        _batch->works.push_back(std::make_unique<Work>());
     } else {
-        _works.push_back(std::move(_spare.back()));
+        _batch->works.push_back(std::move(_spare.back()));
         _spare.pop_back();
     }
-    return *_works.back();
+    return *_batch->works.back();
 }
 
 GpuRaster::Work &GpuRaster::addRectangle(int x0, int y0, int x1, int y1, std::initializer_list<uint32_t> words) {
@@ -519,7 +626,7 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
         from.height() != to.height() || (dst.d.format.flags & kPfPaletteIndexed8))
         return false;
     sync(&src); // what the GPU drew there, if anything
-    if (_failure)
+    if (_failed)
         return false;
     use(t, t == _target ? _depth : nullptr);
     // Clipped to both surfaces.
@@ -546,8 +653,10 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
 
 void GpuRaster::sync() {
     flush();
-    for (auto &r : _resident)
+    for (auto &r : _resident) {
         bringBack(*r);
+        r->mayDiffer = true;
+    }
 }
 
 bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
@@ -586,12 +695,29 @@ Error GpuRaster::ensureBuffer(gfx::ComputeBuffer &buffer, uint32_t &capacity, ui
 
 std::shared_ptr<const GpuRaster::TextureSlot> GpuRaster::textureSlot(const DecodedTexture &t) {
     std::shared_ptr<const TextureSlot> &kept = _textures[&t];
-    if (kept && kept->versions == t.versions && kept->levels.size() == t.levels.size() / t.faces)
+    if (kept && kept->versions == t.versions && kept->levels.size() == t.levels.size() / t.faces &&
+        bool(kept->drawnWords) == t.onGpu) {
+        kept->usedIn = _batches;
         return kept;
+    }
+    const Resident *const from = t.onGpu ? find(t.owner.lock().get()) : nullptr;
+    const uint32_t drawnWords = from ? uint32_t(from->width) * uint32_t(from->height) : 0;
+    // Drawn again: copied to the same place, unless this batch draws with what's there.
+    if (from && kept && kept->drawnWords == drawnWords && kept->usedIn != _batches &&
+        kept->levels[0][2] == uint32_t(from->width)) {
+        auto slot = std::make_shared<TextureSlot>(*kept);
+        slot->versions = t.versions;
+        slot->usedIn = _batches;
+        _batch->copies.push_back({from, slot->levels[0][0], drawnWords});
+        kept = std::move(slot);
+        return kept;
+    }
     // New, or decoded again: its levels added at the end (flush starts
     // texture memory again once it's large).
     auto slot = std::make_shared<TextureSlot>();
     slot->versions = t.versions;
+    slot->drawnWords = drawnWords;
+    slot->usedIn = _batches;
     const size_t levels = t.levels.size() / t.faces;
     const size_t start = _texWords.size();
     for (size_t i = 0; i < t.levels.size(); ++i) {
@@ -599,9 +725,13 @@ std::shared_ptr<const GpuRaster::TextureSlot> GpuRaster::textureSlot(const Decod
         if (i == levels)
             slot->faceWords = uint32_t(_texWords.size() - start);
         const uint32_t base = uint32_t(_texWords.size());
+        const size_t texels = size_t(l.width) * size_t(l.height);
         _texWords.insert(_texWords.end(), l.argb.begin(), l.argb.end());
+        _texWords.resize(base + texels, 0);
+        if (from)
+            _batch->copies.push_back({from, base, drawnWords});
         const uint32_t keyBase = uint32_t(_texWords.size());
-        _texWords.resize(_texWords.size() + (l.argb.size() + 31) / 32, 0);
+        _texWords.resize(_texWords.size() + (texels + 31) / 32, 0);
         for (size_t k = 0; k < l.keyed.size(); ++k)
             if (l.keyed[k])
                 _texWords[keyBase + k / 32] |= 1u << (k % 32);
@@ -696,10 +826,11 @@ uint32_t GpuRaster::stateRecord(const Source &source) {
         w[kSProgram] = kStateWords;
         d.program->shader->encode(*d.program, w);
     }
-    if (!_states.empty() && w == _lastState)
+    std::vector<uint32_t> &states = _batch->states;
+    if (!states.empty() && w == _lastState)
         return _lastStateAt;
-    _lastStateAt = uint32_t(_states.size());
-    _states.insert(_states.end(), w.begin(), w.end());
+    _lastStateAt = uint32_t(states.size());
+    states.insert(states.end(), w.begin(), w.end());
     _lastState = std::move(w);
     return _lastStateAt;
 }
@@ -743,7 +874,7 @@ void GpuRaster::add(const Draw &d, Source source, size_t count) {
         work.first = first;
         work.last = std::min(count, first + kMostTogether);
         work.beyond7 = d.cfg.beyond7;
-        _threads->push(work);
+        _threads->push(*_batch, work);
     }
 }
 
@@ -898,8 +1029,79 @@ void GpuRaster::setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex 
 void GpuRaster::flush() {
     if (!pending())
         return;
-    _threads->finish();
-    Resident &target = *_target;
+    const std::shared_ptr<Batch> batch = std::exchange(_batch, std::make_shared<Batch>());
+    batch->target = _target;
+    batch->depth = _depth;
+    bool kept = false; // whether the program may write to either's memory without locking it
+    for (Resident *r : {_target, _depth}) {
+        if (!r)
+            continue;
+        if (r->asked)
+            finishReading(*r);
+        // A Direct3D 8 program reaches a surface's memory by locking it
+        // alone, which syncs it; one for an earlier version may have kept the
+        // address.
+        const auto surface = r->surface.lock();
+        const bool legacy = !surface || !surface->resource;
+        kept = kept || legacy;
+        const bool compare = std::exchange(r->mayDiffer, false) || legacy;
+        (r == _target ? batch->compareTarget : batch->compareDepth) = compare;
+        r->drawn = r->used = true;
+    }
+    ++_batches;
+    _lastState.clear();
+    // What's new of texture memory, or all of it for a new buffer.
+    if (_texWords.empty())
+        _texWords.push_back(0);
+    if (_texUploaded > _texWords.size())
+        _texUploaded = 0;
+    if (_texWords.size() > _texRoom) {
+        _texRoom = std::max<size_t>(_texWords.size() + _texWords.size() / 2, 1024);
+        batch->texRoom = uint32_t(_texRoom * 4);
+        std::vector<Batch::Copy> before; // what was copied there isn't in _texWords
+        for (const auto &[texture, slot] : _textures)
+            if (slot->drawnWords)
+                before.push_back({nullptr, slot->levels[0][0], slot->drawnWords});
+        batch->copies.insert(batch->copies.begin(), before.begin(), before.end());
+        _texUploaded = 0;
+    }
+    batch->texAt = _texUploaded;
+    batch->texWords.assign(_texWords.begin() + _texUploaded, _texWords.end());
+    _texUploaded = uint32_t(_texWords.size());
+    // Texture memory starts again once it's large: what's in use is added
+    // again as it's used.
+    constexpr size_t kMostWords = size_t(64) << 20;
+    if (_texWords.size() > kMostWords) {
+        _texWords.clear();
+        _texUploaded = 0;
+        _textures.clear();
+    }
+    const uint64_t job = _runner->push([this, batch] { run(*batch); });
+    _target->lastJob = job;
+    if (_depth)
+        _depth->lastJob = job;
+    if (kept) // what's sent is the memory as it is now
+        _runner->wait(job);
+}
+
+void GpuRaster::copyTextures(const Batch &b, gfx::ComputeBuffer before) {
+    for (const Batch::Copy &c : b.copies) {
+        const gfx::ComputeBuffer from = c.from ? c.from->buffer : before;
+        if (!from)
+            continue;
+        struct {
+            uint32_t fromAt, toAt, count, kind;
+        } p{c.from ? 0 : c.at, c.at, c.count, c.from ? (c.from->bytes == 2 ? 1u : 2u) : 0};
+        constexpr uint32_t kGroupsX = 64; // copy.comp's rows
+        constexpr uint32_t kRows = kGroupsX * 16 * 16;
+        _gpu->dispatch(_copyKernel, {from}, {_texBuffer}, &p, sizeof p, kGroupsX, (c.count + kRows - 1) / kRows);
+    }
+}
+
+void GpuRaster::run(Batch &b) {
+    _threads->finish(b);
+    std::vector<std::unique_ptr<Work>> &works = b.works;
+    Resident &target = *b.target;
     const uint32_t width = uint32_t(target.width);
     const uint32_t height = uint32_t(target.height);
     const uint32_t tilesX = (width + kTile - 1) / kTile;
@@ -908,7 +1110,7 @@ void GpuRaster::flush() {
     size_t words = 0;
     size_t spans = 0;
     size_t prims = 0;
-    for (const auto &work : _works) {
+    for (const auto &work : works) {
         words += work->words.size();
         spans += work->spans.size();
         prims += work->prims.size();
@@ -929,8 +1131,8 @@ void GpuRaster::flush() {
     std::vector<Part> parts(std::clamp<size_t>(prims / kPrimsEach, 1, kMostParts));
     for (size_t i = 0, at = 0, before = 0; i < parts.size(); ++i) {
         parts[i].first = at;
-        for (; at < _works.size() && (i + 1 == parts.size() || before < prims * (i + 1) / parts.size()); ++at)
-            before += _works[at]->prims.size();
+        for (; at < works.size() && (i + 1 == parts.size() || before < prims * (i + 1) / parts.size()); ++at)
+            before += works[at]->prims.size();
         parts[i].last = at;
     }
     const auto eachTile = [tilesX](const Prim &p, const auto &f) {
@@ -945,18 +1147,18 @@ void GpuRaster::flush() {
         int top = int(height);
         int bottom = -1;
         for (size_t at = part.first; at < part.last; ++at)
-            for (const Prim &p : _works[at]->prims) {
+            for (const Prim &p : works[at]->prims) {
                 top = std::min(top, p.bounds[1]);
                 bottom = std::max(bottom, p.bounds[3]);
                 eachTile(p, [&](size_t t) {
                     ++part.tiles[t];
-                    part.beyond[t] |= uint8_t(_works[at]->beyond7);
+                    part.beyond[t] |= uint8_t(works[at]->beyond7);
                 });
             }
         part.top = top, part.bottom = bottom;
     };
-    _threads->share(int(parts.size()), count);
-    _threads->finish();
+    _threads->share(b, int(parts.size()), count);
+    _threads->finish(b);
     std::vector<uint32_t> offsets(size_t(tiles) + 1, 0);
     std::vector<uint8_t> beyond(size_t(tiles), 0);
     int top = int(height);
@@ -975,7 +1177,7 @@ void GpuRaster::flush() {
     // The batch: states, triangles, spans, tile offsets, tile lists, active
     // tiles. The first three are written where the GPU takes them from, once
     // and in order, as that's slow to read or to go about in.
-    const size_t primsBase = _states.size();
+    const size_t primsBase = b.states.size();
     const size_t spansBase = primsBase + words;
     const size_t offsetsBase = spansBase + spans;
     const size_t listBase = offsetsBase + tiles + 1;
@@ -999,10 +1201,10 @@ void GpuRaster::flush() {
     if (!batch && !e)
         e = Error::fail("No memory for what the GPU is to draw");
     if (batch)
-        std::copy(_states.begin(), _states.end(), batch);
+        std::copy(b.states.begin(), b.states.end(), batch);
     size_t wordsAt = primsBase;
     size_t spansAt = spansBase;
-    for (const auto &work : _works) {
+    for (const auto &work : works) {
         work->wordsTo = batch ? batch + wordsAt : nullptr;
         work->spansTo = batch ? batch + spansAt : nullptr;
         work->spansFrom = uint32_t(spansAt);
@@ -1015,63 +1217,57 @@ void GpuRaster::flush() {
     const std::function<void(int)> list = [&](int i) {
         Part &part = parts[size_t(i)];
         for (size_t k = part.first; k < part.last; ++k)
-            for (const Prim &p : _works[k]->prims)
+            for (const Prim &p : works[k]->prims)
                 eachTile(p, [&](size_t t) {
                     const int x = int(t % tilesX) * kTile;
                     const int y = int(t / tilesX) * kTile;
                     const auto in = [](int v, int from) { return uint32_t(std::clamp(v - from, 0, kTile - 1)); };
                     uint32_t *entry = binned + listBase + 2 * size_t(part.tiles[t]++);
-                    entry[0] = _works[k]->wordsFrom + p.at;
+                    entry[0] = works[k]->wordsFrom + p.at;
                     entry[1] = in(p.bounds[0], x) | in(p.bounds[2], x) << 4 | in(p.bounds[1], y) << 8 |
                                in(p.bounds[3], y) << 12;
                 });
     };
     if (batch) {
-        _threads->share(int(parts.size()), list);
-        _threads->push(_works);
-        _threads->finish();
+        _threads->share(b, int(parts.size()), list);
+        _threads->copy(b);
+        _threads->finish(b);
         std::copy(binned + offsetsBase, binned + batchWords, batch + offsetsBase);
     }
     if (batch)
         _gpu->finishUpload();
-    Resident *depth = _depth;
-    _states.clear();
-    _lastState.clear();
-    for (auto &work : _works) {
-        work->source = nullptr;
-        work->beyond7 = false;
-        work->wordsTo = work->spansTo = nullptr;
-        work->prims.clear();
-        work->words.clear();
-        work->spans.clear();
-        _spare.push_back(std::move(work));
+    Resident *depth = b.depth;
+    {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        for (auto &work : works) {
+            work->source = nullptr;
+            work->beyond7 = false;
+            work->wordsTo = work->spansTo = nullptr;
+            work->prims.clear();
+            work->words.clear();
+            work->spans.clear();
+            _spare.push_back(std::move(work));
+        }
     }
-    _works.clear();
+    works.clear();
 
-    // The surfaces' copies up to date, texture memory (at least a word, all
-    // of it again in a new buffer), then the run.
+    // The surfaces' copies up to date, texture memory, then the run.
     if (!e)
-        e = send(target);
+        e = send(target, b.compareTarget);
     if (!e && depth)
-        e = send(*depth);
+        e = send(*depth, b.compareDepth);
     if (!e && !_noDepth)
         e = _gpu->createBuffer(4, _noDepth);
-    if (_texWords.empty())
-        _texWords.push_back(0);
-    const gfx::ComputeBuffer oldTex = _texBuffer;
-    if (!e)
-        e = ensureBuffer(_texBuffer, _texCapacity, uint32_t(_texWords.size() * 4));
-    if (_texBuffer != oldTex)
-        _texUploaded = 0;
+    const gfx::ComputeBuffer before = b.texRoom ? std::exchange(_texBuffer, 0) : 0;
+    if (!e && b.texRoom)
+        e = _gpu->createBuffer(b.texRoom, _texBuffer);
     if (e)
         return keepFailure(e);
-    if (_texUploaded > _texWords.size())
-        _texUploaded = 0;
-    if (_texUploaded < _texWords.size()) {
-        _gpu->upload(_texBuffer, _texUploaded * 4, _texWords.data() + _texUploaded,
-                     uint32_t(_texWords.size() - _texUploaded) * 4);
-        _texUploaded = uint32_t(_texWords.size());
-    }
+    if (!b.texWords.empty())
+        _gpu->upload(_texBuffer, b.texAt * 4, b.texWords.data(), uint32_t(b.texWords.size() * 4));
+    copyTextures(b, before);
+    if (before)
+        _gpu->destroyBuffer(before);
     Params p{};
     p.width = width, p.height = height, p.tilesX = tilesX;
     p.depthWidth = depth ? uint32_t(depth->width) : 0;
@@ -1098,14 +1294,6 @@ void GpuRaster::flush() {
     drawn(target, top, bottom);
     if (depth)
         drawn(*depth, top, bottom);
-    // Texture memory starts again once it's large: what's in use is added
-    // again as it's used.
-    constexpr size_t kMostWords = size_t(64) << 20;
-    if (_texWords.size() > kMostWords) {
-        _texWords.clear();
-        _texUploaded = 0;
-        _textures.clear();
-    }
 }
 
 } // namespace reluva::x86::dx

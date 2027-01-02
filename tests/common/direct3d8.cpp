@@ -1466,6 +1466,120 @@ void testPixelShaders(Threads threads) {
     CHECK(h.on(kApplyStateBlock, {recorded}) == 0 && h.made(kGetPixelShader, {}) == 0);
 }
 
+constexpr uint32_t kSide = 256; // of testDrawnTextures' textures
+
+// Textures drawn into and then drawn with, which the GPU copies without
+// their pixels coming back: what's shown is what one thread draws.
+void testDrawnTextures(const std::filesystem::path &) {
+    const auto play = [](Threads threads) {
+        Harness h(threads);
+        h.stage(1, 2); // SELECTARG1: the texture's
+        h.stage(4, 2);
+        const uint32_t back = h.made(kGetBackBuffer, {0, 0});
+        const uint32_t depth = h.made(kGetDepthStencilSurface, {});
+        const auto target = [&](uint32_t format) {
+            const uint32_t t = h.made(kCreateTexture, {kSide, kSide, 1, 1, format, 0});
+            CHECK(h.call(t, 15, {0, h.out}) == 0);
+            return std::pair{t, h.cpu.read32(h.out)};
+        };
+        const auto into = [&](uint32_t surface, uint32_t withDepth) {
+            CHECK(h.on(kSetRenderTarget, {surface, withDepth}) == 0);
+        };
+        // (At one size or twice it: others take texels at their very edges, either side of which may round.)
+        const auto with = [&](uint32_t texture, float x, float y, float size = kSide) {
+            CHECK(h.on(kSetTexture, {0, texture}) == 0);
+            h.quad(x - 0.5f, y - 0.5f, x + size - 0.5f, y + size - 0.5f, 0xffffffffu);
+        };
+        const auto plain = [&](float x, float y, float size, uint32_t color) {
+            h.stage(1, 3); // SELECTARG2: the vertices'
+            h.quad(x - 0.5f, y - 0.5f, x + size - 0.5f, y + size - 0.5f, color);
+            h.stage(1, 2);
+        };
+        std::vector<std::vector<uint32_t>> frames;
+        const auto show = [&] {
+            CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+            frames.push_back(h.shown);
+        };
+        // Every 16-bit value there is, a little of it drawn over.
+        const auto [narrow, narrowSurface] = target(kR5G6B5);
+        const uint32_t image = h.made(kCreateImageSurface, {kSide, kSide, kR5G6B5});
+        CHECK(h.call(image, 9, {h.out, 0, 0}) == 0);
+        const uint32_t pitch = h.cpu.read32(h.out);
+        const uint32_t at = h.cpu.read32(h.out + 4);
+        for (uint32_t i = 0; i < kSide * kSide; i += 2)
+            h.cpu.write32(at + i / kSide * pitch + i % kSide * 2, i | (i + 1) << 16);
+        CHECK(h.call(image, 10, {}) == 0);
+        CHECK(h.on(kCopyRects, {image, 0, 0, narrowSurface, 0}) == 0);
+        into(narrowSurface, 0);
+        plain(3, 5, 7, 0xff2468acu);
+        into(back, depth);
+        h.clear(0x102030);
+        with(narrow, 0, 0);
+        show();
+        // Drawn into again between draws with it, and with itself.
+        const auto [wide, wideSurface] = target(kX8R8G8B8);
+        h.clear(0);
+        for (uint32_t k = 0; k < 4; ++k) {
+            into(wideSurface, 0);
+            if (!k)
+                CHECK(h.on(kClear, {0, 0, 1, 0x80604020u, bits(1), 0}) == 0);
+            plain(float(40 * k), 20, 60, 0xff000000u | 0x3f1507u * (k + 1));
+            if (k == 2)
+                with(wide, 100, 100, 2 * kSide);
+            into(back, depth);
+            with(wide, float(150 * k), 10);
+            with(narrow, float(150 * k), 200);
+        }
+        // Texture memory made anew for a large one, what was copied there still wanted.
+        const uint32_t large = h.texture(1024, 1024, 1, kX8R8G8B8, [&](uint32_t to, uint32_t across) {
+            for (uint32_t i = 0; i < 1024; ++i)
+                h.cpu.write32(to + i * across + 4 * i, 0xff00ff00u + i);
+        });
+        with(large, 0, 300, 1024);
+        with(wide, 110, 320);
+        with(narrow, 420, 300, 2 * kSide);
+        show();
+        // Written over by the program, and drawn with by the processor, which
+        // alone draws into a target with alpha.
+        CHECK(h.on(kCopyRects, {image, h.words({0, 0, 64, 64}), 1, narrowSurface, h.words({90, 90})}) == 0);
+        const auto [alpha, alphaSurface] = target(kA8R8G8B8);
+        into(wideSurface, 0);
+        plain(200, 200, 30, 0xff8899aau);
+        into(alphaSurface, 0);
+        with(wide, 0, 0);
+        with(narrow, 128, 0);
+        into(back, depth);
+        h.clear(0);
+        with(alpha, 0, 0);
+        with(wide, 300, 0);
+        show();
+        // Another in the memory of one let go.
+        CHECK(h.on(kSetTexture, {0, 0}) == 0);
+        h.call(wideSurface, kRelease, {});
+        h.call(wide, kRelease, {});
+        const auto [next, nextSurface] = target(kX8R8G8B8);
+        into(nextSurface, 0);
+        CHECK(h.on(kClear, {0, 0, 1, 0x112233u, bits(1), 0}) == 0);
+        plain(50, 50, 100, 0xffabcdefu);
+        into(back, depth);
+        with(next, 0, 0);
+        show();
+        return frames;
+    };
+    const auto one = play(Threads::kOne);
+    gfx::setComputeFactory(makeSdlCompute);
+    const auto gpu = play(Threads::kGpu);
+    gfx::setComputeFactory(nullptr);
+    CHECK(gpu.size() == one.size());
+    for (size_t f = 0; f < one.size(); ++f) {
+        size_t off = 0;
+        for (size_t i = 0; i < one[f].size() && i < gpu[f].size(); ++i)
+            off += one[f][i] != gpu[f][i];
+        std::printf("direct3d8 drawn textures: frame %zu, %zu pixels differ\n", f, off);
+        CHECK(one[f].size() == gpu[f].size() && !off);
+    }
+}
+
 template<void (*Test)(Threads)>
 void onBoth(const std::filesystem::path &) {
     Test(Threads::kOne);
@@ -1784,6 +1898,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"pixelshaders", onBoth<testPixelShaders>},
                                                       {"cubes", onBoth<testCubes>},
                                                       {"alike", testAlike},
+                                                      {"drawntextures", testDrawnTextures},
                                                   });
 
 } // namespace

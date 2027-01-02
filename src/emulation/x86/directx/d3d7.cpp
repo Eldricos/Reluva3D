@@ -171,7 +171,7 @@ VertexLayout::VertexLayout(uint32_t fvf) {
 // IDirect3D7 (on the DirectDraw object)
 
 std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // EnumDevices(callback(description, name, D3DDEVICEDESC7*, context), context)
     if (m == "EnumDevices") {
         const uint32_t callback = c.arg(1);
@@ -262,7 +262,7 @@ const ComInterface *VertexBuffer::query(const std::string &iid) {
 }
 
 std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "Lock") { // (flags, data out, size out)
         if (c.arg(2))
             c.write32(c.arg(2), memory);
@@ -381,7 +381,7 @@ void Device::setRenderState(uint32_t state, uint32_t value) {
 }
 
 std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // DirectX 5's and 6's interfaces: their own methods, the rest as DirectX
     // 7's of the same name, which take the same arguments.
     if (&iface == &s->interfaces.device2 || &iface == &s->interfaces.device3)
@@ -753,15 +753,15 @@ void DirectX::State::finishDraws() {
         d->finishDraws();
 }
 
-void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b) {
+void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b, bool toRead) {
     if (owner.drawThreads != DirectX::DrawThreads::kGpu || !gpu) {
         finishDraws();
         return;
     }
     for (dx::Device *d : devices) // drawn here instead (a clear, a copy, what the GPU can't draw)
         d->finishQueue();
-    gpu->sync(a);
-    gpu->sync(b);
+    gpu->sync(a, toRead);
+    gpu->sync(b, toRead);
     gpuRaster(); // if that failed, the processor's turn comes here
 }
 

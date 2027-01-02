@@ -27,4 +27,4 @@ jobs:
           ENGINES: -DRELUVA_ENGINES_FILE=${{ github.workspace }}/engines-lithtech.cfg
       - name: Test
         shell: pwsh
-        run: ctest --test-dir build --output-on-failure --no-tests=error --verbose -R "crash_report|sampler|common.unit.(direct3d|direct3d8|directdraw|windows)" -j4
+        run: ctest --test-dir build --output-on-failure --no-tests=error --verbose -j3 -R "crash_report|sampler|common.unit.(direct3d|direct3d8|directdraw|windows|jit|jit_random|x86|x86_more|exceptions|msvcr7)$"

@@ -74,7 +74,7 @@ struct Resource8 {
      * and type.
      * @return Nothing for any other.
      */
-    std::optional<uint32_t> invoke(std::string_view method, DirectX::State &s, Cpu &c);
+    std::optional<uint32_t> invoke(MethodName method, DirectX::State &s, Cpu &c);
 };
 
 /** An IDirect3DVertexBuffer8 or IDirect3DIndexBuffer8. */
@@ -94,7 +94,7 @@ public:
      * from a buffer that stays the same for frames: the program has to lock
      * it to change it. Made once `bytes`, asked for since the last change,
      * come to its size, so one filled anew for each draw isn't copied whole.
-     * @return Null until then, and while it's locked.
+     * @return Null until then, and while it's locked to be written.
      */
     const std::shared_ptr<const std::vector<uint8_t>> &contents(uint32_t bytes);
     /** An index buffer's indices from one place on, as draws take them: less the least. */
@@ -238,7 +238,7 @@ private:
                              std::map<uint32_t, ShaderValue> &recorded) const;
     uint32_t createPixelShader(Cpu &c);
     void setPixelShader(uint32_t handle);
-    std::optional<uint32_t> invokePixelShaders(std::string_view m, Cpu &c);
+    std::optional<uint32_t> invokePixelShaders(MethodName m, Cpu &c);
     // The pixel shader set, with the states it takes, for the draws that follow.
     void bindPixelShader();
     uint32_t present(Cpu &c);
@@ -246,11 +246,11 @@ private:
     uint32_t updateTexture(const Surface *from, Surface *to);
     uint32_t getFrontBuffer(Surface *to);
     uint32_t setRenderTarget(Cpu &c);
-    std::optional<uint32_t> invokeResources(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeStates(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeBlocks(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeDraws(std::string_view m, Cpu &c);
-    std::optional<uint32_t> invokeShaders(std::string_view m, Cpu &c);
+    std::optional<uint32_t> invokeResources(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeStates(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeBlocks(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeDraws(MethodName m, Cpu &c);
+    std::optional<uint32_t> invokeShaders(MethodName m, Cpu &c);
     /** Where a stream's vertices are in the process, and the bytes from one to the next. */
     struct Source {
         uint32_t memory = 0;

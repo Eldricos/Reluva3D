@@ -350,7 +350,7 @@ uint32_t Device::processVertices(VertexBuffer &to, uint32_t first, uint32_t coun
 
 // Immediate mode: Begin(type, layout, flags) or BeginIndexed(type, layout,
 // vertices, count, flags), then Vertex or Index for each, drawn at End.
-std::optional<uint32_t> Device::invokeImmediate(std::string_view m, bool third, Cpu &c) {
+std::optional<uint32_t> Device::invokeImmediate(MethodName m, bool third, Cpu &c) {
     if (m == "Begin" || m == "BeginIndexed") {
         if (_begun)
             return kD3DErrInBegin;
@@ -394,7 +394,7 @@ std::optional<uint32_t> Device::invokeImmediate(std::string_view m, bool third, 
     return kDDOk;
 }
 
-std::optional<uint32_t> Device::invokeLegacyDraw(std::string_view m, bool third, Cpu &c) {
+std::optional<uint32_t> Device::invokeLegacyDraw(MethodName m, bool third, Cpu &c) {
     // Direct3D 2 gives a D3DVERTEXTYPE where 3 gives a D3DFVF code. (type,
     // layout, vertices, count, flags), or with indices and their count
     // before the flags.
@@ -434,7 +434,7 @@ std::optional<uint32_t> Device::invokeLegacyDraw(std::string_view m, bool third,
     return invokeImmediate(m, third, c);
 }
 
-std::optional<uint32_t> Device::invokeLegacy(const ComInterface &iface, std::string_view m, Cpu &c) {
+std::optional<uint32_t> Device::invokeLegacy(const ComInterface &iface, MethodName m, Cpu &c) {
     const bool third = &iface == &s->interfaces.device3;
     const ComInterface &viewportInterface = third ? s->interfaces.viewport3 : s->interfaces.viewport2;
     if (m == "GetCaps") {

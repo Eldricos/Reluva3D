@@ -100,7 +100,7 @@ private:
  * viewports are `device->viewports`; nothing for any other method.
  */
 std::optional<uint32_t> invokeViewports(const std::shared_ptr<Device> &device, const ComInterface &viewport,
-                                        std::string_view method, Cpu &c);
+                                        MethodName method, Cpu &c);
 
 /**
  * NextViewport's and NextLight's walk of a list: the one after `reference`

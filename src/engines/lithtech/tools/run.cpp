@@ -30,11 +30,13 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -106,18 +108,25 @@ public:
                   const void *, uint32_t, uint32_t, uint32_t, uint32_t) override {}
     Error startDownload(gfx::ComputeBuffer, uint32_t, uint32_t bytes, gfx::ComputeReading &out) override {
         out = ++_last;
+        const std::lock_guard<std::mutex> lock(_mutex);
         _readings[out] = bytes;
         return Error::success();
     }
     Error finishDownload(gfx::ComputeReading reading, void *out) override {
-        std::memset(out, 0, _readings[reading]);
-        _readings.erase(reading);
+        uint32_t bytes = 0;
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            bytes = std::exchange(_readings[reading], 0);
+            _readings.erase(reading);
+        }
+        std::memset(out, 0, bytes);
         return Error::success();
     }
     void flush() override {}
 
 private:
     uint32_t _last = 0;
+    std::mutex _mutex;
     std::map<gfx::ComputeReading, uint32_t> _readings; // their sizes
     std::vector<uint8_t> _written;
 };

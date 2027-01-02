@@ -417,7 +417,7 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
         return invoke8(iface, index, c);
     if (&iface == &s->interfaces.texture || &iface == &s->interfaces.texture2)
         return invokeTexture(iface, index, c);
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // What reads or writes pixels (or what they're made of) waits for the
     // draws still drawing.
     if (m == "Lock" || m == "Unlock" || m == "Blt" || m == "BltFast" || m == "BltBatch" || m == "Flip" ||
@@ -1097,7 +1097,7 @@ uint32_t Palette::toEntry(uint32_t color) const {
 }
 
 std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "SetEntries")
         s->finishDraws();
     if (m == "GetCaps") {
@@ -1185,7 +1185,7 @@ uint32_t Clipper::getList(Cpu &c) const {
 }
 
 std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     // SetClipList(RGNDATA*, flags): its header (size, type 1, count, bytes,
     // bounds), then the rectangles; null for none.
     if (m == "SetClipList") {
@@ -1253,14 +1253,14 @@ std::shared_ptr<dx::Surface> DirectX::State::makeSurface(int w, int h, const dx:
 // The frame is the primary surface; with a window (not fullscreen), the
 // window's client area of it.
 void DirectX::State::present() {
-    finishDrawsFor(primary.lock().get(), nullptr); // on the GPU, only what's drawn there
+    finishDrawsFor(primary.lock().get(), nullptr, true); // on the GPU, only what's drawn there
     presentShown();
     latePending = false; // a late frame waiting is shown with it
 }
 
 void DirectX::State::presentFrameBefore() {
     if (owner.drawThreads == DirectX::DrawThreads::kGpu) { // this frame's drawing goes on there
-        finishDrawsFor(primary.lock().get(), nullptr);
+        finishDrawsFor(primary.lock().get(), nullptr, true);
         presentShown();
         return;
     }

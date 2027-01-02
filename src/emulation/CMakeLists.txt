@@ -45,6 +45,7 @@ add_library(reluva_emulation STATIC
     x86/format.cpp
     x86/fpu.cpp
     x86/jit.cpp
+    x86/jit_block.cpp
     x86/mci.cpp
     x86/mci_command.cpp
     x86/mci_media.cpp

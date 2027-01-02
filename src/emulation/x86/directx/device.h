@@ -112,6 +112,9 @@ struct DecodedTexture {
     // as 1 to 255.
     uint32_t signedChannels = 0;
     std::vector<uint64_t> versions; // each level's surface's, when decoded
+    // Drawn by the GPU, which copies it there from the surface: its one
+    // level has no pixels here.
+    bool onGpu = false;
     std::weak_ptr<Surface> owner;
     // The top level as scenes kept for the engine take it, made once (by
     // a draw holding the texture as it's bound, const).
@@ -671,7 +674,7 @@ public:
     void finishDrawsThrough(uint64_t count);
     ///@}
     /** IDirect3DDevice2's and 3's own methods (d3d6.cpp); nothing for those they share with IDirect3DDevice7. */
-    std::optional<uint32_t> invokeLegacy(const ComInterface &iface, std::string_view method, Cpu &c);
+    std::optional<uint32_t> invokeLegacy(const ComInterface &iface, MethodName method, Cpu &c);
     /**
      * SetRenderState before Direct3D 7: the states texture stages replaced
      * (the texture by its handle, how it's blended, filtered and wrapped)
@@ -797,8 +800,8 @@ private:
     uint64_t _viewportChanges = 0;
     void setLegacyBlend(uint32_t value);
     void prepareLegacyDraw(uint32_t fvf, uint32_t flags);
-    std::optional<uint32_t> invokeLegacyDraw(std::string_view method, bool third, Cpu &c);
-    std::optional<uint32_t> invokeImmediate(std::string_view method, bool third, Cpu &c);
+    std::optional<uint32_t> invokeLegacyDraw(MethodName method, bool third, Cpu &c);
+    std::optional<uint32_t> invokeImmediate(MethodName method, bool third, Cpu &c);
     uint32_t drawStrided(Cpu &c, bool indexed);
     uint32_t sphereVisibility(Cpu &c, bool legacy) const;
     // `transforms`'s, or the identity.
@@ -833,7 +836,8 @@ private:
     void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
     // Their setup is added here.
     void drawTriangles(std::shared_ptr<Primitives> primitives);
-    const DecodedTexture *texture(int stage);
+    // A stage's texture; one the GPU drew without its pixels (DecodedTexture::onGpu), unless they're `needed` here.
+    const DecodedTexture *texture(int stage, bool needed = false);
     // The draw as the states are now.
     Draw current() const;
     // A draw's triangles, projected: drawn by rows on several threads, and

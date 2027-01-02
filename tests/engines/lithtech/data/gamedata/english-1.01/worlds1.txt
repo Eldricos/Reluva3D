@@ -1,36 +1,36 @@
-airfield: 598df830a2fce60b | 181 frames, 3211427596 instructions
+airfield: d88a68e5d8413779 | 181 frames, 3211461106 instructions
 airfield.frame_00001.tga: f03e739be7ed7df3
 airfield.frame_00091.tga: d387c2510f3bd033
-airfield.frame_00181.tga: b038be2187dceb95
-ansalavillage: 8c13bc56399980e2 | 181 frames, 2934491661 instructions
+airfield.frame_00181.tga: 54a4866c942eac54
+ansalavillage: 62781dbd625074c1 | 181 frames, 2934612711 instructions
 ansalavillage.frame_00001.tga: f03e739be7ed7df3
 ansalavillage.frame_00091.tga: 69aa3d3b68b68776
 ansalavillage.frame_00181.tga: be23eb2d732e4131
-ansalavillage_night: a353bb1f20287401 | 181 frames, 3366583114 instructions
+ansalavillage_night: 0e8aaacc28823abf | 181 frames, 3366592627 instructions
 ansalavillage_night.frame_00001.tga: f03e739be7ed7df3
 ansalavillage_night.frame_00091.tga: f03e739be7ed7df3
 ansalavillage_night.frame_00181.tga: 70acb678978e8b59
-beach: f039540a7f157834 | 181 frames, 3190732687 instructions
+beach: 0d680fa0fb6c616d | 181 frames, 3190738376 instructions
 beach.frame_00001.tga: f03e739be7ed7df3
 beach.frame_00091.tga: 16dc43ade655176c
 beach.frame_00181.tga: d98ad0ec9a7c3160
-chemayscabin: a8f6a9940b138003 | 181 frames, 1667777607 instructions
+chemayscabin: 031ea7e02b687974 | 181 frames, 1667780705 instructions
 chemayscabin.frame_00001.tga: f03e739be7ed7df3
 chemayscabin.frame_00091.tga: e4bb1421246e3739
 chemayscabin.frame_00181.tga: ca5a68fe97850434
-crashedspaceship: 2ce73c9c984ed40e | 181 frames, 3520518278 instructions
+crashedspaceship: 2edd023c33eaa2c3 | 181 frames, 3520523881 instructions
 crashedspaceship.frame_00001.tga: f03e739be7ed7df3
 crashedspaceship.frame_00091.tga: b3f0f8c02e0a80a3
 crashedspaceship.frame_00181.tga: 22ad492b6018be72
-crashedspaceshipexterior: f172dd9d87ac1a61 | 181 frames, 2516826135 instructions
+crashedspaceshipexterior: b81b9e2e19b9b369 | 181 frames, 2516831565 instructions
 crashedspaceshipexterior.frame_00001.tga: f03e739be7ed7df3
 crashedspaceshipexterior.frame_00091.tga: aea14c2d39ea04bb
 crashedspaceshipexterior.frame_00181.tga: 529b3d5ead80a9c7
-emptyoracleroom: cf600f3dff48954b | 181 frames, 2828257211 instructions
+emptyoracleroom: 0ab96cfa187b6710 | 181 frames, 2828262876 instructions
 emptyoracleroom.frame_00001.tga: f03e739be7ed7df3
 emptyoracleroom.frame_00091.tga: ea88f81c7814552a
-emptyoracleroom.frame_00181.tga: 472fb74363ef0ab6
-galeaswreckslower: 498681d9501da526 | 181 frames, 2141249799 instructions
+emptyoracleroom.frame_00181.tga: 34d667741f935016
+galeaswreckslower: 6ac009dc86625f74 | 181 frames, 2143487738 instructions
 galeaswreckslower.frame_00001.tga: f03e739be7ed7df3
 galeaswreckslower.frame_00091.tga: 857682d979d9d07d
-galeaswreckslower.frame_00181.tga: d5988e98bd08a7d6
+galeaswreckslower.frame_00181.tga: 15c0e14aafd0384d

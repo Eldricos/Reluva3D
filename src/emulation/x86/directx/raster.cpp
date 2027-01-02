@@ -1178,6 +1178,11 @@ void Device::beginVertices(bool projected) {
         _bound[st] = texture(st);
     takePalette();
     configure();
+    // The processor will draw with them, or a scene keeps them.
+    if (!GpuRaster::canDraw(target.get(), _cfg) || s->owner.sceneCapture != DirectX::SceneCapture::kNone)
+        for (int st = 0; st < _stages; ++st)
+            if (_bound[st] && _bound[st]->onGpu)
+                _bound[st] = texture(st, true);
     setClipPlanes();
 }
 
@@ -2329,7 +2334,7 @@ uint32_t bumpArgb(const PixelFormat &f, uint32_t raw) {
 
 } // namespace
 
-const DecodedTexture *Device::texture(int stage) {
+const DecodedTexture *Device::texture(int stage, bool needed) {
     const std::shared_ptr<Surface> &t = textures[size_t(stage)];
     if (!t)
         return nullptr;
@@ -2353,10 +2358,12 @@ const DecodedTexture *Device::texture(int stage) {
     bool fresh = d.owner.lock() == t && d.levels.size() == levels.size();
     for (size_t i = 0; fresh && i < levels.size(); ++i)
         fresh = d.versions[i] == levels[i]->d.version;
-    if (fresh)
+    GpuRaster *const g = gpu();
+    if (fresh && (!d.onGpu || (!needed && g && g->has(*t))))
         return &d;
     finishQueue(); // a draw waiting may use the texture as it was decoded (the GPU has its own copy)
-    if (GpuRaster *g = gpu())
+    const bool onGpu = !needed && g && levels.size() == 1 && t->resource && !t->hasSrcKey && g->drewLast(*t);
+    if (g && !onGpu)
         for (const Surface *l : levels) // one drawn into there, brought back to be read
             g->sync(l);
     if (decoded.size() > 4096) // forget textures since freed
@@ -2368,7 +2375,13 @@ const DecodedTexture *Device::texture(int stage) {
     fill.levels.clear();
     fill.versions.clear();
     fill.faces = faces;
+    fill.onGpu = onGpu;
     fill.signedChannels = version8 ? t->d.format.signedChannels() : 0;
+    if (onGpu) {
+        fill.levels.push_back({t->d.width, t->d.height, {}, {}});
+        fill.versions.push_back(t->d.version);
+        return &fill;
+    }
     for (Surface *l : levels) {
         DecodedTexture::Level level{l->d.width, l->d.height, {}, {}};
         if (fill.signedChannels) {

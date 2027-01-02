@@ -388,8 +388,8 @@ public:
 
 private:
     // Those of its methods in dd_kept.cpp; nothing for any other.
-    std::optional<uint32_t> invokePrivateData(std::string_view method, Cpu &c);
-    static std::optional<uint32_t> invokeOverlay(std::string_view method);
+    std::optional<uint32_t> invokePrivateData(MethodName method, Cpu &c);
+    static std::optional<uint32_t> invokeOverlay(MethodName method);
     void dropPrivateData(const PrivateData &data) const;
 };
 
@@ -492,7 +492,7 @@ private:
     // Makes what a DDSURFACEDESC at `desc` asks for, its pointer to `out`.
     uint32_t createSurface(Cpu &c, const ComInterface &iface, uint32_t desc, uint32_t out);
     // Those of its methods in dd_kept.cpp; nothing for any other.
-    std::optional<uint32_t> invokeSurfaces(const ComInterface &iface, std::string_view method, Cpu &c);
+    std::optional<uint32_t> invokeSurfaces(const ComInterface &iface, MethodName method, Cpu &c);
     uint32_t enumSurfaces(Cpu &c, const ComInterface &iface, const ComInterface &surfaceIface);
     uint32_t duplicateSurface(Cpu &c, const ComInterface &surfaceIface) const;
     uint32_t enumModes(Cpu &c, const ComInterface &iface);
@@ -669,9 +669,9 @@ struct DirectX::State {
     /**
      * The same, but for the GPU's (DirectX::DrawThreads::kGpu) only those
      * into `a` and `b` (either may be null): before their pixels are read
-     * or written.
+     * or written, or only read, if `toRead`.
      */
-    void finishDrawsFor(const dx::Surface *a, const dx::Surface *b);
+    void finishDrawsFor(const dx::Surface *a, const dx::Surface *b, bool toRead = false);
     /**
      * Copies the primary surface (with a window, its client area) to the
      * frame and tells the engine: once its draws are done, or

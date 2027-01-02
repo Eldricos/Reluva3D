@@ -156,15 +156,15 @@ another to light a mesh. What the drawing does about both is in
 [directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu); that
 PC hasn't been measured with it yet.
 
-Before that, with a GPU that does nothing (`-idle-gpu`), the same Xeon ran
-the worlds, at 1024 by 768 where each starts, at:
+With a GPU that does nothing (`-idle-gpu`), the Xeon now runs the worlds,
+at 1024 by 768 where each starts, at:
 
 | Frames a second | Worlds |
 |---|---|
-| 15 to 20 | `GALEASWRECKSUPPER`, `WINDYLABYRINTH`, `NEUTRALZONE`, `GALEASWRECKSLOWER`, `NEUTRALZONE_SUNSET`, `NOMAD` |
-| 20 to 30 | `CRASHEDSPACESHIP`, `CRASHEDSPACESHIPEXTERIOR`, `TRANSAIVILLAGE`, `TRANSAITOWER`, `WOODS`, `SHUTTLEBAY`, `EMPTYORACLEROOM` |
-| 30 to 60 | `UNDERWATERPORT`, `AIRFIELD`, `PROMENADE`, `ANSALAVILLAGE_NIGHT`, `INTRO`, `ORACLEDECOY`, `ANSALAVILLAGE`, `MUSEUM`, `OVERRIDECHAMBER`, `OUTRO`, `WINDMILLS` |
-| over 60 | `CHEMAYSCABIN`, `BEACH`, `PRISON` |
+| 19 to 25 | `GALEASWRECKSLOWER`, `GALEASWRECKSUPPER` |
+| 25 to 30 | `NOMAD`, `CRASHEDSPACESHIPEXTERIOR`, `TRANSAIVILLAGE`, `TRANSAITOWER`, `CRASHEDSPACESHIP`, `NEUTRALZONE` |
+| 30 to 60 | `WINDYLABYRINTH`, `UNDERWATERPORT`, `SHUTTLEBAY`, `NEUTRALZONE_SUNSET`, `EMPTYORACLEROOM`, `WOODS`, `ORACLEDECOY`, `PROMENADE`, `ANSALAVILLAGE_NIGHT`, `ANSALAVILLAGE`, `AIRFIELD`, `OUTRO`, `WINDMILLS` |
+| over 60 | `OVERRIDECHAMBER`, `MUSEUM`, `CHEMAYSCABIN`, `INTRO`, `BEACH`, `PRISON` |
 
 A frame is up to 1000 draws. Where each of these worlds starts, in
 thousands of triangles:

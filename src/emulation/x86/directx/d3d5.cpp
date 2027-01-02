@@ -79,7 +79,7 @@ public:
         return iid == s->interfaces.executeBuffer.iid ? &s->interfaces.executeBuffer : nullptr;
     }
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
-        const std::string_view m = iface.methods[size_t(index)].name;
+        const MethodName m = iface.methods[size_t(index)].key;
         // Lock(D3DEXECUTEBUFFERDESC*): size, flags, caps, buffer size, data.
         if (m == "Lock") {
             const uint32_t p = c.arg(1);
@@ -328,7 +328,7 @@ void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b, const Picking *picking) {
 }
 
 std::optional<uint32_t> LegacyDevice::invoke(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "Initialize")
         return kDDOk;
     if (m == "GetCaps") { // (hardware D3DDEVICEDESC, software D3DDEVICEDESC)
@@ -484,7 +484,7 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
 }
 
 std::optional<uint32_t> Surface::invokeTexture(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     if (m == "GetHandle") { // (device, handle out)
         if (!textureHandle) {
             textureHandle = s->nextHandle++;
@@ -510,7 +510,7 @@ std::optional<uint32_t> Surface::invokeTexture(const ComInterface &iface, int in
 }
 
 std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int index, Cpu &c) {
-    const std::string_view m = iface.methods[size_t(index)].name;
+    const MethodName m = iface.methods[size_t(index)].key;
     const bool third = &iface == &s->interfaces.direct3d3;
     const uint32_t descSize = third ? kDeviceDescSize6 : kDeviceDescSize5;
     if (third && (m == "CreateVertexBuffer" || m == "EnumZBufferFormats" || m == "EvictManagedTextures"))
