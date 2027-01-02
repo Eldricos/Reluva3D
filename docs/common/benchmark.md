@@ -1,0 +1,69 @@
+# The emulator's speed
+
+## What it is
+
+`reluva-tool x86-bench`, in `src/devtools/x86_bench.cpp`, times what the
+emulator spends most of its time on, the same way on every platform, so
+that machines and builds can be compared: the 32-bit x86 processor's
+loops, the 16-bit processor's, and an OPL3's sound. CI runs it on every
+platform it builds for, and `tools/ci/bench-summary.py` puts the results
+in the run's summary as a table.
+
+## What Reluva supports
+
+- **The x86 processor**, as Windows programs run on it: four loops of
+  integer instructions, calls, x87 and SIMD (MMX and SSE), each in the
+  code cache's loop and as the JIT's native code where it has one
+  ([jit.md](x86/jit.md#sources-and-checks)).
+- **The 16-bit processor** in real mode, as DOS programs run on it: an
+  integer loop like the 32-bit one's.
+- **The OPL3**, as the DOS machine's sound and the FM synthesizer make
+  it: ten seconds of nine channels at 44.1 kHz, and how many times as
+  fast as it plays that is.
+- **`-json file`** writes the same results for a program to read, with
+  the platform they came from: its system, its processor and the
+  compiler. `-count` and `-runs` change the loops' length and how many
+  runs each takes the fastest of.
+- **CI** runs it after the tests: on Linux x86-64, Linux ARM64 and
+  Windows x86-64 at every push, and on macOS, natively and as x86-64
+  code under Rosetta 2, when asked for. Each job's summary has its
+  table.
+
+Not done:
+
+- **A whole game's speed:** these are small loops, each a single kind of
+  work; a game mixes them with its drawing, its sound and its files.
+- **The graphics:** the rasterizers and the GPU's passes aren't timed.
+- **A record across runs:** each run's numbers are in its own summary;
+  nothing keeps them, or warns when they fall. CI's machines differ from
+  run to run, so a fall there needs a second run to believe.
+
+## How it works
+
+Each loop counts a register down from two million, the 16-bit one in
+calls of at most 65535. Each is run several times (seven unless told),
+and the fastest run is kept, as the others were slowed by something
+else the machine did. The instructions a loop ran are counted by the
+processor, so the rate is instructions a second. The OPL3 is set to
+play every channel of its first bank with an operator pair each, then
+made to render its sound in pieces of 1024 frames.
+
+## Sources and checks
+
+- **Confidence:** Reluva's own measure.
+- Measured in a Linux x86-64 container with GCC 13, a Release build
+  (millions of instructions a second, or times as fast as it plays):
+
+  | Measure | Loop | JIT |
+  |---|---|---|
+  | Integer | 297 | 1842 |
+  | Calls | 156 | 600 |
+  | x87 | 298 | 493 |
+  | SIMD | 65 | 78 |
+  | Real mode (16-bit) | 49 | - |
+  | OPL3 | 48 times | - |
+
+## Used by
+
+- `.github/workflows/ci.yml`: every platform's job.
+- `tools/ci/bench-summary.py`: the summaries' tables.

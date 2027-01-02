@@ -144,6 +144,8 @@ Laid out as `src/common/` is, a page per component:
   text and as binary.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
+- **[benchmark.md](common/benchmark.md):** the emulator's speed on each
+  platform, measured the same way, and CI's tables of it.
 - **[disc-drive.md](common/disc-drive.md):** drives from disc images:
   a disc's files served to Windows and DOS programs from its image.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server

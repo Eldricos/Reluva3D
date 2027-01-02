@@ -141,6 +141,11 @@ jobs:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: x11
         run: xvfb-run -a -s "-screen 0 1280x1024x24" ./build/reluva-render-check tests/render --out render-out
+      - name: Emulator speed
+        if: success() || failure()
+        run: |
+          ./build/reluva-tool x86-bench -json speed-linux.json
+          python3 tools/ci/bench-summary.py speed-linux.json
       - name: Save compiler cache
         if: success() && steps.ccache.outcome == 'success' && steps.linux-cache.outcome == 'success' && github.event_name != 'pull_request'
         continue-on-error: true
@@ -175,9 +180,11 @@ jobs:
         run: cmake --build build
       - name: Tests
         run: ctest --test-dir build --output-on-failure --no-tests=error
-      - name: x86 processor speed
+      - name: Emulator speed
         if: success() || failure()
-        run: ./build/reluva-tool x86-bench
+        run: |
+          ./build/reluva-tool x86-bench -json speed-linux-arm.json
+          python3 tools/ci/bench-summary.py speed-linux-arm.json
 
   macos:
     name: macOS (Metal)
@@ -222,14 +229,15 @@ jobs:
       - name: Tests (x86-64)
         if: success() || failure()
         run: ctest --test-dir build-x64 --output-on-failure --no-tests=error
-      - name: x86 processor speed
+      - name: Emulator speed
         if: always()
         run: |
           sysctl -n machdep.cpu.brand_string
           echo "ARM64:"
-          ./build/reluva-tool x86-bench
+          ./build/reluva-tool x86-bench -json speed-macos.json
           echo "x86-64 under Rosetta 2:"
-          arch -x86_64 ./build-x64/reluva-tool x86-bench
+          arch -x86_64 ./build-x64/reluva-tool x86-bench -json speed-macos-rosetta.json
+          python3 tools/ci/bench-summary.py speed-macos.json speed-macos-rosetta.json
 
   windows:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
@@ -338,6 +346,13 @@ jobs:
           sccache --show-stats | Tee-Object -FilePath cache-stats.txt
           Get-Content cache-stats.txt >> $env:GITHUB_STEP_SUMMARY
           sccache --stop-server
+      - name: Emulator speed
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          ./build/reluva-tool.exe x86-bench -json speed-windows.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/ci/bench-summary.py speed-windows.json
       - name: Save compiler cache
         if: success() && steps.sccache.outcome == 'success' && steps.windows-cache.outcome == 'success' && github.event_name != 'pull_request'
         continue-on-error: true
@@ -355,6 +370,7 @@ jobs:
             results.xml
             timings.txt
             cache-stats.txt
+            speed-windows.json
             build/.ninja_log
           include-hidden-files: true
 

@@ -230,7 +230,8 @@ handlers and 0.32 s in the loop.
 
 `reluva-tool x86-bench` times four loops (integer instructions, calls
 and returns, x87 and SIMD), the fastest of seven runs, in the loop and
-in made code, for comparing machines and builds. On the x86-64 Linux
+in made code, for comparing machines and builds
+([benchmark.md](../benchmark.md)). On the x86-64 Linux
 machine here, the made code ran the integer loop 6.2 times as fast as
 the loop, the calls 4.0, x87 1.7 and SIMD 1.1 *(seen, not traced)*.
 
