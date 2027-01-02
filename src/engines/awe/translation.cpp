@@ -833,12 +833,15 @@ private:
     // 265 (0x4187a3); a journal entry wrapped and paged at 230 (0x41ccb0),
     // where a word wider runs past; a sub-heading as the page's title, cut
     // at its last space that fits 230 into two rows, the second not cut
-    // again (journal.cpp). The contents' sub-headings, one row each, have
-    // no width known to hold them.
+    // again (journal.cpp); and in the contents, one row in font 4 from the
+    // panel's x + 115 (0x41c720), never cut, held to the paper's edge in
+    // journalborder.tga, x + 356 (seen in its pixels): past it a row runs
+    // over the frame and off the screen.
     static std::optional<std::string> pastAttwnPlace(const GameFonts &fonts, const Pictures &pictures,
                                                      const TranslatableText &line, const std::string &written) {
         constexpr int kDescriptionWidth = 265;
         constexpr int kPageWidth = 230;
+        constexpr int kContentsWidth = 241;
         if (line.key.file == "text/interface.txt")
             return pastAttwnInterface(fonts, pictures, line, written);
         const TextStyle *s = fonts.style(line.font);
@@ -856,6 +859,11 @@ private:
             const int room = std::max(kPageWidth, secondRow(*s, line.english, kPageWidth));
             if (const int w = secondRow(*s, written, kPageWidth); w > room)
                 return "a title's row " + std::to_string(w) + " pixels wide, past the page's " + std::to_string(room);
+            if (const TextStyle *row = styleAt(fonts, 4)) {
+                const int contents = std::max(kContentsWidth, widthIn(*row, line.english));
+                if (const int w = widthIn(*row, written); w > contents)
+                    return std::to_string(w) + " pixels wide, the contents' row holds " + std::to_string(contents);
+            }
         }
         return std::nullopt;
     }

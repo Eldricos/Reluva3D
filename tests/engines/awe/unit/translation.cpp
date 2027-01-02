@@ -353,7 +353,7 @@ void testExpressPlaces(const stdfs::path &tmp) {
 
 // And Then There Were None's places, in the box font: an item's
 // description one row of 265, a journal entry's words on the page's 230,
-// a sub-heading's second row.
+// a sub-heading's second row as a title and its one row in the contents.
 void testAttwnPlaces(const stdfs::path &tmp) {
     const stdfs::path game = tmp / "attwn";
     writeFile(game / "Text" / "itemlist.txt",
@@ -383,9 +383,21 @@ void testAttwnPlaces(const stdfs::path &tmp) {
     CHECK(told(entry, words + words).empty());
     CHECK(told(entry, std::string(40, 'x')) == "a word 365 pixels wide, past the page's 230");
     CHECK(told(heading, "L'ile").empty());
-    // Cut at a space into two rows, the second not cut again.
-    CHECK(told(heading, words.substr(0, 4 * 12)).empty());
+    // Cut at a space into two rows, the second not cut again: as a title
+    // it fits, but not on the contents' one row.
+    CHECK(told(heading, words.substr(0, 4 * 12)) == "438 pixels wide, the contents' row holds 241");
     CHECK(told(heading, words) == "a title's row 1240 pixels wide, past the page's 230");
+    // The contents' row, 241 from its x + 115 to the paper's edge, or the
+    // English's width where that's wider.
+    const auto toldAs = [&](const std::string &english, const std::string &written) {
+        const auto out = adapter->overlong(files, {{heading, english, "font 5"}}, {{heading, written}});
+        return out.empty() ? std::string() : out[0].detail;
+    };
+    const std::string fits = std::string(13, 'x') + " " + std::string(12, 'x');
+    const std::string over = fits + "x";
+    CHECK(toldAs("The Island", fits).empty());
+    CHECK(toldAs("The Island", over) == "247 pixels wide, the contents' row holds 241");
+    CHECK(toldAs(over, over).empty());
 }
 
 // As the inventory takes a cell's quotes off after the table's (0x41b220).
