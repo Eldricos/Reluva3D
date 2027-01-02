@@ -5978,6 +5978,69 @@ Force's fields, Jedi Knight's wide line's ends, the Mummy's short fifth
 row, Scooby-Doo's row a pixel past its band, Clue's own *Please Enter
 the Address of the Host* and Yahtzee's *Version 1.05*.
 
+### The twelfth phase: the gaps the shots left
+
+Planned 2027-01-02, after the eleventh phase was accepted, as the owner
+chose: what T70 and T71 left that needs nothing of the owner's. These
+are the lines the check reports that the game never draws, and what
+the shots showed that the check doesn't report. They also include the
+places no shot has reached, and Reluva's own English that no pack can
+change. As before, a game's records change only where the run says
+what the game does, with the cause recorded.
+
+72. **T72, audit**: for each gap, what the game's code or data decides:
+    - which reply choices a Harbinger conversation offers;
+    - which of Orient Express's texts a scene or table gives;
+    - which of Mysteries of the Sith's keys a cut scene names;
+    - Elite Force's fields' widths and rows, and its biographies' 12
+      rows;
+    - where Jedi Knight's cut scene draws a line wider than the screen;
+    - the Mummy's fifth row beside OK;
+    - how Scooby-Doo's band grows with its row;
+    - Yahtzee's *Version 1.05* drawn as *105*.
+
+    For each place no shot has reached, it records how a script could
+    reach it. A second reader checks every finding.
+73. **T73, never drawn**: the lines the game never shows are left out
+    of the count and listed apart: Harbinger's reply labels after an
+    EXIT or where no choice is offered, Orient Express's
+    `hardmanscard` and Mysteries of the Sith's unnamed keys.
+74. **T74, what the shots showed**: Elite Force's fields and
+    biographies held to their widths and rows; Jedi Knight's wide line
+    and the Mummy's fifth row held as the game draws them; Scooby-Doo's
+    row held to where letters are lost, not to the band's 568. Yahtzee's
+    *105* is fixed where it's Reluva's and recorded where it's the
+    game's.
+75. **T75, Reluva's own English**: the Need for Speeds' and the Sith
+    games' pages, Clue's *… has left the game.* and *The Saved
+    Game|Is Damaged*, in tables a pack translates. Clue's host prompt
+    and Midtown Madness 2's four chat lines past 58 letters are
+    reworded to fit in English.
+76. **T76, shots of the places not reached**: the tools taught the
+    steps T72 finds, then each place shot with a made-up pack and a
+    `font.ttf` and matched to the check:
+    - Orient Express's placard;
+    - And Then There Were None's quit question;
+    - Midtown Madness 2's unlock messages;
+    - Birth of the Federation's save description;
+    - New Worlds' later senders;
+    - Clue's *%1 Game*, its filled Save slot, How to Play, credits
+      and network dialogs;
+    - Harbinger's load and delete questions;
+    - Generations' scans and its other ending.
+
+    A place no tool can be made to reach is named, with why.
+77. **T77, acceptance with the real games**: every game's steps rerun,
+    Clue's three releases each, the check's counts for each made-up
+    pack per game, and T76's shots matched to what the check reports.
+
+Not in this phase, as in the eleventh: what waits for the owner (two
+machines and macOS, the showcases and other real mods, Elite Force's
+expansion folders, Windows' ReFS), and what the owner left for later
+(LEGO Island, words in pictures and films, new recordings,
+right-to-left and two-byte scripts, the parts of games the engines
+don't play yet).
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -6081,6 +6144,7 @@ the Address of the Host* and Yahtzee's *Version 1.05*.
 | 2027-01-01 | The eleventh phase: the places still unmeasured and unseen (T67 to T71) | The owner's choice, from what needs nothing of the owner's: the rooms the games' data gives but the checks don't hold, Reluva's own lines, and every measured place seen on screen, as T66's shot of Clue found a label the check missed |
 | 2027-01-01 | T69 takes the other rooms T67 found | The owner's choice: the rooms the code or data gives in eight games, in no item of the plan, held in T69 with Reluva's own lines, as they're measured the same way |
 | 2027-01-02 | The eleventh phase (T67 to T71) accepted | The rooms the games' code and data give held, the Need for Speeds' among them, and Reluva's own lines measured; each measured place of the shots' games seen on screen, and each shot matched to what the check reports; T71 reran every game's steps and recorded what each mismatch came from |
+| 2027-01-02 | The twelfth phase: the gaps the shots left (T72 to T77) | The owner's choice, from what needs nothing of the owner's: lines told but never drawn, what the shots showed that the check doesn't say, the places no shot reached, and Reluva's own English |
 
 ## Sources and checks
 
