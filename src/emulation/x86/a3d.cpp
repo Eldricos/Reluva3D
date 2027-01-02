@@ -8,6 +8,7 @@
 
 #include "emulation/x86/a3d.h"
 
+#include "audio/binaural.h"
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "common/maths.h"
@@ -234,6 +235,7 @@ struct A3d::State {
     std::map<std::string, std::vector<uint32_t>, std::less<>> kept;
     bool leftHanded = false; // SetCoordinateSystem: A3D_RIGHT_HANDED_CS 0, A3D_LEFT_HANDED_CS 1
     bool offersGeometry = false;
+    bool headphones = false;
     size_t made = 0;
     std::vector<std::weak_ptr<ComObject>> sources;
     std::shared_ptr<SoundLines> lines;
@@ -293,6 +295,7 @@ public:
     std::vector<A3dGeometry::Reflection> reflections;
     double high = 1;
     std::array<std::optional<A3dTone>, 2> tones;
+    std::optional<audio::Binaural> head; // its ears, on headphones
     float reflectionGain = 1;
     float reflectionDelay = 1;
     std::unique_ptr<A3dEchoes> echoes;
@@ -492,7 +495,26 @@ public:
             pushEchoes(out.data(), out.size() / channels);
         for (size_t i = 0; i < out.size(); ++i)
             out[i] = int16_t(tones[i % channels]->pass(double(out[i]), high));
+        if (head)
+            out = toEars(out);
         stream->push(out.data(), out.size());
+    }
+    // Frames in its own channels as two sides: a placed source's through its
+    // ears, another's as it is, one channel to both.
+    std::vector<int16_t> toEars(const std::vector<int16_t> &in) {
+        const size_t frames = in.size() / channels;
+        std::vector<int16_t> out(frames * 2);
+        for (size_t f = 0; f < frames; ++f) {
+            const double l = in[f * channels];
+            const double r = in[f * channels + channels - 1];
+            double left = l;
+            double right = r;
+            if (isPlaced())
+                head->run((l + r) / 2, left, right);
+            out[f * 2] = int16_t(std::clamp(left, -32768.0, 32767.0));
+            out[f * 2 + 1] = int16_t(std::clamp(right, -32768.0, 32767.0));
+        }
+        return out;
     }
     void pushEchoes(const int16_t *samples, size_t frames) {
         const std::vector<int16_t> out = echoes->pass(samples, frames, channels);
@@ -543,7 +565,13 @@ public:
             channels <= 2) {
             tones.fill(A3dTone(int(rate)));
             high = highHeard();
-            stream = std::make_shared<audio::SoundStream>(int(rate), int(channels));
+            // On headphones, in stereo whatever it is: its ears are the two sides.
+            stream = std::make_shared<audio::SoundStream>(int(rate), s->headphones ? 2 : int(channels));
+            if (s->headphones) {
+                head.emplace(int(rate));
+                head->place(across());
+                head->reset();
+            }
             sound = s->mixer->playStream(stream, audio::SoundType::kEffects, volume(), pan(), 200);
         }
     }
@@ -647,10 +675,19 @@ public:
         const auto [left, right] = s->lines->gains(SoundLines::kWave);
         return int(std::clamp(g, 0.0, 1.0) * std::max(left, right) * audio::kMaxVolume);
     }
-    // -1 left to 1 right, for sound that comes from `to` away from the listener.
+    // -1 straight to the left to 1 straight to the right, for sound that
+    // comes from `to` away from the listener.
+    double across(const std::array<double, 3> &to, double distance) const {
+        return distance > 0 ? std::clamp(-dot(to, s->ears().right(s->leftHanded)) / distance, -1.0, 1.0) : 0;
+    }
+    double across() const {
+        const auto [to, distance] = toListener();
+        return across(to, distance);
+    }
+    // The speakers' pan, -1 left to 1 right.
     double side(const std::array<double, 3> &to, double distance) const {
         constexpr double kWidest = 0.8; // the other ear hears it too
-        return distance > 0 ? std::clamp(-dot(to, s->ears().right(s->leftHanded)) / distance, -1.0, 1.0) * kWidest : 0;
+        return across(to, distance) * kWidest;
     }
     // Left -127 .. right 127, from where it is across the listener.
     int pan() const {
@@ -658,7 +695,7 @@ public:
             const double most = double(std::max(sides[0], sides[1]));
             return most > 0 ? int(double(sides[1] - sides[0]) / most * audio::kMaxPan) : 0;
         }
-        if (!isPlaced())
+        if (!isPlaced() || head) // on headphones, its ears place it
             return 0;
         const auto [to, distance] = toListener();
         return int(side(to, distance) * audio::kMaxPan);
@@ -670,6 +707,8 @@ public:
             return;
         s->mixer->setVolume(sound, volume());
         s->mixer->setPan(sound, pan());
+        if (head)
+            head->place(across());
         high = highHeard();
         hearReflections();
     }
@@ -1413,6 +1452,7 @@ A3d::A3d(Win32Process &process, std::shared_ptr<SoundLines> lines)
             return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
         s->mixer = mixer;
         s->offersGeometry = geometry;
+        s->headphones = headphones;
         auto api = std::make_shared<Api>();
         api->s = s;
         const ComInterface *f = api->query(iid);

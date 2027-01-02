@@ -85,6 +85,7 @@ Laid out as `src/common/` is, a page per component:
   [MP3](common/audio/mp3.md) sounds;
   [the mixer](common/audio/mixer.md)'s filters, reverb and muffling, and
   [vintage sound](common/audio/vintage.md), an old card's output on the mix;
+  [3D sound on headphones](common/audio/binaural.md), from a model of a head;
   [environments](common/audio/environments.md), EAX's reverberating places;
   and [the OPL chip](common/audio/opl.md), the FM chip as a DOS program
   writes to it.

@@ -91,7 +91,9 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     frequency;
   - behind the listener, 3 dB down and muffled (a low-pass from 20 kHz
     beside to 4 kHz straight behind): Reluva's own, as DirectSound leaves
-    front and back to the card.
+    front and back to the card;
+  - on headphones (`useHeadphones`, the `sound_3d` setting), no pan:
+    each ear hears the sound through [a model of a head](../audio/binaural.md).
 
 - **DirectSound 8**, for an engine that asks for it
   (`DirectSound::provideVersion8`): it isn't always there, as its
@@ -159,7 +161,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     `DSBCAPS_CTRL3D` in stereo or with `DSBCAPS_CTRLPAN`
     (`DSERR_INVALIDPARAM` *(inferred)*: which error isn't said).
   - A 3D algorithm by a head's response is answered with
-    `DS_NO_VIRTUALIZATION`: the speakers are panned instead.
+    `DS_NO_VIRTUALIZATION`: the speakers are panned instead, or the
+    ears placed by a model of a head where the player chose headphones.
   - `DSBCAPS_LOCDEFER` buffers get a software voice as they play or by
     `AcquireResources`; others can't be given `Play`'s voice flags or a
     priority. A hardware voice asked of `Play` answers

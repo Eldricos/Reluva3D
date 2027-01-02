@@ -38,6 +38,9 @@ sound of reflections).
   `min / (min + scale * (distance - min))`, the distance going no
   further than its maximum and the scale being its own
   `SetDistanceModelScale` times the A3D object's (1: inverse distance).
+  On headphones (`A3d::headphones`, the `sound_3d` setting) it has no
+  pan: its stream goes to the mixer in stereo, each ear through
+  [a model of a head](../audio/binaural.md).
   In `SetMinMaxDistance`'s mode 1 (`A3D_MUTE`) it's silent past its
   maximum. Unless set, they're 1 m and 5000 m in the program's units. The
   side comes from the listener's front and top in the

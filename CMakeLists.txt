@@ -260,6 +260,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/midi_out.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/ea_audio.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/prologic.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/binaural.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_boards.cpp
@@ -299,7 +300,7 @@ reluva_add_tests(common
         unit.jit unit.windows unit.windows_more unit.windows_xp unit.unicode_windows unit.msvcr7 unit.msvcp71 unit.msvcr80 unit.oleaut32 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.direct3d8_gaps unit.direct3d_caps unit.voodoo_device unit.media_libraries unit.display_modes unit.cpu_profiles unit.cpu_counts unit.replaced_functions unit.windows_version unit.windows_profile unit.reg_file unit.windows_tls unit.windows_memory unit.windows_exports unit.windows_needs unit.hosted_program unit.version_dll unit.hosted_machine unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_dos unit.pc_devices unit.sound_blaster unit.mpu401 unit.uart unit.ipx unit.dos_files unit.dpmi unit.vga unit.dos_machine unit.x86_16 unit.real_mode unit.real_dos unit.real_machine unit.speaker unit.xms unit.ems unit.real_video unit.sn76489 unit.real_dpmi unit.ultrasound unit.saved_state unit.saved_machine unit.dos_glide unit.dos_pharlap unit.ne_loader unit.le unit.dos_program unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.sse unit.sse2 unit.3dnow unit.drives unit.install_archives unit.mixer unit.game_audio unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.glide_player unit.sockets unit.sdl_controller unit.sdl_presenter unit.sdl_shader unit.input_actions
         unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
-        unit.random unit.quicktime unit.opl_chip unit.picture_layout unit.shortcuts unit.crt unit.display_profiles unit.black_frames unit.graphics_options unit.picture_adjust unit.game_speed unit.recording unit.midi_port unit.vintage)
+        unit.random unit.quicktime unit.opl_chip unit.picture_layout unit.shortcuts unit.crt unit.display_profiles unit.black_frames unit.graphics_options unit.picture_adjust unit.game_speed unit.recording unit.midi_port unit.vintage unit.binaural)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp

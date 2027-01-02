@@ -29,7 +29,7 @@ void testDefaults() {
     Settings defaults;
     for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
         defaults[row.key] = row.text ? std::string() : row.choices.front().first;
-    CHECK(defaults.size() == 8 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(defaults.size() == 9 && hostedMachine(defaults) == HostedMachine{});
     CHECK(hostedMachine({{"cpu", "legacy"},
                          {"cpu_mhz", ""},
                          {"windows_version", "legacy"},
@@ -37,7 +37,8 @@ void testDefaults() {
                          {"graphics_card", "legacy"},
                          {"card_video_filter", "off"},
                          {"voodoo_device", "none"},
-                         {"sound_card", "generic"}}) == HostedMachine{});
+                         {"sound_card", "generic"},
+                         {"sound_3d", "speakers"}}) == HostedMachine{});
     // The filter only as "on" says.
     for (const char *other : {"", "On", "game", "1"})
         CHECK(!hostedMachine({{"card_video_filter", other}}).videoFilter);
@@ -53,6 +54,10 @@ void testDefaults() {
         CHECK(!hostedMachine({{"graphics_card", unknown}}).card);
     for (const char *unknown : {"", "Live", "live ", "sb", "awe64", "legacy"})
         CHECK(!hostedMachine({{"sound_card", unknown}}).soundCard);
+    // Headphones only as "headphones" says.
+    for (const char *other : {"", "Headphones", "headphone", "on", "binaural"})
+        CHECK(!hostedMachine({{"sound_3d", other}}).headphones);
+    CHECK(hostedMachine({{"sound_3d", "headphones"}}).headphones);
 }
 
 void testClock() {
@@ -90,9 +95,14 @@ void testClockOverEngine() {
 // keep to theirs.
 void testRows() {
     const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
-    CHECK(rows.size() == 8);
-    if (rows.size() != 8)
+    CHECK(rows.size() == 9);
+    if (rows.size() != 9)
         return;
+    // Not advanced: it's how the player listens, not the machine the game is told of.
+    const GameOption &sound3d = rows[8];
+    CHECK(sound3d.key == settings::kSound3d && sound3d.label == "3D Sound For" && !sound3d.advanced);
+    CHECK(sound3d.choices.size() == 2 && sound3d.choices.front().first == "speakers");
+    CHECK(hostedMachine({{"sound_3d", sound3d.choices[1].first}}).headphones);
     const GameOption &sound = rows[7];
     CHECK(sound.key == settings::kSoundCard && sound.label == "Sound Card" && !sound.text);
     CHECK(sound.choices.size() == x86::soundCards().size() + 1);
@@ -196,11 +206,12 @@ void testCounts() {
 void testLauncherFields() {
     for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
         const std::vector<GameOption> rows = hostedMachineOptions(count);
-        CHECK(rows.size() == 8);
-        if (rows.size() != 8)
+        CHECK(rows.size() == 9);
+        if (rows.size() != 9)
             return;
+        // The machine's advanced; the headphones' row last, not.
         for (const GameOption &row : rows)
-            CHECK(row.advanced && !row.slider);
+            CHECK(row.advanced == (row.key != settings::kSound3d) && !row.slider);
         CHECK(rows[0].choiceTooltips.size() == x86::cpuProfiles().size() && !rows[0].choiceTooltips.count("legacy"));
         CHECK(rows[2].choiceTooltips.empty() && !rows[0].requirement && !rows[2].requirement);
         CHECK(rows[3].choiceTooltips.empty() && !rows[3].requirement);
@@ -232,7 +243,8 @@ void testLauncherFields() {
     CHECK(tips.at("pentium-ii").find("CMOV, MMX") != std::string::npos);
 }
 
-// A tool's -cpu, -mhz, -windows, -ram, -card, -video-filter and -sound-card, from the argument before the value.
+// A tool's -cpu, -mhz, -windows, -ram, -card, -video-filter, -sound-card and
+// -sound-3d, from the argument before the value.
 void testArguments() {
     auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
         std::vector<char *> argv;
@@ -267,6 +279,9 @@ void testArguments() {
     CHECK(machine.soundCard == x86::findSoundCard("live"));
     CHECK(take({"-sound-card", "generic"}, machine, error, at) && error.empty() && !machine.soundCard);
     CHECK(take({"-sound-card", "awe64"}, machine, error, at) && error.find("vortex2") != std::string::npos);
+    CHECK(take({"-sound-3d", "headphones"}, machine, error, at) && error.empty() && machine.headphones);
+    CHECK(take({"-sound-3d", "speakers"}, machine, error, at) && error.empty() && !machine.headphones);
+    CHECK(take({"-sound-3d", "on"}, machine, error, at) && error.find("speakers, headphones") != std::string::npos);
     // A value it doesn't take says what it takes.
     CHECK(take({"-cpu", "486"}, machine, error, at) && error.find("pentium-mmx") != std::string::npos &&
           error.find("486") != std::string::npos);

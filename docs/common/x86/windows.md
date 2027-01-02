@@ -1508,7 +1508,10 @@ hosts give to `DirectX::useCard`
 (`voodoo_device`), given to `DirectX::offerVoodoo`
 ([directx.md](directx.md#a-voodoo-as-the-second-device)), and a *Sound
 Card* (`sound_card`, `-sound-card`), given to `DirectSound::useCard`
-([dsound.md](dsound.md#the-card)).
+([dsound.md](dsound.md#the-card)). Their *3D Sound For* (`sound_3d`,
+`-sound-3d`) is how the player listens, not the machine: on
+*Headphones* DirectSound's 3D buffers and A3D's sources are placed by
+[a model of a head](../audio/binaural.md).
 
 [gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
 [ms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus

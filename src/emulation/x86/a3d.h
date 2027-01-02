@@ -46,6 +46,11 @@ public:
      * 2 does; without, a program is told it has neither.
      */
     bool geometry = false;
+    /**
+     * Placed sources heard as on headphones (audio::Binaural), each ear
+     * as a head would bring the sound, in place of the speakers' pan.
+     */
+    bool headphones = false;
     /** Sources made so far, and those playing now. */
     ///@{
     size_t sourcesMade() const;

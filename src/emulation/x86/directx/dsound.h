@@ -66,6 +66,12 @@ public:
     /** How 3D buffers fall off with distance (Rolloff::kInverse unless set). */
     void setRolloff(Rolloff rolloff);
     /**
+     * 3D buffers placed for headphones (audio::Binaural), each ear
+     * hearing a sound as a head would bring it, in place of the
+     * speakers' pan. Off unless set.
+     */
+    void useHeadphones(bool on);
+    /**
      * A card that mixes and places `buffers` of the program's buffers
      * itself (none unless set), for programs that use 3D sound only on
      * one. They are heard as the others are, and give the interfaces of

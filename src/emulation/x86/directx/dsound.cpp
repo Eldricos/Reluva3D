@@ -10,6 +10,7 @@
 
 #include "emulation/x86/directx/dsound.h"
 
+#include "audio/binaural.h"
 #include "audio/environment.h"
 #include "audio/mixer.h"
 #include "common/log.h"
@@ -388,6 +389,7 @@ struct DirectSound::State {
     Ds3dListener listenerNow;
     Ds3dListener listenerDeferred;
     Rolloff rolloff = Rolloff::kInverse;
+    bool headphones = false;
     bool listenerPending = false; // listenerDeferred holds settings to commit
     int32_t masterVolume = 0;
     // Between a buffer's samples: the nearest, as this mixer has always
@@ -488,6 +490,8 @@ public:
     uint32_t lastBlock = 0xffffffffu;
     bool staleBlock = false; // the one playing is to be silent
     double rearLow[2]{};
+    std::optional<audio::Binaural> head; // its ears, placed for headphones
+    int headRate = 0;
     double directLow[2]{};
     double roomLow = 0;
     bool version8 = false; // made by an IDirectSound8
@@ -1502,11 +1506,23 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         audio::EnvironmentSends sends;
         double toRoom = 0; // how much of it the surroundings reflect
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
+        audio::Binaural *ears = nullptr;
         if ((b->flags & kCtrl3d) && !b->primary) {
             const Ds3dResult placed = spatialize(listenerNow, b->place, rolloff);
             const bool muted = (b->flags & kMuteAtMaxDistance) && placed.beyond;
-            left = muted ? 0 : gain * placed.left;
-            right = muted ? 0 : gain * placed.right;
+            left = muted ? 0 : gain * (headphones ? placed.both : placed.left);
+            right = muted ? 0 : gain * (headphones ? placed.both : placed.right);
+            if (headphones) {
+                const bool fresh = !b->head || b->headRate != rate;
+                if (fresh) {
+                    b->head.emplace(rate);
+                    b->headRate = rate;
+                }
+                b->head->place(placed.side);
+                if (fresh) // its ears where it is from the first sample
+                    b->head->reset();
+                ears = &*b->head;
+            }
             step *= placed.doppler;
             if (environment && !muted) {
                 const double metres = listenerNow.distanceFactor;
@@ -1601,6 +1617,8 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
                 b->rearLow[0] = l;
                 b->rearLow[1] = r;
             }
+            if (ears)
+                ears->run((l + r) / 2, l, r);
             mix[size_t(i) * 2] += int32_t(l * left);
             mix[size_t(i) * 2 + 1] += int32_t(r * right);
             b->outCursor += step;
@@ -1844,6 +1862,11 @@ size_t DirectSound::buffersMade() const {
 void DirectSound::setRolloff(Rolloff rolloff) {
     std::lock_guard<std::mutex> lock(_s->mutex);
     _s->rolloff = rolloff;
+}
+
+void DirectSound::useHeadphones(bool on) {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    _s->headphones = on;
 }
 
 void DirectSound::offerHardware(uint32_t buffers) {

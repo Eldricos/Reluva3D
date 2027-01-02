@@ -61,11 +61,15 @@ enum class Rolloff { kInverse, kPower };
  * (0 beside or ahead, 1 straight behind), for the rear's muffling, how
  * far off (in the listener's units), whether that's past its maximum
  * distance, its gain by distance and cone alone, and how far out of the
- * cone the listener is (0 inside to 1 outside).
+ * cone the listener is (0 inside to 1 outside). For headphones: `side`,
+ * -1 straight to the left to 1 straight to the right, and `both`, the
+ * gain each ear would have before the pan.
  */
 struct Ds3dResult {
     double left = 1;
     double right = 1;
+    double side = 0;
+    double both = 1;
     double doppler = 1;
     double behind = 0;
     double distance = 0;

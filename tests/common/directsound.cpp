@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -232,6 +233,30 @@ void testMaximumDistance() {
         CHECK(p.heard() == (mute ? 0 : 2000));
         CHECK(p.call(where, "SetPosition", {0, 0, bits(2), 0}) == 0);
         CHECK(p.heard() == 4000);
+    }
+}
+
+// A steady sound to the right: on speakers, the left 20 dB down; on
+// headphones, as loud at both ears once through, the head's shadow taking
+// only what changes, and the left ear later.
+void testHeadphones() {
+    for (const bool headphones : {false, true}) {
+        Sounds p;
+        p.sound.useHeadphones(headphones);
+        const uint32_t placed = p.buffer(kCtrl3d, 400);
+        CHECK(p.fill(placed, 400, 8000) == 0);
+        const uint32_t where = p.query(placed, "{279afa86-4981-11ce-a521-0020af0be560}");
+        CHECK(p.call(where, "SetPosition", {bits(1), 0, 0, 0}) == 0);
+        CHECK(p.call(placed, "Play", {0, 0, 1}) == 0);
+        std::vector<int16_t> frames(2 * 441);
+        p.sound.output()->read(frames.data(), 441, 44100);
+        const int16_t left = frames[2 * 440];
+        const int16_t right = frames[2 * 440 + 1];
+        // On headphones, within a step of rounding through the head's filters.
+        CHECK(std::abs(right - 8000) <= (headphones ? 1 : 0));
+        CHECK(std::abs(left - (headphones ? 8000 : 800)) <= (headphones ? 1 : 0));
+        if (headphones)
+            CHECK(frames[0] == 0 && frames[1] > 0); // the left ear's yet to hear it
     }
 }
 
@@ -881,6 +906,7 @@ const test::Suite kSuite("common.unit.directsound",
                           plain("environment", testEnvironment), plain("eax", testEax), plain("stale", testStale),
                           plain("classes", testClasses), plain("a3d 1", testA3d1), plain("device ids", testDeviceIds),
                           plain("speakers", testSpeakers), plain("formats 8", testFormats8),
-                          plain("stale 24 bits", testStale24), plain("resampling", testResampling)});
+                          plain("stale 24 bits", testStale24), plain("resampling", testResampling),
+                          plain("headphones", testHeadphones)});
 
 } // namespace

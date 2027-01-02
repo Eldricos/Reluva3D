@@ -272,7 +272,7 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
         pc.directShowMixer = setup.mixer;
     x86::MediaLibraries media(process, pc);
     useHostedCards(media.directX(), machine);
-    useHostedSound(media.directSound(), machine);
+    useHostedSound(media.directSound(), machine, media.a3d());
     media.directX().textureDetail = setup.textures;
     if (setup.parts & kPalettized)
         media.directX().offerPalettized();

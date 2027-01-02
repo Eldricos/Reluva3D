@@ -95,6 +95,8 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
     const double far = maths::pow(10.0, -std::fabs(side));
     r.behind = d > 1e-9 ? std::clamp(-local.z / d, 0.0, 1.0) : 0.0;
     gain *= rearGain(r.behind);
+    r.side = side;
+    r.both = gain;
     r.left = gain * (side > 0 ? far : 1.0);
     r.right = gain * (side < 0 ? far : 1.0);
 

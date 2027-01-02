@@ -12,6 +12,7 @@ add_library(reluva_audio STATIC
     aiff.cpp
     compressed.cpp
     decode.cpp
+    binaural.cpp
     directmusic.cpp
     dls.cpp
     ea_audio.cpp

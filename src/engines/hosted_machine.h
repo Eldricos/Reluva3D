@@ -10,6 +10,7 @@
 #pragma once
 
 #include "common/settings.h"
+#include "emulation/x86/a3d.h"
 #include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
@@ -57,6 +58,7 @@ struct HostedMachine {
     bool videoFilter = false;                     // DirectX::videoFilter: the card's, where it has one
     int voodooDevice = 0;                      // DirectX::offerVoodoo's board: 0 none, 1 a Voodoo Graphics, 2 a Voodoo2
     const x86::SoundCard *soundCard = nullptr; // null: DirectSound's generic card
+    bool headphones = false;                   // 3D sound placed for headphones (sound_3d)
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -100,6 +102,7 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
                            : value(settings::kVoodooDevice) == "voodoo2" ? 2
                                                                          : 0;
     machine.soundCard = x86::findSoundCard(value(settings::kSoundCard));
+    machine.headphones = value(settings::kSound3d) == "headphones";
     return machine;
 }
 
@@ -117,10 +120,17 @@ inline void useHostedCards(x86::DirectX &directX, const HostedMachine &machine) 
     }
 }
 
-/** Tells `directSound`, where the program has one, of the machine's sound card. */
-inline void useHostedSound(x86::DirectSound *directSound, const HostedMachine &machine) {
-    if (directSound)
+/**
+ * Tells `directSound` and `a3d`, where the program has them, of the
+ * machine's sound card and whether its 3D sound is for headphones.
+ */
+inline void useHostedSound(x86::DirectSound *directSound, const HostedMachine &machine, x86::A3d *a3d = nullptr) {
+    if (directSound) {
         directSound->useCard(machine.soundCard);
+        directSound->useHeadphones(machine.headphones);
+    }
+    if (a3d)
+        a3d->headphones = machine.headphones;
 }
 
 /**
@@ -259,12 +269,22 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
     cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = filter.advanced =
         voodoo.advanced = sound.advanced = true;
-    return {cpu, mhz, windows, memory, card, filter, voodoo, sound};
+    GameOption sound3d;
+    sound3d.key = settings::kSound3d;
+    sound3d.label = "3D Sound For";
+    sound3d.tooltip =
+        "How the game's sounds placed in 3D, by its DirectSound or Aureal's A3D, are heard. On Speakers, "
+        "panned between the two. On Headphones, each ear hears a sound as a head would bring it: later and "
+        "duller the farther round the head it is, by Brown and Duda's model of a head, not a recording of "
+        "one. Leave Surround off with it. How each game sounds with it hasn't been tried.";
+    sound3d.choices = {{"speakers", "Speakers"}, {"headphones", "Headphones"}};
+    return {cpu, mhz, windows, memory, card, filter, voodoo, sound, sound3d};
 }
 
 /**
  * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory), -card ID,
- * -video-filter on|off, -voodoo none|voodoo1|voodoo2 or -sound-card ID, at
+ * -video-filter on|off, -voodoo none|voodoo1|voodoo2, -sound-card ID or
+ * -sound-3d speakers|headphones, at
  * `argv[a]`, into `machine`, as the settings would give it, moving `a`
  * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
@@ -273,7 +293,7 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
     if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card" &&
-        arg != "-video-filter" && arg != "-voodoo" && arg != "-sound-card")
+        arg != "-video-filter" && arg != "-voodoo" && arg != "-sound-card" && arg != "-sound-3d")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -309,6 +329,11 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
         known = std::string(x86::kGenericSoundCard);
         for (const x86::SoundCard &card : x86::soundCards())
             known += ", " + std::string(card.id);
+    } else if (arg == "-sound-3d") {
+        machine.headphones = value == "headphones";
+        if (value == "headphones" || value == "speakers")
+            return true;
+        known = "speakers, headphones";
     } else if (arg == "-video-filter") {
         machine.videoFilter = value == "on";
         if (value == "on" || value == "off")

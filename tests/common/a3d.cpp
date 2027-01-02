@@ -65,10 +65,12 @@ struct Scene : test::ComProgram {
     uint32_t samples = 0; // the wave's, in the process's memory
     int sharpest = 0;     // the largest step between samples hear() last heard
 
-    // With A3D 3's interfaces or A3D 2's, on a card that does what polygons need or doesn't.
-    explicit Scene(bool version3 = true, bool polygons = true) {
+    // With A3D 3's interfaces or A3D 2's, on a card that does what polygons
+    // need or doesn't, heard on speakers or headphones.
+    explicit Scene(bool version3 = true, bool polygons = true, bool headphones = false) {
         a3d.mixer = &mixer;
         a3d.geometry = polygons;
+        a3d.headphones = headphones;
         process.milliseconds = [this] { return clock; };
         uint32_t r = 1;
         CHECK(!cpu.call(
@@ -457,12 +459,42 @@ void testFeatures() {
     CHECK(all.call(all.source, "SetPanValues", {2, all.out}) == 0 && near(all.hear().second, 0.5, 0.02));
 }
 
+// A click to the right: on speakers, at both sides at once, the left at a
+// fifth; on headphones, the left ear hears it later, by the time round the
+// head, and at the left no louder than at the right.
+void testHeadphones() {
+    for (const bool headphones : {false, true}) {
+        Scene s(true, true, headphones);
+        s.set(s.source, "SetPosition3f", {10, 0, 0});
+        const std::vector<int16_t> heard = s.click();
+        int first[2] = {-1, -1};
+        int loudest[2] = {0, 0};
+        for (size_t i = 0; i < heard.size(); ++i) {
+            const int side = int(i % 2);
+            const int level = std::abs(int(heard[i]));
+            if (first[side] < 0 && level > kLevel / 20)
+                first[side] = int(i / 2);
+            loudest[side] = std::max(loudest[side], level);
+        }
+        CHECK(first[0] >= 0 && first[1] >= 0);
+        if (headphones) {
+            // About 14 samples at 22,050 Hz, less the ramp's start to a twentieth.
+            CHECK(first[0] - first[1] >= 10 && first[0] - first[1] <= 16);
+            CHECK(loudest[0] <= loudest[1] && loudest[0] > loudest[1] / 4);
+        } else {
+            // The mixer's pan in 127ths: a fifth to within a step of it.
+            CHECK(first[0] == first[1] && std::abs(loudest[0] * 5 - loudest[1]) <= loudest[1] / 20);
+        }
+    }
+}
+
 const test::Suite kSuite("common.unit.a3d", {{"pitch and doppler", [](const std::filesystem::path &) { testPitch(); }},
                                              {"cones", [](const std::filesystem::path &) { testCone(); }},
                                              {"orientation", [](const std::filesystem::path &) { testOrientation(); }},
                                              {"occlusion", [](const std::filesystem::path &) { testOcclusion(); }},
                                              {"lists and matrices", [](const std::filesystem::path &) { testLists(); }},
                                              {"reflections", [](const std::filesystem::path &) { testReflections(); }},
-                                             {"features", [](const std::filesystem::path &) { testFeatures(); }}});
+                                             {"features", [](const std::filesystem::path &) { testFeatures(); }},
+                                             {"headphones", [](const std::filesystem::path &) { testHeadphones(); }}});
 
 } // namespace

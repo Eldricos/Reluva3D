@@ -324,6 +324,8 @@ constexpr const char *kCardVideoFilter = "card_video_filter";
 constexpr const char *kVoodooDevice = "voodoo_device";
 // "generic" (default): DirectSound's generic card; a card's id (x86::soundCards)
 constexpr const char *kSoundCard = "sound_card";
+// "speakers" (default); "headphones": DirectSound 3D's and A3D's sounds placed for headphones (audio::Binaural)
+constexpr const char *kSound3d = "sound_3d";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (audio::GameAudio applies them to the game's Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)

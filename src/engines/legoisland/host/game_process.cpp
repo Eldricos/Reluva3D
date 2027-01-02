@@ -89,7 +89,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb, const
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;
     useHostedCards(directX(), machine);
-    useHostedSound(_media->directSound(), machine);
+    useHostedSound(_media->directSound(), machine, _media->a3d());
     // Its bricks' chirps, at rolloff 3, fall off as the steeper rule has it
     // (docs/common/x86/dsound.md); the gentler one leaves them as loud far
     // off as near.
