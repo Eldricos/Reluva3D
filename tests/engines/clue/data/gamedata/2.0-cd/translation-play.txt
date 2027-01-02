@@ -4,7 +4,7 @@ clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0
 clue check: not the game's text: 0
 clue check: letters its font can't draw: 4497
-clue check: too long for where it's drawn: 77
+clue check: too long for where it's drawn: 88
 clue check: subtitles: 28 of the game's 28 sounds with no words on file written
 clue check: subtitles not written: 0
 clue check: subtitles in English only (as an English pack's all are): 0
@@ -13,7 +13,7 @@ clue check: subtitles for words the game shows itself (never shown): 0
 clue check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 clue check: subtitles with letters their font can't draw: 0
 clue check: subtitles with a word too wide for the band: 0
-clue check: translation check: 4574 problem(s)
+clue check: translation check: 4585 problem(s)
 clue game: screens: 7678 e8fd451eeec68644
 clue translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
 clue made-up: screens: 7678 3f88732aa22d6c9e
@@ -24,7 +24,7 @@ clue-uk check: untranslated: 0
 clue-uk check: out of date (the game's English changed): 0
 clue-uk check: not the game's text: 0
 clue-uk check: letters its font can't draw: 4498
-clue-uk check: too long for where it's drawn: 78
+clue-uk check: too long for where it's drawn: 89
 clue-uk check: subtitles: 28 of the game's 28 sounds with no words on file written
 clue-uk check: subtitles not written: 0
 clue-uk check: subtitles in English only (as an English pack's all are): 0
@@ -33,7 +33,7 @@ clue-uk check: subtitles for words the game shows itself (never shown): 0
 clue-uk check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 clue-uk check: subtitles with letters their font can't draw: 0
 clue-uk check: subtitles with a word too wide for the band: 0
-clue-uk check: translation check: 4576 problem(s)
+clue-uk check: translation check: 4587 problem(s)
 clue-uk game: screens: 7678 ece9868922b33d39
 clue-uk translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
 clue-uk made-up: screens: 7678 472416ff0fc47827

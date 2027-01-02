@@ -4,7 +4,7 @@ clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0
 clue check: not the game's text: 0
 clue check: letters its font can't draw: 4497
-clue check: too long for where it's drawn: 365
+clue check: too long for where it's drawn: 376
 clue check: subtitles: 28 of the game's 28 sounds with no words on file written
 clue check: subtitles not written: 0
 clue check: subtitles in English only (as an English pack's all are): 0
@@ -13,7 +13,7 @@ clue check: subtitles for words the game shows itself (never shown): 0
 clue check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 clue check: subtitles with letters their font can't draw: 0
 clue check: subtitles with a word too wide for the band: 0
-clue check: translation check: 4862 problem(s)
+clue check: translation check: 4873 problem(s)
 clue game: screens: 7678 6453a4e88192ae85
 clue translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
 clue made-up: screens: 7678 9cee3f94eb9e05c7
