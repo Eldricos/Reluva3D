@@ -16,12 +16,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -706,6 +708,34 @@ static void testNativesWritingCode(bool jit) {
     CHECK(!cpu.call(0x2100, {}, result) && cpu.codeEpoch() - before < 10);
 }
 
+// A loop whose blocks jump straight to each other, rewriting one of them
+// each time round; and one that never ends, stopped from another thread.
+static void testLinkedBlocks(bool jit) {
+    x86::Cpu cpu(16u << 20);
+    cpu.jitOn = jit;
+    cpu.setStack(0x100000);
+    // xor edx, edx; mov ecx, 1000; L: mov [0x3001], ecx; call 0x3000;
+    // add edx, eax; dec ecx; jnz L; mov eax, edx; ret
+    const uint8_t loop[] = {0x31, 0xd2, 0xb9, 0xe8, 3, 0,    0,    0x89, 0x0d, 1,    0x30, 0,    0,
+                            0xe8, 0xee, 0x0f, 0,    0, 0x01, 0xc2, 0x49, 0x75, 0xf0, 0x89, 0xd0, 0xc3};
+    const uint8_t function[] = {0xb8, 0, 0, 0, 0, 0xc3}; // mov eax, n; ret
+    std::copy(std::begin(loop), std::end(loop), cpu.memory().begin() + 0x2000);
+    std::copy(std::begin(function), std::end(function), cpu.memory().begin() + 0x3000);
+    uint32_t result = 0;
+    for (int i = 0; i < 3; ++i)
+        CHECK(!cpu.call(0x2000, {}, result) && result == 1000 * 1001 / 2);
+    const uint8_t endless[] = {0x40, 0xeb, 0xfd}; // L: inc eax; jmp L
+    std::copy(std::begin(endless), std::end(endless), cpu.memory().begin() + 0x4000);
+    std::thread stops([&cpu] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        cpu.requestStop();
+    });
+    CHECK(cpu.call(0x4000, {}, result).message.find("stopped") != std::string::npos);
+    stops.join();
+    cpu.clearStop();
+    CHECK(!cpu.call(0x2000, {}, result) && result == 1000 * 1001 / 2);
+}
+
 static const test::Suite kSuite(
     "common.unit.jit",
     {
@@ -722,6 +752,8 @@ static const test::Suite kSuite(
         {"natives writing code, cached and native",
          [](const std::filesystem::path &) { testNativesWritingCode(true); }},
         {"natives writing code, cached", [](const std::filesystem::path &) { testNativesWritingCode(false); }},
+        {"linked blocks, cached and native", [](const std::filesystem::path &) { testLinkedBlocks(true); }},
+        {"linked blocks, cached", [](const std::filesystem::path &) { testLinkedBlocks(false); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
     });

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 #if defined(RELUVA_JIT_WINDOWS)
@@ -27,8 +28,6 @@ namespace reluva::x86 {
 
 namespace {
 
-constexpr size_t kBufferSize = size_t(64) << 20;
-constexpr size_t kDataSize = size_t(16) << 20;
 // The frame: push rbx, rbp, rsi, rdi, r12, r13, r14, r15 (all that Windows
 // has a function keep); sub rsp 88: 32 bytes of argument space, xmm6 to
 // xmm8 (which Windows has a function keep too), 8 to spare (rsp is
@@ -49,14 +48,6 @@ constexpr uint8_t kEpilogue[] = {
     0x44, 0x0f, 0x28, 0x44, 0x24, 0x40, // movaps xmm8, [rsp + 64]
 #endif
     0x48, 0x83, 0xc4, 0x58, 0x41, 0x5f, 0x41, 0x5e, 0x41, 0x5d, 0x41, 0x5c, 0x5f, 0x5e, 0x5d, 0x5b, 0xc3};
-#if defined(RELUVA_JIT_WINDOWS)
-constexpr uint8_t kEntryTakeArgs[] = {0x48, 0x89, 0xcb}; // mov rbx, rcx
-constexpr uint8_t kEntryJump[] = {0xff, 0xe2};           // jmp rdx
-#else
-constexpr uint8_t kEntryTakeArgs[] = {0x48, 0x89, 0xfb}; // mov rbx, rdi
-constexpr uint8_t kEntryJump[] = {0xff, 0xe6};           // jmp rsi
-#endif
-
 #if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
 // Executable memory, near this program's code if it can be (calls to the
 // handlers then take 32-bit offsets).
@@ -127,12 +118,13 @@ bool Jit::supported() {
 #endif
 }
 
-Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask) + 1), _data(kDataSize) {
+Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask) + 1) {
 #if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
-    _base = allocate(kBufferSize);
+    _base = allocate(kBufferSize + kDataSize);
     if (!_base)
         return;
-    _size = kBufferSize;
+    _size = kBufferSize + kDataSize;
+    _data = _base + kBufferSize;
     Emitter w{_base};
     [[maybe_unused]] size_t entryAt = 0;
 #if defined(RELUVA_JIT_WINDOWS)
@@ -182,76 +174,110 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
     _unwind = frame;
 #endif
     _entry = reinterpret_cast<void (*)(void *, const uint8_t *)>(w.at);
+    const Layout &l = _layout;
+    const int32_t bias = l.base();
+    const auto field = [&](size_t offset) { return Emitter::Mem{kRbx, int32_t(offset) - bias}; };
+    const auto cpuArgument = [&] { w.ins(0, {0x8d}, kFirstArg, Emitter::Mem{kRbx, -bias}, true); };
+    constexpr int32_t kSpare = 80; // the frame's 8 bytes to spare
     w.bytes(kPrologue);
-    w.bytes(kEntryTakeArgs);
-    w.u8(0x49), w.u8(0xbc), w.u64(reinterpret_cast<uint64_t>(_layout.memory)); // mov r12, memory
-    w.u8(0x49), w.u8(0xbd), w.u64(reinterpret_cast<uint64_t>(_layout.pages));  // mov r13, pages
-    w.u8(0x45), w.u8(0x31), w.u8(0xd2);                                        // xor r10d, r10d: no link
-    w.bytes(kEntryJump);
-    // The dispatch (see jit.h).
+    w.ins(0, {0x8d}, kRbx, Emitter::Mem{kFirstArg, bias}, true); // lea rbx, [cpu + bias]
+    w.movAddress(kR12, l.memory);
+    w.movAddress(kR13, l.pages);
+    w.u8(0xff), w.u8(uint8_t(0xe0 | kSecondArg)); // jmp to the code
+    // The dispatch (see jit.h): r10 is the link to make, 0 for none.
     w.at = _base + ((size_t(w.at - _base) + 15) & ~size_t(15));
     _dispatch = w.at;
     {
-        const Layout &L = _layout;
-        uint8_t *exits[16];
+        uint8_t *exits[8];
         int n = 0;
-        auto exitIf = [&](uint8_t cc) { w.u8(0x0f), w.u8(cc), exits[n++] = w.rel32(); };
-        w.rbx({0x8b}, kRax, L.eip);                     // mov eax, [eip]
-        w.rbx({0x3b}, kRax, L.runReturn), exitIf(0x84); // cmp eax, [return]; je exit
-        w.u8(0x3d), w.u32(L.nativeBase);                // cmp eax, natives
-        w.u8(0x0f), w.u8(0x83);                         // jae native
-        uint8_t *toNative = w.rel32();
-        w.rbx({0x3b}, kRax, L.runNative), exitIf(0x83);  // cmp eax, [natives]; jae exit
-        w.rbx({0x80}, 7, L.stop), w.u8(0), exitIf(0x85); // cmp byte [stop], 0; jne exit
+        const auto exitIf = [&](uint8_t cc) { exits[n++] = w.jump(cc); };
+        w.ins(0, {0x8b}, kRax, field(l.eip));
+        w.ins(0, {0x3b}, kRax, field(l.runReturn)), exitIf(0x4); // the run's end
+        w.u8(0x3d), w.u32(l.nativeBase);                         // cmp eax, natives
+        uint8_t *const toNative = w.jump(0x3);
+        w.ins(0, {0x3b}, kRax, field(l.runNative)), exitIf(0x3); // at or above
         // The slot: Cpu::slotOf, the top bits of eip * 0x9e3779b1.
         int bits = 0;
-        while ((uint64_t(1) << bits) <= L.blockMask)
+        while ((uint64_t(1) << bits) <= l.blockMask)
             ++bits;
-        w.u8(0x69), w.u8(0xc8), w.u32(0x9e3779b1u);                               // imul ecx, eax, 0x9e3779b1
-        w.u8(0xc1), w.u8(0xe9), w.u8(uint8_t(32 - bits));                         // shr ecx, 32 - bits
-        w.u8(0x83), w.u8(0xe1), w.u8(0xfe);                                       // and ecx, ~1: the pair's first
-        w.u8(0x48), w.u8(0xc1), w.u8(0xe1), w.u8(4);                              // shl rcx, 4
-        w.u8(0x49), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(_index.data())); // mov r8, index
-        w.u8(0x4c), w.u8(0x01), w.u8(0xc1);                                       // add rcx, r8: its entry
-        // Either of the pair (one cache line).
-        w.u8(0x39), w.u8(0x01);                       // cmp [start], eax
-        w.u8(0x74), w.u8(12);                         // je found
-        w.u8(0x48), w.u8(0x83), w.u8(0xc1), w.u8(16); // add rcx, 16: the other  (4)
-        w.u8(0x39), w.u8(0x01), exitIf(0x85);         // cmp [start], eax; jne exit (2 + 6)
+        w.ins(0, {0x69}, kRcx, kRax), w.u32(0x9e3779b1u);    // imul ecx, eax, ...
+        w.ins(0, {0xc1}, 5, kRcx), w.u8(uint8_t(32 - bits)); // shr
+        w.ins(0, {0x83}, 4, kRcx), w.u8(0xfe);               // and: the pair's first
+        w.movAddress(kR8, _index.data());
+        w.ins(0, {0x8d}, kRcx, Emitter::Mem{kR8, 0, kRcx, 3}, true); // lea rcx, [r8 + rcx * 8]
+        w.ins(0, {0x39}, kRax, Emitter::Mem{kRcx, 0});
+        w.u8(0x74), w.u8(12);                                       // je found
+        w.ins(0, {0x83}, 0, kRcx, true), w.u8(8);                   // the other (4)
+        w.ins(0, {0x39}, kRax, Emitter::Mem{kRcx, 0}), exitIf(0x5); // (2 + 6)
         // found:
-        w.rbx({0x44, 0x8b}, 1, L.epoch);                                  // mov r9d, [codeEpoch]
-        w.u8(0x44), w.u8(0x39), w.u8(0x49), w.u8(4), exitIf(0x85);        // cmp [epoch], r9d; jne exit
-        w.u8(0x44), w.u8(0x8b), w.u8(0x49), w.u8(8);                      // mov r9d, [code]
-        w.u8(0x45), w.u8(0x85), w.u8(0xc9), exitIf(0x84);                 // test r9d, r9d; jz exit
-        w.u8(0x44), w.u8(0x8b), w.u8(0x59), w.u8(12);                     // mov r11d, [count]
-        w.u8(0x4d), w.u8(0x89), w.u8(0xd8);                               // mov r8, r11
-        w.rbx({0x4c, 0x03}, 0, L.executed);                               // add r8, [executed]
-        w.rbx({0x4c, 0x3b}, 0, L.runEnd), exitIf(0x87);                   // cmp r8, [end]; ja exit
-        w.rbx({0x4c, 0x89}, 0, L.executed);                               // mov [executed], r8
-        w.u8(0x48), w.u8(0xb9), w.u64(reinterpret_cast<uint64_t>(_base)); // mov rcx, buffer
-        w.u8(0x4c), w.u8(0x01), w.u8(0xc9);                               // add rcx, r9: the code
-        w.rbx({0x48, 0x89}, kRcx, L.countingCode);                        // mov [counting code], rcx
-        // A link that missed (r10): it goes here from now, in this epoch.
-        w.u8(0x4d), w.u8(0x85), w.u8(0xd2);          // test r10, r10
-        w.u8(0x74), w.u8(13);                        // jz past
-        w.rbx({0x8b}, kRdx, L.epoch);                // mov edx, [codeEpoch]   (6)
-        w.u8(0x41), w.u8(0x89), w.u8(0x12);          // mov [r10], edx         (3)
-        w.u8(0x49), w.u8(0x89), w.u8(0x4a), w.u8(8); // mov [r10 + 8], rcx     (4)
-        w.u8(0xff), w.u8(0xe1);                      // jmp rcx
+        w.ins(0, {0x8b}, kRax, Emitter::Mem{kRcx, 4});
+        w.ins(0, {0x85}, kRax, kRax), exitIf(0x4);
+        w.relative({0x8d}, kRcx, _base, true); // lea rcx, [buffer]
+        w.ins(0, {0x03}, kRax, kRcx, true);
+        w.ins(0, {0x85}, kR10, kR10, true); // test r10, r10
+        uint8_t *const toLink = w.jump(0x5);
+        w.u8(0xff), w.u8(0xe0); // jmp rax
+        Emitter::patch(toLink, w.at);
+        w.ins(0, {0x89}, kRax, Emitter::Mem{4, kSpare}, true);
+        w.ins(0, {0x8b}, kThirdArg, kRax, true);
+        w.ins(0, {0x8b}, kSecondArg, kR10, true);
+        w.movAddress(kFirstArg, this);
+        w.call(reinterpret_cast<const void *>(&Jit::linkTo));
+        w.ins(0, {0x8b}, kRax, Emitter::Mem{4, kSpare}, true);
+        w.u8(0xff), w.u8(0xe0); // jmp rax
         // A native: called (the return address is here, in the part of the
         // buffer reset() keeps), then on to the next block, or out.
         Emitter::patch(toNative, w.at);
-        w.bytes(kFirstArgCpu);
-        w.call(reinterpret_cast<const void *>(L.callNative));
-        w.u8(0x85), w.u8(0xc0), exitIf(0x84);             // test eax, eax; jz exit
-        w.u8(0x45), w.u8(0x31), w.u8(0xd2);               // xor r10d, r10d: no link
-        w.u8(0xe9), Emitter::patch(w.rel32(), _dispatch); // jmp dispatch
+        w.ins(0, {0x3b}, kRax, field(l.truncation));
+        uint8_t *const truncation = w.jump(0x4);
+        uint8_t *const native = w.at;
+        cpuArgument();
+        w.call(reinterpret_cast<const void *>(l.callNative));
+        w.ins(0, {0x85}, kRax, kRax), exitIf(0x4); // (the thread is to yield)
+        w.ins(0, {0x33}, kR10, kR10);
+        w.jumpTo(_dispatch);
+        // _ftol: EDX:EAX <- st(0) cut short (0x8000000000000000 if it
+        // doesn't fit, as CVTTSD2SI has it), popped; then RET. With the
+        // return address out of memory the native sees to it.
+        Emitter::patch(truncation, w.at);
+        w.ins(0, {0x8b}, kRdx, field(l.reg + 16)); // ESP
+        w.ins(0, {0x8d}, kRcx, Emitter::Mem{kRdx, -4096});
+        w.ins(0, {0x81}, 7, kRcx), w.u32(l.span - 4);
+        Emitter::patch(w.jump(0x7), native);
+        w.ins(0, {0x8b}, kRax, Emitter::Mem{kR12, 0, kRdx});
+        w.ins(0, {0x89}, kRax, field(l.eip));
+        w.ins(0, {0x83}, 0, field(l.reg + 16)), w.u8(4);
+        w.ins(0, {0x0f, 0xb6}, kRcx, field(l.fpuTop));
+        w.ins(0xf2, {0x0f, 0x2c}, kRax, Emitter::Mem{kRbx, int32_t(l.fpuRegs) - bias, kRcx, 3}, true); // cvttsd2si
+        w.ins(0, {0x89}, kRax, field(l.reg));
+        w.ins(0, {0xc1}, 5, kRax, true), w.u8(32); // shr rax, 32
+        w.ins(0, {0x89}, kRax, field(l.reg + 8));
+        w.movImm(kRax, 1);
+        w.ins(0, {0xd3}, 4, kRax); // shl eax, cl
+        w.ins(0, {0x08}, kRax, field(l.fpuTags));
+        w.ins(0, {0x83}, 0, kRcx), w.u8(1);
+        w.ins(0, {0x83}, 4, kRcx), w.u8(7);
+        w.ins(0, {0x88}, kRcx, field(l.fpuTop));
+        w.ins(0, {0xff}, 0, field(l.truncations), true);
+        w.ins(0, {0x33}, kR10, kR10);
+        w.jumpTo(_dispatch);
+        _back = w.at;
         for (int i = 0; i < n; ++i)
             Emitter::patch(exits[i], w.at);
         w.bytes(kEpilogue); // back to runCached
+        // An instruction to be run from its bytes: rax has its block's
+        // Header. It throws: what follows the call is never reached, and
+        // keeps the return address from being taken for an epilogue's.
+        _bytes = w.at;
+        w.ins(0, {0x89}, kRax, field(l.counting), true);
+        cpuArgument();
+        w.call(reinterpret_cast<const void *>(l.runFromBytes));
+        w.u8(0xcc);
     }
-    _bodyStart = _used = (size_t(w.at - _base) + 15) & ~size_t(15);
-    _coldStart = _coldUsed = _size / 2;
+    _bodyStart = _used = size_t(w.at - _base);
+    _otherStart = _otherUsed = kUsualSize;
+    _coldStart = _coldUsed = kUsualSize + kOtherSize;
+    _dataUsed = kFirstData;
 #if defined(RELUVA_JIT_WINDOWS)
     auto *fn = new RUNTIME_FUNCTION{};
     fn->BeginAddress = DWORD(entryAt);
@@ -288,15 +314,40 @@ Jit::~Jit() {
 
 void Jit::reset() {
     _used = _bodyStart;
+    _otherUsed = _otherStart;
     _coldUsed = _coldStart;
-    _dataUsed = 0;
+    _dataUsed = kFirstData;
     ++_generation;
     for (Entry &e : _index)
         e.code = 0;
 }
 
-void Jit::setEntry(uint32_t slot, uint32_t start, uint32_t epoch, const uint8_t *code, uint32_t count) {
-    _index[slot] = {start, epoch, code ? uint32_t(code - _base) : 0u, count};
+void Jit::setEntry(uint32_t slot, uint32_t start, uint32_t epoch, const uint8_t *code) {
+    _index[slot] = {start, code ? uint32_t(code - _base) : 0u};
+    if (code)
+        header(code).epoch = epoch;
+}
+
+Jit::Header &Jit::header(const uint8_t *code) const {
+    uint32_t at;
+    std::memcpy(&at, code - 4, 4);
+    return *reinterpret_cast<Header *>(_data + at);
+}
+
+void Jit::linkTo(Jit *jit, Link *link, const uint8_t *code) {
+    Emitter::patch(link->jump, code);
+    Header &h = jit->header(code);
+    link->next = h.link;
+    h.link = uint32_t(reinterpret_cast<uint8_t *>(link) - jit->_data);
+}
+
+void Jit::forget(const uint8_t *code) {
+    Header &h = header(code);
+    for (uint32_t at = std::exchange(h.link, 0); at;) {
+        Link &link = *reinterpret_cast<Link *>(_data + at);
+        Emitter::patch(link.jump, link.asks);
+        at = link.next;
+    }
 }
 
 } // namespace reluva::x86

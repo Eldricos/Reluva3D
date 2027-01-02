@@ -16,18 +16,12 @@
 
 namespace reluva::x86 {
 
-// How a function called from the made code takes its arguments.
-#if defined(RELUVA_JIT_WINDOWS)
-constexpr uint8_t kFirstArgCpu[] = {0x48, 0x89, 0xd9};  // mov rcx, rbx
-constexpr uint8_t kSecondArgImm64[] = {0x48, 0xba};     // mov rdx, imm64
-constexpr uint8_t kSecondArgR10[] = {0x44, 0x89, 0xd2}; // mov edx, r10d
-constexpr uint8_t kThirdArgImm32[] = {0x41, 0xb8};      // mov r8d, imm32
-#else
-constexpr uint8_t kFirstArgCpu[] = {0x48, 0x89, 0xdf};  // mov rdi, rbx
-constexpr uint8_t kSecondArgImm64[] = {0x48, 0xbe};     // mov rsi, imm64
-constexpr uint8_t kSecondArgR10[] = {0x44, 0x89, 0xd6}; // mov esi, r10d
-constexpr uint8_t kThirdArgImm32[] = {0xba};            // mov edx, imm32
-#endif
+// The code: what usually runs, the blocks' other versions, what seldom runs.
+constexpr size_t kUsualSize = size_t(24) << 20;
+constexpr size_t kOtherSize = size_t(16) << 20;
+constexpr size_t kBufferSize = size_t(64) << 20;
+constexpr size_t kDataSize = size_t(24) << 20; // after it
+constexpr size_t kFirstData = 16;              // (0 is no link)
 
 /** The host's registers, by their numbers in its instructions. */
 enum HostReg : int {
@@ -48,9 +42,21 @@ enum HostReg : int {
     kR15 = 15,
 };
 
+// Where a function called from the made code takes its arguments.
+#if defined(RELUVA_JIT_WINDOWS)
+constexpr int kFirstArg = kRcx;
+constexpr int kSecondArg = kRdx;
+constexpr int kThirdArg = kR8;
+#else
+constexpr int kFirstArg = kRdi;
+constexpr int kSecondArg = kRsi;
+constexpr int kThirdArg = kRdx;
+#endif
+
 /**
- * Writes x86-64 code at `at`. In all the made code rbx is the Cpu, r12 its
- * memory and r13 its pages' marks; r11 is taken by far calls.
+ * Writes x86-64 code at `at`. In all the made code rbx points into the Cpu
+ * (Jit::Layout::base), r12 to its memory and r13 to its pages' marks; r11 is taken by
+ * far calls.
  */
 struct Emitter {
     uint8_t *at;
@@ -118,12 +124,17 @@ struct Emitter {
             u8(0x41);
         u8(uint8_t(0xb8 | (to & 7))), u32(v);
     }
-    /** op [rbx + disp32] with ModRM's reg field `r`. */
-    void rbx(std::initializer_list<uint8_t> op, int r, size_t disp) {
-        for (uint8_t b : op)
-            u8(b);
-        u8(uint8_t(0x83 | r << 3));
-        u32(uint32_t(disp));
+    /** An instruction on a general register and what's at `address`, near the code: `after` bytes of immediate follow. */
+    void relative(std::initializer_list<uint8_t> op, int reg, const void *address, bool wide = false, int after = 0) {
+        begin(0, op, reg, 0, -1, wide, false);
+        u8(uint8_t((reg & 7) << 3 | 5));
+        const intptr_t rel = static_cast<const uint8_t *>(address) - (at + 4 + after);
+        u32(uint32_t(int32_t(rel)));
+    }
+    /** A jump to `target`, in the made code. */
+    void jumpTo(const uint8_t *target) {
+        u8(0xe9);
+        patch(rel32(), target);
     }
     /** A rel32 jump or call's offset, written later. */
     uint8_t *rel32() {
@@ -148,6 +159,11 @@ struct Emitter {
             u8(0x49), u8(0xbb), u64(reinterpret_cast<uint64_t>(fn)); // mov r11, fn
             u8(0x41), u8(0xff), u8(0xd3);                            // call r11
         }
+    }
+
+    /** reg <- an address. */
+    void movAddress(int reg, const void *value) {
+        u8(uint8_t(0x48 | (reg > 7 ? 1 : 0))), u8(uint8_t(0xb8 | (reg & 7))), u64(reinterpret_cast<uint64_t>(value));
     }
 
 private:

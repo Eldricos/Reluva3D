@@ -659,14 +659,15 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             l.eflags = at(&eflags);
             l.fpuRegs = at(fpu.regs.data()), l.fpuTop = at(&fpu.top), l.fpuTags = at(&fpu.tags);
             l.fpuControl = at(&fpu.control), l.fpuStatus = at(&fpu.status);
+            l.closest = at(&_executed);
             l.fsBase = at(&fsBase), l.memory = _memory.data(), l.pages = _codePages.data(), l.span = _span;
-            l.memoryFault = &Cpu::jitMemoryFault;
-            l.executed = at(&_executed), l.countingCode = at(&_counting.code);
-            static_assert(sizeof(_stop) == 1, "the stop flag a byte, as the Jit reads it");
-            l.stop = at(&_stop), l.runReturn = at(&_run.returnAddress), l.runNative = at(&_run.nativeStart);
-            l.runEnd = at(&_run.end);
-            l.blocks = reinterpret_cast<const uint8_t *>(_blocks.data());
-            l.blockSize = uint32_t(sizeof(Block)), l.blockMask = kBlockEntries - 1;
+            l.runFromBytes = &Cpu::jitRunFromBytes;
+            l.executed = at(&_executed), l.counting = at(&_counting.made);
+            static_assert(sizeof(_jitEnd) == 8, "the count's limit a number, as the Jit reads it");
+            l.runReturn = at(&_run.returnAddress), l.runNative = at(&_run.nativeStart);
+            l.runEnd = at(&_jitEnd);
+            l.blockMask = kBlockEntries - 1;
+            l.truncation = at(&_truncationNow), l.truncations = at(&_truncations);
             l.nativeBase = _nativeBase, l.callNative = &Cpu::jitCallNative;
             _jit = std::make_unique<Jit>(l);
             if (!_jit->ready())
@@ -674,16 +675,21 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
         }
     }
     Jit *const jit = jitOn && !transferTrace ? _jit.get() : nullptr;
+    _truncationNow = nativeTrace ? 0 : _truncation;
     // This run's bounds, for the Jit's dispatch; the run this one is
     // inside of (a native's call back in) gets its own back after.
     struct Bounds {
-        decltype(_run) &now;
+        Cpu &cpu;
         const decltype(_run) before;
-        Bounds(decltype(_run) &r, uint32_t ret, uint32_t natives, uint64_t end) : now(r), before(r) {
-            now = {ret, natives, end};
+        Bounds(Cpu &c, uint32_t ret, uint32_t natives, uint64_t end) : cpu(c), before(c._run) {
+            cpu._run = {ret, natives, end};
+            cpu.boundJit();
         }
-        ~Bounds() { now = before; }
-    } bounds{_run, returnAddress, nativeStart, eventsAt()};
+        ~Bounds() {
+            cpu._run = before;
+            cpu.boundJit();
+        }
+    } bounds{*this, returnAddress, nativeStart, eventsAt()};
     // Where events() is due: the limit, or a thread's slice.
     uint64_t end = eventsAt();
     Block *const blocks = _blocks.data();
@@ -726,7 +732,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
         const auto index = [&] {
             const bool made = _jit && b.jit && b.jitGeneration == _jit->generation();
             if (_jit)
-                _jit->setEntry(uint32_t(&b - blocks), b.start, b.epoch, made ? b.jit : nullptr, b.count);
+                _jit->setEntry(uint32_t(&b - blocks), b.start, b.epoch, made ? b.jit : nullptr);
         };
         index();
         // The blocks it may go to next, into the cache while it runs: the
@@ -738,14 +744,6 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
         const Cached *e = b.ops;
         const Cached *const last = e + b.count - 1;
         if (_executed + b.count <= end) {
-            // Counted as a whole; a fault part way through uncounts the
-            // rest (uncountBlock). Only a block's last instruction reads
-            // the count (RDTSC ends its block).
-            _executed += b.count;
-            _counting.ops = b.ops; // stores of their own: as one, Visual Studio's build stalled on it
-            _counting.code = nullptr;
-            _counting.count = b.count;
-            _counting.start = eip;
             if (jit && b.start == eip) { // (not one rebuilt each time it runs)
                 // Made on its second run: many blocks made run once, and
                 // are made again for another address before the next.
@@ -763,10 +761,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     } depth{_jitDepth};
                     try {
                         jit->run(this, b.jit);
-                    } catch (FirstPageLoad &) {
-                        // A load from the first page, which reads 0
-                        // (readableFirstPage): the instruction run from its
-                        // bytes, counted already.
+                    } catch (RunFromBytes &) { // one counted already
                         _counting = {};
                         eip = _instructionStart;
                         execute();
@@ -775,6 +770,14 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     continue;
                 }
             }
+            // Counted as a whole; a fault part way through uncounts the
+            // rest (uncountBlock). Only a block's last instruction reads
+            // the count (RDTSC ends its block).
+            _executed += b.count;
+            _counting.made = nullptr; // stores of their own: as one, Visual Studio's build stalled on it
+            _counting.ops = b.ops;
+            _counting.count = b.count;
+            _counting.start = eip;
             for (;; ++e) {
                 _instructionStart = eip;
                 e->run(*this, *e);
@@ -792,6 +795,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     sliced = events();
                     end = eventsAt();
                     _run.end = end;
+                    boundJit();
                     if (sliced)
                         break;
                 }
@@ -927,6 +931,16 @@ const std::unordered_map<const void *, Made> &made() {
     }();
     return kMade;
 }
+// Whether an instruction is sure to leave the top of the x87 unit's stack
+// where it is, by its bytes: not one of the unit's or MMX's (0f), nor one
+// with a prefix, but for REP with a string instruction.
+bool keepsTop(const uint8_t *bytes) {
+    const uint8_t first = bytes[0];
+    if (first == 0xf2 || first == 0xf3)
+        return bytes[1] >= 0xa4 && bytes[1] <= 0xaf;
+    const bool segment = (first & 0xe7) == 0x26 || first == 0x64 || first == 0x65;
+    return !segment && first != 0x66 && first != 0x67 && first != 0xf0 && first != 0x0f && (first & 0xf8) != 0xd8;
+}
 } // namespace
 
 void Cpu::compileBlock(Block &b) {
@@ -969,15 +983,16 @@ void Cpu::compileBlock(Block &b) {
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
         // (FNINIT, FRSTOR and the like are run from their bytes.)
         o.keepsControl = run != &O::legacy;
+        o.keepsTop = run != &O::legacy && keepsTop(&_memory[at]);
         // One run from its bytes (length 0) can't be made here: it reads eip.
         if (!e.length)
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
         at += e.length;
     }
-    const uint8_t *code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached));
+    const uint8_t *code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached), fpu.top, fpu.control);
     if (!code && _jitDepth == 0) {
         _jit->reset();
-        code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached));
+        code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached), fpu.top, fpu.control);
     }
     b.jit = code;
     b.jitGeneration = code ? _jit->generation() : 0;
@@ -993,17 +1008,14 @@ void Cpu::renewCodeEpoch() {
         _jit->reset();
 }
 
-void Cpu::jitMemoryFault(void *cpu, uint32_t address, uint32_t access) {
-    Cpu &c = *static_cast<Cpu *>(cpu);
-    const uint32_t size = access & ~Jit::kWriting;
-    if (c.readableFirstPage && address < kPageSize && address + size <= kPageSize) {
-        // Perhaps a load (a store faults still): runCached runs the
-        // instruction again from its bytes, as one that faulted would be
-        // left (uncountBlock).
-        c.uncountBlock();
-        throw FirstPageLoad{};
-    }
-    c.memoryFault(address, size, (access & Jit::kWriting) != 0);
+void Cpu::jitRunFromBytes(void *cpu) {
+    static_cast<Cpu *>(cpu)->uncountBlock();
+    throw RunFromBytes{};
+}
+
+void Cpu::forgetCode(const Block &b) {
+    if (b.jit && _jit && b.jitGeneration == _jit->generation())
+        _jit->forget(b.jit);
 }
 
 // A native at eip, from the Jit's dispatch, as runUntil's step() calls it:
@@ -1025,9 +1037,9 @@ int Cpu::jitCallNative(void *cpu) {
 
 void Cpu::uncountBlock() {
     Counting counting = _counting;
-    if (counting.code) {
-        const Jit::Header made = Jit::header(counting.code);
-        counting = {static_cast<const Cached *>(made.entries), nullptr, made.count, made.start};
+    if (counting.made) {
+        const Jit::Header &made = *static_cast<const Jit::Header *>(counting.made);
+        counting = {nullptr, static_cast<const Cached *>(made.entries), made.count, made.start};
     }
     const Cached *ops = counting.ops;
     if (!ops)
@@ -1092,13 +1104,19 @@ void Cpu::build(Block &b, uint32_t at) {
 
 void Cpu::rebuild(Block &b, uint32_t at) {
     if (b.jit && b.start != 0xffffffffu && b.start != at) { // put by for when it comes round again
-        if (_spare.size() >= kSpareBlocks)
+        if (_spare.size() >= kSpareBlocks) {
+            for (const auto &[start, block] : _spare)
+                forgetCode(*block);
             _spare.clear();
+        }
         auto &kept = _spare[b.start];
-        if (!kept)
+        if (kept)
+            forgetCode(*kept);
+        else
             kept = std::make_unique<Block>();
         *kept = b;
-    }
+    } else
+        forgetCode(b);
     if (auto it = _spare.find(at); it != _spare.end()) {
         Block &k = *it->second;
         bool same = valid(at, 8u * k.words);
@@ -1113,6 +1131,7 @@ void Cpu::rebuild(Block &b, uint32_t at) {
             _spare.erase(it);
             return;
         }
+        forgetCode(k);
         _spare.erase(it);
     }
     build(b, at);

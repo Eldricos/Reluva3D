@@ -27,21 +27,23 @@ namespace reluva::x86 {
  *
  * The emulated eip and the instruction's start (for faults) are stored
  * only where something reads them: before each handler called, at a
- * fault, and before the dispatch.
+ * fault, and before the dispatch. An access outside memory leaves its
+ * instruction to be run again from its bytes (Layout::runFromBytes),
+ * which faults as it should.
  *
- * A block's code ends in a jump to the next's, or to the dispatch, which
- * does what runCached's loop does between blocks where all is ready: unless the run
- * is over (eip at its return address or a native), or asked to stop, it
- * finds the next block, and if that's there with its bytes unchanged
- * since checked (the code epoch), made in this generation and within the
- * instruction limit, counts it and jumps to its code. A native function
- * at eip is called from there too (Layout::callNative), and the dispatch
+ * A block's code begins by seeing that its bytes are unchanged since
+ * checked (the code epoch) and that it's within the instruction limit (0
+ * once asked to stop), counts itself, and ends in a jump to the next's, or
+ * to the dispatch. That does what runCached's loop does between blocks
+ * where all is ready: unless the run is over (eip at its return address),
+ * it finds the next block's code and jumps to it. A native function at
+ * eip is called from there too (Layout::callNative), and the dispatch
  * goes on after it. Anything else goes back to runCached, which sees to it.
  *
  * The code lives in one buffer of executable memory, which says how to
  * unwind through it (C++ exceptions, the faults, pass through it):
  * RtlAddFunctionTable on Windows, __register_frame on Linux. Every block's
- * code runs in the frame its entry made (rbx the Cpu, r12 the memory, r13
+ * code runs in the frame its entry made (rbx in the Cpu, by Layout::base, r12 the memory, r13
  * the code pages' marks, 32 bytes of argument space, and what the code
  * uses of the registers a function keeps); the dispatch leaves
  * it through that frame's epilogue.
@@ -56,25 +58,23 @@ public:
      */
     static bool flagsOps();
 
-    /** What's before a block's code: its copy of the entries, their count, and where the block starts. */
+    /**
+     * What's kept of a block's code, apart from it: its copy of the decoded
+     * instructions, their count, where the block starts, and the code epoch
+     * its bytes were last checked in, which the code compares as it starts.
+     */
     struct Header {
         const void *entries;
         uint32_t count;
         uint32_t start;
+        uint32_t epoch;
+        uint32_t link; // the first of those that jump here, in the data; 0: none
     };
-    static_assert(sizeof(void *) != 8 || sizeof(Header) == 16);
-    /** The header of code compile() made. */
-    static Header header(const uint8_t *code) {
-        Header h;
-        std::memcpy(&h, code - sizeof h, sizeof h);
-        return h;
-    }
-
-    /** Marks a store's fault (Layout::memoryFault). */
-    static constexpr uint32_t kWriting = 0x100;
     /** Where the Cpu keeps what the code reads and writes. */
     struct Layout {
-        // offsets into the Cpu
+        // offsets into the Cpu: the first of those close together (the
+        // registers, the x87 unit and what follows of the count), then each
+        size_t closest;
         size_t reg;
         size_t eip;
         size_t start;
@@ -90,16 +90,14 @@ public:
         const uint8_t *memory; // its memory
         const uint8_t *pages;  // a byte per page, nonzero where code was cached
         uint32_t span;         // the memory's size less the first page (Cpu::valid)
-        // Throws the fault for an access outside memory: (cpu, address,
-        // size, with kWriting for a store).
-        void (*memoryFault)(void *, uint32_t, uint32_t);
-        // For going from block to block (Jit::compile's dispatch): offsets
-        // into the Cpu of the count run, the block counted (its code, see
-        // header()), the stop flag (a byte), and the run's return address,
-        // where natives start and the count's limit (runCached's);
+        // Throws, for runCached to run the instruction at `start` from its
+        // bytes: its memory isn't all there.
+        void (*runFromBytes)(void *);
+        // For going from block to block: offsets into the Cpu of the count
+        // run, the block counted (its Header), and the run's return
+        // address, where natives start and the count's limit (0 to stop);
         size_t executed;
-        size_t countingCode;
-        size_t stop;
+        size_t counting;
         size_t runReturn;
         size_t runNative;
         size_t runEnd;
@@ -108,12 +106,16 @@ public:
         // stops for the thread to yield).
         uint32_t nativeBase;
         int (*callNative)(void *);
-        // the blocks (Cpu::Block, `blockSize` bytes each, `blockMask` + 1 of
-        // them, a power of two, in pairs, by Cpu::slotOf: eip * 0x9e3779b1's
-        // top bits, the low one cleared: a block is in either of the pair).
-        const uint8_t *blocks;
-        uint32_t blockSize;
+        // The address of the native that's _ftol, which the dispatch does
+        // itself (0: none), and the count of those (64 bits).
+        size_t truncation;
+        size_t truncations;
+        // How many slots the table of blocks has, less one: a power of two,
+        // in pairs, by Cpu::slotOf (eip * 0x9e3779b1's top bits, the low
+        // one cleared: a block is in either of the pair).
         uint32_t blockMask;
+        /** How far into the Cpu the code's rbx points: what's near is within a byte's reach either way. */
+        int32_t base() const { return int32_t(closest) + 128; }
     };
     /** Makes the buffer and the code every block shares; see ready(). */
     explicit Jit(const Layout &layout);
@@ -197,6 +199,7 @@ public:
         bool mem = false;
         bool fs = false;
         bool keepsControl = false; // kCall's handler leaves the x87 control word as it is
+        bool keepsTop = false;     // and the top of its stack
         uint32_t disp = 0;
         uint32_t imm = 0;
         uint32_t start = 0;            // its address
@@ -204,16 +207,21 @@ public:
         const void *entry = nullptr;   // its Cached, for kCall
     };
     /**
-     * Code for a block of `count` instructions (after its Header), ending
-     * at `end` (where eip goes on if the last doesn't say), with `entries`
-     * (the Cpu's decoded instructions, `entrySize` bytes each) copied for the
-     * handlers it calls and for the count's record: the code depends on nothing in
-     * the table, so a jump to it stays good while the bytes it was made from
-     * are (the code epoch).
+     * Code for a block of `count` instructions, ending at `end` (where eip
+     * goes on if the last doesn't say), with `entries` (the Cpu's decoded
+     * instructions, `entrySize` bytes each) copied for the handlers it calls
+     * and for the count's record: the code depends on nothing in the table,
+     * so it stays good while the bytes it was made from are.
+     * @param top The x87 unit's top, and `control` its control word, as the
+     *        block is about to be run with: it's made for those, and slower
+     *        with others.
      * @return The code; nullptr if there's no room (reset() makes it) or no
      *         buffer.
      */
-    const uint8_t *compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize);
+    const uint8_t *compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize, uint8_t top,
+                           uint16_t control);
+    /** Says the bytes some code was made from have changed: what jumps to it looks for its block again. */
+    void forget(const uint8_t *code);
     /** Runs code compile() made, for the Cpu. */
     void run(void *cpu, const uint8_t *code) const { _entry(cpu, code); }
     /**
@@ -225,11 +233,11 @@ public:
     uint32_t generation() const { return _generation; }
     /**
      * What the dispatch knows of the block in table slot `slot`: where it
-     * starts, the code epoch its bytes were last checked in, its code
-     * (nullptr: none to run) and its count. The Cpu sets it as it checks,
-     * makes and runs blocks; reset() takes all the code away.
+     * starts, and its code (nullptr: none to run), whose bytes were last
+     * checked in code epoch `epoch`. The Cpu sets it as it checks, makes and
+     * runs blocks; reset() takes all the code away.
      */
-    void setEntry(uint32_t slot, uint32_t start, uint32_t epoch, const uint8_t *code, uint32_t count);
+    void setEntry(uint32_t slot, uint32_t start, uint32_t epoch, const uint8_t *code);
 
 private:
     struct BlockCompiler;
@@ -238,35 +246,41 @@ private:
     size_t _size = 0;
     size_t _used = 0;
     size_t _bodyStart = 0;
-    // The code seldom run (faults, writes to code, links that missed) is in
-    // the buffer's second half, filled from _coldStart as the first is: out
-    // of the way of the code that is.
+    // The code seldom run (faults, writes to code, links not made yet), and
+    // the blocks' other versions (Jit::compile's `top` and `control`), are in
+    // parts of the buffer of their own, filled as the first is: out of the
+    // way of the code that runs.
     size_t _coldStart = 0;
     size_t _coldUsed = 0;
+    size_t _otherStart = 0;
+    size_t _otherUsed = 0;
     uint32_t _generation = 1;
-    const uint8_t *_dispatch = nullptr; // where each block's code goes at its end
-    // The dispatch's index of the table, 16 bytes a slot: a 32nd of the
-    // blocks' size, so it stays in the processor's caches where the table
-    // doesn't (reading the table took half the dispatch's time).
+    const uint8_t *_dispatch = nullptr; // where a block's code goes that doesn't know the next
+    const uint8_t *_back = nullptr;     // back to runCached
+    const uint8_t *_bytes = nullptr;    // Layout::runFromBytes, called
+    // The dispatch's index of the table, 8 bytes a slot, so it stays in the
+    // processor's caches where the table doesn't.
     struct Entry {
-        // code: an offset into the buffer
         uint32_t start = 0xffffffffu;
-        uint32_t epoch = 0;
-        uint32_t code = 0;
-        uint32_t count = 0;
+        uint32_t code = 0; // an offset into the buffer
     };
     std::vector<Entry> _index;
-    // The blocks' copies of their decoded instructions, and their exits'
-    // links (where a jump to a known address last found its code: the code
-    // epoch then, 0xffffffff for none yet, and the code), apart from the
-    // code: writing next to code that runs costs the processor dearly.
-    // Filled in order like the buffer, and forgotten with it.
+    // An exit to a known address: a jump to the code there once the
+    // dispatch has found it, and until then to code that asks it to.
     struct Link {
-        uint32_t epoch = 0xffffffffu;
-        uint32_t unused = 0;
-        const uint8_t *code = nullptr;
+        uint8_t *jump;       // its offset's place
+        const uint8_t *asks; // where it goes until then
+        uint32_t next;       // another to the same code, in the data; 0: none
+        uint32_t unused;
     };
-    std::vector<uint8_t> _data;
+    static void linkTo(Jit *jit, Link *link, const uint8_t *code);
+    Header &header(const uint8_t *code) const;
+    // The blocks' headers, their copies of their decoded instructions, and
+    // their links, after the code in the same memory (the code reads the
+    // headers by their distance from it): writing next to code that runs
+    // costs the processor dearly. Filled in order like the buffer, and
+    // forgotten with it.
+    uint8_t *_data = nullptr;
     size_t _dataUsed = 0;
     void (*_entry)(void *, const uint8_t *) = nullptr;
     [[maybe_unused]] void *_unwind = nullptr; // what was registered, to take back (where there's a JIT)
