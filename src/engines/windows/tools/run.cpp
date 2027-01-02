@@ -26,28 +26,6 @@ namespace {
 using namespace reluva;
 using namespace reluva::tool;
 
-// What `-parts` takes, by the names windows-needs gives the parts.
-const std::map<std::string, uint32_t> kPartNames = {
-    {"useHostThreads()", windows::kHostThreads},
-    {"useEraGdi()", windows::kEraGdi},
-    {"provideXpCalls()", windows::kXpCalls},
-    {"addMsvcr70()", windows::kMsvcr70},
-    {"addMsvcr71()", windows::kMsvcr71},
-    {"addMsvcr80()", windows::kMsvcr80},
-    {"loadMsvcp60()", windows::kMsvcp60},
-    {"loadMsvcp71()", windows::kMsvcp71},
-    {"Machine::directX8", windows::kDirectX8},
-    {"Machine::a3d", windows::kA3d},
-    {"Machine::directMusicMixer", windows::kDirectMusic},
-    {"Machine::directShowMixer", windows::kDirectShow},
-    {"DirectX::offerPalettized()", windows::kPalettized},
-    {"useUnicodeWindows()", windows::kUnicodeWindows},
-    {"raiseFaults()", windows::kRaiseFaults},
-    {"LocalSockets", windows::kLocalNetwork},
-    {"useFineCounter()", windows::kFineCounter},
-    {"Machine::voodooOpenGl", windows::kVoodooOpenGl},
-};
-
 const std::map<std::string, uint32_t> kKeyNames = {
     {"Return", key::kReturn}, {"Space", key::kSpace}, {"Escape", key::kEscape}, {"Tab", key::kTab},
     {"Up", key::kUp},         {"Down", key::kDown},   {"Left", key::kLeft},     {"Right", key::kRight},
@@ -205,12 +183,12 @@ int cmdRun(int argc, char **argv) {
     }
     std::stringstream names(parts);
     for (std::string n; std::getline(names, n, ',');) {
-        const auto p = kPartNames.find(n);
-        if (p == kPartNames.end()) {
+        const uint32_t part = windows::partNamed(n);
+        if (!part) {
             std::fprintf(stderr, "-parts: no part %s\n", n.c_str());
             return 2;
         }
-        setup.parts |= p->second;
+        setup.parts |= part;
     }
     if (ownFunctions)
         setup.replacedFunctions.clear();

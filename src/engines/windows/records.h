@@ -9,7 +9,9 @@
 #include "engines/engine.h"
 
 #include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,6 +51,17 @@ enum Part : uint32_t {
     kVoodooOpenGl = 1u << 16,
     kMsvcp71 = 1u << 17, // loadMsvcp71(), with addMsvcr71()
 };
+
+/** A Part, by the name `reluva-tool windows-needs` gives it and by its constant's. */
+struct PartName {
+    const char *scan;     // "useHostThreads()", "Machine::directX8"
+    const char *constant; // "kHostThreads"
+    uint32_t part;
+};
+/** Every Part, in its bits' order. */
+std::span<const PartName> partNames();
+/** The Part the scan calls `scan`; 0 if it names none. */
+uint32_t partNamed(std::string_view scan);
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */
 struct GameRecord {

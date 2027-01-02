@@ -8,11 +8,13 @@ reluva_add_engine(windows
     SOURCES
         windows.cpp
         records.cpp
-        host.cpp)
+        host.cpp
+        draft.cpp)
 
 # Its reluva-tool commands (reluva-tool help windows lists them).
 reluva_add_engine_tools(windows
     SOURCES
+        tools/draft.cpp
         tools/files.cpp
         tools/run.cpp)
 
@@ -24,9 +26,10 @@ reluva_add_engine_tests(windows
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/host.cpp
+        ${tests}/unit/draft.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host engine)
+        unit.detection unit.host unit.draft engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

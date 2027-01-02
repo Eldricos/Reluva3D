@@ -10,6 +10,27 @@ namespace reluva::windows {
 
 namespace {
 
+constexpr PartName kPartNames[] = {
+    {"useHostThreads()", "kHostThreads", kHostThreads},
+    {"useEraGdi()", "kEraGdi", kEraGdi},
+    {"provideXpCalls()", "kXpCalls", kXpCalls},
+    {"addMsvcr70()", "kMsvcr70", kMsvcr70},
+    {"addMsvcr71()", "kMsvcr71", kMsvcr71},
+    {"loadMsvcp60()", "kMsvcp60", kMsvcp60},
+    {"Machine::directX8", "kDirectX8", kDirectX8},
+    {"Machine::a3d", "kA3d", kA3d},
+    {"Machine::directMusicMixer", "kDirectMusic", kDirectMusic},
+    {"Machine::directShowMixer", "kDirectShow", kDirectShow},
+    {"DirectX::offerPalettized()", "kPalettized", kPalettized},
+    {"addMsvcr80()", "kMsvcr80", kMsvcr80},
+    {"useUnicodeWindows()", "kUnicodeWindows", kUnicodeWindows},
+    {"raiseFaults()", "kRaiseFaults", kRaiseFaults},
+    {"LocalSockets", "kLocalNetwork", kLocalNetwork},
+    {"useFineCounter()", "kFineCounter", kFineCounter},
+    {"Machine::voodooOpenGl", "kVoodooOpenGl", kVoodooOpenGl},
+    {"loadMsvcp71()", "kMsvcp71", kMsvcp71},
+};
+
 GameRecord flightUnlimitedDemo() {
     GameRecord r;
     r.gameId = "flightunlimiteddemo";
@@ -130,6 +151,17 @@ GameRecord quake2Test() {
 }
 
 } // namespace
+
+std::span<const PartName> partNames() {
+    return kPartNames;
+}
+
+uint32_t partNamed(std::string_view scan) {
+    for (const PartName &p : kPartNames)
+        if (scan == p.scan)
+            return p.part;
+    return 0;
+}
 
 const std::vector<GameRecord> &gameRecords() {
     static const std::vector<GameRecord> kRecords = {flightUnlimitedDemo(), unrealTournament2003Demo(), quake2Test()};

@@ -112,12 +112,17 @@ The text is guessed from the bytes, so a number can show a string that
 happens to lie there. It's the first thing to read when a program ends
 without saying why: the last calls before `exit` show what it was doing.
 
+`reluva-tool windows draft <game folder> <out folder>` drafts a record
+for a game Reluva doesn't list, with the scan's verdict and a short run
+([drafting.md](drafting.md)).
+
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how it runs them |
 | [records.md](records.md) | What a game's record says, and how each part was worked out |
+| [drafting.md](drafting.md) | `reluva-tool windows draft`: a developer's first draft of a game Reluva doesn't list |
 | [games/flightunlimiteddemo/](games/flightunlimiteddemo/README.md) | Flight Unlimited's demo: its README, known differences, unconfirmed items, testing and how it was worked out |
 | [games/ut2003demo/](games/ut2003demo/README.md) | Unreal Tournament 2003's demo: the same pages |
 
@@ -128,8 +133,9 @@ without saying why: the last calls before `exit` show what it was doing.
 | `windows.cpp` | The `MetaEngine` (each game by its record) and the `Engine`, which shows the program's frames |
 | `records.h`, `records.cpp` | The records, and detection's table made from them |
 | `host.h`, `host.cpp` | A record's process made and run on the runner |
+| `draft.h`, `draft.cpp` | A first draft of a record for a Windows game Reluva doesn't list, for a developer ([drafting](drafting.md)) |
 | `metadata/` | Each game's details for the launcher |
-| `tools/` | `reluva-tool windows` commands (`files`, `run`) |
+| `tools/` | `reluva-tool windows` commands (`files`, `run`, `draft`) |
 
 ## Tests
 
@@ -142,6 +148,8 @@ without saying why: the last calls before `exit` show what it was doing.
     starts its game in a folder below it, and either waits for it and
     writes its exit code, or ends first and has it run after, with host
     threads and without; without the XP-era calls the game isn't run;
+  - `windows.unit.draft`: `windows draft` on a game made in the test
+    ([drafting.md](drafting.md#sources-and-checks));
   - `windows.engine`: a folder that isn't a known release refused before
     anything runs.
 - What they cover, and what to check by hand: each game's TESTING.md,

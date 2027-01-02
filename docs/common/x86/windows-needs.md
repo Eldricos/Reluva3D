@@ -246,5 +246,6 @@ characters with nothing before or after that could be more of a name
 ## Used by
 
 - `reluva-tool windows-needs`. No engine: it's for a developer, before a
-  game's record ([E15](../../expansion-plan.md)) or a draft of one
-  ([G18](../../expansion-plan.md)).
+  game's [record](../../engines/windows/records.md).
+- `reluva-tool windows draft`, whose [draft](../../engines/windows/drafting.md)
+  takes its verdict and parts.
