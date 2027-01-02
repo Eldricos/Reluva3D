@@ -5430,7 +5430,8 @@ only where the run says what the game does, with the cause recorded.
     Done: [T70](#t70-shots-of-the-places-2027-01-02).
 71. **T71, acceptance with the real games**: every game's steps rerun,
     the check's counts for each made-up pack per game, and the shots of
-    T70 each matched to what the check reports.
+    T70 each matched to what the check reports. Done:
+    [T71](#t71-acceptance-with-the-real-games-2027-01-02).
 
 Not in this phase: two machines and macOS, the showcases and other
 real mods, Elite Force's expansion folders and Windows' ReFS, which
@@ -5894,6 +5895,88 @@ no cut scene names.
   onto the address field in English too; its English needs rewording.
 - Ultimate Yahtzee: the About box draws *Version 1.05* as *105* with no
   pack, outside the translation.
+
+#### T71: acceptance with the real games (2027-01-02)
+
+**The reruns.** All 229 game-files steps were run with the build at
+the end of T70, two at a time, in 67 minutes. 227 matched their records;
+Elite Force's `expansion` waits for its own folders, as in T58. The
+other:
+
+- *Orient Express's `patch`*: it checks a made-up pack with Patch 1 as
+  an official layer, and its record was T66's: 4,610 lines, 75 too
+  long. T70 left the clippings' photographs out (4,595 lines), and
+  this phase's places made it 80; neither round ran this step. Written
+  again.
+
+The game-files steps find Clue's release from `RELUVA_CLUE`, so the
+run above checked 2.0 only. Its other releases' translation steps were
+run by hand: the CD's (both sets) and 2.2's *too long* were 11 short
+of now in each, as 2.0's record has from T69's places and T70's (the
+CD's 77 to 88 and 78 to 89, 2.2's 365 to 376). Their English steps
+lacked the check's line for subtitles with a word too wide for the
+band, 0 in each. Written again, and each run again and matching.
+
+**The checks**, with each made-up pack: problems without and with
+DejaVu Sans as the pack's `font.ttf`, and in brackets, of those with
+it, *too long for where it's drawn*:
+
+| Game | Latin | Central European | Cyrillic | Greek |
+|---|---|---|---|---|
+| Orient Express | 95 / 95 (80) | 95 / 95 (80) | 106 / 106 (91) | 103 / 103 (88) |
+| And Then There Were None | 28 / 28 (28) | 31 / 31 (31) | 52 / 52 (52) | 48 / 48 (48) |
+| Clue 2.0 | 4,585 / 8,297 (3,809) | 4,489 / 4,035 (4,035) | 4,512 / 4,086 (4,086) | 4,512 / 4,085 (4,085) |
+| Elite Force 1.2 | 2,702 / 2,702 (16) | 2,167 / 17 (16) | 2,838 / 22 (16) | 2,838 / 22 (16) |
+| Jedi Knight | 1,460 / 1,386 (13) | 1,375 / 13 (13) | 1,465 / 13 (13) | 1,465 / 13 (13) |
+| Mysteries of the Sith | 2,245 / 2,140 (2) | 2,185 / 2 (2) | 2,245 / 2 (2) | 2,245 / 2 (2) |
+| Generations | 2,831 / 3,172 (446) | 2,809 / 414 (414) | 2,744 / 656 (655) | 2,744 / 784 (783) |
+| Harbinger | 2,193 / 2,196 (300) | 1,674 / 295 (295) | 2,187 / 296 (296) | 2,187 / 297 (297) |
+| The Fallen | 4,805 / 4,737 (0) | 4,602 / 0 (0) | 4,602 / 0 (0) | 4,602 / 0 (0) |
+| Midtown Madness 2 | 3,175 / 78 (78) | 3,300 / 78 (78) | 4,339 / 78 (78) | 4,339 / 78 (78) |
+| Alpha Team | 498 / 498 (0) | 413 / 0 (0) | 516 / 0 (0) | 516 / 0 (0) |
+| Yahtzee | 1,259 / 1,259 (13) | 956 / 13 (13) | 1,287 / 6 (6) | 1,287 / 7 (7) |
+| Need for Speed III | 2,238 / 2,238 (0) | 1,278 / 10 (0) | 2,322 / 14 (0) | 2,322 / 14 (0) |
+| Need for Speed II SE | 1,452 / 1,451 (34) | 866 / 39 (34) | 1,464 / 85 (80) | 1,466 / 86 (81) |
+| The Crystal Key | 11 / 11 (2) | 2 / 2 (2) | 2 / 2 (2) | 2 / 2 (2) |
+| Scooby-Doo | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) |
+| The Mummy | 367 / 367 (11) | 290 / 11 (11) | 374 / 11 (11) | 374 / 11 (11) |
+| SimAnt | 2,437 / 2,437 (53) | 724 / 56 (53) | 868 / 56 (53) | 867 / 55 (53) |
+| New Worlds | 1,462 / 107 (107) | 1,507 / 107 (107) | 1,557 / 75 (75) | 1,557 / 91 (91) |
+| Birth of the Federation | 1,457 / 1,451 (20) | 1,204 / 20 (20) | 1,462 / 28 (28) | 1,462 / 27 (27) |
+
+Against T66's, the changes are this phase's places: Orient Express,
+And Then There Were None, Clue, Harbinger, Yahtzee, Midtown Madness 2
+and Birth of the Federation, held by T69 and T70, and Need for Speed II
+SE's, by T68 (*too long* 34, 34, 80 and 81; III's places have none).
+The other games' counts are T66's. Elite Force's *too long*, 16 in
+each, are 15 strings of `sp_normaltext.dat` past the 1,024 bytes the
+game reads of one, and the file past the 54,999 its reader takes. LEGO
+Island, which can't show a translation yet, has no pack.
+
+**T70's shots against the check.** Each line a shot of T70 showed,
+with what the shot showed of it, was looked up in the current check's
+list with the pack it was shot with: 72 lines (in Orient Express, And
+Then There Were None, Birth of the Federation, New Worlds, Midtown
+Madness 2, Harbinger, Generations, Jedi Knight, the Mummy, the Crystal
+Key, SimAnt, Yahtzee and Clue), with T66's packs but for Jedi Knight's
+three, shot with T70's own. The 51 past their room on screen are told,
+and the 21 that fitted aren't. The copies T70
+made with a line too long agree too: Jedi Knight's (*CUT_4* and
+*CUT_10* past 620, *CUT_19* 4 bytes and *CUT_81* 11 past the 254),
+Mysteries of the Sith's (*COG_71102* 1,398 pixels, *COG_71105* 6 rows
+in 5), the Mummy's three (the questions above their buttons, item 8's
+5 lines in 4), the Crystal Key's (the save page's prompt, 4 lines in 3
+above the name box), SimAnt's (*SAVEAS.0*, 298 in 280) and Scooby-Doo's
+(the 712-pixel word, and the 569 one past 568, in the subtitles'
+list). None differs. Elite Force's shots show fields whose widths
+and rows the check doesn't measure (T70).
+
+**What's left** is as T70 says: told but never drawn, Harbinger's
+two reply labels, Orient Express's `hardmanscard` and Mysteries of the
+Sith's 11 keys no cut scene names; seen and not the check's, Elite
+Force's fields, Jedi Knight's wide line's ends, the Mummy's short fifth
+row, Scooby-Doo's row a pixel past its band, Clue's own *Please Enter
+the Address of the Host* and Yahtzee's *Version 1.05*.
 
 ### Decisions
 
